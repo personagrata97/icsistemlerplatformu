@@ -164,9 +164,6 @@ function UnitAuditsPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        width: '230px',
-                        align: 'center',
                         render: (item: any) => (
                                 <TableActions items={[
                                     { islem: 'incele', onClick: () => setSelectedAudit(item) },

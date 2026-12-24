@@ -219,9 +219,6 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            width: '80px',
-            align: 'center' as const,
             render: (row: any) => {
                 const isEditable = canManageTimesheet && (isManager || row.userId === user?.id || row.isNew);
                 return isEditable ? (

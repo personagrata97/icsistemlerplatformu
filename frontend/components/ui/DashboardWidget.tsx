@@ -1,9 +1,7 @@
 import React from 'react';
 import ActionLink from '@/components/ui/ActionLink';
-import EntityIcon from '@/components/ui/EntityIcon';
+import SectionHeader from '@/components/ui/SectionHeader';
 import { EntityType, ENTITY_CONFIG } from '@/lib/entity-config';
-import Tooltip from '@/components/ui/Tooltip';
-import { Info } from 'lucide-react';
 
 // Widget türleri Entity türleriyle örtüşüyor, ancak dashboarda özel isimlendirmeler için bir mapper:
 export type WidgetType = 'audits' | 'findings' | 'status' | 'risk' | 'actions' | 'activities' | 'metrics' | 'heatmap' | 'trend' | 'reports' | 'skills' | 'tasks';
@@ -69,44 +67,17 @@ export default function DashboardWidget({
     children,
     className = ''
 }: DashboardWidgetProps) {
-    const entityType = widgetType ? widgetTypeToEntityMap[widgetType] : 'DASHBOARD';
-    const displayTitle = title || (widgetType ? widgetTypeTitles[widgetType] : 'Widget');
-    
-    const containerClass = variant === 'card' ? `card h-full flex flex-col ${className}` : className;
+    const baslik = title || (widgetType ? widgetTypeTitles[widgetType] : undefined);
+    const kart = variant === 'card';
 
     return (
-        <div className={containerClass}>
-            <div className={`flex flex-wrap justify-between items-start gap-x-3 gap-y-2 shrink-0 ${subtitle ? 'mb-6' : 'mb-4'}`}>
-                <div className="min-w-[160px] flex-1">
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                        {CustomIcon ? (
-                            <div className="p-2 rounded-lg shrink-0 bg-primary/10 text-primary">
-                                <CustomIcon size={18} />
-                            </div>
-                        ) : (
-                            <EntityIcon type={entityType} size={18} variant="pill" className="shrink-0" />
-                        )}
-                        <span className="leading-snug">{displayTitle}</span>
-                        {infoTooltip && (
-                            <Tooltip content={infoTooltip} position="top">
-                                <Info size={16} className="text-slate-400 hover:text-primary cursor-help shrink-0 outline-none" />
-                            </Tooltip>
-                        )}
-                    </h3>
-                    {subtitle && (
-                        <p className="text-xs text-slate-400 mt-1 font-medium leading-snug">{subtitle}</p>
-                    )}
-                </div>
-                {sag}
-                {actionHref && actionLabel && (
-                    <div className="shrink-0 whitespace-nowrap pt-1">
-                        <ActionLink href={actionHref} variant="primary">{actionLabel}</ActionLink>
-                    </div>
-                )}
-            </div>
-            <div className={variant === 'card' ? "flex-1 flex flex-col min-w-0" : ""}>
-                {children}
-            </div>
+        <div className={kart ? `card !p-0 h-full flex flex-col overflow-hidden ${className}` : className}>
+            <SectionHeader
+                title={baslik} subtitle={subtitle} infoTooltip={infoTooltip} variant={kart ? 'card' : 'plain'}
+                icon={CustomIcon ?? ENTITY_CONFIG[widgetType ? widgetTypeToEntityMap[widgetType] : 'DASHBOARD'].icon}
+                rightContent={(sag || (actionHref && actionLabel)) && <>{sag}{actionHref && actionLabel && <ActionLink href={actionHref} variant="primary">{actionLabel}</ActionLink>}</>}
+            />
+            <div className={kart ? 'flex min-w-0 flex-1 flex-col p-5' : undefined}>{children}</div>
         </div>
     );
 }

@@ -272,7 +272,7 @@ export function ProfileCvSecurityTab({
                         <div>
                             <span className="text-slate-400 block">İşe Başlama / Kıdem</span>
                             <span className="font-bold text-slate-800">
-                                {p.jobStartDate ? <DateDisplay date={p.jobStartDate} /> : '-'} ({p.seniorityLabel})
+                                {p.jobStartDate ? <DateDisplay date={p.jobStartDate} /> : '-'} {p.seniorityLabel && ` (${p.seniorityLabel})`}
                             </span>
                         </div>
                     </div>

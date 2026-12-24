@@ -113,7 +113,7 @@ export default function KontrolRaporlari() {
                     { key: 'tarih', header: 'Oluşturulma', sortable: true, render: r => <DateDisplay value={r.tarih} /> },
                     { key: 'durum', header: 'Durum', sortable: true, render: r => <StatusBadge value={r.durum} /> },
                     {
-                        key: 'islemler', header: 'İşlemler', render: r => (
+                        key: 'actions', render: r => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setAcik(r) },
                                 { islem: 'pdfIndir', onClick: () => indir(r, 'pdf') },

@@ -331,9 +331,6 @@ function TrashPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        align: 'center',
-                        width: '120px',
                         render: (item: any) => {
                             return (
                                 <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>

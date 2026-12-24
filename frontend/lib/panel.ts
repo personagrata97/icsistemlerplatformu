@@ -17,10 +17,16 @@ export interface DenetimPaneli {
     /** İşlem kayıtlarını görme yetkisi yoksa null */
     islemler: { id: string; islem: string; user: string | null; date: string; details: string | null }[] | null;
 }
+export interface GorevKaydi { auditId: string; title: string; role: string; gozetim: boolean; startDate: string | null; endDate: string | null }
+export interface BekleyenBeyan {
+    id: string; userId: string; status: string; year: number; declarationType: string; hasConflict: boolean; hasFinancialLink: boolean; hasFamilyLink: boolean; hasPreviousRole: boolean;
+    conflictDetails: string | null; reviewNotes: string | null; createdAt: string; audit: { id: string; auditCode: string | null; title: string } | null;
+}
+export interface EkipKisisi { id: string; displayName: string; title: string | null; izinli: boolean; gorevler: GorevKaydi[]; declarations: BekleyenBeyan[] }
 export interface YoneticiPaneli extends DenetimPaneli {
     surenDenetimler: { id: string; auditCode: string | null; title: string; type: string | null; status: string; birim: string | null }[];
     silmeTalepleri: { id: string; code: string; title: string; deletionReason: string; deletionComment?: string; type: 'Audit' | 'Finding' }[];
-    personel: any[];
+    personel: EkipKisisi[];
 }
 
 export interface KontrolPaneli {
@@ -31,6 +37,12 @@ export interface KontrolPaneli {
     sonEksiklikler: { id: string; code: string | null; title: string; status: string; dueDate: string | null; birim: string | null }[];
 }
 
+export interface KontrolYoneticiPaneli {
+    yil: number;
+    birimler: { ad: string; test: number; etkin: number; acikEksiklik: number }[];
+    ekip: { id: string; displayName: string; title: string | null; test: number; egitimSaati: number }[];
+}
+
 async function oku<T>(yol: string, yil?: number): Promise<T> {
     const yanit = await istek(`${API_BASE_URL}/${yol}${yil ? `?yil=${yil}` : ''}`);
     if (!yanit.ok) throw await parseApiError(yanit, 'Panel yüklenemedi.');
@@ -39,6 +51,7 @@ async function oku<T>(yol: string, yil?: number): Promise<T> {
 export const panelApi = {
     denetim: (yil?: number) => oku<DenetimPaneli>('audit/panel', yil),
     kontrol: (yil?: number) => oku<KontrolPaneli>('control/panel', yil),
+    kontrolYonetici: () => oku<KontrolYoneticiPaneli>('control/panel/yonetici'),
     yonetici: () => oku<YoneticiPaneli>('audit/panel/yonetici'),
 };
 

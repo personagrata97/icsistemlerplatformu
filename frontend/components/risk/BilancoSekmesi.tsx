@@ -87,7 +87,7 @@ export default function BilancoSekmesi() {
                         ),
                     },
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: b => (
+                        key: 'actions', render: b => (
                             <TableActions items={[{ islem: 'duzenle', yetki: 'RISK:DATA_UPLOAD', onClick: () => setDuzenlenen(b) }, { islem: 'sil', yetki: 'RISK:DELETE', onClick: () => setSilinen(b) }]} />
                         ),
                     },

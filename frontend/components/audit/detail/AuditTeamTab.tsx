@@ -93,8 +93,7 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
         { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', type: 'number', align: 'center', sortable: true },
         { key: 'atanmaTarihi', header: 'Görevlendirme', type: 'date', sortable: true },
         ...(duzenlenebilir ? [{
-            key: 'actions', header: 'İşlemler', align: 'center' as const, width: '110px',
-            render: (u: EkipUyesi) => (
+            key: 'actions', render: (u: EkipUyesi) => (
                 <TableActions
                     items={[
                         { islem: 'duzenle', onClick: () => ac(u) },

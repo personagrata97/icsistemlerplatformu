@@ -381,8 +381,6 @@ function CompanyDocumentManagementPage() {
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            sortable: false,
             render: (row: any) => (
                                 <TableActions items={[
                                     { islem: 'incele', onClick: () => { setSelectedDoc(row); setShowDetailModal(true); } },

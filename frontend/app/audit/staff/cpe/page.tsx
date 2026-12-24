@@ -166,9 +166,6 @@ function CpePageContent() {
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            width: '120px',
-            align: 'center' as const,
             render: (row: any) => {
                 const isSelfRow = checkIsSelf(row);
                 const canViewDetails = canManage || isSelfRow;

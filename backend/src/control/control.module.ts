@@ -5,9 +5,10 @@ import { PrismaService } from '../common/prisma.service';
 import { KontrolPaneliController, KontrolPaneliService } from './panel';
 import { ControlCronService } from './control-cron.service';
 import { NotificationModule } from '../common/notification/notification.module';
+import { EkipModule } from '../ekip/ekip.module';
 
 @Module({
-    imports: [NotificationModule],
+    imports: [NotificationModule, EkipModule],
     controllers: [ControlController, KontrolPaneliController],
     providers: [ControlService, ControlCronService, KontrolPaneliService],
     exports: [ControlService],

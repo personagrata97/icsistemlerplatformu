@@ -71,7 +71,7 @@ export default function RaporlarSayfasi() {
         { key: 'generatedAt', header: 'Tarih', type: 'datetime', sortable: true },
         ...(silinenler ? [{ key: 'deletedBy', header: 'Silen', type: 'user', sortable: true }, { key: 'deletedAt', header: 'Silinme Tarihi', type: 'datetime', sortable: true }] : []),
         {
-            key: 'actions', header: 'İşlemler', render: r => (
+            key: 'actions', render: r => (
                 <TableActions items={[
                     { islem: 'pdfIndir', onClick: () => indir(r, 'pdf') },
                     { islem: 'wordIndir', hidden: !r.word, onClick: () => indir(r, 'docx') },

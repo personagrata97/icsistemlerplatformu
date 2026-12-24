@@ -39,7 +39,7 @@ export default function TaramaGecmisi() {
                     { key: 'tarananKayitSayisi', header: 'Taranan', sortable: true, width: '120px', align: 'right', render: t => sayi(t.tarananKayitSayisi) },
                     { key: 'eslesmeSayisi', header: 'Yeni Eşleşme', sortable: true, width: '140px', align: 'right', render: t => sayi(t.eslesmeSayisi) },
                     { key: 'bitis', header: 'Süre', sortable: false, width: '140px', render: t => <span className="whitespace-nowrap text-sm text-slate-600">{sure(t)}</span> },
-                    { key: 'islemler', header: 'İşlemler', width: '100px', render: t => <TableActions items={[{ islem: 'pdfIndir', onClick: () => belgeIndir.yaptirimTaramasi(t.id).catch(e => showToast(getUserErrorMessage(e, 'Tarama raporu indirilemedi.'), 'error')) }]} /> },
+                    { key: 'actions', render: t => <TableActions items={[{ islem: 'pdfIndir', onClick: () => belgeIndir.yaptirimTaramasi(t.id).catch(e => showToast(getUserErrorMessage(e, 'Tarama raporu indirilemedi.'), 'error')) }]} /> },
                 ]}
                 emptyIcon={Clock} emptyTitle="Tarama yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="tarama"
             />

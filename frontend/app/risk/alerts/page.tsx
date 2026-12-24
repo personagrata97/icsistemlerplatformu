@@ -61,7 +61,7 @@ export default function RiskAlertsPage() {
                     { key: 'risk_seviyesi', header: 'Limit Durumu', width: '140px', sortable: true, render: u => <StatusBadge type="risk" value={u.risk_seviyesi} /> },
                     { key: 'durum', header: 'Durum', width: '190px', sortable: true, render: u => <StatusBadge value={UYARI_DURUMU[u.durum] ?? u.durum} /> },
                     { key: 'tarih', header: 'Oluşma Tarihi', width: '130px', sortable: true, type: 'date' },
-                    { key: 'actions', header: 'İşlemler', width: '100px', align: 'center', render: u => <TableActions items={[{ islem: 'incele', onClick: () => ac(u) }]} /> },
+                    { key: 'actions', render: u => <TableActions items={[{ islem: 'incele', onClick: () => ac(u) }]} /> },
                 ]}
                 emptyIcon={CheckCircle2}
                 emptyTitle="Uyarı bulunamadı"

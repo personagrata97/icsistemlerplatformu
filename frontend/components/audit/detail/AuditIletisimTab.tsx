@@ -81,7 +81,7 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
         { key: 'date', header: 'Tarih', sortable: true, type: 'datetime' },
         { key: 'status', header: 'Durum', sortable: true, render: s => <StatusBadge value={s.status} size="sm" /> },
         {
-            key: 'actions', header: 'İşlemler', render: s => (
+            key: 'actions', render: s => (
                 <TableActions items={[
                     { islem: 'pdfIndir', hidden: !s.yazi, onClick: () => { if (s.yazi) pdf(s.yazi); } },
                     { islem: 'duzenle', hidden: !duzenlenir(s), onClick: () => duzenle(s) },

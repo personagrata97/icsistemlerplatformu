@@ -16,8 +16,9 @@ import Tooltip from './Tooltip';
 import SectionHeader from './SectionHeader';
 
 export interface Column<T> {
+    /** `actions` satır işlemlerinin sütunudur; başlığı, hizası ve genişliği tablodan gelir */
     key: string;
-    header: string;
+    header?: string;
     width?: string;
     align?: 'left' | 'center' | 'right';
     type?: 'text' | 'date' | 'datetime' | 'currency' | 'status' | 'risk' | 'code' | 'user' | 'number' | 'percentage' | 'email' | 'phone' | 'filesize' | (string & {});
@@ -30,7 +31,6 @@ export interface Column<T> {
     grow?: boolean;
 }
 
-/** Satır işlemlerinin sütunu. Başlığı, hizası ve sıralanmaması her tabloda aynıdır; sayfalar yalnızca içeriğini verir. */
 const ISLEM_SUTUNU = 'actions';
 
 const RISK_SORT_ORDER: Record<string, number> = {
@@ -253,9 +253,11 @@ export default function DataTable<T>({
     const growVar = columns.some(c => c.grow);
     /** Kaydın adını taşıyan sütun koyu yazılır, kalan metin sütunları düz kalır */
     const baslikSutunu = (columns.find(c => c.grow) ?? columns.find(c => !c.type && c.key !== ISLEM_SUTUNU))?.key;
-    const isColSortable = React.useCallback(
-        (col: Column<T>) => col.key !== ISLEM_SUTUNU && (onSort ? Boolean(col.sortable) : col.sortable !== false),
-        [onSort]
+    /** Sıralama oku yalnızca kayıtta karşılaştırılacak değeri olan sütunda çıkar */
+    const siralanan = React.useMemo(
+        () => new Set(columns.filter(col => col.key !== ISLEM_SUTUNU && (onSort ? col.sortable : col.sortable !== false
+            && safeData.some(k => normalizeSortPrimitive(col.sortValue ? col.sortValue(k) : getNestedSortValue(k, col.key), col).kind !== 'empty'))).map(col => col.key)),
+        [columns, safeData, onSort]
     );
 
     // Derived sorted data
@@ -474,24 +476,14 @@ export default function DataTable<T>({
             return (
                 <div className={`card !p-0 overflow-hidden ${className}`}>
                     {renderTableHeader()}
-                    <NoResultsState
-                        searchTerm={searchTerm}
-                        onClear={onClearFilters}
-                    />
+                    <NoResultsState searchTerm={searchTerm} onClear={onClearFilters} />
                 </div>
             );
         }
         return (
             <div className={`card !p-0 overflow-hidden ${className}`}>
                 {renderTableHeader()}
-                <div className="p-8">
-                    <EmptyState
-                        icon={emptyIcon}
-                        title={emptyTitle}
-                        description={emptyDescription}
-                        variant="search"
-                    />
-                </div>
+                <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
             </div>
         );
     }
@@ -515,7 +507,7 @@ export default function DataTable<T>({
                                 </th>
                             )}
                             {columns.map((col) => {
-                                const canSort = isColSortable(col);
+                                const canSort = siralanan.has(col.key);
                                 return (
                                     <th
                                         key={col.key}

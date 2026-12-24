@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Sayi } from '../common/alanlar';
 import { PrismaService } from '../common/prisma.service';
+import { EkipService } from '../ekip/ekip.service';
 
 /** Süreci bitmiş eksiklikler */
 const BITEN = ['Kapalı', 'Kapatıldı', 'İptal'];
@@ -16,7 +17,7 @@ const yili = (t: Date) => new Date(t.getTime() + 3 * 3600_000).getUTCFullYear();
 
 @Injectable()
 export class KontrolPaneliService {
-    constructor(private prisma: PrismaService) { }
+    constructor(private prisma: PrismaService, private ekip: EkipService) { }
 
     async panel(yil?: number) {
         const acik: Prisma.ControlDeficiencyWhereInput = { isDeleted: false, status: { notIn: BITEN } };
@@ -54,6 +55,23 @@ export class KontrolPaneliService {
             sonEksiklikler: sonEksiklikler.map(({ control, responsibleUnit, ...e }) => ({ ...e, birim: responsibleUnit || control.department })),
         };
     }
+
+    /** Birimlerin kontrol sonuçları ile ekibin yıl içindeki testleri */
+    async yonetici(yil: number) {
+        const [testler, eksiklikler, uyeler] = await Promise.all([
+            this.prisma.controlTest.findMany({ where: { isDeleted: false, testDate: yilAraligi(yil) }, select: { result: true, testerId: true, control: { select: { department: true } } } }),
+            this.prisma.controlDeficiency.findMany({ where: { isDeleted: false, status: { notIn: BITEN } }, select: { responsibleUnit: true, control: { select: { department: true } } } }),
+            this.ekip.liste('CONTROL'),
+        ]);
+        const birimler = new Map<string, { test: number; etkin: number; acikEksiklik: number }>();
+        const birim = (ad: string) => birimler.get(ad) ?? birimler.set(ad, { test: 0, etkin: 0, acikEksiklik: 0 }).get(ad)!;
+        for (const t of testler) { const b = birim(t.control.department); b.test++; if (ETKIN.includes(t.result)) b.etkin++; }
+        for (const e of eksiklikler) birim(e.responsibleUnit || e.control.department).acikEksiklik++;
+        return {
+            yil, birimler: [...birimler].map(([ad, b]) => ({ ad, ...b })).sort((a, b) => b.acikEksiklik - a.acikEksiklik || a.ad.localeCompare(b.ad, 'tr')),
+            ekip: uyeler.filter(u => u.isActive).map(u => ({ id: u.id, displayName: u.displayName, title: u.title, test: testler.filter(t => t.testerId === u.id).length, egitimSaati: u.egitimSaati })),
+        };
+    }
 }
 
 export class KontrolPaneliDto {
@@ -67,4 +85,8 @@ export class KontrolPaneliController {
     @Get()
     @RequirePermissions('CONTROL:VIEW')
     panel(@Query() { yil }: KontrolPaneliDto) { return this.paneller.panel(yil); }
+
+    @Get('yonetici')
+    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    yonetici(@Query() { yil }: KontrolPaneliDto) { return this.paneller.yonetici(yil ?? yili(new Date())); }
 }

@@ -185,7 +185,7 @@ export default function Modal({
                 </div>
 
                 {/* Body */}
-                <div ref={govde} className="flex-1 overflow-y-auto p-4 sm:p-6 [scrollbar-gutter:stable]">
+                <div ref={govde} className="flex-1 overflow-y-auto py-4 pl-4 pr-2 sm:py-6 sm:pl-6 sm:pr-4 [scrollbar-gutter:stable]">
                     {children}
                 </div>
 

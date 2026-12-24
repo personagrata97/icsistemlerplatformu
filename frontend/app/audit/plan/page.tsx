@@ -92,7 +92,7 @@ export default function PlanlarPage() {
                     { key: 'oran', header: 'Gerçekleşme', width: '170px', sortValue: oran, render: p => (oran(p) === null ? <span className="text-slate-300">-</span> : <ProgressBar value={oran(p)!} />) },
                     { key: 'decisionDate', header: 'Karar Tarihi', type: 'date', width: '140px' },
                     { key: 'status', header: 'Durum', type: 'status', width: '180px' },
-                    { key: 'actions', header: 'İşlemler', width: '120px', render: p => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/plan/${p.id}`) }]} /> },
+                    { key: 'actions', render: p => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/plan/${p.id}`) }]} /> },
                 ]}
                 data={liste.satirlar} loading={yukleniyor} rowKey="id" onRowClick={p => router.push(`/audit/plan/${p.id}`)}
                 paginated itemsPerPage={10} itemUnit="plan" {...liste.tablo}

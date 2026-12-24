@@ -55,7 +55,7 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
                     { key: 'durum', header: 'Durum', sortable: true, width: '170px', render: e => <StatusBadge value={ESLESME_DURUMU[e.durum]} /> },
                     { key: 'created_at', header: 'Tarih', sortable: true, width: '110px', render: e => <DateDisplay date={e.created_at} className="text-sm text-slate-600" /> },
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: e => (
+                        key: 'actions', render: e => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setSecili(e) },
                                 { islem: 'uyumKaydi', hidden: e.durum !== 'DOGRULANDI', yetki: 'SANCTION:MATCH_DECIDE', onClick: () => uyumKaydi(e) },

@@ -93,7 +93,7 @@ function ControlStaffTimesheetPageContent() {
                     { key: 'adminHours', header: 'İdari / Eğitim', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.adminHours} Saat</span> },
                     { key: 'testCount', header: 'Aylık Test', width: '100px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700">{row.testCount || 0} Test</span> },
                     { key: 'status', header: 'Durum', width: '120px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
+                    { key: 'actions', render: (row: any) => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setSelectedStaff(row) },
                             ]} />

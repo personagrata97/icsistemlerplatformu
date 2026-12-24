@@ -349,9 +349,6 @@ function EthicsPageContent() {
                             },
                             {
                                 key: 'actions',
-                                header: 'İşlemler',
-                                width: '150px',
-                                align: 'center',
                                 render: (item: any) => (
                                     <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                         <TableActions

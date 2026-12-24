@@ -614,26 +614,6 @@ export const auditApi = {
     },
 
     // --- LEAVE MANAGEMENT ---
-    addStaffLeave: async (userId: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${userId}/leave`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateStaffLeave: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/leave/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteStaffLeave: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/leave/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
     // ------------------------
 
     addStaffEducation: async (userId: string, data: any) => {

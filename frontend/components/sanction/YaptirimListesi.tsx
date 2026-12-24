@@ -43,7 +43,7 @@ export default function YaptirimListesi({ kod, numaraAdi }: Ozellik) {
                     { key: 'tur', header: 'Tür', width: '130px', sortable: true, render: k => <span className="whitespace-nowrap text-sm text-slate-600">{KAYIT_TURU[k.tur] ?? k.tur}</span> },
                     { key: 'aciklama', header: 'Açıklama', grow: true, align: 'left', render: k => <span className="text-sm text-slate-600 line-clamp-2">{k.aciklama || '-'}</span> },
                     { key: 'listeyeGirisTarihi', header: 'Listeye Giriş', width: '140px', sortable: true, render: k => <span className="text-sm tabular-nums text-slate-600">{formatDate(k.listeyeGirisTarihi)}</span> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', render: k => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(k) }]} /> },
+                    { key: 'actions', render: k => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(k) }]} /> },
                 ]}
                 emptyIcon={ListChecks} emptyTitle="Bu liste yüklenmedi" emptyDescription="Liste boşken taramalar bu listeyi kapsamaz."
                 {...liste.tablo} totalItems={veri?.total ?? 0} itemUnit="kayıt"

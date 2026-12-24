@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import SectionHeader from './SectionHeader';
 
 export interface SectionCardProps {
     title: string;
@@ -17,10 +18,7 @@ export interface SectionCardProps {
     bodyClassName?: string;
 }
 
-/**
- * Merkezi kart bileşeni. Başlık ölçüleri SectionHeader ile birebir aynıdır:
- * px-5 py-3.5 • w-8 h-8 ikon kutusu • text-baslik font-bold başlık • text-xs alt başlık.
- */
+/** Başlıklı kart; başlığı SectionHeader'dan gelir */
 export const SectionCard: React.FC<SectionCardProps> = ({
     title,
     subtitle,
@@ -42,42 +40,21 @@ export const SectionCard: React.FC<SectionCardProps> = ({
 
     return (
         <div className={`bg-white border border-slate-200 rounded-xl shadow-xs ${compact ? 'overflow-visible' : 'overflow-hidden'} ${className}`}>
-            <div
-                className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 ${compact ? 'bg-slate-50/60 rounded-t-xl' : 'bg-white'} ${
-                    collapsible ? 'cursor-pointer select-none hover:bg-slate-50/80 transition-colors' : ''
-                }`}
-                onClick={toggleOpen}
-            >
-                <div className="flex items-center gap-2.5 flex-1 min-w-[240px]">
-                    {icon && (
-                        <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/15 flex items-center justify-center text-primary shrink-0 [&>svg]:w-4 [&>svg]:h-4">
-                            {icon}
+            <div className={collapsible ? 'cursor-pointer select-none' : undefined} onClick={toggleOpen}>
+                <SectionHeader
+                    title={title} subtitle={subtitle} icon={React.isValidElement(icon) ? icon : undefined} hideIcon={!icon}
+                    className={compact ? '!bg-slate-50/60 rounded-t-xl' : collapsible ? 'hover:!bg-slate-50 transition-colors' : ''}
+                    rightContent={(actions || collapsible) && (
+                        <div className="flex flex-wrap items-center gap-2" onClick={e => e.stopPropagation()}>
+                            {actions}
+                            {collapsible && (
+                                <button type="button" aria-label={isOpen ? 'Daralt' : 'Genişlet'} aria-expanded={isOpen} onClick={toggleOpen} className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600">
+                                    {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                                </button>
+                            )}
                         </div>
                     )}
-                    <div className="min-w-0">
-                        <h3 className="text-baslik font-bold text-slate-900 tracking-tight leading-snug">
-                            {title}
-                        </h3>
-                        {subtitle && (
-                            <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
-                                {subtitle}
-                            </p>
-                        )}
-                    </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full" onClick={(e) => e.stopPropagation()}>
-                    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-                    {collapsible && (
-                        <button
-                            type="button"
-                            onClick={toggleOpen}
-                            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-                        >
-                            {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                        </button>
-                    )}
-                </div>
+                />
             </div>
 
             {(!collapsible || isOpen) && children && (

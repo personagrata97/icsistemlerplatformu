@@ -54,10 +54,12 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
     filters,
     noSearch = !!cubuk && !cubuk.aranan.length
 }) => {
+    /** Aranacak ve süzülecek bir şey yoksa kart çizilmez, düğmeler tek satırda durur */
+    const sade = noSearch && !cubuk && !filters;
     return (
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6 bg-white/60 backdrop-blur-sm p-4 rounded-xl border border-slate-100 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300 relative z-20">
+        <div className={`relative z-20 flex items-center justify-between ${sade ? 'mb-4 gap-3' : 'mb-6 flex-col gap-4 rounded-xl border border-slate-100 bg-white/60 p-4 shadow-sm backdrop-blur-sm md:flex-row'}`}>
             {/* Left Side: Search & Primary Filters */}
-            <div className="flex flex-1 items-center gap-3 w-full md:w-auto">
+            <div className={`flex flex-1 items-center gap-3 ${sade ? "" : "w-full md:w-auto"}`}>
                 {!noSearch && (
                     <div className="w-full md:w-[340px] lg:w-[380px]">
                         <SearchInput
@@ -71,7 +73,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
             </div>
 
             {/* Right Side: Actions & Global Tools */}
-            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+            <div className={`flex flex-wrap items-center justify-end gap-2 ${sade ? "" : "w-full md:w-auto"}`}>
                 {!!(cubuk?.suzgecler.length || cubuk?.tarih) && (
                     <DataFilterPanel
                         data={[]} onClear={cubuk.temizle}

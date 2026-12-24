@@ -126,8 +126,6 @@ function EthicsReportsPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        align: 'center',
                         render: (item: any) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                 <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/ethics?id=${item.id}`) }]} />

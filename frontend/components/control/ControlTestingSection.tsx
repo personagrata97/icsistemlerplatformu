@@ -184,7 +184,7 @@ export default function ControlTestingSection() {
                     },
                     { key: 'result', header: 'Test Sonucu', width: '140px', render: (item: any) => <StatusBadge value={resultLabel(item.result)} type="status" /> },
                     { key: 'testDate', header: 'Test Tarihi', type: 'date', width: '130px' },
-                    { key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
+                    { key: 'actions', render: (item: any) => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setSelectedTest(item) },
                             ]} />

@@ -136,7 +136,7 @@ export default function RiskPanosu() {
                     { key: 'kritik', header: 'Limit', width: '130px', align: 'right', sortable: false, render: g => <Limit g={g} seviye="RED" /> },
                     { key: 'seviye', header: 'Limit Durumu', width: '140px', align: 'center', sortable: true, sortValue: g => AGIRLIK[seviyesi(g)], render: g => (g.seviye ? <StatusBadge type="risk" value={g.seviye} /> : <Badge>Hesaplanamadı</Badge>) },
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: g => (
+                        key: 'actions', render: g => (
                             <TableActions items={[{ islem: 'incele', onClick: () => ac(g.kod) }, { islem: 'limitDuzenle', yetki: 'RISK:LIMIT_EDIT', hidden: !g.limitler.length, onClick: () => setLimiti(g) }]} />
                         ),
                     },

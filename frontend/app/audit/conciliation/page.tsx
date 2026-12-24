@@ -162,9 +162,6 @@ function ConciliationPageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'İşlemler',
-                            width: '150px',
-                            align: 'center',
                             render: (item: any) => (
                                 <TableActions items={[
                                     { islem: 'degerlendir', onClick: () => { setSelectedObjection(item); setAuditNote(item.mufettisGorusu || item.kararGerekce || ''); } },

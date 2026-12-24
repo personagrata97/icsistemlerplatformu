@@ -91,7 +91,7 @@ export default function EkipListesi({ modul, yonetimYetkisi }: { modul: EkipModu
                     { key: 'egitimSaati', header: 'Eğitim', width: '100px', align: 'right', sortable: true, render: u => <span className="text-sm tabular-nums text-slate-700">{u.egitimSaati} saat</span> },
                     { key: 'isActive', header: 'Durum', width: '110px', align: 'center', render: u => <StatusBadge value={durumu(u)} /> },
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: u => (
+                        key: 'actions', render: u => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setIncelenen(u) },
                                 { islem: 'duzenle', yetki: yonetimYetkisi, hidden: !u.duzenlenebilir, onClick: () => setDuzenlenen(u) },

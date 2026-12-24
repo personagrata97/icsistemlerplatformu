@@ -11,155 +11,46 @@ interface EmptyStateProps {
     entityType?: EntityType;
     title?: string;
     description?: string;
-    action?: {
-        label: string;
-        onClick: () => void;
-        icon?: LucideIcon;
-    };
+    action?: { label: string; onClick: () => void; icon?: LucideIcon };
+    /** `minimal`: kart içindeki kısa listelerde */
     variant?: 'default' | 'search' | 'error' | 'minimal';
     className?: string;
+    /** Süzgeç yüzünden boşsa metin değişir ve süzgeci temizleme düğmesi çıkar */
     hasActiveFilters?: boolean;
     onClearFilters?: () => void;
 }
 
-export default function EmptyState({
-    icon: IconProp,
-    entityType,
-    title: titleProp,
-    description: descriptionProp,
-    action,
-    variant = 'default',
-    className = '',
-    hasActiveFilters,
-    onClearFilters
-}: EmptyStateProps) {
-    const isFiltered = hasActiveFilters === true;
+const BICIM = {
+    default: { kap: 'py-10', simge: 'text-slate-300', baslik: 'text-slate-600' },
+    search: { kap: 'py-10', simge: 'text-slate-300', baslik: 'text-slate-600' },
+    error: { kap: 'py-10', simge: 'text-red-300', baslik: 'text-red-700' },
+    minimal: { kap: 'py-6', simge: 'text-slate-300', baslik: 'text-slate-500' },
+};
 
-    const Icon = IconProp || (isFiltered ? Search : FolderOpen);
-
-    let title = titleProp;
-    let description = descriptionProp;
-    let finalAction = action;
-
-    if (hasActiveFilters !== undefined) {
-        if (isFiltered) {
-            if (!titleProp || titleProp === 'Kayıt Bulunamadı') {
-                title = 'Arama kriterlerinize uygun kayıt bulunamadı';
-            }
-            if (!descriptionProp) {
-                description = 'Filtreleri temizleyerek tüm kayıtları yeniden görüntüleyebilirsiniz.';
-            }
-            if (onClearFilters) {
-                finalAction = {
-                    label: 'Filtreleri Temizle',
-                    onClick: onClearFilters
-                };
-            }
-        } else {
-            if (!titleProp || titleProp === 'Kayıt Bulunamadı' || titleProp === 'Arama kriterlerinize uygun kayıt bulunamadı') {
-                title = 'Henüz kayıt bulunmuyor';
-            }
-            if (!descriptionProp) {
-                description = 'Sistemde gösterilecek bir veri parçası henüz eklenmemiş.';
-            }
-            // If action was clear filters, suppress it when there are no active filters
-            if (finalAction && (finalAction.label.toLowerCase().includes('temizle') || finalAction.label.toLowerCase().includes('clear'))) {
-                finalAction = undefined;
-            }
-        }
-    } else {
-        // If hasActiveFilters prop is omitted but action is clear filters, check if description mentions filter
-        if (finalAction && (finalAction.label.toLowerCase().includes('temizle') || finalAction.label.toLowerCase().includes('clear'))) {
-            // Keep action as is for backward compatibility
-        }
-    }
-
-    const variantStyles = {
-        default: {
-            container: 'py-12',
-            icon: 'text-slate-300',
-            title: 'text-slate-700',
-            description: 'text-slate-500'
-        },
-        search: {
-            container: 'py-8',
-            icon: 'text-blue-200',
-            title: 'text-slate-600',
-            description: 'text-slate-400'
-        },
-        error: {
-            container: 'py-12',
-            icon: 'text-red-200',
-            title: 'text-red-700',
-            description: 'text-red-500'
-        },
-        minimal: {
-            container: 'py-6',
-            icon: 'text-slate-200',
-            title: 'text-slate-500 text-sm',
-            description: 'text-slate-400 text-xs'
-        }
-    }[variant];
-
-    const iconSize = variant === 'minimal' ? 32 : 56;
+export default function EmptyState({ icon, entityType, title = 'Kayıt yok', description, action, variant = 'default', className = '', hasActiveFilters = false, onClearFilters }: EmptyStateProps) {
+    const b = BICIM[variant];
+    const Simge = hasActiveFilters ? Search : icon ?? FolderOpen;
+    const dugme = hasActiveFilters && onClearFilters ? { label: 'Süzgeci Temizle', onClick: onClearFilters, icon: undefined } : action;
+    const boyut = variant === 'minimal' ? 28 : 40;
 
     return (
-        <div className={`w-full min-h-[220px] flex flex-col items-center justify-center text-center ${variantStyles.container} ${className}`}>
-            <div className={`mb-4 ${variantStyles.icon}`}>
-                {entityType ? (
-                    <EntityIcon type={entityType} size={iconSize} variant="text-only" className="opacity-50" />
-                ) : (
-                    <Icon size={iconSize} strokeWidth={1.5} />
-                )}
+        <div className={`flex w-full flex-col items-center justify-center px-5 text-center ${b.kap} ${className}`}>
+            <div className={`mb-3 ${b.simge}`}>
+                {entityType && !hasActiveFilters ? <EntityIcon type={entityType} size={boyut} variant="text-only" className="opacity-50" /> : <Simge size={boyut} strokeWidth={1.5} />}
             </div>
-            <h3 className={`font-semibold mb-1 ${variantStyles.title}`}>
-                {title}
-            </h3>
-            {description && (
-                <p className={`max-w-sm ${variantStyles.description}`}>
-                    {description}
-                </p>
+            <p className={`text-sm font-semibold ${b.baslik}`}>{hasActiveFilters ? 'Aramanıza uyan kayıt yok' : title}</p>
+            {description && !hasActiveFilters && <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>}
+            {dugme && (
+                <Button size="sm" variant={variant === 'search' || hasActiveFilters ? 'secondary' : 'primary'} onClick={dugme.onClick} leftIcon={dugme.icon && <dugme.icon size={16} />} className="mt-4">
+                    {dugme.label}
+                </Button>
             )}
-            {finalAction && (() => {
-                const isClearAction = Boolean(
-                    finalAction.label.toLowerCase().includes('temizle') ||
-                    finalAction.label.toLowerCase().includes('clear')
-                );
-                const useSearchButtonStyle = variant === 'search' || isFiltered || isClearAction;
-                return (
-                    <Button
-                        variant={useSearchButtonStyle ? 'ghost' : 'primary'}
-                        size={useSearchButtonStyle ? 'sm' : 'md'}
-                        onClick={finalAction.onClick}
-                        leftIcon={finalAction.icon ? <finalAction.icon size={16} /> : undefined}
-                        className={useSearchButtonStyle ? "mt-2 text-primary hover:bg-primary/5 font-bold" : "mt-4 shadow-sm"}
-                    >
-                        {finalAction.label}
-                    </Button>
-                );
-            })()}
         </div>
     );
 }
 
-// Pre-configured variants for common use cases
-export function NoResultsState({
-    searchTerm,
-    onClear
-}: {
-    searchTerm?: string;
-    onClear?: () => void;
-}) {
-    return (
-        <EmptyState
-            icon={Search}
-            title="Sonuç bulunamadı"
-            description={searchTerm ? `"${searchTerm}" için sonuç bulunamadı.` : 'Arama kriterlerinize uygun kayıt bulunamadı.'}
-            variant="search"
-            action={onClear ? { label: 'Filtreleri Temizle', onClick: onClear } : undefined}
-            className="py-12 w-full"
-        />
-    );
+export function NoResultsState({ searchTerm, onClear }: { searchTerm?: string; onClear?: () => void }) {
+    return <EmptyState icon={Search} variant="search" title={searchTerm ? `"${searchTerm}" için sonuç yok` : 'Aramanıza uyan kayıt yok'} action={onClear && { label: 'Süzgeci Temizle', onClick: onClear }} />;
 }
 
 export function NoDataState({

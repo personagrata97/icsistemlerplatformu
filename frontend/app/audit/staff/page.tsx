@@ -34,7 +34,9 @@ import ExperienceModal from '@/components/audit/staff/modals/ExperienceModal';
 import TrainingModal from '@/components/audit/staff/modals/TrainingModal';
 import PromotionModal from '@/components/audit/staff/modals/PromotionModal';
 import BulkTrainingModal from '@/components/audit/staff/modals/BulkTrainingModal';
-import LeaveModal from '@/components/audit/staff/modals/LeaveModal';
+import IzinPenceresi from '@/components/shared/IzinPenceresi';
+import IzinKarari from '@/components/shared/IzinKarari';
+import { bugunIzinde, IZIN, izinApi, izinBekliyor, type Izin } from '@/lib/izin-api';
 import FormInput from "@/components/ui/FormInput";
 import FormTextarea from "@/components/ui/FormTextarea";
 import DatePicker from "@/components/ui/DatePicker";
@@ -116,7 +118,6 @@ function AuditStaffPageContent() {
             const rawStaff = data?.items || (Array.isArray(data) ? data : []);
 
             // Dinamik Durum (İzinli) Hesaplaması
-            const now = new Date();
             const processedData = rawStaff.map((staff: any) => {
                 const resolvedName = staff.name || staff.displayName || staff.username || '';
                 const nameParts = resolvedName.trim().split(/\s+/);
@@ -124,12 +125,7 @@ function AuditStaffPageContent() {
                 
                 // Sadece aktif olan personel izne veya geçici görevlendirmeye ayrılabilir. (Pasifler pasif kalır)
                 if (currentStatus !== 'Pasif' && staff.leaves && staff.leaves.length > 0) {
-                    const activeLeaveRecord = staff.leaves.find((leave: any) => {
-                        if (leave.status === 'İptal Edildi') return false;
-                        const sDate = new Date(leave.startDate);
-                        const eDate = new Date(leave.endDate);
-                        return now >= sDate && now <= eDate;
-                    });
+                    const activeLeaveRecord = staff.leaves.find(bugunIzinde);
                     if (activeLeaveRecord) {
                         currentStatus = activeLeaveRecord.type?.includes('Görevlendirme')
                             ? 'Geçici Görevlendirmede'
@@ -230,8 +226,6 @@ function AuditStaffPageContent() {
     });
 
     // İzin modal durumu
-    const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
-    const [editingLeave, setEditingLeave] = useState<any>(null);
 
     const [selectedParentDept, setSelectedParentDept] = useState<string>('');
     const [selectedParentExp, setSelectedParentExp] = useState<string>('');
@@ -690,125 +684,11 @@ function AuditStaffPageContent() {
         }
     };
 
-    const handleLeaveSave = async (leaveData: any) => {
-        if (!editingStaff) return;
-        setLoading(true);
-        try {
-            if (editingLeave) {
-                // EDGE CASE FIX: Eğer izin zaten onaylanmışsa ve tarihler değişiyorsa, statüyü tekrar "Planlandı"ya çek!
-                if (leaveData.startDate && leaveData.endDate) {
-                    const isDateChanged = new Date(editingLeave.startDate).getTime() !== new Date(leaveData.startDate).getTime() || 
-                                          new Date(editingLeave.endDate).getTime() !== new Date(leaveData.endDate).getTime();
-                    
-                    if (editingLeave.status === 'Onaylandı' && isDateChanged) {
-                        leaveData.status = 'Planlandı';
-                        showToast('İzin tarihleri değiştiği için onay kaldırılarak "Planlandı" statüsüne çekildi.', 'warning');
-                    }
-                }
-                await auditApi.updateStaffLeave(editingLeave.id, leaveData);
-                if (leaveData.status !== 'Planlandı') {
-                    showToast('İzin güncellendi.', 'success');
-                }
-            } else {
-                await auditApi.addStaffLeave(editingStaff.id, leaveData);
-                showToast('İzin eklendi.', 'success');
-            }
-            setIsLeaveModalOpen(false);
-            const updated = await auditApi.getStaffProfile(editingStaff.id);
-            setEditingStaff(updated);
-        } catch (error: any) {
-            showToast(error.message || 'Hata oluştu.', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const [deleteLeaveId, setDeleteLeaveId] = useState<string | null>(null);
-    const [approveLeaveId, setApproveLeaveId] = useState<string | null>(null);
-    const [rejectLeaveId, setRejectLeaveId] = useState<string | null>(null);
-    const [rejectReason, setRejectReason] = useState('');
-
-    const handleDeleteLeave = (id: string) => {
-        setDeleteLeaveId(id);
-    };
-
-    const handleUpdateLeaveStatus = async (id: string, newStatus: string) => {
-        if (!editingStaff) return;
-        try {
-            setLoading(true);
-            await auditApi.updateStaffLeave(id, { status: newStatus });
-            showToast(`İzin durumu '${newStatus}' olarak güncellendi.`, 'success');
-            const updated = await auditApi.getStaffProfile(editingStaff.id);
-            setEditingStaff(updated);
-            loadStaff(false);
-        } catch (error) {
-            console.error('İzin durumu güncellenirken hata:', error);
-            showToast(getUserErrorMessage(error, 'Durum güncellenirken bir hata oluştu.'), 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleApproveLeaveSubmit = async () => {
-        if (!editingStaff || !approveLeaveId) return;
-        try {
-            setLoading(true);
-            await auditApi.updateStaffLeave(approveLeaveId, { status: 'Onaylandı' });
-            showToast(`İzin durumu 'Onaylandı' olarak güncellendi.`, 'success');
-            setApproveLeaveId(null);
-            const updated = await auditApi.getStaffProfile(editingStaff.id);
-            setEditingStaff(updated);
-            loadStaff(false);
-        } catch (error) {
-            console.error('İzin onaylanırken hata:', error);
-            showToast(getUserErrorMessage(error, 'Durum güncellenirken bir hata oluştu.'), 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleRejectLeaveSubmit = async () => {
-        if (!editingStaff || !rejectLeaveId) return;
-        try {
-            setLoading(true);
-            await auditApi.updateStaffLeave(rejectLeaveId, { status: 'İptal Edildi', managerNote: rejectReason });
-            showToast('İzin reddedildi ve gerekçe eklendi.', 'success');
-            setRejectLeaveId(null);
-            setRejectReason('');
-            const updated = await auditApi.getStaffProfile(editingStaff.id);
-            setEditingStaff(updated);
-            loadStaff(false);
-        } catch (error) {
-            console.error('İzin reddedilirken hata:', error);
-            showToast(getUserErrorMessage(error, 'Durum güncellenirken bir hata oluştu.'), 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const confirmDeleteLeave = async () => {
-        if (!deleteLeaveId || !editingStaff) return;
-        setLoading(true);
-        try {
-            await auditApi.deleteStaffLeave(deleteLeaveId);
-            showToast('İzin silindi.', 'success');
-            const updated = await auditApi.getStaffProfile(editingStaff.id);
-            setEditingStaff(updated);
-            setDeleteLeaveId(null);
-        } catch (error: any) {
-            showToast(error.message || 'Hata oluştu.', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const openLeaveModal = (leave?: any) => {
-        if (leave) {
-            setEditingLeave(leave);
-        } else {
-            setEditingLeave(null);
-        }
-        setIsLeaveModalOpen(true);
+    const [izinGirisi, setIzinGirisi] = useState<{ izin?: Izin } | null>(null);
+    const [izinKarari, setIzinKarari] = useState<Izin | null>(null);
+    const izinDegisti = async () => {
+        if (editingStaff) setEditingStaff(await auditApi.getStaffProfile(editingStaff.id));
+        loadStaff(false);
     };
 
     const openTrainingModal = (trn?: StaffTraining) => {
@@ -1163,9 +1043,6 @@ function AuditStaffPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        width: '120px',
-                        align: 'center',
                         render: (staff: AuditStaff) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                 <TableActions items={[
@@ -1645,96 +1522,29 @@ function AuditStaffPageContent() {
                         </div>
                     )}
 
-                    {/* İzinler & Vekalet Sekmesi */}
                     {activeTab === 'leaves' && editingStaff && (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
-                            <div className="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-100">
-                                <div>
-                                    <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-                                        <Clock className="text-primary" size={18} />
-                                        İzin ve Vekalet Yönetimi
-                                    </h3>
-                                    <p className="text-sm text-slate-500 mt-1">Personelin izin planlaması ve yetki devri detayları</p>
-                                </div>
-                                {canManage && (
-                                    <Button type="button" size="sm" onClick={() => openLeaveModal()} leftIcon={<Plus size={16} />}>
-                                        Yeni İzin
-                                    </Button>
-                                )}
-                            </div>
-
-                            {(!editingStaff.leaves || editingStaff.leaves.length === 0) ? (
-                                <EmptyState
-                                    icon={Clock}
-                                    title="İzin Kaydı Bulunmuyor"
-                                    description="Bu personele ait herhangi bir izin kaydı bulunamadı."
-                                    action={canManage ? {
-                                        label: 'İlk İzni Planla',
-                                        onClick: () => openLeaveModal()
-                                    } : undefined}
-                                />
-                            ) : (
-                                <div className="space-y-4">
-                                    {editingStaff.leaves.map((leave: any) => (
-                                        <div key={leave.id} className="bg-white border border-slate-200 rounded-xl p-5 hover:border-primary/30 transition-colors shadow-sm">
-                                            <div className="flex justify-between items-start mb-4">
-                                                <div>
-                                                    <h4 className="font-semibold text-slate-800">{leave.type}</h4>
-                                                    <div className="flex items-center gap-3 mt-2 text-sm text-slate-600">
-                                                        <span className="flex items-center gap-1"><Calendar size={14} /> {formatDate(leave.startDate)} - {formatDate(leave.endDate)}</span>
-                                                        <StatusBadge value={leave.status} />
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    {canManage && (
-                                                        <TableActions
-                                                            items={[
-                                                                ...(leave.status === 'Planlandı' ? [
-                                                                    {
-                                                                        islem: 'onayla' as const,
-                                                                        onClick: () => setApproveLeaveId(leave.id),
-                                                                    }
-                                                                ] : []),
-                                                                ...(leave.status !== 'İptal Edildi' ? [
-                                                                    {
-                                                                        islem: 'iptalEt' as const,
-                                                                        onClick: () => setRejectLeaveId(leave.id),
-                                                                    }
-                                                                ] : []),
-                                                                {
-                                                                    islem: 'duzenle',
-                                                                    onClick: () => openLeaveModal(leave),
-                                                                },
-                                                                {
-                                                                    islem: 'sil',
-                                                                    onClick: () => handleDeleteLeave(leave.id),
-                                                                }
-                                                            ]}
-                                                        />
-                                                    )}
-                                                </div>
-                                            </div>
-                                            {(leave.proxyUserId || leave.description) && (
-                                                <div className="mt-4 pt-4 border-t border-slate-100 bg-slate-50/50 rounded-lg p-3 grid grid-cols-2 gap-4 text-sm">
-                                                    {leave.proxyUser && (
-                                                        <div>
-                                                            <span className="text-slate-500 block mb-1">Vekalet Eden Kişi</span>
-                                                            <span className="font-medium text-slate-800">{leave.proxyUser.displayName || leave.proxyUser.username}</span>
-                                                        </div>
-                                                    )}
-                                                    {leave.description && (
-                                                        <div className={!leave.proxyUser ? "col-span-2" : ""}>
-                                                            <span className="text-slate-500 block mb-1">Açıklama</span>
-                                                            <span className="text-slate-700">{leave.description}</span>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
+                        <DataTable
+                            title="İzinler" icon={Clock} data={(editingStaff.leaves ?? []) as unknown as Izin[]} rowKey="id" paginated itemsPerPage={10} emptyTitle="İzin kaydı yok" emptyDescription=""
+                            rightElement={canManage && editingStaff.id !== user?.id ? <Button size="sm" onClick={() => setIzinGirisi({})} leftIcon={<Plus size={16} />}>Yeni İzin</Button> : undefined}
+                            columns={[
+                                { key: 'type', header: 'İzin Türü', align: 'left', render: i => i.type },
+                                { key: 'startDate', header: 'Tarih', render: i => <DateDisplay value={i.startDate} endDate={i.endDate} /> },
+                                { key: 'proxyUser', header: 'Vekil', render: i => i.proxyUser?.displayName ?? '-' },
+                                { key: 'status', header: 'Durum', render: i => <StatusBadge value={i.status} size="sm" /> },
+                                {
+                                    key: 'actions', render: i => {
+                                        const kapali = !canManage || editingStaff.id === user?.id || !(izinBekliyor(i.status) || i.status === IZIN.ONAYLI);
+                                        return (
+                                            <TableActions items={[
+                                                { islem: 'degerlendir', hidden: kapali || !izinBekliyor(i.status), onClick: () => setIzinKarari(i) },
+                                                { islem: 'duzenle', hidden: kapali, onClick: () => setIzinGirisi({ izin: i }) },
+                                                { islem: 'iptalEt', hidden: kapali || izinBekliyor(i.status), onClick: () => setIzinKarari(i) },
+                                            ]} />
+                                        );
+                                    },
+                                },
+                            ]}
+                        />
                     )}
 
                     {/* Bağımsızlık ve Objektiflik Beyanı Sekmesi */}
@@ -2129,7 +1939,6 @@ function AuditStaffPageContent() {
                                                     },
                                                     {
                                                         key: 'actions',
-                                                        header: 'İşlemler',
                                                         render: (item: any) => {
                                                             const actions: TableActionsItem[] = [];
                                                             if (item.status !== 'Onaylandı' && String(user?.id) !== String(item.userId) && yetkili('AUDIT:INDEPENDENCE_REVIEW')) {
@@ -2391,50 +2200,6 @@ function AuditStaffPageContent() {
                 loading={loading}
             />
 
-            {/* Silme Onay Modalleri */}
-            <ConfirmModal
-                isOpen={!!deleteLeaveId}
-                onClose={() => setDeleteLeaveId(null)}
-                onConfirm={confirmDeleteLeave}
-                title="İzin Kaydını Sil"
-                message="Bu izin kaydını silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                type="danger"
-            />
-
-            {/* İzin Onaylama Teyit Modalı */}
-            <ConfirmModal
-                isOpen={!!approveLeaveId}
-                onClose={() => setApproveLeaveId(null)}
-                onConfirm={handleApproveLeaveSubmit}
-                title="İzin Talebini Onayla"
-                message="Bu izin talebini onaylamak istediğinize emin misiniz? Onaylanan izinler personel kapasitesinden düşülecektir."
-                type="success"
-                confirmText="Onayla"
-            />
-
-            {/* İzin Reddetme ve Gerekçe Modalı */}
-            <Modal
-                isOpen={!!rejectLeaveId}
-                onClose={() => { setRejectLeaveId(null); setRejectReason(''); }}
-                title="İzin Talebini Reddet"
-                size="md"
-                footer={<ModalFooter onCancel={() => { setRejectLeaveId(null); setRejectReason(''); }} onSubmit={handleRejectLeaveSubmit} submitText="Reddet" submitVariant="danger" disabled={!rejectReason.trim()} />}
-            >
-                <div className="space-y-4">
-                    <p className="text-sm text-slate-600">
-                        Bu izin talebini reddetmek üzeresiniz. Personele iletilmek üzere bir ret gerekçesi veya alternatif tarih önerisi yazın.
-                    </p>
-                    <FormField label="Ret Gerekçesi / Yönetici Notu" required>
-                        <FormTextarea
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all text-sm min-h-[100px]"
-                            placeholder="Örn: Bu tarihlerde Şube denetimindesin, 15-20 Ağustos arası takvimin boş. Bu tarihler için tekrar talep girebilirsin."
-                            value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
-                        />
-                    </FormField>
-                </div>
-            </Modal>
-
             <TrainingModal
                 isOpen={isTrainingModalOpen}
                 onClose={() => setIsTrainingModalOpen(false)}
@@ -2455,26 +2220,18 @@ function AuditStaffPageContent() {
                 loading={loading}
             />
 
-            <LeaveModal
-                isOpen={isLeaveModalOpen}
-                onClose={() => setIsLeaveModalOpen(false)}
-                onSave={handleLeaveSave}
-                initialData={editingLeave}
-                isViewMode={!canManage}
-                staffList={staffList}
-                currentStaffId={editingStaff?.id}
-            />
+            {izinGirisi && editingStaff && (
+                <IzinPenceresi
+                    izin={izinGirisi.izin} kisi={editingStaff.displayName} vekiller={staffList.filter(k => k.id !== editingStaff.id).map(k => ({ id: k.id, displayName: k.displayName ?? '', title: k.title }))} onKapat={() => setIzinGirisi(null)}
+                    kaydet={async izin => {
+                        await (izinGirisi.izin ? izinApi.duzenle(izinGirisi.izin.id, izin) : izinApi.ekle(editingStaff.id, izin));
+                        showToast('İzin kaydedildi.', 'success');
+                        await izinDegisti();
+                    }}
+                />
+            )}
+            {izinKarari && editingStaff && <IzinKarari izin={izinKarari} kisi={editingStaff.displayName ?? ''} onKapat={() => setIzinKarari(null)} onDegisti={izinDegisti} />}
 
-            {/* Silme Onay Modalleri */}
-            <ConfirmModal
-                isOpen={!!deleteLeaveId}
-                onClose={() => setDeleteLeaveId(null)}
-                onConfirm={confirmDeleteLeave}
-                title="İzin Kaydını Sil"
-                message="Bu izin kaydını silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Sil"
-                type="danger"
-            />
             < ConfirmModal
                 isOpen={!!deleteConfirmId}
                 onClose={() => setDeleteConfirmId(null)}

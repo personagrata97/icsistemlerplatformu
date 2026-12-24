@@ -27,221 +27,74 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import { useToast } from '@/components/Toast';
 import { profileApi, type ProfileModuleKey, type ProfileWorkspaceData } from '@/lib/profile-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { STAFF_LEAVE_TYPE_OPTIONS } from '@/lib/leave-types';
+import { useAuth } from '@/context/AuthContext';
+import EkipIzinleri from '@/components/shared/EkipIzinleri';
+import IzinPenceresi from '@/components/shared/IzinPenceresi';
+import PersonCell from '@/components/ui/PersonCell';
+import TruncatedText from '@/components/ui/TruncatedText';
+import { IZIN_YONETICISI, izinApi, izinBekliyor, type Izin, type IzinModulu } from '@/lib/izin-api';
 
-export function ProfileLeavesTab({
-    workspace,
-    module = 'audit',
-    onRefresh,
-    externalOpenCreate,
-    onCloseExternalCreate,
-}: {
-    workspace: ProfileWorkspaceData;
-    module?: ProfileModuleKey;
-    onRefresh: () => Promise<void>;
-    externalOpenCreate?: boolean;
-    onCloseExternalCreate?: () => void;
-}) {
+export function ProfileLeavesTab({ workspace, module, onRefresh }: { workspace: ProfileWorkspaceData; module: IzinModulu; onRefresh: () => Promise<void> }) {
     const { showToast } = useToast();
-    const [showCreate, setShowCreate] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const [cancelId, setCancelId] = useState<string | null>(null);
-    const [form, setForm] = useState({
-        type: 'Yıllık İzin',
-        startDate: new Date().toISOString().split('T')[0],
-        endDate: new Date().toISOString().split('T')[0],
-        proxyUserId: '',
-        description: '',
-    });
-
-    const isModalOpen = showCreate || Boolean(externalOpenCreate);
-    const closeModal = () => {
-        setShowCreate(false);
-        onCloseExternalCreate?.();
-    };
-
-    const handleCreateLeave = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (submitting) return;
-        setSubmitting(true);
-        try {
-            await profileApi.createLeave({
-                type: form.type,
-                startDate: form.startDate,
-                endDate: form.endDate,
-                proxyUserId: form.proxyUserId || undefined,
-                description: form.description || undefined,
-                module,
-            });
-            showToast('İzin talebiniz başarıyla oluşturuldu ve onay kuyruğuna iletildi.', 'success');
-            closeModal();
-            setForm((prev) => ({ ...prev, description: '', proxyUserId: '' }));
-            await onRefresh();
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'İzin talebi oluşturulamadı.'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleCancelLeave = async () => {
-        if (!cancelId) return;
-        try {
-            await profileApi.cancelLeave(cancelId);
-            showToast('İzin talebiniz iptal edildi.', 'success');
-            await onRefresh();
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'İzin talebi iptal edilemedi.'), 'error');
-        } finally {
-            setCancelId(null);
-        }
-    };
-
+    const { yetkili } = useAuth();
+    const [yeni, setYeni] = useState(false);
+    const [cekilen, setCekilen] = useState<string | null>(null);
     const ls = workspace.leaveSummary;
+
+    const geriCek = async () => {
+        if (!cekilen) return;
+        try {
+            await izinApi.geriCek(cekilen);
+            showToast('İzin talebi geri çekildi.', 'success');
+            await onRefresh();
+        } catch (err) {
+            showToast(getUserErrorMessage(err, 'İzin talebi geri çekilemedi.'), 'error');
+        } finally {
+            setCekilen(null);
+        }
+    };
 
     return (
         <div className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <StatCard title={`${ls.year} Yıllık İzin Hakkım`} value={`${ls.entitledDays} gün`} subtext={`Kıdem: ${workspace.profile.seniorityLabel}`} icon={Calendar} tone="info" />
-                <StatCard title="Kullanılan İzin" value={`${ls.usedDays} gün`} subtext="Onaylanan yıllık izin" icon={CheckCircle2} />
-                <StatCard title="Onay Bekleyen" value={`${ls.pendingDays} gün`} subtext="Değerlendirmede" icon={Clock} tone="warning" />
-                <StatCard title="Kalan Yıllık İzin" value={`${ls.remainingDays} gün`} subtext="Kullanılabilir bakiye" icon={Calendar} />
+            {yetkili(IZIN_YONETICISI[module]) && <EkipIzinleri modul={module} />}
+
+            <div className="grid grid-cols-2 gap-4">
+                <StatCard title={`${ls.year} Onaylı Yıllık İzin`} value={`${ls.approvedDays} iş günü`} icon={CheckCircle2} tone="success" />
+                <StatCard title="Onay Bekleyen" value={`${ls.pendingDays} iş günü`} icon={Clock} tone="warning" />
             </div>
 
             <DataTable
-                title="İzin Talepleri"
-                description="Kişisel yıllık izin ve görevlendirme talepleriniz (kurum geneli özlük bakiyeniz)"
-                icon={Calendar}
-                rightElement={
-                    <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
-                        Yeni İzin Talebi
-                    </Button>
-                }
-                data={ls.leaves}
-                rowKey={(r: any) => r.id}
-                emptyTitle="Henüz izin kaydınız bulunmuyor."
-                emptyDescription="Yeni izin veya geçici görevlendirme talebi oluşturduğunuzda burada listelenecektir."
-                paginated
-                itemsPerPage={10}
+                title="İzinlerim" icon={Calendar} data={ls.leaves as Izin[]} rowKey="id" paginated itemsPerPage={10} emptyTitle="İzin kaydınız yok" emptyDescription=""
+                rightElement={<Button size="sm" leftIcon={<Plus size={14} />} onClick={() => setYeni(true)}>İzin Talebi</Button>}
                 columns={[
-                    { key: 'type', header: 'Kayıt Türü', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-semibold text-slate-800">{r.type}</span> },
-                    {
-                        key: 'startDate',
-                        header: 'Tarih Aralığı',
-                        sortable: true,
-                        render: (r: any) => (
-                            <span className="text-xs text-slate-700 inline-flex items-center gap-1.5 tabular-nums">
-                                <DateDisplay date={r.startDate} /> - <DateDisplay date={r.endDate} />
-                            </span>
-                        ),
-                    },
-                    { key: 'workdays', header: 'İş Günü', width: '100px', sortable: true, render: (r: any) => <span className="text-xs font-bold text-slate-800 tabular-nums">{r.workdays} gün</span> },
-                    { key: 'proxy', header: 'Vekil', render: (r: any) => <span className="text-xs text-slate-600">{r.proxyUser?.displayName || '-'}</span> },
-                    { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
-                    {
-                        key: 'actions',
-                        header: 'İşlemler',
-                        align: 'right',
-                        width: '100px',
-                        render: (r: any) =>
-                            r.status === 'Beklemede' || r.status === 'Planlandı' ? (
-                                <div className="flex justify-end">
-                                    <TableActions
-                                        items={[
-                                            {
-                                                islem: 'iptalEt',
-                                                onClick: () => setCancelId(r.id),
-                                            },
-                                        ]}
-                                    />
-                                </div>
-                            ) : (
-                                <span className="text-2xs text-slate-400">Salt okunur</span>
-                            ),
-                    },
+                    { key: 'type', header: 'İzin Türü', sortable: true, align: 'left', render: i => i.type },
+                    { key: 'startDate', header: 'Tarih', sortable: true, render: i => <DateDisplay value={i.startDate} endDate={i.endDate} /> },
+                    { key: 'workdays', header: 'İş Günü', sortable: true, render: i => i.workdays },
+                    { key: 'proxyUser', header: 'Vekil', render: i => i.proxyUser?.displayName ?? '-' },
+                    { key: 'status', header: 'Durum', sortable: true, render: i => <StatusBadge value={i.status} size="sm" /> },
+                    { key: 'managerNote', header: 'Yönetici Notu', render: i => <TruncatedText text={i.managerNote ?? '-'} /> },
+                    { key: 'actions', render: i => <TableActions items={[{ islem: 'geriCek', hidden: !izinBekliyor(i.status), onClick: () => setCekilen(i.id) }]} /> },
                 ]}
             />
 
             {ls.proxyAssignments.length > 0 && (
                 <DataTable
-                    title="Üzerimdeki Vekaletler"
-                    description="İzinde olan çalışma arkadaşlarınız adına vekaleten görevlendirildiğiniz dönemler"
-                    icon={UserCheck}
-                    data={ls.proxyAssignments}
-                    rowKey={(r: any) => r.id}
+                    title="Vekâletlerim" icon={UserCheck} data={ls.proxyAssignments} rowKey="id"
                     columns={[
-                        { key: 'user', header: 'İzinli Çalışan', align: 'left', render: (r: any) => <span className="text-xs font-semibold text-slate-800">{r.user?.displayName || '-'} ({r.user?.title || '-'})</span> },
-                        { key: 'startDate', header: 'Vekalet Dönemi', sortable: true, render: (r: any) => <span className="text-xs text-slate-700 tabular-nums"><DateDisplay date={r.startDate} /> - <DateDisplay date={r.endDate} /></span> },
-                        { key: 'workdays', header: 'Süre', sortable: true, render: (r: any) => <span className="text-xs font-semibold tabular-nums">{r.workdays} iş günü</span> },
-                        { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
+                        { key: 'user', header: 'Vekâlet Edilen', align: 'left', render: (i: any) => <PersonCell name={i.user?.displayName} title={i.user?.title} size="sm" /> },
+                        { key: 'startDate', header: 'Tarih', sortable: true, render: (i: any) => <DateDisplay value={i.startDate} endDate={i.endDate} /> },
+                        { key: 'workdays', header: 'İş Günü', sortable: true, render: (i: any) => i.workdays },
                     ]}
                 />
             )}
 
-            <Modal
-                isOpen={isModalOpen}
-                onClose={closeModal}
-                title="Yeni İzin Talebi"
-                altBaslik={'İzin ve geçici görevlendirme'}
-                size="md"
-                footer={<ModalFooter onCancel={closeModal} submitType="submit" submitForm="profile-leave-form" submitText="Talebi Gönder" loading={submitting} />}
-            >
-                <form id="profile-leave-form" onSubmit={handleCreateLeave} className="space-y-4">
-                    <CustomSelect
-                        label="Kayıt Türü (İzin / Geçici Görevlendirme)"
-                        required
-                        value={form.type}
-                        onChange={(v) => setForm({ ...form, type: String(v) })}
-                        options={STAFF_LEAVE_TYPE_OPTIONS}
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <FormInput
-                            label="Başlangıç Tarihi"
-                            type="date"
-                            value={form.startDate}
-                            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                            required
-                        />
-                        <FormInput
-                            label="Bitiş Tarihi"
-                            type="date"
-                            value={form.endDate}
-                            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                            required
-                        />
-                    </div>
-                    <CustomSelect
-                        label="Vekil Kişi (Opsiyonel)"
-                        value={form.proxyUserId}
-                        onChange={(v) => setForm({ ...form, proxyUserId: String(v) })}
-                        placeholder="Vekil seçin..."
-                        options={[
-                            { value: '', label: 'Vekil atanmayacak' },
-                            ...workspace.colleagues.map((c) => ({
-                                value: c.id,
-                                label: `${c.displayName}${c.title ? ` (${c.title})` : ''}`,
-                            })),
-                        ]}
-                    />
-                    <FormTextarea
-                        label="Açıklama"
-                        rows={3}
-                        placeholder="İzin gerekçesi veya devir notu..."
-                        value={form.description}
-                        onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    />
-                </form>
-            </Modal>
-
-            <ConfirmModal
-                isOpen={Boolean(cancelId)}
-                onClose={() => setCancelId(null)}
-                onConfirm={handleCancelLeave}
-                title="İzin Talebini İptal Et"
-                message="Bu izin talebini geri çekmek istediğinizden emin misiniz?"
-                confirmText="Talebi İptal Et"
-                type="danger"
-            />
+            {yeni && (
+                <IzinPenceresi
+                    talep vekiller={workspace.colleagues} onKapat={() => setYeni(false)}
+                    kaydet={async izin => { await izinApi.talepEt(module, izin); showToast('İzin talebiniz gönderildi.', 'success'); await onRefresh(); }}
+                />
+            )}
+            <ConfirmModal isOpen={!!cekilen} onClose={() => setCekilen(null)} onConfirm={geriCek} title="İzin Talebini Geri Çek" message="İzin talebiniz geri çekilecek." confirmText="Geri Çek" type="danger" />
         </div>
     );
 }
@@ -392,9 +245,6 @@ export function ProfileTrainingTab({
                     { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        align: 'right',
-                        width: '100px',
                         render: (r: any) =>
                             !r.batchId ? (
                                 <div className="flex justify-end">

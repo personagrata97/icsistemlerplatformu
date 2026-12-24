@@ -96,8 +96,7 @@ export default function ResmiTatillerSayfasi() {
                     { key: 'tur', header: 'Tür', sortable: true, render: (t: Tatil) => turAdi(t.tur) },
                     { key: 'herYil', header: 'Yinelenme', width: '140px', render: (t: Tatil) => (t.herYil ? 'Her yıl' : t.hesaplandi ? <Badge variant="info">Hesaplandı</Badge> : 'Yalnızca bu yıl') },
                     {
-                        key: 'actions', header: 'İşlemler', width: '100px',
-                        render: ({ hesaplandi, ...t }: Tatil) => !hesaplandi && (
+                        key: 'actions', render: ({ hesaplandi, ...t }: Tatil) => !hesaplandi && (
                             <TableActions items={[
                                 { islem: 'duzenle', onClick: () => setForm({ id: t.id, tarih: t.tarih, ad: t.ad, tur: t.tur, herYil: t.herYil }) },
                                 { islem: 'sil', onClick: () => setSilinecek({ ...t, hesaplandi }) },

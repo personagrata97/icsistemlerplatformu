@@ -128,9 +128,6 @@ export function ProfileTimesheetTab({
                             { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                             {
                                 key: 'actions',
-                                header: 'İşlemler',
-                                align: 'right',
-                                width: '100px',
                                 render: (r: any) =>
                                     r.status !== 'Onaylandı' ? (
                                         <div className="flex justify-end">

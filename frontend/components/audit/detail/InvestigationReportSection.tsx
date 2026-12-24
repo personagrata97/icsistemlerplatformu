@@ -107,7 +107,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
                         { key: 'name', header: 'Ad Soyad' },
                         { key: 'title', header: 'Ünvan', render: (k: any) => k.title || '-' },
                         { key: 'role', header: 'Rol' },
-                        ...(kilitli ? [] : [{ key: 'islemler', header: 'İşlemler', render: (k: any) => <TableActions items={[{ islem: 'cikar' as const, onClick: () => yaz({ kisiler: form.kisiler.filter((_, i) => i !== k.sira) }) }]} /> }]),
+                        ...(kilitli ? [] : [{ key: 'actions', render: (k: any) => <TableActions items={[{ islem: 'cikar' as const, onClick: () => yaz({ kisiler: form.kisiler.filter((_, i) => i !== k.sira) }) }]} /> }]),
                     ]}
                 />
             </SectionCard>

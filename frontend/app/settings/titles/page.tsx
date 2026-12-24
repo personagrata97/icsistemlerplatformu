@@ -251,9 +251,6 @@ function JobTitlesPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        align: 'right' as const,
-                        width: '100px',
                         render: (title: JobTitleItem) => (
                             <TableActions
                                 items={[

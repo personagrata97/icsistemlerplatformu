@@ -1,59 +1,43 @@
 import React from 'react';
-import { LucideIcon, LayoutList } from 'lucide-react';
+import { Info, LayoutList } from 'lucide-react';
+import Tooltip from './Tooltip';
 
-type SectionHeaderProps = {
+interface SectionHeaderProps {
     title?: string;
     subtitle?: string;
-    icon?: LucideIcon;
+    /** Simge bileşeni ya da hazır simge */
+    icon?: React.ElementType | React.ReactElement;
     hideIcon?: boolean;
+    /** Başlıktaki sayının neyi kapsadığı */
+    infoTooltip?: string;
     rightContent?: React.ReactNode;
+    /** `card`: kartın üst şeridi, `plain`: kartsız bölüm başlığı */
     variant?: 'card' | 'plain';
     className?: string;
-};
+}
 
-const SectionHeader: React.FC<SectionHeaderProps> = ({
-    title,
-    subtitle,
-    icon,
-    hideIcon = false,
-    rightContent,
-    variant = 'card',
-    className = '',
-}) => {
-    const Icon = icon || (!hideIcon && title ? LayoutList : undefined);
-    const baseVariantClasses =
-        variant === 'card'
-            ? 'px-5 py-3.5 border-b border-slate-100 bg-white'
-            : 'mb-3';
-
+/** Tablo, kart ve panel başlıklarının tek biçimi */
+export default function SectionHeader({ title, subtitle, icon, hideIcon = false, infoTooltip, rightContent, variant = 'card', className = '' }: SectionHeaderProps) {
+    const Simge = icon ?? LayoutList;
     return (
-        <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${baseVariantClasses} ${className}`}>
-            <div className="flex items-center gap-2.5 min-w-0">
-                {Icon && (
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/15 flex items-center justify-center shrink-0">
-                        <Icon className="text-primary" size={16} />
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${variant === 'card' ? 'min-h-[60px] px-5 py-3 border-b border-slate-100 bg-white' : 'mb-3'} ${className}`}>
+            <div className="flex min-w-0 items-center gap-2.5">
+                {title && !hideIcon && (
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary [&>svg]:h-4 [&>svg]:w-4">
+                        {React.isValidElement(Simge) ? Simge : React.createElement(Simge as React.ElementType)}
                     </div>
                 )}
                 <div className="min-w-0">
                     {title && (
-                        <h3 className="text-baslik font-bold text-slate-900 tracking-tight leading-snug">
+                        <h3 className="flex items-center gap-1.5 text-baslik font-bold leading-snug tracking-tight text-slate-900">
                             {title}
+                            {infoTooltip && <Tooltip content={infoTooltip}><Info size={15} className="shrink-0 cursor-help text-slate-400" /></Tooltip>}
                         </h3>
                     )}
-                    {subtitle && (
-                        <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
-                            {subtitle}
-                        </p>
-                    )}
+                    {subtitle && <p className="mt-0.5 text-xs font-medium leading-relaxed text-slate-500">{subtitle}</p>}
                 </div>
             </div>
-            {rightContent && (
-                <div className="flex items-center gap-2 shrink-0">
-                    {rightContent}
-                </div>
-            )}
+            {rightContent && <div className="flex max-w-full flex-wrap items-center gap-2">{rightContent}</div>}
         </div>
     );
-};
-
-export default SectionHeader;
+}

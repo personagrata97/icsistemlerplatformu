@@ -261,8 +261,6 @@ function ControlConciliationPageContent() {
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            sortable: true,
             render: (row: any) => (
                 <TableActions
                     items={[

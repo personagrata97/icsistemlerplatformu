@@ -33,15 +33,12 @@ export interface ProfileWorkspaceData {
         isAdUser: boolean;
         roles: string[];
         roleNames: string[];
-        seniorityYears: number;
-        seniorityLabel: string;
+        seniorityLabel: string | null;
     };
     leaveSummary: {
         year: number;
-        entitledDays: number;
-        usedDays: number;
+        approvedDays: number;
         pendingDays: number;
-        remainingDays: number;
         leaves: any[];
         proxyAssignments: any[];
     };
@@ -109,28 +106,6 @@ export const profileApi = {
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Profil bilgileri güncellenemedi.');
-    },
-
-    async createLeave(data: {
-        type: string;
-        startDate: string;
-        endDate: string;
-        proxyUserId?: string;
-        description?: string;
-        module?: ProfileModuleKey;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/leaves`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'İzin talebi oluşturulamadı.');
-    },
-
-    async cancelLeave(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/leaves/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        });
-        return handleJson(res, 'İzin talebi iptal edilemedi.');
     },
 
     async createTraining(data: {

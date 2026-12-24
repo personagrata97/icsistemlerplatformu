@@ -59,7 +59,7 @@ export default function YaptirimListeleri() {
                     { key: 'kayitSayisi', header: 'Kayıt Sayısı', width: '140px', align: 'right', sortable: true, render: l => <span className="text-sm tabular-nums text-slate-700">{l.kayitSayisi.toLocaleString('tr-TR')}</span> },
                     { key: 'sonGuncelleme', header: 'Son Güncelleme', width: '160px', sortable: true, render: l => <span className="text-sm tabular-nums text-slate-600">{formatDate(l.sonGuncelleme)}</span> },
                     { key: 'durum', header: 'Durum', width: '130px', sortable: true, render: l => <StatusBadge value={LISTE_DURUMU[l.durum]} /> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', render: l => <TableActions items={[{ islem: 'incele', onClick: () => ac(l) }, { islem: 'gecmis', hidden: !l.resmi, onClick: () => setGecmis(l) }]} /> },
+                    { key: 'actions', render: l => <TableActions items={[{ islem: 'incele', onClick: () => ac(l) }, { islem: 'gecmis', hidden: !l.resmi, onClick: () => setGecmis(l) }]} /> },
                 ]}
                 emptyIcon={ListChecks} emptyTitle="Liste tanımlı değil" {...liste.tablo}
             />

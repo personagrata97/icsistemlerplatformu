@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { yetkiliMi } from '../../auth/permission.util';
 import { gecikmis, yaklasan } from '../../common/aksiyon';
-import { isGunuSayisi } from '../../common/is-gunu';
+import { gunAnahtari, isGunuSayisi } from '../../common/is-gunu';
 import { islemAdi, moduldekiTurler } from '../../common/logs/log-catalog';
 import { PrismaService } from '../../common/prisma.service';
 import { EkipService } from '../../ekip/ekip.service';
+import { IZIN } from '../../ekip/izin.dto';
 import { doneminDenetimi, gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
 import { EKIP_ROLU } from '../denetim-ekibi';
 import { DENETIM, DENETIM_ETKIN } from '../denetim-durumu';
@@ -101,7 +102,7 @@ export class PanelService {
                 });
                 return {
                     ...k, gorevler,
-                    leaves: leaves.map(({ created_at, ...i }) => ({ ...i, createdAt: created_at, workdays: isGunuSayisi(i.startDate, i.endDate) })),
+                    izinli: leaves.length > 0,
                     declarations: declarations.map(({ created_at, declaredAt, ...b }) => ({ ...b, createdAt: declaredAt ?? created_at })),
                 };
             }),
@@ -110,14 +111,12 @@ export class PanelService {
 
     private async personel() {
         const ekip = (await this.ekip.liste('AUDIT')).filter(k => k.isActive).map(k => k.id);
+        const bugun = new Date(`${gunAnahtari(new Date(Date.now() + 3 * 3600_000))}T00:00:00Z`);
         return this.prisma.user.findMany({
             where: { id: { in: ekip } }, orderBy: { displayName: 'asc' },
             select: {
-                id: true, displayName: true, title: true, department: true, registerNumber: true, email: true,
-                leaves: {
-                    where: { isDeleted: false, status: { not: 'İptal Edildi' }, endDate: { gte: new Date(Date.now() - 86_400_000) } }, orderBy: { startDate: 'asc' },
-                    select: { id: true, type: true, status: true, startDate: true, endDate: true, description: true, managerNote: true, proxyUserId: true, proxyUser: { select: { id: true, displayName: true, title: true } }, created_at: true },
-                },
+                id: true, displayName: true, title: true,
+                leaves: { where: { isDeleted: false, status: IZIN.ONAYLI, startDate: { lte: bugun }, endDate: { gte: bugun } }, select: { id: true } },
                 declarations: {
                     where: { status: { in: ['Bekliyor', 'İnceleme Bekliyor'] } }, orderBy: { created_at: 'desc' },
                     select: {

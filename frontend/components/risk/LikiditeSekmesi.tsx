@@ -115,7 +115,7 @@ export default function LikiditeSekmesi() {
                     { key: 'oran', header: 'Oran', width: '110px', align: 'right', sortable: true, render: p => <span className="text-sm font-semibold tabular-nums text-slate-900">{oranYaz(p.oran)}</span> },
                     { key: 'durum', header: 'Durum', width: '180px', align: 'center', render: p => <Durum durum={p.durum} durumlar={veri!.durumlar} /> },
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: p => (
+                        key: 'actions', render: p => (
                             <TableActions items={[{ islem: 'duzenle', yetki: 'RISK:DATA_UPLOAD', onClick: () => setDuzenlenen(p) }, { islem: 'sil', yetki: 'RISK:DELETE', onClick: () => setSilinen(p) }]} />
                         ),
                     },

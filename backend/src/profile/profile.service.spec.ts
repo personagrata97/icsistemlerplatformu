@@ -1,6 +1,7 @@
-import { etkinYetkili } from '../auth/permission.util';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
+import { ROL } from '../auth/permission-catalog';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { ProfileService, calculateAnnualLeaveEntitlement } from './profile.service';
+import { ProfileService, kidem } from './profile.service';
 
 describe('ProfileService', () => {
     let service: ProfileService;
@@ -70,15 +71,23 @@ describe('ProfileService', () => {
         service = new ProfileService(prisma, auditLogService, notificationService, { create: jest.fn() } as any);
     });
 
-    it('4857 İş Kanunu kıdem kademesine göre doğru yıllık izin hakkı hesaplar', () => {
-        const y = new Date().getFullYear();
-        expect(calculateAnnualLeaveEntitlement(`${y - 2}-01-01`).entitledDays).toBe(14);
-        expect(calculateAnnualLeaveEntitlement(`${y - 6}-01-01`).entitledDays).toBe(20);
-        expect(calculateAnnualLeaveEntitlement(`${y - 16}-01-01`).entitledDays).toBe(26);
+    it('kıdemi tamamlanan aya göre hesaplar, tarih yoksa uydurmaz', () => {
+        const bugun = new Date(2026, 11, 24);
+        expect(kidem('2018-01-24', bugun)).toBe('8 yıl 11 ay');
+        expect(kidem('2021-12-25', bugun)).toBe('4 yıl 11 ay');
+        expect(kidem('2024-12-24', bugun)).toBe('2 yıl');
+        expect(kidem('2026-12-01', bugun)).toBe('0 ay');
+        expect(kidem(null, bugun)).toBeNull();
+    });
+
+    it('modülü görmeyen kişiye o modülün iş kuyruğu verilmez', async () => {
+        for (const [rol, modul] of [[ROL.MUFETTIS, 'sanction'], [ROL.MUFETTIS, 'risk'], [ROL.RISK_YONETICISI, 'audit'], [ROL.MUFETTIS, 'portal']]) {
+            await expect(service.getWorkspace({ ...rolKullanicisi(rol), id: 'user-1' }, modul)).rejects.toThrow('görme yetkiniz yok');
+        }
     });
 
     it('modül izolasyonunu korur: control workspace çağrısında audit sorgulanmaz', async () => {
-        const res = await service.getWorkspace({ id: 'user-1', displayName: 'Test' }, 'control');
+        const res = await service.getWorkspace({ ...rolKullanicisi(ROL.IC_KONTROL_YONETICISI), id: 'user-1' }, 'control');
         expect(res.module).toBe('control');
         expect(prisma.controlItem.findMany).toHaveBeenCalled();
         expect(prisma.auditTeamMember.findMany).not.toHaveBeenCalled();
@@ -89,76 +98,8 @@ describe('ProfileService', () => {
         await expect(service.getWorkspace({}, 'audit')).rejects.toThrow(ForbiddenException);
     });
 
-    it('kendini vekil olarak atamaya izin vermez', async () => {
-        await expect(
-            service.createMyLeave(
-                { id: 'user-1', displayName: 'Test' },
-                { type: 'Yıllık İzin', startDate: '2026-12-20', endDate: '2026-12-22', proxyUserId: 'user-1' },
-            ),
-        ).rejects.toThrow(BadRequestException);
-    });
-
-    it('onaylanmış izin kaydının self-service iptalini engeller', async () => {
-        prisma.userLeave.findFirst.mockResolvedValue({ id: 'lv-1', userId: 'user-1', status: 'Onaylandı' });
-        await expect(service.cancelMyLeave({ id: 'user-1' }, 'lv-1')).rejects.toThrow(BadRequestException);
-    });
-
     it('onaylanmış efor kaydının silinmesini engeller', async () => {
         prisma.auditTimesheet.findFirst.mockResolvedValue({ id: 'ts-1', userId: 'user-1', status: 'Onaylandı' });
         await expect(service.deleteMyTimesheet({ id: 'user-1' }, 'ts-1')).rejects.toThrow(BadRequestException);
-    });
-
-    it('izin talebi oluşturulduğunda hem yöneticilere hem vekile canlı bildirim gönderir', async () => {
-        prisma.userLeave.create.mockResolvedValue({
-            id: 'lv-new',
-            userId: 'user-1',
-            type: 'Yıllık İzin',
-            startDate: new Date('2026-12-20'),
-            endDate: new Date('2026-12-22'),
-            status: 'Beklemede',
-        });
-        prisma.user.findMany.mockResolvedValue([{ id: 'mgr-1' }]);
-
-        await service.createMyLeave(
-            { id: 'user-1', displayName: 'Kıdemli Müfettiş' },
-            { type: 'Yıllık İzin', startDate: '2026-12-20', endDate: '2026-12-22', proxyUserId: 'colleague-1' },
-        );
-
-        expect(notificationService.create).toHaveBeenCalledWith(
-            expect.objectContaining({ userId: 'mgr-1', category: 'İZİN ONAYI' }),
-        );
-        expect(notificationService.create).toHaveBeenCalledWith(
-            expect.objectContaining({ userId: 'colleague-1', category: 'VEKALET' }),
-        );
-    });
-
-    it('risk modülünden girilen izin talebinde bildirimi yalnızca risk modülüne ve risk yöneticilerine gönderir', async () => {
-        prisma.userLeave.create.mockResolvedValue({
-            id: 'lv-risk',
-            userId: 'user-1',
-            type: 'Yıllık İzin',
-            startDate: new Date('2026-12-20'),
-            endDate: new Date('2026-12-22'),
-            status: 'Beklemede',
-        });
-        prisma.user.findMany.mockResolvedValue([{ id: 'risk-mgr-1' }]);
-
-        await service.createMyLeave(
-            { id: 'user-1', displayName: 'Risk Uzmanı' },
-            { type: 'Yıllık İzin', startDate: '2026-12-20', endDate: '2026-12-22', module: 'risk' },
-        );
-
-        expect(prisma.user.findMany).toHaveBeenCalledWith(
-            expect.objectContaining({
-                where: { id: { not: 'user-1' }, ...etkinYetkili('RISK:STAFF_MANAGE') },
-            }),
-        );
-        expect(notificationService.create).toHaveBeenCalledWith(
-            expect.objectContaining({
-                userId: 'risk-mgr-1',
-                module: 'risk',
-                link: '/risk/staff',
-            }),
-        );
     });
 });

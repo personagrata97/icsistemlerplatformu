@@ -108,8 +108,7 @@ function SamplingPageContent() {
                 : <span className="text-slate-500">Sonuç bekleniyor</span>),
         },
         {
-            key: 'actions', header: 'İşlemler', align: 'center', width: '100px',
-            render: o => <TableActions items={[
+            key: 'actions', render: o => <TableActions items={[
                 { islem: 'incele', onClick: () => setSecili(o.id) },
                 { islem: 'sil', hidden: !duzenleyebilir || o.status !== 'Seçildi', onClick: () => setSilinecek(o) },
             ]} />,

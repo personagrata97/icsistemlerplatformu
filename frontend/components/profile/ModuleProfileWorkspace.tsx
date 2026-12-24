@@ -98,22 +98,13 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
         (workspace.moduleData.queue.revisionCount || 0) +
         (workspace.moduleData.queue.approvalCount || 0);
 
-    const trainingTabLabel =
-        module === 'audit'
-            ? 'Eğitimlerim'
-            : module === 'sanction'
-              ? 'Eğitimlerim'
-              : module === 'portal'
-                ? 'Eğitimlerim'
-                : 'Eğitimlerim';
-
     const tabs = [
         { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
         { id: 'tasks', label: 'Görevlerim', icon: Briefcase, badge: workspace.moduleData.tasks.length || undefined },
         { id: 'tracking', label: MODULE_TRACKING_LABELS[module], icon: AlertTriangle, badge: workspace.moduleData.findings.length || undefined },
         { id: 'timesheet', label: module === 'audit' || module === 'control' ? 'Efor ve Takvimim' : 'Takvimim', icon: Clock },
-        { id: 'leaves', label: 'İzinlerim', icon: Calendar },
-        { id: 'training', label: trainingTabLabel, icon: GraduationCap },
+        ...(module === 'portal' ? [] : [{ id: 'leaves', label: 'İzinler', icon: Calendar }]),
+        { id: 'training', label: 'Eğitimlerim', icon: GraduationCap },
         { id: 'cv', label: module === 'audit' || module === 'control' ? 'Özgeçmiş ve Bağımsızlık' : 'Özgeçmişim', icon: FileText },
     ];
 
@@ -130,11 +121,6 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
                             <OverflowTooltip content={p.displayName} className="text-base font-bold text-slate-900 max-w-[260px]">
                                 {p.displayName}
                             </OverflowTooltip>
-                            {p.title && (
-                                <Badge variant="info" size="sm">
-                                    {p.title}
-                                </Badge>
-                            )}
                             {p.registerNumber && (
                                 <Badge variant="gray" size="sm" className="tabular-nums">
                                     Sicil: {p.registerNumber}
@@ -160,16 +146,18 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
                                     {p.phoneNumber}
                                 </span>
                             )}
+                            {p.seniorityLabel && (
                             <span className="inline-flex items-center gap-1">
                                 <BadgeCheck size={13} className="text-primary" />
                                 Kıdem: <strong className="text-slate-700">{p.seniorityLabel}</strong>
                             </span>
+                            )}
                         </div>
                     </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {(p.roleNames.length > 0 ? p.roleNames : p.roles).slice(0, 3).map((r) => (
+                    {(p.roleNames.length > 0 ? p.roleNames : p.roles).map((r) => (
                         <Badge key={r} variant="gray" size="sm">
                             {r}
                         </Badge>
@@ -199,7 +187,7 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
             {activeTab === 'tasks' && <ProfileTasksTab workspace={workspace} />}
             {activeTab === 'tracking' && <ProfileTrackingTab workspace={workspace} />}
             {activeTab === 'timesheet' && <ProfileTimesheetTab workspace={workspace} onRefresh={() => loadWorkspace(false)} />}
-            {activeTab === 'leaves' && (
+            {activeTab === 'leaves' && module !== 'portal' && (
                 <ProfileLeavesTab
                     workspace={workspace}
                     module={module}

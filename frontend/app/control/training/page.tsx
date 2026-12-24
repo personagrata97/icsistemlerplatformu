@@ -221,7 +221,7 @@ function ControlTrainingPageContent() {
                         { key: 'sure', header: 'Süre (Saat)', width: '100px', render: (item: TrainingRow) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{item.sure} Saat</span> },
                         { key: 'durum', header: 'Durum', width: '140px', render: (item: TrainingRow) => <StatusBadge value={item.durum} type="status" /> },
                         { key: 'tarih', header: 'Tarih', type: 'date', width: '130px' },
-                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: TrainingRow) => (
+                        { key: 'actions', render: (item: TrainingRow) => (
                             <TableActions items={[{ islem: 'incele', onClick: () => setSelectedTraining(item) }]} />
                         ) }
                     ]}
@@ -255,7 +255,7 @@ function ControlTrainingPageContent() {
                         ) },
                         { key: 'tamamlanan', header: 'Eğitim Adedi', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-slate-700">{item.tamamlanan}</span> },
                         { key: 'sertifika', header: 'Sertifika', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-blue-700">{item.sertifika} Adet</span> },
-                        { key: 'actions', header: 'İşlemler', width: '90px', render: (item: PersonnelRow) => (
+                        { key: 'actions', render: (item: PersonnelRow) => (
                                 <TableActions items={[
                                     { islem: 'incele', onClick: () => setSelectedPerson(item) },
                                 ]} />

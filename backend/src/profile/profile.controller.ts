@@ -36,18 +36,6 @@ export class ProfileController {
         return this.profileService.updateMyProfile(req.user, body);
     }
 
-    @Post('leaves')
-    @OturumYeterli()
-    createMyLeave(@Request() req: any, @Body() body: any) {
-        return this.profileService.createMyLeave(req.user, body);
-    }
-
-    @Delete('leaves/:id')
-    @OturumYeterli()
-    cancelMyLeave(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.cancelMyLeave(req.user, id);
-    }
-
     @Post('trainings')
     @OturumYeterli()
     createMyTraining(@Request() req: any, @Body() body: any) {

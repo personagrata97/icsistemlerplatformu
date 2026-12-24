@@ -303,9 +303,6 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            width: '200px',
-            align: 'center',
             render: (wp: any) => (
                 <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                     <TableActions items={[

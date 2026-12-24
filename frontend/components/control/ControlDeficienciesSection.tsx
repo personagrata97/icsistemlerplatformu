@@ -142,7 +142,7 @@ export default function ControlDeficienciesSection() {
                     { key: 'status', header: 'Durum', width: '140px', render: (item: any) => <StatusBadge value={item.status} type="status" /> },
                     { key: 'dueDate', header: 'Hedef Termin', width: '150px', render: (item: any) => <DateDisplay date={item.dueDate} className="text-xs text-slate-700" /> },
                     {
-                        key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
+                        key: 'actions', render: (item: any) => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => { setSelectedDeficiency(item); setActionPlanInput(item.actionPlan || ''); } },
                             ]} />

@@ -23,7 +23,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/staff/:id | AUDIT:STAFF_MANAGE |  |
 | DELETE /audit/staff/education/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | DELETE /audit/staff/experience/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
-| DELETE /audit/staff/leave/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | DELETE /audit/staff/promotion/:id | AUDIT:STAFF_MANAGE |  |
 | DELETE /audit/staff/training/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | DELETE /audit/timesheets/:id | AUDIT:EDIT |  |
@@ -37,12 +36,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /control/trash/empty | CONTROL:DELETE |  |
 | DELETE /documents/:id | DOCUMENT:DELETE |  |
 | DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT |  |
+| DELETE /leaves/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | DELETE /organization/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /profile/me/certificates/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/education/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/experiences/:id | Oturum yeterli | Evet |
-| DELETE /profile/me/leaves/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/timesheets/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/trainings/:id | Oturum yeterli | Evet |
 | DELETE /risk/balance-sheets/:id | RISK:DELETE |  |
@@ -191,6 +190,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /health/ready | Herkese açık |  |
 | GET /jobs/:jobId | Oturum yeterli |  |
 | GET /kanit/:id/file | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW |  |
+| GET /leaves/team | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /logs | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /notifications | Oturum yeterli | Evet |
@@ -324,7 +324,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/staff/:id/promotion | AUDIT:STAFF_MANAGE |  |
 | POST /audit/staff/:userId/education | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | POST /audit/staff/:userId/experience | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
-| POST /audit/staff/:userId/leave | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | POST /audit/staff/:userId/training | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | POST /audit/staff/trainings/batch/:batchId/cancel | AUDIT:STAFF_MANAGE |  |
 | POST /audit/staff/trainings/bulk | AUDIT:STAFF_MANAGE |  |
@@ -368,6 +367,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /governance/versions/:id/rollback | AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
+| POST /leaves | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /organization | ADMIN:ORG_MANAGE |  |
 | POST /organization/titles | ADMIN:ORG_MANAGE |  |
 | POST /pharos/analyze-finding | AUDIT:VIEW veya CONTROL:VIEW |  |
@@ -386,7 +387,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /profile/me/education | Oturum yeterli | Evet |
 | POST /profile/me/experiences | Oturum yeterli | Evet |
 | POST /profile/me/independence | Oturum yeterli | Evet |
-| POST /profile/me/leaves | Oturum yeterli | Evet |
 | POST /profile/me/timesheets | Oturum yeterli | Evet |
 | POST /profile/me/timesheets/:id/submit | Oturum yeterli | Evet |
 | POST /profile/me/trainings | Oturum yeterli | Evet |
@@ -445,7 +445,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/staff/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | PUT /audit/staff/education/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | PUT /audit/staff/experience/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
-| PUT /audit/staff/leave/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | PUT /audit/staff/promotion/:id | AUDIT:STAFF_MANAGE |  |
 | PUT /audit/staff/training/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | PUT /audit/team/:id/skills | AUDIT:STAFF_MANAGE |  |
@@ -466,6 +465,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /control/team/:id/skills | CONTROL:STAFF_MANAGE |  |
 | PUT /control/team/:id/status | CONTROL:STAFF_MANAGE |  |
 | PUT /documents/:id | DOCUMENT:MANAGE |  |
+| PUT /leaves/team/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
+| PUT /leaves/team/:id/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /organization/:id | ADMIN:ORG_MANAGE |  |
 | PUT /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | PUT /risk/indicators/:kod/limits | RISK:LIMIT_EDIT |  |

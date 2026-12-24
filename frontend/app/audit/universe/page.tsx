@@ -1017,8 +1017,6 @@ function AuditUniversePageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'İşlemler',
-                            width: '100px',
                             render: (unit: AuditableUnit) => (
                                 <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                     <TableActions
@@ -1146,8 +1144,6 @@ function AuditUniversePageContent() {
                                 },
                                 {
                                     key: 'actions',
-                                    header: 'İşlemler',
-                                    width: '180px',
                                     render: (unit: AuditableUnit) => {
                                         const items: TableActionsItem[] = [
                                             { islem: 'incele' as const, onClick: () => router.push(`/audit/universe/${unit.id}`) },
@@ -1703,8 +1699,6 @@ function AuditUniversePageContent() {
                                                             },
                                                             {
                                                                 key: 'actions',
-                                                                header: 'İşlemler',
-                                                                align: 'center',
                                                                 render: (file: any) => (
                                 <TableActions items={[
                                     { islem: 'sil', onClick: () => handleDeleteFile(file.id) },
@@ -1853,8 +1847,6 @@ function AuditUniversePageContent() {
                                                 },
                                                 {
                                                     key: 'actions',
-                                                    header: 'İşlemler',
-                                                    align: 'center',
                                                     render: (row: any) => (
                                 <TableActions items={[
                                     { islem: 'cikar', onClick: () => setCustomRcmRows(prev => prev.filter(item => item.id !== row.id)) },

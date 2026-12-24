@@ -87,7 +87,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('audit', 'Denetimler, bulgular ve bekleyen işler', 'Görevleriniz, bulgularınız, izinleriniz ve özgeçmişiniz', [
-                { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Onayınızı bekleyen işler, ekip ve göstergeler', yetki: ['AUDIT:EXECUTIVE_VIEW'] },
+                { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Kararınızı bekleyen işler ve ekibin iş yükü', yetki: ['AUDIT:EXECUTIVE_VIEW'] },
                 { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri', yetki: DENETIM_EKIBI },
             ], ['AUDIT:VIEW', ...ETIK]),
             {
@@ -136,7 +136,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [
-                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Kontrol etkinliği, eksiklikler ve ekip durumu', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
+                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Ekibin izinleri ve birimlerin kontrol sonuçları', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
                 { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri', altYollar: ['/control/skills', '/control/training'] },
             ]),
             {

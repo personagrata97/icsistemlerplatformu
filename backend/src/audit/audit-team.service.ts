@@ -1,3 +1,4 @@
+import { GECERLI_IZIN } from '../ekip/izin.dto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
@@ -204,7 +205,7 @@ export class AuditTeamService {
                 select: { userId: true, audit: { select: { auditCode: true, title: true } } },
             }),
             this.prisma.userLeave.findMany({
-                where: { userId: { in: kimlikler }, isDeleted: false, status: { not: 'İptal Edildi' }, startDate: { lte: h.bitis }, endDate: { gte: h.baslangic } },
+                where: { userId: { in: kimlikler }, isDeleted: false, status: { in: GECERLI_IZIN }, startDate: { lte: h.bitis }, endDate: { gte: h.baslangic } },
                 select: { userId: true, startDate: true, endDate: true },
             }),
         ]);

@@ -293,20 +293,6 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-                            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
-                                <div className="text-2xs text-slate-500">Yıllık Hak</div>
-                                <div className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">{workspace.leaveSummary.entitledDays} gün</div>
-                            </div>
-                            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
-                                <div className="text-2xs text-slate-500">Kullanılan</div>
-                                <div className="text-lg font-bold text-amber-600 mt-0.5 tabular-nums">{workspace.leaveSummary.usedDays} gün</div>
-                            </div>
-                            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
-                                <div className="text-2xs text-slate-500">Kalan İzin</div>
-                                <div className="text-lg font-bold text-emerald-600 mt-0.5 tabular-nums">{workspace.leaveSummary.remainingDays} gün</div>
-                            </div>
-                        </div>
                     </div>
                 </DashboardWidget>
             </div>
@@ -350,9 +336,6 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                     { key: 'plannedEndDate', header: 'Tarih / Vade', sortable: true, render: (r: any) => r.plannedEndDate ? <DateDisplay date={r.plannedEndDate} /> : <span className="text-slate-400">-</span> },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        align: 'right',
-                        width: '90px',
                         render: (r: any) => (
                             <div className="flex justify-end">
                                 <TableActions
@@ -387,9 +370,6 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                         { key: 'updatedAt', header: 'Son Güncelleme', sortable: true, render: (r: any) => <DateDisplay date={r.updatedAt} /> },
                         {
                             key: 'actions',
-                            header: 'İşlemler',
-                            align: 'right',
-                            width: '90px',
                             render: (r: any) => (
                                 <div className="flex justify-end">
                                     <TableActions
@@ -442,9 +422,6 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
                     { key: 'dueDate', header: 'Termin', sortable: true, render: (r: any) => r.dueDate ? <DateDisplay date={r.dueDate} /> : <span className="text-slate-400">-</span> },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        align: 'right',
-                        width: '90px',
                         render: (r: any) => (
                             <div className="flex justify-end">
                                 <TableActions

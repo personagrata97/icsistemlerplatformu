@@ -58,9 +58,7 @@ export default function Pagination({
 
     return (
         <div className={`flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50 ${className}`}>
-            <div className="text-sm text-slate-500">
-                Toplam <span className="font-medium">{totalItems}</span> {itemUnit} içinden <span className="font-medium">{indexOfFirstItem + 1}</span> - <span className="font-medium">{Math.min(indexOfLastItem, totalItems)}</span> arası gösteriliyor
-            </div>
+            <div className="text-sm tabular-nums text-slate-500">{totalItems > itemsPerPage && `${indexOfFirstItem + 1}-${Math.min(indexOfLastItem, totalItems)} / `}{totalItems.toLocaleString('tr-TR')} {itemUnit}</div>
             {totalItems > itemsPerPage && (
                 <div className="flex gap-2">
                     <button

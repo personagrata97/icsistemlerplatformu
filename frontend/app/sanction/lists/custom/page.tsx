@@ -70,7 +70,7 @@ export default function KurumIciListe() {
                     { key: 'aciklama', header: 'Gerekçe', sortable: false, grow: true, align: 'left', render: k => <span className="line-clamp-2 text-sm text-slate-600">{k.aciklama || '-'}</span> },
                     { key: 'ekleyen', header: 'Ekleyen', sortable: false, width: '160px', align: 'left', render: k => <span className="whitespace-nowrap text-sm text-slate-600">{k.ekleyen || '-'}</span> },
                     { key: 'created_at', header: 'Tarih', sortable: true, width: '120px', render: k => <DateDisplay date={k.created_at} className="text-sm text-slate-600" /> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', render: k => <TableActions items={[{ islem: 'cikar', yetki: 'SANCTION:LIST_UPDATE', onClick: () => { setGerekce(''); setCikarilan(k); } }]} /> },
+                    { key: 'actions', render: k => <TableActions items={[{ islem: 'cikar', yetki: 'SANCTION:LIST_UPDATE', onClick: () => { setGerekce(''); setCikarilan(k); } }]} /> },
                 ]}
                 emptyIcon={Shield} emptyTitle="Listede kayıt yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kayıt"
             />

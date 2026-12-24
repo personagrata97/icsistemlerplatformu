@@ -134,7 +134,7 @@ export default function RiskAlertDetailPage() {
                             { key: 'sorumlu', header: 'Sorumlu', width: '180px', render: a => a.sorumlu ?? '-' },
                             { key: 'terminTarihi', header: 'Termin', width: '140px', render: a => <AksiyonTermini aksiyon={a} /> },
                             { key: 'durum', header: 'Durum', width: '160px', render: a => <StatusBadge value={AKSIYON_DURUMU[a.durum] ?? a.durum} /> },
-                            { key: 'actions', header: 'İşlemler', width: '100px', align: 'center', render: a => <TableActions items={[{ islem: 'incele', onClick: () => setAksiyonId(a.id) }]} /> },
+                            { key: 'actions', render: a => <TableActions items={[{ islem: 'incele', onClick: () => setAksiyonId(a.id) }]} /> },
                         ]}
                         emptyIcon={CheckCircle2}
                         emptyTitle="Aksiyon yok"

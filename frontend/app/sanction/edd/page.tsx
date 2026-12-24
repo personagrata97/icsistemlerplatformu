@@ -319,9 +319,6 @@ function EnhancedDueDiligencePageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'İşlemler',
-                            width: '160px',
-                            align: 'center',
                             render: (item: any) => (
                                 <TableActions items={[
                                     { islem: 'degerlendir', onClick: () => handleOpenEDD(item) },
@@ -395,9 +392,6 @@ function EnhancedDueDiligencePageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'İşlemler',
-                            width: '150px',
-                            align: 'center',
                             render: (item: any) => {
                                 const isSelf = String(item.inceleyenUser || '').trim().toLocaleLowerCase('tr-TR') === currentActorName;
                                 if (!onaylayabilir || item.ustOnayDurumu !== 'BEKLIYOR') {

@@ -92,7 +92,7 @@ export default function SozlesmePortfoyu() {
                     ) },
                     { key: 'gecikme', header: 'Gecikme', width: '110px', align: 'right', sortable: true, render: s => <Gecikme gun={s.gecikme} /> },
                     { key: 'durum', header: 'Durum', width: '130px', sortable: true, render: s => <StatusBadge value={SOZLESME_DURUMU[s.durum] ?? s.durum} /> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', render: s => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(s.no) }]} /> },
+                    { key: 'actions', render: s => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(s.no) }]} /> },
                 ]}
                 emptyIcon={FileText} emptyTitle="Sözleşme bulunamadı" emptyDescription={liste.suzulu ? 'Seçtiğiniz süzgece uyan sözleşme yok.' : 'Sözleşme portföyünü dosyadan yükleyin.'}
                 {...liste.tablo} totalItems={veri?.total ?? 0} itemUnit="sözleşme"

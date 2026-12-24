@@ -98,7 +98,7 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
                     })),
                     { key: 'ortalama', header: 'Ortalama', width: '100px', align: 'right', sortable: true, sortValue: p => kisiOrtalamasi(p) ?? -1, render: p => <span className="text-sm font-semibold tabular-nums text-slate-900">{yaz(kisiOrtalamasi(p))}</span> },
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: p => (
+                        key: 'actions', render: p => (
                             <TableActions items={[
                                 { islem: 'degerlendir', yetki: yonetimYetkisi, hidden: p.id === user?.id, onClick: () => setSecili(p) },
                                 { islem: 'gecmis', hidden: !p.sonDegerlendirme, onClick: () => setGecmisi(p) },

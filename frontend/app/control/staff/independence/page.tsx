@@ -123,7 +123,7 @@ function ControlStaffIndependencePageContent() {
                     { key: 'period', header: 'Beyan Dönemi', width: '130px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-800">{row.period}</span> },
                     { key: 'status', header: 'Uyum Durumu', width: '140px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
                     { key: 'declaredAt', header: 'Beyan Tarihi', width: '130px', render: (row: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(row.declaredAt)}</span> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
+                    { key: 'actions', render: (row: any) => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setSelectedStaff(row) },
                             ]} />

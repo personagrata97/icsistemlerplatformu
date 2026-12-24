@@ -93,8 +93,6 @@ function TimesheetPageContent() {
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            align: 'center' as const,
             render: (row: any) => (
                 <TableActions items={[
                     { 

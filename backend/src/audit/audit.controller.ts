@@ -560,25 +560,6 @@ export class AuditController {
     }
 
     // --- LEAVE ENDPOINTS ---
-    @BeyanAranmaz()
-    @Post('staff/:userId/leave')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async addStaffLeave(@Param('userId') userId: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.addStaffLeave(userId, data, req.user);
-    }
-    @BeyanAranmaz()
-    @Put('staff/leave/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async updateStaffLeave(@Param('id') id: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.updateStaffLeave(id, data, req.user);
-    }
-    @BeyanAranmaz()
-    @Delete('staff/leave/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async deleteStaffLeave(@Param('id') id: string, @Req() req: any) {
-        const reason = req.body?.reason || req.query?.reason || 'İzin kaydı silindi';
-        return this.auditStaffService.deleteStaffLeave(id, req.user, reason);
-    }
     // -----------------------
     @BeyanAranmaz()
     @Put('staff/experience/:id')

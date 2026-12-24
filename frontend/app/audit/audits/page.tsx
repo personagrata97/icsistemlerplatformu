@@ -100,8 +100,7 @@ export default function AuditsPage() {
                     { key: 'supervisor', header: 'Gözetim Sorumlusu', width: '170px', render: (d: any) => d.supervisor || '-' },
                     { key: 'status', header: 'Durum', type: 'status', sortable: true, width: '170px' },
                     {
-                        key: 'actions', header: 'İşlemler', width: '120px', align: 'center',
-                        render: (d: any) => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/audits/${d.id}`) }]} />,
+                        key: 'actions', render: (d: any) => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/audits/${d.id}`) }]} />,
                     },
                 ]}
                 data={liste.veri?.items ?? []}

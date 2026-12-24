@@ -167,9 +167,6 @@ function SanctionResultsPageContent() {
                             },
                             {
                                 key: 'actions',
-                                header: 'İşlemler',
-                                width: '130px',
-                                align: 'center',
                                 render: (item: any) => (
                                 <TableActions items={[
                                     { islem: 'kararVer', onClick: () => { setSelectedMasakCase(item); setMasakDecisionStatus('MASAK_Bildirildi'); setMasakReason(''); } },

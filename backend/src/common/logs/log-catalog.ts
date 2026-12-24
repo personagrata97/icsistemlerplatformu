@@ -60,7 +60,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     CompanyDocument: h('Kurum içi mevzuat', 'audit'),
     DocumentReference: h('Mevzuat bağlantısı', 'audit'),
     // Personel kayıtları teftiş ekibi ekranından ve kişisel profilden yönetilir
-    UserLeave: h('Personel izni', 'audit'),
+    UserLeave: h('Personel izni', 'settings'),
     UserTraining: h('Personel eğitimi', 'audit'),
     TrainingBatch: h('Toplu eğitim kaydı', 'audit'),
     UserPromotion: h('Personel terfisi', 'audit'),
@@ -133,6 +133,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'AuditLog', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet',
+    'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
     'SanctionScreening', 'SanctionScanResult', 'SanctionEntity', 'SanctionListUpdate', 'Evidence',
 ]);

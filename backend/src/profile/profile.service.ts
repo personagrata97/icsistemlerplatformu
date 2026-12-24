@@ -1,3 +1,4 @@
+import { BEKLEYEN_IZIN, IZIN } from '../ekip/izin.dto';
 import { RISK_KANITI } from '../alert-system/alert.service';
 import { UYARI, UYARI_ADI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AKSIYON_ADI, AKSIYON_BITTI, bitmemis, terminSiniri } from '../common/aksiyon';
@@ -53,39 +54,12 @@ function calcAverage(values: Array<number | null | undefined>, decimals = 1): nu
 /**
  * 4857 Sayılı İş Kanunu Madde 53 Kıdem Bazlı Yıllık Ücretli İzin Hak Edişi
  */
-export function calculateAnnualLeaveEntitlement(jobStartDate?: string | null): {
-    seniorityYears: number;
-    seniorityLabel: string;
-    entitledDays: number;
-} {
-    if (!jobStartDate) {
-        return { seniorityYears: 0, seniorityLabel: 'Belirtilmemiş', entitledDays: 14 };
-    }
-    const start = new Date(jobStartDate);
-    if (Number.isNaN(start.getTime())) {
-        return { seniorityYears: 0, seniorityLabel: 'Belirtilmemiş', entitledDays: 14 };
-    }
-    const now = new Date();
-    const totalMonths = Math.max(
-        0,
-        (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth()),
-    );
-    const years = Math.floor(totalMonths / 12);
-    const months = totalMonths % 12;
-    const seniorityLabel =
-        years > 0
-            ? `${years} yıl${months > 0 ? ` ${months} ay` : ''}`
-            : months > 0
-                ? `${months} ay`
-                : 'Yeni Başlayan';
-
-    let entitledDays = 14;
-    if (years >= 15) entitledDays = 26;
-    else if (years >= 5) entitledDays = 20;
-    else if (years >= 1) entitledDays = 14;
-    else entitledDays = 0;
-
-    return { seniorityYears: years, seniorityLabel, entitledDays };
+/** İşe girişten bugüne geçen tam yıl ve ay; tarih yoksa boş */
+export function kidem(jobStartDate?: string | null, bugun = new Date()): string | null {
+    const ilk = jobStartDate ? new Date(jobStartDate) : null;
+    if (!ilk || Number.isNaN(+ilk) || ilk > bugun) return null;
+    const ay = (bugun.getFullYear() - ilk.getFullYear()) * 12 + bugun.getMonth() - ilk.getMonth() - (bugun.getDate() < ilk.getDate() ? 1 : 0);
+    return [ay >= 12 && `${Math.floor(ay / 12)} yıl`, (ay % 12 > 0 || ay < 12) && `${ay % 12} ay`].filter(Boolean).join(' ');
 }
 
 /** İzin ve eğitim kayıtlarında bilgilendirilecek yöneticinin yetkisi */
@@ -97,13 +71,10 @@ const MODUL_YONETICI_YETKISI: Record<ProfileModuleKey, YetkiKodu | null> = {
     portal: null,
 };
 
-const MODULE_LEAVE_ROUTES: Record<ProfileModuleKey, { managerLink: string; proxyLink: string }> = {
-    audit: { managerLink: '/audit/executive', proxyLink: '/audit/profile' },
-    control: { managerLink: '/control/executive', proxyLink: '/control/profile' },
-    risk: { managerLink: '/risk/staff', proxyLink: '/risk/profile' },
-    sanction: { managerLink: '/sanction/profile', proxyLink: '/sanction/profile' },
-    portal: { managerLink: '/portal/profile', proxyLink: '/portal/profile' },
-};
+/** Çalışma alanı modülün iş kuyruğunu da taşır; modülü görmeyen kişiye verilmez. */
+const modulGorur = (kisi: any, modul: ProfileModuleKey) => modul === 'portal'
+    ? yetkiliMi(kisi, 'AUDIT:UNIT_RESPOND') || yetkiliMi(kisi, 'CONTROL:UNIT_RESPOND') || yetkiliMi(kisi, 'RISK:UNIT_RESPOND')
+    : yetkiliMi(kisi, `${modul.toUpperCase()}:VIEW` as YetkiKodu);
 
 @Injectable()
 export class ProfileService {
@@ -115,17 +86,6 @@ export class ProfileService {
         private readonly notificationService: NotificationService,
         private readonly independenceService: IndependenceService,
     ) {}
-
-    private resolveModuleKey(requestedModule?: string, reqUser?: any): ProfileModuleKey {
-        const normalized = String(requestedModule || '').toLowerCase() as ProfileModuleKey;
-        if (VALID_MODULES.has(normalized)) return normalized;
-        if (yalnizBirimMi(reqUser)) return 'portal';
-        if (yetkiliMi(reqUser, 'AUDIT:VIEW')) return 'audit';
-        if (yetkiliMi(reqUser, 'CONTROL:VIEW')) return 'control';
-        if (yetkiliMi(reqUser, 'RISK:VIEW')) return 'risk';
-        if (yetkiliMi(reqUser, 'SANCTION:VIEW')) return 'sanction';
-        return 'audit';
-    }
 
     private async notifyManagers(
         reqUser: any,
@@ -172,6 +132,7 @@ export class ProfileService {
         const userId = reqUser?.id;
         if (!userId) throw new ForbiddenException('Geçersiz kullanıcı oturumu.');
         const moduleKey = this.normalizeModule(rawModule);
+        if (!modulGorur(reqUser, moduleKey)) throw new ForbiddenException('Bu modülü görme yetkiniz yok.');
         const currentYear = new Date().getFullYear();
         const yearStart = new Date(currentYear, 0, 1);
         const yearEnd = new Date(currentYear, 11, 31, 23, 59, 59);
@@ -191,7 +152,7 @@ export class ProfileService {
                     orderBy: { startDate: 'desc' },
                 },
                 proxyLeaves: {
-                    where: { isDeleted: false, status: { not: 'İptal Edildi' } },
+                    where: { isDeleted: false, status: IZIN.ONAYLI },
                     include: { user: { select: { id: true, displayName: true, title: true, department: true } } },
                     orderBy: { startDate: 'desc' },
                 },
@@ -212,22 +173,11 @@ export class ProfileService {
         const roleCodes = user.roles.map((ur) => ur.role?.code).filter(Boolean) as string[];
         const roleNames = user.roles.map((ur) => ur.role?.name).filter(Boolean) as string[];
 
-        // Kıdem & Yıllık İzin Özeti
-        const entitlement = calculateAnnualLeaveEntitlement(user.jobStartDate);
-        const yearlyAnnualLeaves = user.leaves.filter(
-            (l) =>
-                l.type === 'Yıllık İzin' &&
-                l.status !== 'İptal Edildi' &&
-                l.status !== 'Reddedildi' &&
-                new Date(l.startDate).getFullYear() === currentYear,
-        );
-        const usedLeaveDays = yearlyAnnualLeaves
-            .filter((l) => l.status === 'Onaylandı' || l.status === 'Tamamlandı')
-            .reduce((acc, l) => acc + isGunuSayisi(new Date(l.startDate), new Date(l.endDate)), 0);
-        const pendingLeaveDays = yearlyAnnualLeaves
-            .filter((l) => l.status === 'Beklemede' || l.status === 'Planlandı')
-            .reduce((acc, l) => acc + isGunuSayisi(new Date(l.startDate), new Date(l.endDate)), 0);
-        const remainingLeaveDays = Math.max(0, entitlement.entitledDays - usedLeaveDays);
+        // Yıllık iznin bu yıla düşen iş günleri. Kalan hak insan kaynaklarında tutulur, burada hesaplanmaz.
+        const [yilBasi, yilSonu] = [new Date(Date.UTC(currentYear, 0, 1)), new Date(Date.UTC(currentYear, 11, 31))];
+        const yillikIzinGunu = (durumlar: string[]) => user.leaves
+            .filter((l) => l.type === 'Yıllık İzin' && durumlar.includes(l.status) && l.startDate <= yilSonu && l.endDate >= yilBasi)
+            .reduce((t, l) => t + isGunuSayisi(l.startDate < yilBasi ? yilBasi : l.startDate, l.endDate > yilSonu ? yilSonu : l.endDate), 0);
 
         // Yıllık CPE / Eğitim Özeti
         const cpeTargetHours = 40;
@@ -248,12 +198,11 @@ export class ProfileService {
             yearlyTimesheets.reduce((acc, ts) => acc + Number(ts.hours || 0), 0) * 10,
         ) / 10;
 
-        // Vekil seçimi için aktif meslektaş listesi
+        // Vekil aynı birimden seçilir
         const colleagues = await this.prisma.user.findMany({
-            where: { isActive: true, isDeleted: false, id: { not: userId } },
+            where: { isActive: true, isDeleted: false, id: { not: userId }, ...(user.department && { department: user.department }) },
             select: { id: true, displayName: true, title: true, department: true },
             orderBy: { displayName: 'asc' },
-            take: 100,
         });
 
         // Modüle Özgü Tam İzole Veriler & Ortalama Süre Hesaplamaları
@@ -301,15 +250,12 @@ export class ProfileService {
                 isAdUser: user.isAdUser,
                 roles: roleCodes,
                 roleNames,
-                seniorityYears: entitlement.seniorityYears,
-                seniorityLabel: entitlement.seniorityLabel,
+                seniorityLabel: kidem(user.jobStartDate),
             },
             leaveSummary: {
                 year: currentYear,
-                entitledDays: entitlement.entitledDays,
-                usedDays: usedLeaveDays,
-                pendingDays: pendingLeaveDays,
-                remainingDays: remainingLeaveDays,
+                approvedDays: yillikIzinGunu([IZIN.ONAYLI]),
+                pendingDays: yillikIzinGunu(BEKLEYEN_IZIN),
                 leaves: user.leaves.map((l) => ({
                     ...l,
                     workdays: isGunuSayisi(new Date(l.startDate), new Date(l.endDate)),
@@ -1054,106 +1000,6 @@ export class ProfileService {
             details: 'Kullanıcı kendi iletişim, özet ve yetkinlik bilgilerini güncelledi.',
             targetType: 'User',
             targetId: userId,
-        });
-
-        return updated;
-    }
-
-    async createMyLeave(reqUser: any, data: {
-        type: string;
-        startDate: string;
-        endDate: string;
-        proxyUserId?: string;
-        description?: string;
-        module?: string;
-    }) {
-        if (!data.type || !data.startDate || !data.endDate) {
-            throw new BadRequestException('İzin türü, başlangıç ve bitiş tarihi zorunludur.');
-        }
-        const start = new Date(data.startDate);
-        const end = new Date(data.endDate);
-        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-            throw new BadRequestException('Geçersiz tarih formatı.');
-        }
-        if (end < start) {
-            throw new BadRequestException('İzin bitiş tarihi başlangıç tarihinden önce olamaz.');
-        }
-        if (data.proxyUserId && data.proxyUserId === reqUser.id) {
-            throw new BadRequestException('Kendinizi vekil olarak atayamazsınız.');
-        }
-
-        const leave = await this.prisma.userLeave.create({
-            data: {
-                userId: reqUser.id,
-                type: data.type.trim(),
-                startDate: start,
-                endDate: end,
-                status: 'Beklemede',
-                proxyUserId: data.proxyUserId || null,
-                description: data.description?.trim() || null,
-            },
-            include: { proxyUser: { select: { id: true, displayName: true, title: true } } },
-        });
-
-        await this.auditLogService.createLog({
-            user: reqUser.displayName || reqUser.username,
-            action: 'İzin Talebi Oluşturuldu',
-            details: `${leave.type} (${data.startDate} - ${data.endDate}) talebi oluşturuldu.`,
-            targetType: 'UserLeave',
-            targetId: leave.id,
-        });
-
-        const targetModule = this.resolveModuleKey(data.module, reqUser);
-        const routes = MODULE_LEAVE_ROUTES[targetModule] || MODULE_LEAVE_ROUTES.audit;
-        const requesterName = reqUser.displayName || reqUser.username;
-        await this.notifyManagers(reqUser, {
-            title: 'Onay Bekleyen Yeni İzin Talebi',
-            description: `${requesterName}, ${data.startDate} – ${data.endDate} tarihleri arası "${leave.type}" talebinde bulundu.`,
-            type: 'info',
-            category: 'İZİN ONAYI',
-            link: routes.managerLink,
-            module: targetModule,
-        });
-
-        if (data.proxyUserId) {
-            try {
-                await this.notificationService.create({
-                    userId: data.proxyUserId,
-                    title: 'Vekalet Ataması Bilgilendirmesi',
-                    description: `${requesterName}, ${data.startDate} – ${data.endDate} tarihleri arasındaki izin talebinde sizi vekil olarak belirledi.`,
-                    type: 'info',
-                    category: 'VEKALET',
-                    link: routes.proxyLink,
-                    module: targetModule,
-                });
-            } catch (err) {
-                this.logger.warn('Vekil bildirimi gönderilemedi:', err);
-            }
-        }
-
-        return { ...leave, workdays: isGunuSayisi(start, end) };
-    }
-
-    async cancelMyLeave(reqUser: any, leaveId: string) {
-        const leave = await this.prisma.userLeave.findFirst({
-            where: { id: leaveId, userId: reqUser.id, isDeleted: false },
-        });
-        if (!leave) throw new NotFoundException('İzin kaydı bulunamadı.');
-        if (leave.status === 'Onaylandı' || leave.status === 'Tamamlandı') {
-            throw new BadRequestException('Onaylanmış izin kaydı kendi ekranınızdan iptal edilemez. Yöneticinizle iletişime geçin.');
-        }
-
-        const updated = await this.prisma.userLeave.update({
-            where: { id: leaveId },
-            data: { status: 'İptal Edildi', isDeleted: true, deletedAt: new Date(), deletedById: reqUser.id, deleteReason: 'Kullanıcı tarafından geri çekildi' },
-        });
-
-        await this.auditLogService.createLog({
-            user: reqUser.displayName || reqUser.username,
-            action: 'İzin Talebi İptal Edildi',
-            details: `"${leave.type}" izin talebi kullanıcı tarafından geri çekildi.`,
-            targetType: 'UserLeave',
-            targetId: leaveId,
         });
 
         return updated;

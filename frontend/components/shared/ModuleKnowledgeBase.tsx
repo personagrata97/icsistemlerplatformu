@@ -242,10 +242,6 @@ export default function ModuleKnowledgeBase({
                     },
                     {
                         key: 'actions',
-                        header: 'İşlemler',
-                        sortable: false,
-                        align: 'center',
-                        width: '120px',
                         render: (doc: any) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                 <TableActions

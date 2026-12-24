@@ -164,7 +164,7 @@ function ControlTrashPageContent() {
                         </div>
                     ) },
                     { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
-                    { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
+                    { key: 'actions', render: (item: any) => (
                         <TableActions
                             items={[
                                 { islem: 'incele', onClick: () => setSelectedItem(item) },

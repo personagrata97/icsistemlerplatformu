@@ -131,7 +131,7 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                     { key: 'action', header: 'İşlem', width: '180px', align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
                     { key: 'targetType', header: 'Kayıt Türü', width: '140px', align: 'left', sortable: true, render: (k) => <span className="text-sm text-slate-700">{k.targetLabel}</span> },
                     { key: 'details', header: 'Açıklama', width: '34%', align: 'left', render: (k) => <div className="min-w-[280px]"><OverflowTooltip content={k.details} className="line-clamp-2 text-left text-sm text-slate-600">{k.details || '-'}</OverflowTooltip></div> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', align: 'center', render: (k) => <TableActions items={[{ islem: 'incele', onClick: () => setSecilen(k) }]} /> },
+                    { key: 'actions', render: (k) => <TableActions items={[{ islem: 'incele', onClick: () => setSecilen(k) }]} /> },
                 ]}
                 {...liste.tablo}
             />

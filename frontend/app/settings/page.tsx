@@ -633,9 +633,6 @@ function SettingsPageContent() {
                             },
                             {
                                 key: 'actions',
-                                header: 'İşlemler',
-                                align: 'center',
-                                width: '120px',
                                 render: (r) => (
                                 <TableActions items={[
                                     { islem: 'geriYukle', onClick: () => openRestoreConfirmModal(r) },

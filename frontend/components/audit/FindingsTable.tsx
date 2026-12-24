@@ -96,9 +96,6 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            width: '80px',
-            align: 'center',
             render: (finding: Finding) => (
                 <FindingActionButtons finding={finding} onView={onView} onEdit={onEdit} />
             )

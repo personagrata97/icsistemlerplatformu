@@ -109,7 +109,7 @@ export default function SenaryoSayfasi() {
                     },
                     ...VARSAYIMLAR.map((v): Column<Senaryo> => ({ key: v.alan, header: v.sutun, width: '140px', align: 'right', sortable: false, render: s => <span className="text-sm tabular-nums text-slate-700">{oran(s[v.alan])}</span> })),
                     {
-                        key: 'actions', header: 'İşlemler', width: '90px', render: s => (s.gerceklesen ? null : (
+                        key: 'actions', render: s => (s.gerceklesen ? null : (
                             <TableActions items={[{ islem: 'duzenle', yetki: 'RISK:LIMIT_EDIT', onClick: () => setDuzenlenen(s) }, { islem: 'sil', yetki: 'RISK:LIMIT_EDIT', onClick: () => setSilinen(s) }]} />
                         )),
                     },

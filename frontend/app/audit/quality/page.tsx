@@ -942,9 +942,7 @@ function QualityAssurancePageContent() {
                                 render: (a: any) => a.nextDueDate ? <div className="cell-date">{formatDate(a.nextDueDate)}</div> : <span className="text-slate-300">-</span>
                             },
                             {
-                                key: 'actions', header: 'İşlemler',
-            sortable: true, width: '140px', align: 'center',
-                                render: (a: any) => (
+                                key: 'actions', render: (a: any) => (
                                     <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                         <TableActions
                                             items={[
@@ -1018,9 +1016,7 @@ function QualityAssurancePageContent() {
                             ) : <span className="text-slate-300">-</span>
                         },
                         {
-                            key: 'actions', header: 'İşlemler',
-            sortable: true, width: '140px', align: 'center',
-                            render: (a: any) => (
+                            key: 'actions', render: (a: any) => (
                                 <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                     <TableActions
                                         items={[

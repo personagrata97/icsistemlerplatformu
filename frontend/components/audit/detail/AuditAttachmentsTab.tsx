@@ -118,9 +118,6 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
         },
         {
             key: 'actions',
-            header: 'İşlemler',
-            align: 'center',
-            width: '140px',
             render: (item) => {
                 const actionItems: TableActionsItem[] = [
                     { islem: 'incele' as const, onClick: () => setSelectedAttachment(item) },

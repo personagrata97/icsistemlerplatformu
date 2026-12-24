@@ -69,7 +69,7 @@ describe('İç kontrol ana paneli', () => {
             'controlTest.groupBy': [{ result: 'ETKIN', _count: 2 }, { result: 'Etkin', _count: 1 }, { result: 'ETKIN_DEGIL', _count: 3 }],
             'controlDeficiency.groupBy': [{ severity: 'Yüksek', _count: 4 }],
         });
-        const p = await new KontrolPaneliService(prisma).panel(2026);
+        const p = await new KontrolPaneliService(prisma, ekip).panel(2026);
         expect(p.gostergeler).toMatchObject({ test: 6, etkin: 3, risk: { Kritik: 0, Yüksek: 4, Orta: 0, Düşük: 0 } });
     });
 });

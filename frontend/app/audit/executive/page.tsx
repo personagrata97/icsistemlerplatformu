@@ -1,166 +1,112 @@
 'use client';
 
-
-import React, { useState, useEffect } from 'react';
-import { Briefcase, CheckCircle, Users } from 'lucide-react';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import { useRouter } from 'next/navigation';
-import { panelApi } from '@/lib/panel';
-import { auditApi } from '@/lib/audit-api';
-import LoadingState from '@/components/ui/LoadingState';
-import { formatDateTime } from '@/lib/audit-utils';
+import { useCallback, useEffect, useState } from 'react';
+import { Users } from 'lucide-react';
+import BeyanInceleme from '@/components/audit/executive/BeyanInceleme';
+import GorevTakvimi, { cakisanlar } from '@/components/audit/executive/GorevTakvimi';
+import YetkinlikOzeti from '@/components/audit/executive/YetkinlikOzeti';
+import PendingDeletionsModal from '@/components/audit/PendingDeletionsModal';
+import PanelListesi from '@/components/panel/PanelListesi';
+import EkipIzinleri from '@/components/shared/EkipIzinleri';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
+import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import PendingDeletionsModal from '@/components/audit/PendingDeletionsModal';
+import DataTable from '@/components/ui/DataTable';
+import DateDisplay from '@/components/ui/DateDisplay';
+import EmptyState from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
 import PageToolbar from '@/components/ui/PageToolbar';
-import QualityMetrics from '@/components/audit/QualityMetrics';
-import ExecutiveOverview from '@/components/audit/executive/ExecutiveOverview';
-import ExecutiveTeam from '@/components/audit/executive/ExecutiveTeam';
-import { useExecutiveCalculations } from '@/hooks/useExecutiveCalculations';
+import PersonCell from '@/components/ui/PersonCell';
+import TableActions from '@/components/ui/TableActions';
+import { useAuth } from '@/context/AuthContext';
+import { auditApi } from '@/lib/audit-api';
+import { formatDate, formatDateTime } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import useUrlTab from '@/hooks/useUrlTab';
+import { panelApi, type BekleyenBeyan, type EkipKisisi, type YoneticiPaneli } from '@/lib/panel';
 
-function ExecutiveDashboardContent() {
-    const router = useRouter();
+/** Müdürün kararını bekleyen işler ve ekibin iş yükü */
+export default function YoneticiPaneliSayfasi() {
     const { showToast } = useToast();
-    const [loading, setLoading] = useState(true);
+    const { yetkili } = useAuth();
+    const [panel, setPanel] = useState<YoneticiPaneli | null>(null);
+    const [okundu, setOkundu] = useState('');
+    const [hata, setHata] = useState(false);
+    const [silmeler, setSilmeler] = useState(false);
+    const [beyan, setBeyan] = useState<{ kisi: string; kayit: BekleyenBeyan } | null>(null);
+    const [kisi, setKisi] = useState<EkipKisisi | null>(null);
 
-    const [activeTab, setActiveTab] = useUrlTab(['overview', 'team', 'quality'] as const, 'overview');
-    const [stats, setStats] = useState<any>(null);
-    const [pendingItems, setPendingItems] = useState<any[]>([]);
-    const [showPendingModal, setShowPendingModal] = useState(false);
-    const [lastUpdate, setLastUpdate] = useState<string>('');
-
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const loadData = async (showOverlay = true) => {
-        if (showOverlay) setLoading(true);
+    const yukle = useCallback(async () => {
         try {
-            const data = await panelApi.yonetici();
-            setStats(data);
-            setPendingItems(data.silmeTalepleri);
-            setLastUpdate(formatDateTime(new Date()));
-        } catch (error) {
-            console.error('Yönetici paneli veri yükleme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
-        } finally {
-            if (showOverlay) setLoading(false);
+            const p = await panelApi.yonetici();
+            setPanel(p);
+            if (!p.silmeTalepleri.length) setSilmeler(false);
+            setOkundu(formatDateTime(new Date()));
+            setHata(false);
+        } catch (e) {
+            setHata(true);
+            showToast(getUserErrorMessage(e, 'Panel yüklenemedi.'), 'error');
+        }
+    }, [showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
+
+    const silmeKarari = (islem: 'SILME_ONAY' | 'SILME_RED', ileti: string) => async (id: string, tur: 'Audit' | 'Finding') => {
+        try {
+            await (tur === 'Audit' ? auditApi.applyAuditWorkflow(id, islem) : auditApi.applyFindingWorkflow(id, islem));
+            showToast(ileti, 'success');
+            await yukle();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Karar kaydedilemedi.'), 'error');
         }
     };
 
-    const handleApproveDelete = async (id: string, type: 'Audit' | 'Finding') => {
-        try {
-            if (type === 'Audit') {
-                await auditApi.applyAuditWorkflow(id, 'SILME_ONAY');
-            } else {
-                await auditApi.applyFindingWorkflow(id, 'SILME_ONAY');
-            }
-            showToast('Silme işlemi onaylandı', 'success');
-            loadData();
-            if (pendingItems.length <= 1) setShowPendingModal(false);
-        } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'İşlem başarısız'), 'error');
-        }
-    };
+    if (!panel) return hata ? <EmptyState variant="error" title="Panel yüklenemedi" action={{ label: 'Yeniden Dene', onClick: yukle }} /> : <LoadingState message="Yükleniyor..." />;
+    const beyanlar = panel.personel.flatMap(k => k.declarations.map(d => ({ kisi: k.displayName, kayit: d })));
 
-    const handleRejectDelete = async (id: string, type: 'Audit' | 'Finding') => {
-        try {
-            if (type === 'Audit') {
-                await auditApi.applyAuditWorkflow(id, 'SILME_RED');
-            } else {
-                await auditApi.applyFindingWorkflow(id, 'SILME_RED');
-            }
-            showToast('Silme talebi reddedildi ve kayıt geri alındı', 'success');
-            loadData();
-            if (pendingItems.length <= 1) setShowPendingModal(false);
-        } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'Silme talebi reddedilirken hata oluştu'), 'error');
-        }
-    };
+    return (
+        <div className="space-y-6">
+            <PageToolbar noSearch onRefresh={yukle} leftActions={<p className="text-sm font-medium text-slate-500">Son güncelleme: {okundu}</p>} />
 
-    const {
-        pendingLeaves,
-        activeLeaves,
-        upcomingLeaves,
-        pendingDeclarations
-    } = useExecutiveCalculations(stats);
+            {panel.silmeTalepleri.length > 0 && (
+                <Alert variant="warning" title={`${panel.silmeTalepleri.length} silme talebi kararınızı bekliyor`} action={<Button variant="secondary" size="sm" onClick={() => setSilmeler(true)}>İncele</Button>} />
+            )}
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-full min-h-[600px]">
-                <LoadingState message="Yükleniyor..." />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <PanelListesi
+                    tur="audits" baslik="Süren Denetimler" yol="/audit/audits?status=Devam%20Ediyor" kayitlar={panel.surenDenetimler} bos="Süren denetim yok"
+                    satir={d => ({ id: d.id, href: `/audit/audits/${d.id}`, code: d.auditCode ?? undefined, title: d.title, subtitle: [d.birim, d.type].filter(Boolean).join(' · '), status: d.status })}
+                />
+                <PanelListesi
+                    tur="tasks" baslik="Bağımsızlık Beyanları" yol="/audit/staff/independence" kayitlar={beyanlar} bos="İnceleme bekleyen beyan yok"
+                    satir={b => ({
+                        id: b.kayit.id, title: b.kisi, status: b.kayit.hasConflict ? 'Çıkar Çatışması' : b.kayit.status, onClick: () => setBeyan(b),
+                        subtitle: [b.kayit.audit ? [b.kayit.audit.auditCode, b.kayit.audit.title].filter(Boolean).join(' ') : `${b.kayit.year} yılı beyanı`, formatDate(b.kayit.createdAt)].join(' · '),
+                    })}
+                />
             </div>
-        );
-    }
 
-    return (
-        <>
-            {pendingItems.length > 0 && (
-                <div className="mb-6">
-                    <Alert 
-                        variant="warning"
-                        title={`Silinme Onayı Bekleyen ${pendingItems.length} Kayıt Var`}
-                        description="Silinmesi istenen kayıtlar kararınızı bekliyor."
-                        action={<Button variant="secondary" onClick={() => setShowPendingModal(true)}>İncele</Button>}
-                    />
-                </div>
-            )}
+            {yetkili('AUDIT:STAFF_MANAGE') && <EkipIzinleri modul="audit" />}
 
-            <PageToolbar
-                noSearch={true}
-                onRefresh={() => loadData(false)}
-                leftActions={
-                    <div className="flex items-center gap-4">
-                        <SegmentedTabs
-                            tabs={[
-                                { id: 'overview', label: 'Genel Bakış', icon: Briefcase },
-                                { id: 'team', label: 'Kadro ve Onaylar', icon: Users },
-                                { id: 'quality', label: 'Kalite Göstergeleri', icon: CheckCircle }
-                            ]}
-                            activeTab={activeTab}
-                            onChange={(id) => setActiveTab(id as any)}
-                        />
-                        {lastUpdate && <p className="text-sm text-slate-500 font-medium hidden md:block border-l pl-4 border-slate-200">Son güncelleme: {lastUpdate}</p>}
-                    </div>
-                }
+            <DataTable
+                title="Ekibin İş Yükü" icon={Users} data={panel.personel} rowKey="id" paginated itemsPerPage={10} onRowClick={setKisi} emptyTitle="Ekipte kimse yok" emptyDescription=""
+                columns={[
+                    { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} size="sm" /> },
+                    { key: 'gorevler', header: 'Süren Görev', render: k => <span className="tabular-nums">{k.gorevler.length}</span> },
+                    { key: 'bitis', header: 'Son Görevin Bitişi', render: k => <DateDisplay value={k.gorevler.map(g => g.endDate).filter(Boolean).sort().at(-1)} /> },
+                    {
+                        key: 'durum', header: 'Durum', render: k => (
+                            k.izinli ? <Badge variant="warning" size="sm">Bugün İzinli</Badge> : cakisanlar(k.gorevler).length ? <Badge variant="danger" size="sm">Tarihi Çakışıyor</Badge>
+                                : k.gorevler.length ? <Badge variant="info" size="sm">Görevde</Badge> : <Badge variant="success" size="sm">Görevi Yok</Badge>
+                        ),
+                    },
+                    { key: 'actions', render: k => <TableActions items={[{ islem: 'incele', onClick: () => setKisi(k) }]} /> },
+                ]}
             />
+            <YetkinlikOzeti />
 
-            {activeTab === 'quality' ? (
-                <QualityMetrics />
-            ) : activeTab === 'team' ? (
-                <ExecutiveTeam 
-                    pendingLeaves={pendingLeaves}
-                    activeLeaves={activeLeaves}
-                    upcomingLeaves={upcomingLeaves}
-                    pendingDeclarations={pendingDeclarations}
-                    staffs={stats?.personel || []}
-                    onDataChange={() => loadData(false)}
-                />
-            ) : (
-                <ExecutiveOverview
-                    panel={stats}
-                />
-            )}
-
-            <PendingDeletionsModal
-                isOpen={showPendingModal}
-                onClose={() => setShowPendingModal(false)}
-                items={pendingItems}
-                onApprove={handleApproveDelete}
-                onReject={handleRejectDelete}
-            />
-        </>
-    );
-}
-
-
-export default function ExecutiveDashboard() {
-    return (
-        <ExecutiveDashboardContent />
+            {beyan && <BeyanInceleme beyan={beyan.kayit} kisi={beyan.kisi} onKapat={() => setBeyan(null)} onDegisti={yukle} />}
+            {kisi && <GorevTakvimi kisi={kisi} ekip={panel.personel} onKapat={() => setKisi(null)} onDegisti={yukle} />}
+            <PendingDeletionsModal isOpen={silmeler} onClose={() => setSilmeler(false)} items={panel.silmeTalepleri} onApprove={silmeKarari('SILME_ONAY', 'Kayıt silindi.')} onReject={silmeKarari('SILME_RED', 'Silme talebi reddedildi.')} />
+        </div>
     );
 }

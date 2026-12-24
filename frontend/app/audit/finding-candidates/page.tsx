@@ -51,7 +51,7 @@ export default function BulguAdaylariPage() {
                     { key: 'risk', header: 'Önem', width: '110px', type: 'risk', sortable: true },
                     { key: 'tarih', header: 'Tarih', width: '120px', type: 'date', sortable: true },
                     { key: 'durum', header: 'Durum', width: '190px', sortable: true, render: a => <StatusBadge value={ADAY_DURUMU[a.durum]} /> },
-                    { key: 'actions', header: 'İşlemler', width: '130px', render: a => <TableActions items={[{ islem: a.durum === 'BEKLIYOR' ? 'degerlendir' : 'incele', onClick: () => setAcik(a) }]} /> },
+                    { key: 'actions', render: a => <TableActions items={[{ islem: a.durum === 'BEKLIYOR' ? 'degerlendir' : 'incele', onClick: () => setAcik(a) }]} /> },
                 ]}
                 emptyIcon={CheckCircle2}
                 emptyTitle="Bulgu adayı yok"

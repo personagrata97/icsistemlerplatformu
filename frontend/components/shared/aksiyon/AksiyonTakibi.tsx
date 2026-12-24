@@ -70,7 +70,7 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
                     },
                     { key: 'terminTarihi', header: 'Termin', width: '140px', sortable: true, render: a => <AksiyonTermini aksiyon={a} /> },
                     { key: 'durum', header: 'Durum', width: '160px', sortable: true, render: a => <StatusBadge value={AKSIYON_DURUMU[a.durum] ?? a.durum} /> },
-                    { key: 'actions', header: 'İşlemler', width: '100px', align: 'center', render: a => <TableActions items={[{ islem: 'incele', onClick: () => setSeciliId(a.id) }]} /> },
+                    { key: 'actions', render: a => <TableActions items={[{ islem: 'incele', onClick: () => setSeciliId(a.id) }]} /> },
                 ]}
                 emptyIcon={CheckCircle2}
                 emptyTitle="Aksiyon bulunamadı"

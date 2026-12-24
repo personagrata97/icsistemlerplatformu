@@ -195,8 +195,7 @@ export default function PlanSayfasi() {
                         { key: 'plannedDays', header: 'Planlanan Gün', width: '130px', render: s => (s.plannedDays ? s.plannedDays.toLocaleString('tr-TR') : <span className="text-amber-700 text-xs font-medium">Girilmedi</span>) },
                         ...(yillik ? [{ key: 'audit', header: 'Durum', width: '160px', sortValue: satirDurumu, render: (s: PlanSatiri) => (s.audit ? <StatusBadge value={s.audit.status} size="sm" /> : <span className="text-xs text-slate-500">Açılmadı</span>) }] : []),
                         ...(satirIslemiVar ? [{
-                            key: 'actions', header: 'İşlemler', width: '120px',
-                            render: (s: PlanSatiri) => (
+                            key: 'actions', render: (s: PlanSatiri) => (
                                 <TableActions
                                     items={[
                                         { islem: 'incele', onClick: () => satiraGit(s), hidden: !s.audit?.id },
@@ -233,8 +232,7 @@ export default function PlanSayfasi() {
                         { key: 'plannedStartDate', header: 'Planlanan Tarih', width: '200px', render: d => <span className="cell-date">{[d.plannedStartDate, d.plannedEndDate].filter(Boolean).map(t => formatDate(t)).join(' - ') || '-'}</span> },
                         { key: 'status', header: 'Durum', type: 'status', width: '160px' },
                         {
-                            key: 'actions', header: 'İşlemler', width: '120px',
-                            render: d => (
+                            key: 'actions', render: d => (
                                 <TableActions
                                     items={[
                                         { islem: 'incele', onClick: () => router.push(`/audit/audits/${d.id}`) },
@@ -258,7 +256,7 @@ export default function PlanSayfasi() {
                             { key: 'decisionNo', header: 'Karar No', width: '140px' },
                             { key: 'decisionDate', header: 'Karar Tarihi', type: 'date', width: '140px' },
                             { key: 'status', header: 'Durum', type: 'status', width: '190px' },
-                            { key: 'actions', header: 'İşlemler', width: '120px', render: s => <TableActions items={[{ islem: 'incele', hidden: s.id === plan.id, onClick: () => router.push(`/audit/plan/${s.id}`) }]} /> },
+                            { key: 'actions', render: s => <TableActions items={[{ islem: 'incele', hidden: s.id === plan.id, onClick: () => router.push(`/audit/plan/${s.id}`) }]} /> },
                         ]}
                         data={plan.surumler} rowKey="id" itemUnit="sürüm" onRowClick={s => { if (s.id !== plan.id) router.push(`/audit/plan/${s.id}`); }}
                     />
