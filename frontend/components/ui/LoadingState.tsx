@@ -1,5 +1,6 @@
 import React from 'react';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import Logo from '@/components/ui/Logo';
 
 interface LoadingStateProps {
     message?: string;
@@ -19,14 +20,7 @@ export default function LoadingState({
 
     const content = (
         <div className="flex flex-col items-center justify-center space-y-4 text-center">
-            {/* Corporate Logo with clean background */}
-            <div className="mb-1">
-                <img 
-                    src="/logo.png" 
-                    alt="Emlak Katılım" 
-                    className="w-[120px] h-auto mix-blend-multiply" 
-                />
-            </div>
+            <Logo yukseklik={30} className="mb-1" />
             
             <div className="flex flex-col items-center gap-2">
                 <LoadingSpinner size={fullscreen ? "lg" : "md"} />

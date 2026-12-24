@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MenuGrubu, seciliOge } from '@/lib/navigation';
+import Logo from '@/components/ui/Logo';
 
 export default function ModuleSidebar({ menu }: { menu: MenuGrubu[] }) {
     const secili = seciliOge(menu, usePathname() || '');
@@ -10,7 +11,7 @@ export default function ModuleSidebar({ menu }: { menu: MenuGrubu[] }) {
     return (
         <aside className="sidebar flex flex-col h-screen overflow-hidden bg-white border-r shadow-sm z-50">
             <div className="h-[64px] flex items-center justify-center bg-gray-50 border-b border-gray-200 shrink-0">
-                <img src="/logo.png" alt="Emlak Katılım" className="h-10 w-auto object-contain mix-blend-multiply" />
+                <Logo />
             </div>
             <nav aria-label="Modül menüsü" className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent hover:scrollbar-thumb-gray-300">
                 <ul className="nav-links space-y-2 px-2 py-2">

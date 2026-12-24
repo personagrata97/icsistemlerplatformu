@@ -42,13 +42,13 @@
         color: #f1f5f9;
     }
 
-    /* Kurumsal Logo Koruma (Beyaz arka planlı logo.png koyu zeminde kaybolmasın) */
-    html.dark img[src*="logo.png"]:not([data-theme="light-lock"] img) {
-        mix-blend-mode: normal !important;
+    /* Logonun siyah yazısı koyu zeminde kaybolmasın diye çevresine beyaz zemin verilir.
+       Gölge yer kaplamaz; logonun boyutu ve yeri açık temadakiyle aynı kalır. */
+    html.dark .kurum-logosu:not([data-theme="light-lock"] *) {
+        mix-blend-mode: normal;
         background-color: #ffffff;
-        padding: 4px 10px;
-        border-radius: 0.625rem;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        border-radius: 2px;
+        box-shadow: 0 0 0 6px #ffffff;
     }
 
     /* ========================================================================

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Logo from '@/components/ui/Logo';
 
 interface LoadingSpinnerProps {
     size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -28,7 +29,7 @@ export default function LoadingSpinner({
         <div className={`flex flex-col items-center justify-center gap-4 ${className}`}>
             {showLogo && (size === 'lg' || size === 'xl') && (
                 <div className="mb-2 animate-pulse">
-                    <img src="/logo.png" alt="Logo" className={`${size === 'xl' ? 'h-12' : 'h-8'} object-contain mix-blend-multiply`} />
+                    <Logo yukseklik={size === 'xl' ? 48 : 32} />
                 </div>
             )}
             <div

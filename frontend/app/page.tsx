@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { TERMS } from '@/lib/terminology';
 import { gorunenMenu, ModulKodu, MODULLER } from '@/lib/navigation';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import Logo from '@/components/ui/Logo';
 
 const KARTLAR: { modul: ModulKodu; aciklama: string; simge: LucideIcon; renk: { cerceve: string; simge: string; yazi: string } }[] = [
     {
@@ -57,11 +58,7 @@ export default function Home() {
             {/* Top Bar with Logout */}
             <header className="h-[64px] bg-white border-b border-gray-200/80 pr-8 flex justify-between items-center shrink-0 shadow-xs">
                 <div className="w-[260px] flex items-center justify-center shrink-0">
-                    <img
-                        src="/logo.png"
-                        alt="Emlak Katılım"
-                        className="h-10 w-auto object-contain mix-blend-multiply transition-transform hover:scale-105"
-                    />
+                    <Logo />
                 </div>
                 <div className="flex items-center gap-4">
                     <ThemeToggle />

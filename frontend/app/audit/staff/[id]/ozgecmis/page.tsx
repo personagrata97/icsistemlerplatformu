@@ -19,6 +19,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import { BackButton } from '@/components/ui/BackButton';
 import Button from '@/components/ui/Button';
+import Logo from '@/components/ui/Logo';
 
 const MODULE_RESUME_META: Record<ResumeModuleKey, {
     moduleLabel: string;
@@ -228,11 +229,7 @@ function StaffProfilePageContent() {
                                     )}
                                 </div>
                             </div>
-                            <img
-                                src="/logo.png"
-                                alt="Emlak Katılım Tasarruf Finansman AŞ"
-                                className="h-8 w-auto object-contain shrink-0 opacity-90"
-                            />
+                            <Logo yukseklik={32} />
                         </div>
 
                         <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-gray-600 font-medium print:mt-1">

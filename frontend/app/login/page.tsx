@@ -10,6 +10,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { istek } from '@/lib/http';
 import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import Logo from '@/components/ui/Logo';
 
 /** Etik Hat'ın ayrı adresi varsa oraya, yoksa bu adresteki sayfasına gidilir. */
 const ETIK_ADRESI = process.env.NEXT_PUBLIC_ETHICS_URL?.trim() || '/ethics';
@@ -52,7 +53,7 @@ export default function LoginPage() {
             <div className="w-full max-w-md">
                 <div className="bg-white border border-gray-200 rounded-2xl shadow-xl p-8">
                     <div className="text-center mb-8">
-                        <img src="/logo.png" alt="Emlak Katılım Tasarruf Finansman" className="h-16 mx-auto mb-6 object-contain mix-blend-multiply" />
+                        <Logo yukseklik={64} className="mx-auto mb-6" />
                         <h1 className="text-2xl font-bold text-gray-900 mb-1">Pharos</h1>
                         <p className="text-sm text-gray-500 font-medium">İç Sistemler Platformu</p>
                     </div>
