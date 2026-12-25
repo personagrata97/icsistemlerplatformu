@@ -105,4 +105,10 @@ export class UnitPortalController {
     requestExtension(@Param('id') id: string, @Body() dto: SureUzatmaDto, @Request() req: any) {
         return this.portal.requestExtension(id, dto, this.birim(req));
     }
+
+    @Post('findings/:id/extension/:talepId/geri-cek')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    withdrawExtension(@Param('id') id: string, @Param('talepId') talepId: string, @Request() req: any) {
+        return this.portal.withdrawExtension(id, talepId, this.birim(req));
+    }
 }

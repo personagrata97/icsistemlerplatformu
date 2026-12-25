@@ -477,6 +477,7 @@ model Finding {
   actionPlan                  String?
   isAgreed                    Boolean?
   disagreementReason          String?
+  yanitIadeGerekcesi          String?               // birimden yeniden yanıt isteniyorsa nedeni
   closingRemarks              String?
   // reviewNotes                 String? // REMOVED: Use ReviewNote relation
   notes                       ReviewNote[]

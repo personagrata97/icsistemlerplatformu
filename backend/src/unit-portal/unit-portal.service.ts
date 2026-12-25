@@ -202,6 +202,13 @@ export class UnitPortalService {
         return this.detail('TEFTIS', id, b);
     }
 
+    async withdrawExtension(id: string, talepId: string, b: Birim) {
+        const bulgu = await this.bulgu(id, b);
+        await this.findingService.uzatmaTalebiniGeriCek(talepId, { id: b.id }, bulgu.id);
+        await this.denetcilereBildir(bulgu, 'Süre uzatma talebi geri çekildi', `${b.birim}, ${bulgu.code ?? bulgu.title} için istediği süre uzatmayı geri çekti.`);
+        return this.detail('TEFTIS', id, b);
+    }
+
     // ---------------------------------------------------------------- Teftiş
 
     private async bulgu(id: string, b: Birim): Promise<Finding> {
@@ -239,14 +246,15 @@ export class UnitPortalService {
         return {
             ...kayit,
             denetim: denetim ? [denetim.auditCode, denetim.title].filter(Boolean).join(' - ') : null,
+            iadeGerekcesi: asama === 'YANIT_BEKLIYOR' ? x.yanitIadeGerekcesi : null,
             bolumler: this.bolumler([
                 ['Tespit', x.description], ['Dayanak', x.criteria], ['Kök Neden', x.rootCause], ['Öneri', x.recommendation],
                 ['Sonuç', acik ? null : x.closingRemarks],
             ]),
-            yanit: gorus && x.responseDate ? { gorus: GORUS_ETIKETI[gorus], aciklama: x.departmentResponse ?? '', tarih: x.responseDate } : null,
+            yanit: gorus && x.responseDate ? { gorus: GORUS_ETIKETI[gorus], gorusKodu: gorus, aciklama: x.departmentResponse ?? '', tarih: x.responseDate } : null,
             aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: belgeler.map(k => this.belge(k, aksiyonlar)),
-            sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, tarih: u.createdAt })),
+            sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, tarih: u.createdAt, isteyenId: u.requestorId })),
             yazismalar: yazismalar.map(m => ({ id: m.id, gonderen: m.senderName, mesaj: m.message, tarih: m.created_at })),
             islemler: {
                 yanitla: asama === 'YANIT_BEKLIYOR', aksiyonEkle: asama === 'AKSIYONDA', kanitYukle: acik, tamamla: asama === 'AKSIYONDA',
@@ -274,7 +282,7 @@ export class UnitPortalService {
                 where: { id: bulgu.id, status: bulgu.status },
                 data: {
                     status: BULGU.BIRIM_YANITLADI, departmentResponse: dto.aciklama, isAgreed: katiliyor, disagreementReason: gerekce,
-                    actionPlan: planMetni, responseDate: new Date(), lastEditedAt: new Date(),
+                    actionPlan: planMetni, responseDate: new Date(), lastEditedAt: new Date(), yanitIadeGerekcesi: null,
                     ...(!bulgu.dueDate && terminler.length > 0 && { dueDate: new Date(Math.max(...terminler)) }),
                 },
             });
@@ -334,11 +342,12 @@ export class UnitPortalService {
         return {
             ...kayit,
             denetim: null,
+            iadeGerekcesi: x.status === EKSIKLIK.BIRIMDE ? x.returnReason : null,
             bolumler: this.bolumler([
-                ['Yanıtınızın İade Gerekçesi', x.status === EKSIKLIK.BIRIMDE ? x.returnReason : null], ['Eksiklik', x.description], ['Kontrol', `${x.control.code} ${x.control.title}`],
+                ['Eksiklik', x.description], ['Kontrol', `${x.control.code} ${x.control.title}`],
                 ['Kök Neden', x.rootCause], ['Öneri', x.recommendation], [`Üst Yönetim Kararı${x.kararMakami ? ` (${x.kararMakami})` : ''}`, x.kararGerekcesi], ['Sonuç', x.closingRemarks],
             ]),
-            yanit: gorus && x.unitRespondedAt ? { gorus: GORUS_ETIKETI[gorus] ?? gorus, aciklama: x.unitResponseReason ?? '', tarih: x.unitRespondedAt } : null,
+            yanit: gorus && x.unitRespondedAt ? { gorus: GORUS_ETIKETI[gorus] ?? gorus, gorusKodu: gorus, aciklama: x.unitResponseReason ?? '', tarih: x.unitRespondedAt } : null,
             aksiyonlar: x.aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: kanitlar.map(k => this.belge(k, x.aksiyonlar)),
             sureUzatmalar: [],
@@ -376,11 +385,12 @@ export class UnitPortalService {
         return {
             ...kayit,
             denetim: null,
+            iadeGerekcesi: x.durum === UYARI.ATANDI ? x.iadeGerekcesi : null,
             bolumler: this.bolumler([
-                ['Yanıtınızın İade Gerekçesi', x.durum === UYARI.ATANDI ? x.iadeGerekcesi : null], ['Uyarı', x.mesaj],
+                ['Uyarı', x.mesaj],
                 ['Son Ölçüm', `${deger(x.gerceklesen_deger)} (limit ${deger(x.esik_deger)}), ${tarihYaz(x.sonOlcumTarihi)}`], ['Kapatma Gerekçesi', x.kapanisGerekcesi],
             ]),
-            yanit: x.birimYaniti ? { gorus: GORUS_ETIKETI[x.birimYaniti as keyof typeof GORUS_ETIKETI] ?? x.birimYaniti, aciklama: x.yanitGerekcesi ?? '', tarih: x.yanitTarihi } : null,
+            yanit: x.birimYaniti ? { gorus: GORUS_ETIKETI[x.birimYaniti as keyof typeof GORUS_ETIKETI] ?? x.birimYaniti, gorusKodu: x.birimYaniti, aciklama: x.yanitGerekcesi ?? '', tarih: x.yanitTarihi } : null,
             aksiyonlar: x.aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: kanitlar.map(k => this.belge(k, x.aksiyonlar)),
             sureUzatmalar: [],

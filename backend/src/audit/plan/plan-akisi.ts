@@ -32,7 +32,7 @@ const gonderen = (b: PlanBaglami, k: any) => Boolean(k?.id) && b.gonderenId === 
  * Onay, Yönetim Kurulu kararının ve imzalı planın sisteme işlenmesidir; planı onaya gönderen kişi yapamaz.
  */
 export const PLAN_ISLEMLERI: Record<PlanIslemi, AkisIslemi<PlanBaglami, null, 'ONAY'>> = {
-    SIL: { ad: 'Sil', kayit: 'Denetim planı silindi', kaynak: [PLAN.TASLAK], yetki: ['AUDIT:PLAN_MANAGE'], gorunum: 'tehlike' },
+    SIL: { ad: 'Sil', kayit: 'Denetim planı silindi', kaynak: [PLAN.TASLAK], yetki: ['AUDIT:PLAN_MANAGE'], gorunum: 'kaldirma' },
     ONAYA_GONDER: {
         ad: 'Onaya Gönder', kayit: 'Denetim planı onaya gönderildi', kaynak: [PLAN.TASLAK], yetki: ['AUDIT:PLAN_MANAGE'], gorunum: 'birincil',
         engel: (b, k) => {

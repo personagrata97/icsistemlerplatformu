@@ -31,6 +31,8 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
     const [hata, setHata] = useState('');
     const [pencere, setPencere] = useState<Pencere | null>(null);
     const [silinecek, setSilinecek] = useState<Satir | null>(null);
+    const [geriAlinacak, setGeriAlinacak] = useState<Satir | null>(null);
+    const [gerekce, setGerekce] = useState('');
     const [bekliyor, setBekliyor] = useState(false);
 
     const yukle = useCallback(async () => {
@@ -69,6 +71,20 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
             setBekliyor(false);
         }
     };
+    const geriAl = async () => {
+        if (!geriAlinacak) return;
+        setBekliyor(true);
+        try {
+            await auditApi.withdrawAuditCommunication(audit.id, geriAlinacak.id, gerekce.trim());
+            showToast('Resmî yazı taslağa alındı.', 'success');
+            setGeriAlinacak(null);
+            degisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Resmî yazı geri çekilemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
     const pdf = (yazi: DenetimYazisi) => belgeIndir.yazi(audit.id, { ad: yazi.type === 'OTHER' ? yazi.subject : yaziTuruAdi(yazi.type), metin: yazi.content, tarih: yazi.sentAt }).catch(e => showToast(getUserErrorMessage(e, 'PDF hazırlanamadı.'), 'error'));
 
     if (hata) return <EmptyState variant="error" title="Yazışmalar açılamadı" description={hata} action={{ label: 'Tekrar Dene', onClick: yukle }} />;
@@ -85,7 +101,8 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
                 <TableActions items={[
                     { islem: 'pdfIndir', hidden: !s.yazi, onClick: () => { if (s.yazi) pdf(s.yazi); } },
                     { islem: 'duzenle', hidden: !duzenlenir(s), onClick: () => duzenle(s) },
-                    { islem: 'sil', hidden: !duzenlenir(s), onClick: () => setSilinecek(s) },
+                    { islem: 'geriCek', hidden: !(s.yazi && veri?.yaziEklenir && s.status === 'Gönderildi'), yetki: 'AUDIT:EDIT', onClick: () => { setGerekce(''); setGeriAlinacak(s); } },
+                    { islem: 'sil', hidden: !duzenlenir(s) || s.status === 'Gerçekleşti', onClick: () => setSilinecek(s) },
                 ]} />
             ),
         },
@@ -109,6 +126,11 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
             <ConfirmModal
                 isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={sil} isLoading={bekliyor} type="danger" confirmText="Sil"
                 title={silinecek?.yazi ? 'Resmî Yazıyı Sil' : 'Toplantıyı Sil'} message={`"${silinecek?.ad ?? ''}" silinecek.`}
+            />
+            <ConfirmModal
+                isOpen={!!geriAlinacak} onClose={() => setGeriAlinacak(null)} onConfirm={geriAl} isLoading={bekliyor} type="warning" confirmText="Geri Çek"
+                requireReason reason={gerekce} onReasonChange={setGerekce} title="Gönderilen Yazıyı Geri Çek"
+                message={`"${geriAlinacak?.ad ?? ''}" taslağa alınır ve düzeltilebilir. Yazıyı birime sistem dışından ilettiyseniz düzeltmeyi de ayrıca iletin.`}
             />
         </>
     );

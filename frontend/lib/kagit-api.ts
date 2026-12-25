@@ -6,7 +6,7 @@ import { parseApiError } from './error-utils';
 import { istek } from './http';
 
 /** backend/src/audit/kagit/kagit-akisi.ts ile aynı işlemler */
-export type KagitIslemi = 'YENI_SURUM' | 'DUZENLEMEYE_AL' | 'DUZENLEMEYI_BIRAK' | 'GOZDEN_GECIR' | 'ONAYLA' | 'REVIZYON_ISTE' | 'SIL';
+export type KagitIslemi = 'YENI_SURUM' | 'DUZENLEMEYE_AL' | 'DUZENLEMEYI_BIRAK' | 'GOZDEN_GECIR' | 'ONAYLA' | 'REVIZYON_ISTE' | 'YENIDEN_AC' | 'SIL';
 export interface Kagit {
     id: string; baslik: string; aciklama: string | null; tur: string; uzanti: string; ekTuru: string | null; durum: string | null; surum: number; boyut: number | null;
     hazirlayan: string | null; hazirlanma: string; gozdenGeciren: string | null; gozdenGecirme: string | null; onaylayan: string | null; onay: string | null;

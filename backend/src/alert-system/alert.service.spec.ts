@@ -8,7 +8,7 @@ const limit = (karsilastirma: string, esik_deger: number, seviye: string) => ({ 
 describe('Uyarı akışı', () => {
     const yonetici = rolKullanicisi(ROL.RISK_YONETICISI);
     const uzman = rolKullanicisi(ROL.RISK_UZMANI);
-    const b = (durum: string, ek = {}) => ({ durum, bitmemisAksiyon: 0, tamamlananAksiyon: 0, normaleDondu: false, ...ek });
+    const b = (durum: string, ek = {}) => ({ durum, bitmemisAksiyon: 0, tamamlananAksiyon: 0, normaleDondu: false, baskaAcik: false, ...ek });
 
     it('uyarı, aksiyon tamamlanmadan ya da gösterge limitin içine dönmeden kapatılamaz', () => {
         expect(() => uyariAkisi.denetle('KAPAT', b(UYARI.ACIK), yonetici, null, 'Değerlendirildi.', 'Uyarı')).toThrow('kapatılabilir');
@@ -20,7 +20,9 @@ describe('Uyarı akışı', () => {
 
     it('birim yanıtladıktan sonra uyarı başka birime atanamaz; yanıt gerekçeyle iade edilir', () => {
         expect(uyariAkisi.sunulan(b(UYARI.YANITLANDI), uzman, null).map(i => i.islem)).toEqual(['YANITI_IADE_ET', 'AKSIYON_EKLE']);
-        expect(uyariAkisi.sunulan(b(UYARI.KAPANDI), yonetici, null)).toEqual([]);
+        expect(uyariAkisi.sunulan(b(UYARI.KAPANDI), yonetici, null).map(i => [i.islem, i.engel])).toEqual([['YENIDEN_AC', null]]);
+        expect(uyariAkisi.sunulan(b(UYARI.KAPANDI), uzman, null)).toEqual([]);
+        expect(() => uyariAkisi.denetle('YENIDEN_AC', b(UYARI.KAPANDI, { baskaAcik: true }), yonetici, null, 'Yanlış kapatıldı.', 'Uyarı')).toThrow('daha yeni bir açık uyarısı');
     });
 });
 

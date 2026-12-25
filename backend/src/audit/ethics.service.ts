@@ -377,7 +377,9 @@ export class EthicsService implements OnModuleInit {
         disciplinaryActionDetails?: string;
         linkedFindingId?: string;
         linkedAuditIds?: string[];
-    }, userId: string) {
+    }, user: any) {
+        await this.bildirimeErisim(id, user, true);
+        const userId = user.id;
         const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
         if (!report) throw new NotFoundException('Bildirim bulunamadı');
 
@@ -429,6 +431,29 @@ export class EthicsService implements OnModuleInit {
         }
 
         return this.bildirimDisi(updatedReport);
+    }
+
+    /** Kapatılan bildirim gerekçeyle yeniden açılır. Önceki sonuç ve kapatma özeti inceleme notu olarak saklanır. */
+    async yenidenAc(id: string, gerekce: string, user: any) {
+        await this.bildirimeErisim(id, user, true);
+        const b = await this.prisma.ethicsReport.findUniqueOrThrow({ where: { id } });
+        const { count } = await this.prisma.ethicsReport.updateMany({
+            where: { id, status: 'Kapatıldı' },
+            data: {
+                status: b.assigneeId ? 'İnceleniyor' : 'Yeni', closedAt: null, closedById: null, investigationOutcome: null, closingSummary: null,
+                disciplinaryAction: null, disciplinaryActionDetails: null,
+            },
+        });
+        if (!count) throw new BadRequestException('Yalnızca kapatılmış bildirim yeniden açılabilir.');
+        const onceki = [`Önceki sonuç: ${b.investigationOutcome ?? '-'}`, b.closingSummary && sifreCoz(b.closingSummary), b.disciplinaryAction && `Disiplin işlemi: ${sifreCoz(b.disciplinaryActionDetails) || 'Evet'}`];
+        await this.addInvestigationNote(id, [`Bildirim yeniden açıldı. Gerekçe: ${gerekce}`, ...onceki].filter(Boolean).join('\n'), user.id);
+        await this.auditLogService.createLog({ action: 'Etik bildirim yeniden açıldı', details: `Gerekçe: ${gerekce}`, targetType: 'ETHICS', targetId: id });
+        if (b.assigneeId && b.assigneeId !== user.id) {
+            await this.prisma.notification.create({
+                data: { userId: b.assigneeId, title: 'Etik bildirim yeniden açıldı', description: `${b.recordNo ?? 'Size atanan bildirim'} yeniden incelemenizde.`, type: 'warning', category: 'Etik', module: 'audit', link: '/audit/ethics' },
+            });
+        }
+        return { success: true };
     }
 
     async addMessage(reportId: string, content: string, sender?: any, isFromReporter = false) {

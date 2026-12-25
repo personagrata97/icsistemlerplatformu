@@ -7,6 +7,7 @@ import { etkinYetkili } from '../auth/permission.util';
 import { AuditRiskService } from './audit-risk.service';
 import { gorulebilirBulgu } from './audit-access.util';
 import { AKSIYON, bitmemis } from '../common/aksiyon';
+import { DENETIM } from './denetim-durumu';
 import {
     BULGU, BULGU_AKISI, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir,
 } from './finding-workflow';
@@ -51,7 +52,8 @@ export class FindingWorkflowService {
         await this.durumYaz(bulgu, hedef, { ...veri, ...ek });
         if (islem === 'KAPAT') await this.aksiyonlariKapat(id, true, user.id);
         if (islem === 'RISK_KABUL') await this.aksiyonlariKapat(id, false);
-        if (islem.endsWith('_IADE') || islem === 'REVIZYONA_AL') {
+        if (islem === 'TEBLIGI_GERI_AL') await this.birimSureciniKapat(id, metin!, user);
+        if (islem.endsWith('_IADE') || ['REVIZYONA_AL', 'TEBLIGI_GERI_AL', 'YENIDEN_AC'].includes(islem)) {
             await this.prisma.reviewNote.create({
                 data: { text: metin!, authorId: user.id, authorName: user.displayName || user.username, type: 'BULGU', findingId: id },
             });
@@ -94,7 +96,7 @@ export class FindingWorkflowService {
     private async yukle(id: string, user: any): Promise<{ bulgu: BulguKaydi; baglam: BulguBaglami }> {
         const bulgu = await this.prisma.finding.findFirst({
             where: { AND: [{ id, isDeleted: false }, gorulebilirBulgu(user)] },
-            include: { audit: { select: { supervisorId: true } } },
+            include: { audit: { select: { supervisorId: true, status: true } } },
         });
         if (!bulgu) throw new NotFoundException('Bulgu bulunamadı.');
 
@@ -116,6 +118,8 @@ export class FindingWorkflowService {
             bulgu,
             baglam: {
                 durum: bulgu.status,
+                denetimTamam: bulgu.audit?.status === DENETIM.TAMAMLANDI,
+                gonderenId: bulgu.submittedById,
                 risk: bulgu.risk,
                 tebligEdildi: bulgu.notificationDate !== null,
                 denetimdeGiderildi: bulgu.resolvedDuringAudit,
@@ -173,6 +177,29 @@ export class FindingWorkflowService {
                 veri: { previousStatus: bulgu.status, deletionRequestedById: user.id, deletionReason: metin },
             };
             case 'SILME_ONAY': return { hedef: BULGU.SILINDI, veri: { isDeleted: true, deletedAt: simdi, deletedById: user.id } };
+            case 'GERI_CEK': return {
+                hedef: BULGU.TASLAK,
+                veri: { ...temizOnay, submittedById: null, submittedToSupervisorAt: null },
+            };
+            case 'YANITI_IADE_ET': return { hedef: BULGU.REVIZYON, veri: { yanitIadeGerekcesi: metin } };
+            case 'TEBLIGI_GERI_AL': return {
+                hedef: BULGU.REVIZYON,
+                veri: {
+                    ...mudur('IADE'), notificationDate: null, responseDate: null, departmentResponse: null, isAgreed: null, disagreementReason: null, actionPlan: null,
+                    yanitIadeGerekcesi: null, escalationLevel: 0,
+                },
+            };
+            case 'YENIDEN_AC': {
+                const yanitBekler = bulgu.isAgreed === false;
+                return {
+                    hedef: !bulgu.notificationDate || yanitBekler ? BULGU.REVIZYON : bulgu.responseDate ? BULGU.TAKIPTE : BULGU.TEBLIG_EDILDI,
+                    veri: {
+                        verifiedAt: null, verifiedBy: null, closingRemarks: null, isRiskAccepted: false, riskAcceptanceJustification: null, riskAcceptedBy: null, riskAcceptedAt: null,
+                        ...(bulgu.notificationDate && yanitBekler && { yanitIadeGerekcesi: metin }),
+                    },
+                };
+            }
+            case 'SILME_GERI_CEK':
             case 'SILME_RED': return {
                 hedef: bulgu.previousStatus || BULGU.TASLAK,
                 veri: { previousStatus: null, deletionRequestedById: null, deletionReason: null, deletionComment: null },
@@ -206,6 +233,24 @@ export class FindingWorkflowService {
         });
     }
 
+    /** Tebliği geri alınan bulguda birimin bekleyen itirazı ve süre talebi sonuçlanır, açık aksiyonları kapanır; bulgu yeniden tebliğ edilince birim baştan yanıtlar. */
+    private async birimSureciniKapat(findingId: string, gerekce: string, user: any) {
+        const simdi = new Date();
+        await this.aksiyonlariKapat(findingId, false);
+        await this.prisma.findingObjection.updateMany({
+            where: { findingId, durum: { in: ['BEKLEMEDE', 'INCELEMEDE'] } },
+            data: { durum: 'KABUL_EDILDI', kararVerenId: user.id, kararTarihi: simdi, kararGerekce: `Bulgunun tebliği geri alındı. ${gerekce}` },
+        });
+        await this.prisma.extensionRequest.updateMany({ where: { findingId, status: 'Beklemede' }, data: { status: 'Geçersiz', notes: 'Bulgunun tebliği geri alındı.' } });
+        await this.prisma.auditConciliation.updateMany({ where: { findingId }, data: { magicToken: null } });
+    }
+
+    /** Yanıt verebilecek birim kullanıcıları */
+    private async birim(bulgu: BulguKaydi) {
+        const kisiler = await this.prisma.user.findMany({ where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: bulgu.department ?? '' }] }, select: { id: true } });
+        return kisiler.map(k => k.id);
+    }
+
     private async ilgililereBildir(bulgu: BulguKaydi, islem: BulguIslemi, hedef: string, metin: string | null, user: any) {
         const ad = bulgu.code || bulgu.title;
         const yetkililer = async (kod: Parameters<typeof etkinYetkili>[0]) =>
@@ -220,21 +265,31 @@ export class FindingWorkflowService {
             [alicilar, baslik, tur] = [[bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim onayı bekleyen bulgu', 'warning'];
         } else if (hedef === BULGU.MUDURDE) {
             [alicilar, baslik, tur] = [await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür onayı bekleyen bulgu', 'warning'];
-        } else if (hedef === BULGU.REVIZYON) {
+        } else if (islem === 'TEBLIGI_GERI_AL' || islem === 'YENIDEN_AC') {
+            [alicilar, baslik, tur] = [hazirlayanlar, islem === 'YENIDEN_AC' ? 'Bulgu yeniden açıldı' : 'Bulgunun tebliği geri alındı', 'warning'];
+        } else if (hedef === BULGU.REVIZYON && islem !== 'YANITI_IADE_ET') {
             [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu için revizyon istendi', 'error'];
         } else if (islem === 'MUDUR_ONAY' || islem === 'GOZETIM_ONAY') {
             [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu onaylandı', 'success'];
         } else if (islem === 'TEBLIG_ET') {
-            const birim = await this.prisma.user.findMany({
-                where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: bulgu.department ?? '' }] }, select: { id: true },
-            });
-            [alicilar, baslik, tur] = [birim.map(b => b.id), 'Biriminize bulgu tebliğ edildi', 'warning'];
+            [alicilar, baslik, tur] = [await this.birim(bulgu), 'Biriminize bulgu tebliğ edildi', 'warning'];
         } else if (islem === 'SILME_TALEBI') {
             [alicilar, baslik, tur] = [await yetkililer('AUDIT:DELETE_APPROVE'), 'Onay bekleyen silme talebi', 'warning'];
         } else if (islem === 'SILME_ONAY' || islem === 'SILME_RED') {
             [alicilar, baslik] = [[bulgu.deletionRequestedById], islem === 'SILME_ONAY' ? 'Silme talebi onaylandı' : 'Silme talebi reddedildi'];
         } else if (hedef === BULGU.TAMAMLANDI || hedef === BULGU.RISK_KABUL) {
             [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu sonuçlandı: ${hedef}`, 'success'];
+        }
+        // Birim, kendisine tebliğ edilmiş bulgudaki değişikliği portaldan öğrenir.
+        const birimeBaslik = bulgu.notificationDate && { YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı' }[islem as string];
+        if (birimeBaslik) {
+            const birim = await this.birim(bulgu);
+            await this.prisma.notification.createMany({
+                data: birim.map(userId => ({
+                    userId, title: birimeBaslik, description: `${ad}: ${metin}`, type: 'warning', category: 'Bulgu', module: 'audit',
+                    link: islem === 'TEBLIGI_GERI_AL' ? '/portal' : `/portal/TEFTIS/${bulgu.id}`,
+                })),
+            });
         }
         const kimlikler = [...new Set(alicilar)].filter((x): x is string => Boolean(x) && x !== user.id);
         if (!kimlikler.length) return;

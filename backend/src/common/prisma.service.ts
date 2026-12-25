@@ -22,6 +22,8 @@ const YAZMA_ISLEMLERI: Record<string, { islem: string; fiil: string }> = {
 };
 const GENEL_ADLAR = new Set(Object.values(YAZMA_ISLEMLERI).map(y => y.islem));
 const TOPLU_ORNEK = 20;
+/** Kimlik alanının adı `id` olmayan kayıtlar (uyarı, sözleşme, gösterge) */
+const KIMLIK_ALANI = new Map(Prisma.dmmf.datamodel.models.map(m => [m.name, m.fields.find(f => f.isId)?.name ?? 'id']));
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -168,6 +170,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
     private degisiklikKaydi(params: Prisma.MiddlewareParams, once: any, sonuc: any): KayitVerisi | null {
         const model = params.model as string;
+        const kimlik = KIMLIK_ALANI.get(model) ?? 'id';
         const gonderilen = params.action === 'upsert' ? params.args.update : params.args?.data;
         let { islem, fiil } = YAZMA_ISLEMLERI[params.action];
         let ad = '';
@@ -175,7 +178,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         let degisiklik: Record<string, any> = {};
 
         // Durumu denetleyerek yazmak için tek kayda updateMany ya da deleteMany uygulanır; kaydı da tek kayıt olarak yazılır.
-        const tek = ['updateMany', 'deleteMany'].includes(params.action) && typeof params.args?.where?.id === 'string' && once?.length === 1 ? once[0] : null;
+        const tek = ['updateMany', 'deleteMany'].includes(params.action) && typeof params.args?.where?.[kimlik] === 'string' && once?.length === 1 ? once[0] : null;
         if (tek) {
             if (!sonuc?.count) return null;
             ({ islem, fiil } = YAZMA_ISLEMLERI[params.action === 'updateMany' ? 'update' : 'delete']);
@@ -202,7 +205,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             if (once && !Object.keys(degisiklik).length) return null;
         }
         ad ||= kayitAdi(model, kaynak);
-        const targetId = kaynak?.id ?? params.args?.where?.id ?? null;
+        const targetId = kaynak?.[kimlik] ?? params.args?.where?.[kimlik] ?? null;
         return {
             user: '',
             action: islem,

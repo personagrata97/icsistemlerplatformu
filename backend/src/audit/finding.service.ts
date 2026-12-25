@@ -622,6 +622,20 @@ export class FindingService {
         return extension;
     }
 
+    /** Karar verilmeden, talebi gönderen kişi geri çeker. Portaldan gelen istekte bulgunun birime ait olduğunu portal denetler. */
+    async uzatmaTalebiniGeriCek(id: string, user: any, birimBulgusu?: string) {
+        const talep = await this.prisma.extensionRequest.findUnique({ where: { id }, select: { findingId: true, requestorId: true, requestedDeadline: true } });
+        if (!talep || (birimBulgusu && talep.findingId !== birimBulgusu)) throw new NotFoundException('Talep bulunamadı.');
+        if (!birimBulgusu) await this.gorulebilirOlmali(talep.findingId, user);
+        if (talep.requestorId !== user.id) throw new ForbiddenException('Süre uzatma talebini yalnızca gönderen kişi geri çekebilir.');
+        const { count } = await this.prisma.extensionRequest.updateMany({ where: { id, status: 'Beklemede' }, data: { status: 'Geri Çekildi' } });
+        if (!count) throw new ConflictException('Karara bağlanan talep geri çekilemez.');
+        await this.auditLogService.createLog({
+            action: 'Süre uzatma talebi geri çekildi', details: `${tarihYaz(new Date(talep.requestedDeadline))} tarihli talep.`, targetType: 'Finding', targetId: talep.findingId,
+        });
+        return { success: true };
+    }
+
     async handleExtensionRequest(requestId: string, status: string, notes: string, user: any) {
         if (!['Onaylandı', 'Reddedildi'].includes(status)) throw new BadRequestException('Karar geçersiz.');
         const not = notes?.trim() || null;

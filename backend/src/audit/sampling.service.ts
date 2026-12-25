@@ -253,6 +253,10 @@ export class SamplingService {
         this.acikDurum(sample.audit.status);
         if (sample.findingId) throw new ConflictException('Bulguya dönüştürülmüş örneklemin sonucu değiştirilemez.');
 
+        const duzeltme = sample.status === 'Tamamlandı';
+        const gerekce = dto.gerekce?.trim() ?? '';
+        if (duzeltme && gerekce.length < 10) throw new BadRequestException('Kaydedilmiş sonucu değiştirmek için en az 10 karakterlik gerekçe yazın.');
+
         const degerlendirme = this.degerlendir(sample, dto.deviationsFound);
         const oneri = degerlendirme.kabul === null ? null : degerlendirme.kabul ? 'Kabul' : 'Red';
         const kanaat = dto.conclusions || oneri;
@@ -269,7 +273,7 @@ export class SamplingService {
                 status: 'Tamamlandı', ...this.istatistikAlanlari(degerlendirme),
             },
         });
-        await this.logla(user, 'Örneklem Sonucu Kaydedildi', `"${sample.title}": ${dto.deviationsFound} sapma, kanaat: ${kanaat}.`, sample);
+        await this.logla(user, duzeltme ? 'Örneklem Sonucu Düzeltildi' : 'Örneklem Sonucu Kaydedildi', `"${sample.title}": ${dto.deviationsFound} sapma, kanaat: ${kanaat}.${duzeltme ? ` Önceki: ${sample.deviationsFound ?? 0} sapma, ${sample.conclusions ?? '-'}. Gerekçe: ${gerekce}` : ''}`, sample);
         return guncel;
     }
 

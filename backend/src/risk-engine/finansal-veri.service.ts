@@ -68,10 +68,11 @@ export class FinansalVeriService {
         return this.gostergeler.yenile();
     }
 
-    async pozisyonSil(id: string) {
+    async pozisyonSil(id: string, gerekce: string) {
         const p = await this.prisma.likiditePozisyonu.findUnique({ where: { id } });
         if (!p) throw new NotFoundException('Likidite pozisyonu bulunamadı.');
         await this.prisma.likiditePozisyonu.delete({ where: { id } });
+        await this.kayitlar.createLog({ action: 'Likidite pozisyonu silindi', details: `${yaz(p.tarih)} tarihli pozisyon. Gerekçe: ${gerekce}`, targetType: 'LikiditePozisyonu', targetId: id });
         return this.gostergeler.yenile();
     }
 
@@ -108,11 +109,11 @@ export class FinansalVeriService {
         return this.gostergeler.yenile();
     }
 
-    async bilancoSil(id: string) {
+    async bilancoSil(id: string, gerekce: string) {
         const b = await this.prisma.riskBilanco.findUnique({ where: { id } });
         if (!b) throw new NotFoundException('Bilanço bulunamadı.');
         await this.prisma.riskBilanco.delete({ where: { id } });
-        await this.kayitlar.createLog({ action: 'Bilanço silindi', details: `${yaz(b.donemTarihi)} dönemi; öz kaynak ${tl(ozKaynak(b))}.`, targetType: 'RiskBilanco', targetId: id });
+        await this.kayitlar.createLog({ action: 'Bilanço silindi', details: `${yaz(b.donemTarihi)} dönemi; öz kaynak ${tl(ozKaynak(b))}. Gerekçe: ${gerekce}`, targetType: 'RiskBilanco', targetId: id });
         return this.gostergeler.yenile();
     }
 }

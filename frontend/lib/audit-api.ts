@@ -207,13 +207,15 @@ export type UpdateFindingDto = Partial<CreateFindingDto>;
 export type BulguIslemi =
     | 'GOZETIME_GONDER' | 'MUDURE_GONDER' | 'GOZETIM_ONAY' | 'GOZETIM_IADE' | 'MUDUR_ONAY' | 'MUDUR_IADE'
     | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT' | 'RISK_KABUL'
-    | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED';
+    | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED'
+    | 'GERI_CEK' | 'YANITI_IADE_ET' | 'TEBLIGI_GERI_AL' | 'YENIDEN_AC' | 'SILME_GERI_CEK';
 
 export type SunulanIslem = AkisIslemi<BulguIslemi, 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL'>;
 
 export type DenetimIslemi =
     | 'PLANLA' | 'TASLAGA_AL' | 'BASLAT' | 'INCELEMEYE_GONDER' | 'SAHAYA_IADE' | 'MUDURE_GONDER' | 'MUDUR_IADE' | 'TAMAMLA'
-    | 'YENIDEN_AC' | 'IPTAL_ET' | 'YENIDEN_PLANLA' | 'SURE_UZAT' | 'SURE_RED' | 'SURE_ONAY' | 'SILME_TALEBI' | 'SILME_RED' | 'SILME_ONAY';
+    | 'YENIDEN_AC' | 'IPTAL_ET' | 'YENIDEN_PLANLA' | 'SURE_UZAT' | 'SURE_RED' | 'SURE_ONAY' | 'SILME_TALEBI' | 'SILME_RED' | 'SILME_ONAY'
+    | 'GERI_CEK' | 'SURE_GERI_CEK' | 'SILME_GERI_CEK';
 
 export interface DenetimAkisi {
     durum: string;
@@ -428,6 +430,8 @@ export const auditApi = {
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { method: 'PUT', body: JSON.stringify(data) })),
     deleteAuditCommunication: async (auditId: string, id: string) =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { method: 'DELETE' })),
+    withdrawAuditCommunication: async (auditId: string, id: string, gerekce: string) =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}/geri-cek`, { method: 'POST', body: JSON.stringify({ gerekce }) })),
     getAuditMeetings: async (auditId: string): Promise<{ duzenlenebilir: boolean; items: DenetimToplantisi[] }> =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings`)),
     createAuditMeeting: async (auditId: string, data: Partial<DenetimToplantisi>): Promise<DenetimToplantisi> =>
@@ -633,6 +637,8 @@ export const auditApi = {
         return handleResponse(res);
     },
 
+
+    withdrawExtensionRequest: async (id: string) => handleResponse(await istek(`${API_BASE_URL}/audit/extension-requests/${id}/geri-cek`, { method: 'POST' })),
 
     // AUDITABLE UNITS (UNIVERSE)
 
@@ -989,7 +995,7 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    recordSampleResults: async (id: string, veri: { deviationsFound: number; conclusions?: string; testResult?: string }) => {
+    recordSampleResults: async (id: string, veri: { deviationsFound: number; conclusions?: string; testResult?: string; gerekce?: string }) => {
         const res = await istek(`${API_BASE_URL}/audit/sampling/${id}/results`, {
             method: 'PUT', body: JSON.stringify(veri),
         });
@@ -1060,6 +1066,8 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    reopenEthicsReport: async (id: string, gerekce: string) =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/ethics/${id}/yeniden-ac`, { method: 'POST', body: JSON.stringify({ gerekce }) })),
     getEthicsReportByCode: async (code: string) => {
         const res = await istek(`${API_BASE_URL}/audit/ethics/query`, {
             headers: { 'X-Takip-Kodu': code }, kimliksiz: true

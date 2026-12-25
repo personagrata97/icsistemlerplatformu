@@ -23,18 +23,19 @@ export interface PortalKaydi {
 
 export interface PortalDetayi extends PortalKaydi {
     denetim: string | null;
+    iadeGerekcesi: string | null;
     bolumler: { baslik: string; metin: string }[];
-    yanit: { gorus: string; aciklama: string; tarih: string | null } | null;
+    yanit: { gorus: string; gorusKodu: Gorus; aciklama: string; tarih: string | null } | null;
     aksiyonlar: { id: string | null; tanim: string; termin: string | null; sorumlu: string | null; durum: string | null }[];
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: string; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
-    sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; tarih: string }[];
+    sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; tarih: string; isteyenId: string }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: string }[];
     islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean };
 }
 
 export const KAYNAK_ADI: Record<Kaynak, string> = { TEFTIS: 'Denetim Bulgusu', KONTROL: 'Kontrol Eksikliği', RISK: 'Risk Uyarısı' };
 export const ASAMA: Record<Asama, { ad: string; renk: 'danger' | 'warning' | 'info' | 'success' }> = {
-    YANIT_BEKLIYOR: { ad: 'Yanıt Bekliyor', renk: 'danger' },
+    YANIT_BEKLIYOR: { ad: 'Yanıt Bekliyor', renk: 'warning' },
     AKSIYONDA: { ad: 'Aksiyon Sürüyor', renk: 'info' },
     INCELEMEDE: { ad: 'İnceleniyor', renk: 'info' },
     KAPANDI: { ad: 'Kapandı', renk: 'success' },
@@ -64,6 +65,7 @@ export const portalApi = {
     addAction: (kaynak: Kaynak, id: string, govde: AksiyonGirdisi) => gonder(`${kayitYolu(kaynak, id)}/actions`, govde),
     complete: (id: string, aciklama: string) => gonder(`findings/${encodeURIComponent(id)}/complete`, { aciklama }),
     requestExtension: (id: string, govde: { yeniTarih: string; gerekce: string; gmyOnayi: boolean }) => gonder(`findings/${encodeURIComponent(id)}/extension`, govde),
+    withdrawExtension: (id: string, talepId: string) => gonder(`findings/${encodeURIComponent(id)}/extension/${encodeURIComponent(talepId)}/geri-cek`, {}),
     async addEvidence(kaynak: Kaynak, id: string, dosya: File, aciklama: string, aksiyonId?: string): Promise<PortalDetayi> {
         const form = new FormData();
         form.append('file', dosya);

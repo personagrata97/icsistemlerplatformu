@@ -1,3 +1,4 @@
+import { Metin } from '../../common/alanlar';
 import { Transform, Type } from 'class-transformer';
 import {
     IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested,
@@ -94,4 +95,8 @@ export class RecordSampleResultsDto {
 
     @IsOptional() @IsString() @MaxLength(4000) @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
     testResult?: string;
+
+    /** Kaydedilmiş sonuç değişiyorsa */
+    @Metin('Düzeltme gerekçesi', { enFazla: 1000 })
+    gerekce?: string | null;
 }

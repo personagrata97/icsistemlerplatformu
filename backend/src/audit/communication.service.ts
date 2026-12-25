@@ -54,6 +54,17 @@ export class CommunicationService {
         return { silinen: 1 };
     }
 
+    /** Yanlışlıkla gönderildi işaretlenen yazı gerekçeyle taslağa döner; yazının önceki hali işlem kayıtlarında durur. */
+    async yaziGeriCek(auditId: string, id: string, gerekce: string, user: any) {
+        await this.yaziIcin(auditId, user);
+        const { count } = await this.prisma.auditCommunication.updateMany({ where: { id, auditId, status: YAZI_DURUMU.GONDERILDI }, data: { status: YAZI_DURUMU.TASLAK, sentById: null, sentAt: null } });
+        const yazi = await this.prisma.auditCommunication.findFirst({ where: { id, auditId } });
+        if (!yazi) throw new NotFoundException('Yazı bulunamadı.');
+        if (!count) throw new BadRequestException('Yalnızca gönderilmiş yazı geri çekilebilir.');
+        await this.kaydet(auditId, 'Resmî yazı geri çekildi', `"${yazi.subject}" taslağa alındı. Gerekçe: ${gerekce}`);
+        return yazi;
+    }
+
     async toplantilar(auditId: string, user: any) {
         const denetim = await this.denetim(auditId, user);
         const items = await this.prisma.auditMeeting.findMany({ where: { auditId }, orderBy: { meetingDate: 'desc' } });
@@ -80,6 +91,7 @@ export class CommunicationService {
     async toplantiSil(auditId: string, id: string, user: any) {
         await this.toplantiIcin(auditId, user);
         const toplanti = await this.toplanti(auditId, id);
+        if (toplanti.status === TOPLANTI_DURUMU.GERCEKLESTI) throw new BadRequestException('Gerçekleşen toplantı silinemez. Yanlışlık varsa kaydı düzeltin.');
         await this.prisma.auditMeeting.delete({ where: { id } });
         await this.kaydet(auditId, 'Toplantı silindi', `"${toplanti.title}" silindi.`);
         return { silinen: 1 };

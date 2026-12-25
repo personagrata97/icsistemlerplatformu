@@ -3,6 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
+import { GerekceDto } from '../common/gerekce.dto';
 import { EthicsService } from './ethics.service';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -138,7 +139,13 @@ export class EthicsController {
         },
         @Request() req: any
     ) {
-        return this.ethicsService.closeReport(id, body, req.user.id);
+        return this.ethicsService.closeReport(id, body, req.user);
+    }
+
+    @Post(':id/yeniden-ac')
+    @RequirePermissions('ETHICS:CLOSE')
+    yenidenAc(@Param('id') id: string, @Body() dto: GerekceDto, @Request() req: any) {
+        return this.ethicsService.yenidenAc(id, dto.gerekce, req.user);
     }
 
     @Post(':id/message')

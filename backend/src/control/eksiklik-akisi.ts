@@ -32,14 +32,14 @@ const katilmadi = (b: EksiklikBaglami) => b.gorus !== null && b.gorus !== 'KATIL
  * Birimle uzlaşılamazsa karar üst yönetimindir. Birimin yanıtı ve aksiyonları yalnızca Birim Portalı'ndan gelir.
  */
 export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBaglami, null, 'FORM' | 'GONDER' | 'KARAR' | 'AKSIYON' | 'SURE'>> = {
-    SIL: { ad: 'Sil', kayit: 'Eksiklik silindi', kaynak: [TASLAK], yetki: ['CONTROL:CREATE'], gorunum: 'tehlike', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 } },
+    SIL: { ad: 'Sil', kayit: 'Eksiklik silindi', kaynak: [TASLAK], yetki: ['CONTROL:CREATE'], gorunum: 'kaldirma', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 } },
     DUZENLE: { ad: 'Düzenle', kayit: 'Eksiklik güncellendi', kaynak: [TASLAK], yetki: ['CONTROL:CREATE', 'CONTROL:EDIT'], gorunum: 'ikincil', pencere: 'FORM' },
     BIRIME_GONDER: {
         ad: 'Birime Gönder', kayit: 'Eksiklik birime gönderildi', kaynak: [TASLAK], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', pencere: 'GONDER',
         engel: (b, u) => (b.acanId === u?.id && b.baskaYetkili ? 'Kendi açtığınız eksikliği birime başka bir yetkili gönderir.' : null),
     },
     GERI_CEK: {
-        ad: 'Geri Çek', kayit: 'Eksiklik geri çekildi', kaynak: [BIRIMDE, YANITLANDI, UST_YONETIMDE, AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'tehlike',
+        ad: 'Geri Çek', kayit: 'Eksiklik geri çekildi', kaynak: [BIRIMDE, YANITLANDI, UST_YONETIMDE, AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'kaldirma',
         not: { etiket: 'Gerekçe', zorunlu: true, enAz: 10 },
     },
     DUZELTMEYE_AL: {

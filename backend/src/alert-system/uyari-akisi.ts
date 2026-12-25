@@ -14,13 +14,15 @@ export const UYARI_ADI: Record<string, string> = {
 };
 export const UYARI_BITTI: string[] = [UYARI.KAPANDI, UYARI.ARSIV];
 
-export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT';
+export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT' | 'BIRIMDEN_GERI_AL' | 'YENIDEN_AC';
 export interface UyariBaglami {
     durum: string;
     bitmemisAksiyon: number;
     tamamlananAksiyon: number;
     /** Gösterge son hesaplamada limitin içine döndü */
     normaleDondu: boolean;
+    /** Göstergenin bu uyarıdan sonra açılmış başka uyarısı var */
+    baskaAcik: boolean;
 }
 
 /**
@@ -30,6 +32,10 @@ export interface UyariBaglami {
 export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null, 'ATA' | 'AKSIYON'>> = {
     BIRIME_ATA: {
         ad: 'Birime Ata', kayit: 'Uyarı birime atandı', kaynak: [UYARI.ACIK, UYARI.ATANDI], yetki: ['RISK:EDIT'], gorunum: 'ikincil', pencere: 'ATA',
+    },
+    BIRIMDEN_GERI_AL: {
+        ad: 'Birimden Geri Al', kayit: 'Uyarı birimden geri alındı', kaynak: [UYARI.ATANDI], yetki: ['RISK:EDIT'], gorunum: 'kaldirma',
+        not: { etiket: 'Geri alma gerekçesi', zorunlu: true, enAz: 10 },
     },
     YANITI_IADE_ET: {
         ad: 'Yanıtı İade Et', kayit: 'Birim yanıtı iade edildi', kaynak: [UYARI.YANITLANDI], yetki: ['RISK:EDIT'], gorunum: 'ikincil',
@@ -45,6 +51,12 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
             if (b.bitmemisAksiyon) return `Kapatmak için ${b.bitmemisAksiyon} aksiyonun daha tamamlanması gerekir.`;
             return b.tamamlananAksiyon || b.normaleDondu ? null : 'Uyarı, birimin aksiyonu tamamlanınca ya da gösterge limitin içine dönünce kapatılabilir.';
         },
+    },
+    YENIDEN_AC: {
+        ad: 'Yeniden Aç', kayit: 'Uyarı yeniden açıldı', kaynak: [UYARI.KAPANDI], yetki: ['RISK:ALERT_CLOSE'], gorunum: 'ikincil',
+        not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 },
+        // Göstergenin tek açık uyarısı olur.
+        bekle: b => (b.baskaAcik ? 'Bu göstergenin daha yeni bir açık uyarısı var. İşlemlere o uyarıdan devam edin.' : null),
     },
 };
 

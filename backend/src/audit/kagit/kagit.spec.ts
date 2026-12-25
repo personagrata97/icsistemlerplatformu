@@ -54,6 +54,13 @@ describe('Çalışma kâğıdı akışı', () => {
         expect(kagitAkisi.engel('SIL', baglam({ bulgu: 'KAD-2026-001' }), kisi('hazirlayan'), null)).toContain('KAD-2026-001');
     });
 
+    it('onaylı kâğıdı gözetim yeniden açar; denetim kapandıysa açılamaz', () => {
+        const b = baglam({ durum: KAGIT.ONAYLANDI });
+        expect(islemler(b, kisi('gozetim'))).toEqual(['YENIDEN_AC']);
+        expect(islemler({ ...b, denetimAcik: false }, kisi('gozetim'))).toEqual([]);
+        expect(() => kagitAkisi.denetle('YENIDEN_AC', b, kisi('gozetim'), null, 'kısa', 'Kâğıt')).toThrow();
+    });
+
     it('rapor eki akışa girmez, yalnızca silinebilir', () => {
         expect(islemler(baglam({ raporEki: true }), kisi('hazirlayan'))).toEqual(['SIL']);
         expect(islemler(baglam({ raporEki: true }), kisi('uye'))).toEqual([]);

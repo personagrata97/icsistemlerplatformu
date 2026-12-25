@@ -50,10 +50,10 @@ export const riskApi = {
     // Likidite ve bilanço
     getLiquidity: () => cagir<LikiditeVerisi>('risk/liquidity', 'Likidite pozisyonları okunamadı.'),
     savePosition: (p: PozisyonGirisi) => cagir<HesapSonucu>('risk/liquidity', 'Likidite pozisyonu kaydedilemedi.', 'POST', p, UZUN_ISLEM),
-    deletePosition: (id: string) => cagir<HesapSonucu>(`risk/liquidity/${id}`, 'Likidite pozisyonu silinemedi.', 'DELETE', undefined, UZUN_ISLEM),
+    deletePosition: (id: string, gerekce: string) => cagir<HesapSonucu>(`risk/liquidity/${id}`, 'Likidite pozisyonu silinemedi.', 'DELETE', { gerekce }, UZUN_ISLEM),
     getBalanceSheets: () => cagir<Bilanco[]>('risk/balance-sheets', 'Bilançolar okunamadı.'),
     saveBalanceSheet: (b: BilancoGirisi) => cagir<HesapSonucu>('risk/balance-sheets', 'Bilanço kaydedilemedi.', 'POST', b, UZUN_ISLEM),
-    deleteBalanceSheet: (id: string) => cagir<HesapSonucu>(`risk/balance-sheets/${id}`, 'Bilanço silinemedi.', 'DELETE', undefined, UZUN_ISLEM),
+    deleteBalanceSheet: (id: string, gerekce: string) => cagir<HesapSonucu>(`risk/balance-sheets/${id}`, 'Bilanço silinemedi.', 'DELETE', { gerekce }, UZUN_ISLEM),
 
     // Dosyadan veri yükleme
     getImportSets: () => cagir<VeriSeti[]>('risk/import', 'Veri kümeleri okunamadı.'),

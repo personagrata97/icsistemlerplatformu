@@ -29,6 +29,7 @@ export default function BilancoSekmesi() {
     const [yukleniyor, setYukleniyor] = useState(true);
     const [duzenlenen, setDuzenlenen] = useState<Bilanco | 'yeni' | null>(null);
     const [silinen, setSilinen] = useState<Bilanco | null>(null);
+    const [gerekce, setGerekce] = useState('');
     const [yuklemeAcik, setYuklemeAcik] = useState(false);
 
     const oku = useCallback(async () => {
@@ -45,8 +46,9 @@ export default function BilancoSekmesi() {
     const sil = async () => {
         if (!silinen) return;
         try {
-            showToast(...hesapIletisi('Bilanço silindi.', await riskApi.deleteBalanceSheet(silinen.id)));
+            showToast(...hesapIletisi('Bilanço silindi.', await riskApi.deleteBalanceSheet(silinen.id, gerekce.trim())));
             setSilinen(null);
+            setGerekce('');
             await oku();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Bilanço silinemedi.'), 'error');
@@ -97,7 +99,7 @@ export default function BilancoSekmesi() {
 
             {duzenlenen && <BilancoPenceresi bilanco={duzenlenen === 'yeni' ? null : duzenlenen} kayitli={liste} onClose={() => setDuzenlenen(null)} onKaydedildi={() => { setDuzenlenen(null); oku(); }} />}
             {yuklemeAcik && <VeriYuklemePenceresi tur="BILANCO" onClose={() => setYuklemeAcik(false)} onYuklendi={oku} />}
-            <ConfirmModal isOpen={!!silinen} onClose={() => setSilinen(null)} onConfirm={sil} title="Bilançoyu Sil" message={silinen ? `${formatDate(silinen.donemTarihi)} dönemi bilançosu silinecek ve göstergeler yeniden hesaplanacak.` : ''} confirmText="Sil" variant="danger" />
+            <ConfirmModal requireReason reason={gerekce} onReasonChange={setGerekce} isOpen={!!silinen} onClose={() => { setSilinen(null); setGerekce(''); }} onConfirm={sil} title="Bilançoyu Sil" message={silinen ? `${formatDate(silinen.donemTarihi)} dönemi bilançosu silinecek ve göstergeler yeniden hesaplanacak.` : ''} confirmText="Sil" variant="danger" />
         </div>
     );
 }

@@ -20,7 +20,7 @@ const bosuTemizle = () => Transform(({ value }) => (value === '' ? null : value)
 export const Metin = (ad: string, { zorunlu, enAz, enFazla = 300 }: Zorunluluk & { enAz?: number; enFazla?: number } = {}) => applyDecorators(
     Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)),
     ...bosDegilse(zorunlu),
-    IsString({ message: `${ad} geçersiz.` }),
+    IsString({ message: ({ value }) => (value === undefined || value === null ? `${ad} zorunludur.` : `${ad} geçersiz.`) }),
     MaxLength(enFazla, { message: `${ad} en fazla ${enFazla} karakter olabilir.` }),
     ...(enAz ? [MinLength(enAz, { message: `${ad} için en az ${enAz} karakter yazın.` })] : zorunlu ? [IsNotEmpty({ message: `${ad} zorunludur.` })] : []),
 );

@@ -3,7 +3,8 @@ import { Controller, Get, Post, Body, Query, Param, Req, UploadedFile, UseInterc
 import { FileInterceptor } from '@nestjs/platform-express';
 import { SanctionService } from './sanction.service';
 import { MasakService } from './masak.service';
-import { EslesmeKarariDto, GerekceDto, KurumIciKayitDto, ParametreDto, YaptirimSorgusuDto } from './sanction.dto';
+import { GerekceDto } from '../common/gerekce.dto';
+import { EslesmeKarariDto, KurumIciKayitDto, ParametreDto, YaptirimSorgusuDto } from './sanction.dto';
 import { LISTE_BOYUTU, YaptirimListesiService } from './yaptirim-listesi.service';
 import { YaptirimTaramaService } from './yaptirim-tarama.service';
 import { ReputationSignalService } from './reputation-signal.service';

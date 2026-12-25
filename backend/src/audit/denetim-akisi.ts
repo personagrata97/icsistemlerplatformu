@@ -5,7 +5,8 @@ import { DENETIM } from './denetim-durumu';
 
 export type DenetimIslemi =
     | 'PLANLA' | 'TASLAGA_AL' | 'BASLAT' | 'INCELEMEYE_GONDER' | 'SAHAYA_IADE' | 'MUDURE_GONDER' | 'MUDUR_IADE' | 'TAMAMLA'
-    | 'YENIDEN_AC' | 'IPTAL_ET' | 'YENIDEN_PLANLA' | 'SURE_UZAT' | 'SURE_RED' | 'SURE_ONAY' | 'SILME_TALEBI' | 'SILME_RED' | 'SILME_ONAY';
+    | 'YENIDEN_AC' | 'IPTAL_ET' | 'YENIDEN_PLANLA' | 'SURE_UZAT' | 'SURE_RED' | 'SURE_ONAY' | 'SILME_TALEBI' | 'SILME_RED' | 'SILME_ONAY'
+    | 'GERI_CEK' | 'SURE_GERI_CEK' | 'SILME_GERI_CEK';
 
 export interface DenetimBaglami {
     durum: string;
@@ -97,6 +98,11 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
         // Ekibe saha sırasında katılan kişinin beyanı da burada aranır.
         engel: (b, _k, ayar) => beyanEngeli(b, ayar) ?? (b.bitmeyenAdim ? `Sonucu onaya gönderilmemiş ${b.bitmeyenAdim} test adımı var.` : null),
     },
+    GERI_CEK: {
+        ad: 'Geri Çek', kayit: 'Denetim geri çekildi', kaynak: [DENETIM.INCELEMEDE, DENETIM.MUDURDE], yetki: ['AUDIT:EDIT', 'AUDIT:FINDING_SUPERVISE'], gorunum: 'ikincil',
+        // Ekip gözden geçirmeden, gözden geçiren müdür onayından geri çeker. Gözetim sorumlusunun ayrıca iade işlemi vardır.
+        kosul: (b, k) => (b.durum === DENETIM.INCELEMEDE ? b.ekip.includes(k?.id) && !gozetimSorumlusu(b, k) && !yetkiliMi(k, 'AUDIT:FINDING_SUPERVISE') : ayniKisiMi([b.gozdenGecirenId], k?.id)),
+    },
     SAHAYA_IADE: {
         ad: 'Sahaya İade Et', kayit: 'Denetim saha çalışmasına iade edildi', kaynak: [DENETIM.INCELEMEDE], yetki: ['AUDIT:FINDING_SUPERVISE'],
         gorevliYapabilir: gozetimSorumlusu, gorunum: 'tehlike', not: iadeGerekcesi,
@@ -129,20 +135,24 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
     },
     YENIDEN_AC: {
         ad: 'Yeniden Aç', kayit: 'Tamamlanan denetim yeniden açıldı', kaynak: [DENETIM.TAMAMLANDI], yetki: ['AUDIT:AUDIT_APPROVE'], gorunum: 'ikincil',
-        not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true },
+        not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 },
     },
     IPTAL_ET: {
         ad: 'Denetimi İptal Et', kayit: 'Denetim iptal edildi', kaynak: [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE], yetki: ['AUDIT:AUDIT_APPROVE'],
-        gorunum: 'tehlike', not: { etiket: 'İptal gerekçesi', zorunlu: true },
+        gorunum: 'kaldirma', not: { etiket: 'İptal gerekçesi', zorunlu: true },
         engel: b => (b.tebligliBulgu ? 'Birime tebliğ edilmiş bulgusu olan denetim iptal edilemez.' : null),
     },
     YENIDEN_PLANLA: {
         ad: 'Taslağa Geri Al', kayit: 'İptal edilen denetim taslağa alındı', kaynak: [DENETIM.IPTAL], yetki: ['AUDIT:AUDIT_APPROVE'], gorunum: 'ikincil',
-        not: { etiket: 'Gerekçe', zorunlu: true },
+        not: { etiket: 'Gerekçe', zorunlu: true, enAz: 10 },
     },
     SURE_UZAT: {
         ad: 'Süre Uzat', kayit: 'Denetim için süre uzatma istendi', kaynak: [DENETIM.SAHADA, DENETIM.INCELEMEDE], yetki: ['AUDIT:EDIT'], gorunum: 'ikincil',
         pencere: 'SURE_UZAT', kosul: (b, k) => !b.bekleyenSureTalebi && calisabilir(b, k),
+    },
+    SURE_GERI_CEK: {
+        ad: 'Süre Talebini Geri Çek', kayit: 'Süre uzatma talebi geri çekildi', kaynak: [DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE], yetki: ['AUDIT:EDIT'],
+        gorunum: 'ikincil', kosul: (b, k) => ayniKisiMi([b.bekleyenSureTalebi?.isteyenId], k?.id),
     },
     SURE_RED: {
         ad: 'Süre Talebini Reddet', kayit: 'Süre uzatma talebi reddedildi', kaynak: [DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE], yetki: ['AUDIT:PLAN_APPROVE'],
@@ -156,15 +166,19 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
     },
     SILME_TALEBI: {
         ad: 'Silme Talebi', kayit: 'Silme talebi oluşturuldu', kaynak: [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.IPTAL],
-        yetki: ['AUDIT:DELETE'], gorunum: 'tehlike', pencere: 'SIL', not: { etiket: 'Silme gerekçesi', zorunlu: true },
-        engel: (b, k) => {
+        yetki: ['AUDIT:DELETE'], gorunum: 'kaldirma', pencere: 'SIL', not: { etiket: 'Silme gerekçesi', zorunlu: true },
+        bekle: (b, k) => {
             if (b.tebligliBulgu) return 'Birime tebliğ edilmiş bulgusu olan denetim silinemez.';
             return b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili bulunmuyor.';
         },
     },
+    SILME_GERI_CEK: {
+        ad: 'Silme Talebini Geri Çek', kayit: 'Silme talebi geri çekildi', kaynak: [DENETIM.SILME_ONAYINDA], yetki: ['AUDIT:DELETE'], gorunum: 'ikincil',
+        kosul: (b, k) => ayniKisiMi([b.silmeTalepEdenId], k?.id),
+    },
     SILME_RED: {
         ad: 'Silme Talebini Reddet', kayit: 'Silme talebi reddedildi', kaynak: [DENETIM.SILME_ONAYINDA], yetki: ['AUDIT:DELETE_APPROVE'], gorunum: 'ikincil',
-        not: { etiket: 'Ret gerekçesi', zorunlu: false },
+        not: { etiket: 'Ret gerekçesi', zorunlu: false }, kosul: (b, k) => !ayniKisiMi([b.silmeTalepEdenId], k?.id),
     },
     SILME_ONAY: {
         ad: 'Silmeyi Onayla', kayit: 'Silme talebi onaylandı', kaynak: [DENETIM.SILME_ONAYINDA], yetki: ['AUDIT:DELETE_APPROVE'], gorunum: 'tehlike',

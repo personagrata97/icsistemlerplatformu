@@ -53,7 +53,7 @@ export class AuditWorkflowService {
         if (islem === 'SURE_UZAT') throw new BadRequestException('Süre uzatma talebi yeni bitiş tarihiyle birlikte gönderilir.');
         const { denetim, baglam } = await this.yukle(id, user);
         const metin = DENETIM_AKISI.denetle(islem, baglam, user, getActiveGovernanceConfig().workflow, not, 'Denetimin');
-        if (islem === 'SURE_ONAY' || islem === 'SURE_RED') return this.sureKarari(denetim, islem, metin, user);
+        if (islem === 'SURE_ONAY' || islem === 'SURE_RED' || islem === 'SURE_GERI_CEK') return this.sureKarari(denetim, islem, metin, user);
 
         const { hedef, veri } = await this.sonuc(denetim, islem, metin, user);
         const { count } = await this.prisma.audit.updateMany({ where: { id, status: denetim.status, isDeleted: false }, data: { ...veri, status: hedef } });
@@ -168,19 +168,23 @@ export class AuditWorkflowService {
             case 'SILME_TALEBI': return {
                 hedef: DENETIM.SILME_ONAYINDA, veri: { previousStatus: d.status, deletionRequestedById: user.id, deletionReason: metin, deletionComment: null },
             };
+            case 'GERI_CEK': return d.status === DENETIM.MUDURDE
+                ? { hedef: DENETIM.INCELEMEDE, veri: { progress: 80, reviewedById: null } }
+                : { hedef: DENETIM.SAHADA, veri: { progress: await this.sahaIlerlemesi(d.id) } };
+            case 'SILME_GERI_CEK':
             case 'SILME_RED': return { hedef: d.previousStatus || DENETIM.PLANLANDI, veri: silmeyiTemizle };
             case 'SILME_ONAY': return { hedef: DENETIM.SILINDI, veri: { isDeleted: true, deletedAt: simdi, deletedById: user.id } };
             default: throw new BadRequestException('Bu işlem durum değiştirmez.');
         }
     }
 
-    private async sureKarari(denetim: EkipliAudit, islem: 'SURE_ONAY' | 'SURE_RED', metin: string | null, user: any) {
-        const onay = islem === 'SURE_ONAY';
+    private async sureKarari(denetim: EkipliAudit, islem: 'SURE_ONAY' | 'SURE_RED' | 'SURE_GERI_CEK', metin: string | null, user: any) {
+        const onay = islem === 'SURE_ONAY', geriCekildi = islem === 'SURE_GERI_CEK';
         await this.prisma.$transaction(async tx => {
             const talep = await tx.auditExtensionRequest.findFirst({ where: { auditId: denetim.id, status: 'Beklemede' } });
             const { count } = await tx.auditExtensionRequest.updateMany({
                 where: { id: talep?.id ?? '', status: 'Beklemede' },
-                data: { status: onay ? 'Onaylandı' : 'Reddedildi', notes: metin, reviewedById: user.id, reviewedAt: new Date() },
+                data: geriCekildi ? { status: 'Geri Çekildi' } : { status: onay ? 'Onaylandı' : 'Reddedildi', notes: metin, reviewedById: user.id, reviewedAt: new Date() },
             });
             if (!talep || count === 0) throw new ConflictException('Bu talep daha önce karara bağlanmış.');
             if (onay) {
@@ -188,9 +192,9 @@ export class AuditWorkflowService {
                     where: { id: denetim.id }, data: { plannedEndDate: talep.requestedEndDate, endDate: talep.requestedEndDate.toISOString().slice(0, 10) },
                 });
             }
-            await this.bildir([talep.requestedById], denetim, onay ? 'Süre uzatma talebi onaylandı' : 'Süre uzatma talebi reddedildi', metin, onay ? 'success' : 'error', user, tx);
+            if (!geriCekildi) await this.bildir([talep.requestedById], denetim, onay ? 'Süre uzatma talebi onaylandı' : 'Süre uzatma talebi reddedildi', metin, onay ? 'success' : 'error', user, tx);
         });
-        await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, metin ? `Not: ${metin}` : 'Karar kaydedildi.');
+        await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, metin ? `Not: ${metin}` : geriCekildi ? 'Talep karara bağlanmadan geri çekildi.' : 'Karar kaydedildi.');
         return { success: true, durum: denetim.status };
     }
 

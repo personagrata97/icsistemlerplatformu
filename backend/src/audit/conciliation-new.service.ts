@@ -117,7 +117,7 @@ export class ConciliationService {
             finding.id, [BULGU.BIRIM_YANITLADI], kabul ? BULGU.RISK_KABUL : BULGU.REVIZYON,
             kabul ? `Birimin itirazı kabul edildi, bulgu risk kabulüyle sonuçlandı. Gerekçe: ${gerekce}`
                 : `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${gerekce}`,
-            kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : {},
+            kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : { yanitIadeGerekcesi: gerekce },
         );
         await this.prisma.notification.create({
             data: {

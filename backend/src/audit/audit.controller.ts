@@ -267,6 +267,12 @@ export class AuditController {
         return this.findingService.handleExtensionRequest(id, data.status, data.notes ?? '', req.user);
     }
 
+    @Post('extension-requests/:id/geri-cek')
+    @RequirePermissions('AUDIT:EDIT')
+    async uzatmaTalebiniGeriCek(@Param('id') id: string, @Request() req: any) {
+        return this.findingService.uzatmaTalebiniGeriCek(id, req.user);
+    }
+
     // AUDITABLE UNITS (UNIVERSE)
     @Get('units')
     @RequirePermissions('AUDIT:VIEW')

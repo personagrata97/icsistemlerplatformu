@@ -63,6 +63,16 @@ describe('SamplingService', () => {
         expect(log.createLog).toHaveBeenLastCalledWith(expect.objectContaining({ user: 'Müfettiş' }));
     });
 
+    it('kaydedilmiş sonuç yalnızca gerekçeyle değişir, önceki sonuç kayda yazılır', async () => {
+        const { servis, prisma, log } = kur();
+        await servis.createFromFile(ayar, csv(200), user);
+        await servis.recordResults('s1', { deviationsFound: 5 }, user);
+        await expect(servis.recordResults('s1', { deviationsFound: 4 }, user)).rejects.toThrow('en az 10 karakterlik gerekçe');
+        await servis.recordResults('s1', { deviationsFound: 4, gerekce: 'Bir kayıt iki kez sayılmış.' }, user);
+        expect(log.createLog.mock.calls.at(-1)[0].details).toContain('Önceki: 5 sapma');
+        expect(prisma).toBeTruthy();
+    });
+
     it('kapalı denetimde örneklem oluşturulamaz', async () => {
         const { servis, prisma } = kur();
         prisma.audit.findUnique.mockResolvedValue({ status: 'Tamamlandı', isDeleted: false });

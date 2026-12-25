@@ -22,7 +22,7 @@ const yapan = (b: TestBaglami, u: any) => b.testiYapanId === u?.id;
 /** Test akışı: Taslak → Onay Bekliyor → Onaylandı. İade edilen testi yapan kişi düzeltip yeniden gönderir. */
 export const TEST_ISLEMLERI: Record<TestIslemi, AkisIslemi<TestBaglami, null, 'FORM' | 'EKSIKLIK'>> = {
     SIL: {
-        ad: 'Sil', kayit: 'Kontrol testi silindi', kaynak: [TEST.TASLAK, TEST.IADE], yetki: ['CONTROL:TEST_EXECUTE', 'CONTROL:TEST_APPROVE'], gorunum: 'tehlike', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 },
+        ad: 'Sil', kayit: 'Kontrol testi silindi', kaynak: [TEST.TASLAK, TEST.IADE], yetki: ['CONTROL:TEST_EXECUTE', 'CONTROL:TEST_APPROVE'], gorunum: 'kaldirma', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 },
         // Testi yapan görevden ayrıldıysa yarım kalan testi yetkili kaldırır.
         kosul: (b, u) => yapan(b, u) || yetkiliMi(u, 'CONTROL:TEST_APPROVE'),
     },
@@ -31,7 +31,7 @@ export const TEST_ISLEMLERI: Record<TestIslemi, AkisIslemi<TestBaglami, null, 'F
         ad: 'Onaya Gönder', kayit: 'Kontrol testi onaya gönderildi', kaynak: [TEST.TASLAK, TEST.IADE], yetki: ['CONTROL:TEST_EXECUTE'], gorunum: 'birincil', kosul: yapan,
         bekle: b => (b.eksikler.length ? `Göndermeden önce tamamlayın: ${b.eksikler.join(', ')}.` : null),
     },
-    GERI_AL: { ad: 'Onaydan Geri Al', kayit: 'Kontrol testi onaydan geri alındı', kaynak: [TEST.ONAYDA], yetki: ['CONTROL:TEST_EXECUTE'], gorunum: 'ikincil', kosul: yapan },
+    GERI_AL: { ad: 'Geri Çek', kayit: 'Kontrol testi onaydan geri çekildi', kaynak: [TEST.ONAYDA], yetki: ['CONTROL:TEST_EXECUTE'], gorunum: 'ikincil', kosul: yapan },
     IADE_ET: {
         ad: 'İade Et', kayit: 'Kontrol testi iade edildi', kaynak: [TEST.ONAYDA], yetki: ['CONTROL:TEST_APPROVE'], gorunum: 'ikincil', not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 },
         kosul: (b, u) => !yapan(b, u) || !b.baskaOnayci,

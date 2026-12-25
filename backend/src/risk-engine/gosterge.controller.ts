@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Request, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { GerekceDto } from '../common/gerekce.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -62,7 +63,7 @@ export class GostergeController {
 
     @Delete('liquidity/:id')
     @RequirePermissions('RISK:DELETE')
-    pozisyonSil(@Param('id') id: string) { return this.veriler.pozisyonSil(id); }
+    pozisyonSil(@Param('id') id: string, @Body() dto: GerekceDto) { return this.veriler.pozisyonSil(id, dto.gerekce); }
 
     @Get('balance-sheets')
     @RequirePermissions('RISK:VIEW')
@@ -74,7 +75,7 @@ export class GostergeController {
 
     @Delete('balance-sheets/:id')
     @RequirePermissions('RISK:DELETE')
-    bilancoSil(@Param('id') id: string) { return this.veriler.bilancoSil(id); }
+    bilancoSil(@Param('id') id: string, @Body() dto: GerekceDto) { return this.veriler.bilancoSil(id, dto.gerekce); }
 
     @Get('import')
     @RequirePermissions('RISK:DATA_UPLOAD')

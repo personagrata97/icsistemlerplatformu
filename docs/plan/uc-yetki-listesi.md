@@ -228,6 +228,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /alerts/:id/workflow | RISK:EDIT veya RISK:ALERT_CLOSE |  |
 | POST /alerts/actions/:id/evidence | RISK:EDIT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
+| POST /audit/:auditId/communications/:id/geri-cek | AUDIT:EDIT |  |
 | POST /audit/:auditId/meetings | AUDIT:EDIT |  |
 | POST /audit/audits | AUDIT:CREATE |  |
 | POST /audit/audits/:auditId/program | AUDIT:EDIT |  |
@@ -250,10 +251,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/:id/message | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/:id/notes | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/:id/status | ETHICS:INVESTIGATE |  |
+| POST /audit/ethics/:id/yeniden-ac | ETHICS:CLOSE |  |
 | POST /audit/ethics/manual | ETHICS:VIEW_ALL veya ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
 | POST /audit/extension-requests | AUDIT:EDIT |  |
+| POST /audit/extension-requests/:id/geri-cek | AUDIT:EDIT |  |
 | POST /audit/finding-candidates/dismiss | AUDIT:CREATE |  |
 | POST /audit/finding-candidates/finding | AUDIT:CREATE |  |
 | POST /audit/findings | AUDIT:CREATE |  |
@@ -349,6 +352,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ozluk/:kisi/sertifikalar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /portal/findings/:id/complete | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
+| POST /portal/findings/:id/extension/:talepId/geri-cek | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/actions | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/evidence | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/response | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |

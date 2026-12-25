@@ -1,6 +1,7 @@
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState, useEffect } from 'react';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -106,6 +107,8 @@ export default function ViewEthicsReportModal({
 
     // Communication states
     const [message, setMessage] = useState('');
+    /** null: yeniden açma penceresi kapalı */
+    const [acmaGerekcesi, setAcmaGerekcesi] = useState<string | null>(null);
 
     const activeReport = fullReport || report;
     const isCurrentUserAssignee = Boolean(user?.id && activeReport?.assigneeId === user.id);
@@ -278,6 +281,21 @@ export default function ViewEthicsReportModal({
         }
     };
 
+    const yenidenAc = async () => {
+        try {
+            setProcessing(true);
+            await auditApi.reopenEthicsReport(report!.id, acmaGerekcesi!.trim());
+            showToast('Bildirim yeniden açıldı.', 'success');
+            setAcmaGerekcesi(null);
+            onRefresh?.();
+            onClose();
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Bildirim yeniden açılamadı.'), 'error');
+        } finally {
+            setProcessing(false);
+        }
+    };
+
     if (!isOpen || !report) return null;
 
     // Calculate SLA status
@@ -329,6 +347,9 @@ export default function ViewEthicsReportModal({
                             >
                                 İncelemeye Al
                             </Button>
+                        )}
+                        {activeReport?.status === 'Kapatıldı' && kapatabilir && (
+                            <Button variant="secondary" disabled={isActionLocked} onClick={() => setAcmaGerekcesi('')}>Yeniden Aç</Button>
                         )}
                         {activeReport?.status === 'İnceleniyor' && kapatabilir && (
                             <Button disabled={isActionLocked} onClick={() => setActiveTab('close')}>Bildirimi Kapat</Button>
@@ -871,7 +892,12 @@ export default function ViewEthicsReportModal({
                     )
                 )}
 
+                <ConfirmModal
+                    isOpen={acmaGerekcesi !== null} onClose={() => setAcmaGerekcesi(null)} onConfirm={yenidenAc} isLoading={processing} type="warning"
+                    requireReason reason={acmaGerekcesi ?? ''} onReasonChange={setAcmaGerekcesi} title="Bildirimi Yeniden Aç" confirmText="Yeniden Aç"
+                    message="Bildirim yeniden incelemeye alınır. Önceki sonuç ve kapatma özeti inceleme notlarında saklanır."
+                />
             </div>
-        </Modal >
+        </Modal>
     );
 }

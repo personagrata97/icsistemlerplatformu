@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { GerekceDto } from '../common/gerekce.dto';
 import { CommunicationService } from './communication.service';
 import { ToplantiDto, ToplantiGuncelleDto, YaziDto, YaziGuncelleDto } from './dto/iletisim.dto';
 
@@ -25,6 +26,12 @@ export class CommunicationController {
     @RequirePermissions('AUDIT:EDIT')
     yaziGuncelle(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: YaziGuncelleDto, @Request() req: any) {
         return this.servis.yaziGuncelle(auditId, id, dto, req.user);
+    }
+
+    @Post('communications/:id/geri-cek')
+    @RequirePermissions('AUDIT:EDIT')
+    yaziGeriCek(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: GerekceDto, @Request() req: any) {
+        return this.servis.yaziGeriCek(auditId, id, dto.gerekce, req.user);
     }
 
     @Delete('communications/:id')

@@ -16,7 +16,8 @@ export interface AkisIslemi<B, A, P extends string = string> {
     yetki: YetkiKodu[];
     /** Yetkisi olmasa da kayıttaki görevi nedeniyle işlemi yapabilenler */
     gorevliYapabilir?: (b: B, kullanici: any) => boolean;
-    gorunum: 'birincil' | 'ikincil' | 'tehlike';
+    /** kaldirma: silme, iptal ve geri alma; ekranda üç nokta menüsünde durur */
+    gorunum: 'birincil' | 'ikincil' | 'tehlike' | 'kaldirma';
     not?: { etiket: string; zorunlu: boolean | ((ayar: A) => boolean); enAz?: number };
     /** Not dışında bilgi isteyen işlemler kendi penceresini ve ucunu kullanır */
     pencere?: P;
@@ -31,7 +32,7 @@ export interface AkisIslemi<B, A, P extends string = string> {
 export interface SunulanAkisIslemi<I extends string, P extends string = string> {
     islem: I;
     ad: string;
-    gorunum: 'birincil' | 'ikincil' | 'tehlike';
+    gorunum: 'birincil' | 'ikincil' | 'tehlike' | 'kaldirma';
     pencere: P | null;
     not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
     engel: string | null;

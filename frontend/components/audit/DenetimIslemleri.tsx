@@ -35,6 +35,9 @@ const BASARILI: Record<DenetimIslemi, string> = {
     SILME_TALEBI: 'Silme talebi onaya gönderildi.',
     SILME_RED: 'Silme talebi reddedildi.',
     SILME_ONAY: 'Denetim silindi.',
+    GERI_CEK: 'Denetim geri çekildi.',
+    SURE_GERI_CEK: 'Süre uzatma talebi geri çekildi.',
+    SILME_GERI_CEK: 'Silme talebi geri çekildi.',
 };
 
 const ACIKLAMA: Partial<Record<DenetimIslemi, string>> = {

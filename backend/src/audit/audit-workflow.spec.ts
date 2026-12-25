@@ -98,6 +98,21 @@ describe('denetim akışı', () => {
         expect(engeli('SURE_UZAT', baglam({ durum: DENETIM.SAHADA, bekleyenSureTalebi: { isteyenId: 'mudur' } }), MUFETTIS)).toBe('SUNULMUYOR');
     });
 
+    it('gönderen kişi geri çeker, bekleyen süre ve silme talebini isteyen geri çeker', () => {
+        const inceleme = baglam({ durum: DENETIM.INCELEMEDE });
+        expect(engeli('GERI_CEK', inceleme, MUFETTIS)).toBeNull();
+        expect(engeli('GERI_CEK', inceleme, GOZETMEN)).toBe('SUNULMUYOR');
+        const onayda = baglam({ durum: DENETIM.MUDURDE, gozdenGecirenId: 'gozetmen' });
+        expect(engeli('GERI_CEK', onayda, GOZETMEN)).toBeNull();
+        expect(engeli('GERI_CEK', onayda, MUFETTIS)).toBe('SUNULMUYOR');
+        const talep = baglam({ durum: DENETIM.SAHADA, bekleyenSureTalebi: { isteyenId: 'mufettis' } });
+        expect(engeli('SURE_GERI_CEK', talep, MUFETTIS)).toBeNull();
+        expect(engeli('SURE_GERI_CEK', talep, MUDUR)).toBe('SUNULMUYOR');
+        const silme = baglam({ durum: DENETIM.SILME_ONAYINDA, silmeTalepEdenId: 'mudur' });
+        expect(engeli('SILME_GERI_CEK', silme, MUDUR)).toBeNull();
+        expect(engeli('SILME_RED', silme, MUDUR)).toBe('SUNULMUYOR');
+    });
+
     it('iade gerekçesi yönetim ayarına bağlıdır', () => {
         const b = baglam({ durum: DENETIM.INCELEMEDE });
         expect(() => DENETIM_AKISI.denetle('SAHAYA_IADE', b, GOZETMEN, AYAR, ' ', 'Denetimin')).toThrow('İade gerekçesi zorunludur');
@@ -167,6 +182,8 @@ describe('denetim akışı servisi', () => {
         expect(prisma.audit.updateMany.mock.calls[0][0].data).toMatchObject({ previousStatus: DENETIM.PLANLANDI, deletionRequestedById: 'mufettis' });
         prisma.audit.findFirst.mockResolvedValue(denetim({ status: DENETIM.SILME_ONAYINDA, previousStatus: DENETIM.SAHADA, deletionRequestedById: 'mudur' }));
         await expect(servis.uygula('a1', 'SILME_ONAY', undefined, MUDUR)).rejects.toThrow('Kendi silme talebinizi');
+        await expect(servis.uygula('a1', 'SILME_GERI_CEK', undefined, MUDUR)).resolves.toMatchObject({ durum: DENETIM.SAHADA });
+        prisma.audit.findFirst.mockResolvedValue(denetim({ status: DENETIM.SILME_ONAYINDA, previousStatus: DENETIM.SAHADA, deletionRequestedById: 'mufettis' }));
         await expect(servis.uygula('a1', 'SILME_RED', undefined, MUDUR)).resolves.toMatchObject({ durum: DENETIM.SAHADA });
     });
 

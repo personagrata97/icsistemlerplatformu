@@ -20,12 +20,16 @@ describe('EthicsService Security & Encryption', () => {
             findMany: jest.fn(),
             findFirst: jest.fn(),
             update: jest.fn(),
+            updateMany: jest.fn(),
+            findUniqueOrThrow: jest.fn(),
             count: jest.fn(),
             groupBy: jest.fn(),
         },
         auditLog: {
             create: jest.fn(),
         },
+        ethicsInvestigationNote: { create: jest.fn(async ({ data }: any) => data) },
+        notification: { create: jest.fn() },
         user: {
             findUnique: jest.fn(),
         },
@@ -46,7 +50,7 @@ describe('EthicsService Security & Encryption', () => {
                 EthicsService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('ETK-2026-0008') } },
-                { provide: AuditLogService, useValue: { getHistory: jest.fn().mockResolvedValue([]) } },
+                { provide: AuditLogService, useValue: { getHistory: jest.fn().mockResolvedValue([]), createLog: jest.fn() } },
                 { provide: EmailService, useValue: mockEmail },
                 { provide: NotificationService, useValue: mockNotification },
             ],
@@ -111,6 +115,22 @@ describe('EthicsService Security & Encryption', () => {
         mockPrisma.ethicsReport.findMany.mockResolvedValue([{ id: 'e1', recordNo: 'ETK-2026-0001', trackingCode: 'ozet', emailMessageId: 'm', name: sifrele('Ali') }]);
         const { items }: any = await service.getReports({}, mufettis);
         expect(items[0]).toEqual({ id: 'e1', recordNo: 'ETK-2026-0001', name: 'Ali' });
+    });
+
+    it('kapatılan bildirim gerekçeyle açılır, önceki sonuç şifreli nota yazılır; göremeyen kişi açamaz ve kapatamaz', async () => {
+        const kayit = { id: 'e1', assigneeId: 'm1', assigneeConflictDeclared: true, status: 'Kapatıldı', investigationOutcome: 'Reddedildi', closingSummary: sifrele('Delil yok') };
+        mockPrisma.ethicsReport.findUnique.mockResolvedValue(kayit);
+        mockPrisma.ethicsReport.findUniqueOrThrow.mockResolvedValue(kayit);
+        mockPrisma.ethicsReport.updateMany.mockResolvedValue({ count: 1 });
+        const mudur = rolKullanicisi(ROL.TEFTIS_MUDURU, { id: 'mudur' });
+        await service.yenidenAc('e1', 'Yeni belge geldi, inceleme sürecek.', mudur);
+        expect(mockPrisma.ethicsReport.updateMany.mock.calls[0][0]).toMatchObject({ where: { status: 'Kapatıldı' }, data: { status: 'İnceleniyor', closedAt: null } });
+        const not = mockPrisma.ethicsInvestigationNote.create.mock.calls[0][0].data.content;
+        expect(not).not.toContain('Delil');
+        expect(sifreCoz(not)).toContain('Delil yok');
+        const baska = rolKullanicisi(ROL.MUFETTIS, { id: 'm2' });
+        await expect(service.yenidenAc('e1', 'Yeni belge geldi, inceleme sürecek.', baska)).rejects.toMatchObject({ status: 403 });
+        await expect(service.closeReport('e1', { investigationOutcome: 'x', closingSummary: 'y', disciplinaryAction: false }, baska)).rejects.toMatchObject({ status: 403 });
     });
 
     it('takip kodu sorgusu inceleme notunu, müfettişi ve kurum içi mesajı vermez', async () => {

@@ -64,7 +64,7 @@ export default function BirimPortaliPage() {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <StatCard title="Yanıt Bekleyen" icon={MessageSquare} tone="danger" {...kart('YANIT_BEKLIYOR')} />
+                <StatCard title="Yanıt Bekleyen" icon={MessageSquare} tone="warning" {...kart('YANIT_BEKLIYOR')} />
                 <StatCard title="Geciken" icon={AlertTriangle} tone="danger" {...kart('GECIKEN')} />
                 <StatCard title="Aksiyonu Süren" icon={Clock} {...kart('AKSIYONDA')} />
                 <StatCard title="İncelenen" icon={SearchCheck} {...kart('INCELEMEDE')} />

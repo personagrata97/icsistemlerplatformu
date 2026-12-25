@@ -29,14 +29,14 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
     const router = useRouter();
     const { showToast } = useToast();
     const [orneklem, setOrneklem] = useState<Orneklem | null>(null);
-    const [form, setForm] = useState({ sapma: '', kanaat: '', degerlendirme: '' });
+    const [form, setForm] = useState({ sapma: '', kanaat: '', degerlendirme: '', gerekce: '' });
     const [islem, setIslem] = useState('');
     const [pdfAcik, setPdfAcik] = useState(false);
     const dogrulamaDosyasi = useRef<HTMLInputElement>(null);
 
     const doldur = (o: Orneklem) => {
         setOrneklem(o);
-        setForm({ sapma: sapmaBelli(o) && o.deviationsFound != null ? String(o.deviationsFound) : '', kanaat: o.conclusions ?? '', degerlendirme: o.testResult ?? '' });
+        setForm({ sapma: sapmaBelli(o) && o.deviationsFound != null ? String(o.deviationsFound) : '', kanaat: o.conclusions ?? '', degerlendirme: o.testResult ?? '', gerekce: '' });
     };
 
     useEffect(() => {
@@ -75,14 +75,17 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
     const yontem = yontemBul(o?.method);
     const acik = Boolean(o && duzenleyebilir && !o.findingId && ORNEKLEME_ACIK_DURUMLAR.includes(o.audit?.status ?? ''));
 
+    // Kaydedilmiş sonuç gerekçeyle değişir
+    const duzeltme = o ? sapmaBelli(o) : false;
+    const degisti = Boolean(o) && (form.sapma !== String(o?.deviationsFound ?? '') || form.kanaat !== (o?.conclusions ?? '') || form.degerlendirme !== (o?.testResult ?? ''));
     const sonucKaydet = () => {
         const sapma = Number(form.sapma);
         if (form.sapma === '' || !Number.isInteger(sapma) || sapma < 0) return showToast('Bulunan sapma sayısını girin.', 'error');
         if (sapma > (o as Orneklem).sampleSize) return showToast('Sapma sayısı örneklem büyüklüğünü aşamaz.', 'error');
         calistir('kaydet', 'Sonuç kaydedilemedi.', async () => {
-            await auditApi.recordSampleResults((o as Orneklem).id, { deviationsFound: sapma, conclusions: form.kanaat, testResult: form.degerlendirme });
+            await auditApi.recordSampleResults((o as Orneklem).id, { deviationsFound: sapma, conclusions: form.kanaat, testResult: form.degerlendirme, ...(duzeltme && { gerekce: form.gerekce.trim() }) });
             doldur(await auditApi.getSample((o as Orneklem).id));
-            showToast('Sonuç kaydedildi.', 'success');
+            showToast(duzeltme ? 'Sonuç düzeltildi.' : 'Sonuç kaydedildi.', 'success');
             onChanged();
         });
     };
@@ -184,7 +187,12 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                                     />
                                 </div>
                                 <FormTextarea label="Değerlendirme" value={form.degerlendirme} maxLength={4000} onChange={e => setForm({ ...form, degerlendirme: e.target.value })} placeholder="Sapmaların nedeni ve kanaatinizin gerekçesi" />
-                                <div className="flex justify-end"><Button variant="primary" onClick={sonucKaydet} isLoading={islem === 'kaydet'}>Sonucu Kaydet</Button></div>
+                                {duzeltme && degisti && (
+                                    <FormTextarea label="Düzeltme gerekçesi" required rows={2} maxLength={1000} value={form.gerekce} onChange={e => setForm({ ...form, gerekce: e.target.value })} helperText="Önceki sonuç ve gerekçeniz işlem kayıtlarında saklanır. En az 10 karakter." />
+                                )}
+                                <div className="flex justify-end">
+                                    <Button variant="primary" disabled={!degisti || (duzeltme && form.gerekce.trim().length < 10)} onClick={sonucKaydet} isLoading={islem === 'kaydet'}>{duzeltme ? 'Sonucu Düzelt' : 'Sonucu Kaydet'}</Button>
+                                </div>
                             </div>
                         ) : o.testResult && <p className="text-sm text-slate-700 whitespace-pre-line">{o.testResult}</p>}
 
@@ -193,7 +201,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                         ) : acik && (
                             <div className="flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-red-50 rounded-lg p-3">
                                 <p className="text-sm font-semibold text-red-800">{adet(o.deviationsFound)} sapma var. Taslak bulgu oluşturabilirsiniz.</p>
-                                <Button variant="danger" size="sm" leftIcon={<AlertCircle size={14} />} onClick={bulguOlustur} isLoading={islem === 'bulgu'}>Bulgu Oluştur</Button>
+                                <Button variant="primary" size="sm" onClick={bulguOlustur} isLoading={islem === 'bulgu'}>Bulgu Oluştur</Button>
                             </div>
                         ))}
                     </section>

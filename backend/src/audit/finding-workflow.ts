@@ -36,10 +36,15 @@ export const TERMIN_IZLENEN: string[] = [BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE];
 export type BulguIslemi =
     | 'GOZETIME_GONDER' | 'MUDURE_GONDER' | 'GOZETIM_ONAY' | 'GOZETIM_IADE' | 'MUDUR_ONAY' | 'MUDUR_IADE'
     | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT' | 'RISK_KABUL'
-    | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED';
+    | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED'
+    | 'GERI_CEK' | 'YANITI_IADE_ET' | 'TEBLIGI_GERI_AL' | 'YENIDEN_AC' | 'SILME_GERI_CEK';
 
 export interface BulguBaglami {
     durum: string;
+    /** Denetim tamamlandıysa raporu da onaylanmıştır */
+    denetimTamam: boolean;
+    /** Bulguyu onaya gönderen kişi */
+    gonderenId: string | null;
     risk: string;
     tebligEdildi: boolean;
     denetimdeGiderildi: boolean;
@@ -104,6 +109,7 @@ function kapatmaEngeli(b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): st
 
 const itirazEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazı karara bağlanmadan bu işlem yapılamaz.' : null);
 const ONAY_ICIN_HAZIR = [BULGU.TASLAK, BULGU.REVIZYON];
+const raporEngeli = (b: BulguBaglami) => (b.denetimTamam ? 'Denetim tamamlandı, bulgu onaylı raporda yer alıyor. Önce denetimi yeniden açın.' : null);
 
 export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, BulguAyarlari, BulguPenceresi>> = {
     GOZETIME_GONDER: {
@@ -113,6 +119,10 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     MUDURE_GONDER: {
         ad: 'Müdür Onayına Gönder', kayit: 'Bulgu müdür onayına gönderildi', kaynak: ONAY_ICIN_HAZIR, yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
         kosul: b => !b.tebligEdildi && !gozetimGerekli(b), engel: gondermeEngeli,
+    },
+    GERI_CEK: {
+        ad: 'Geri Çek', kayit: 'Bulgu onaydan geri çekildi', kaynak: [BULGU.GOZETIMDE, BULGU.MUDURDE], yetki: ['AUDIT:EDIT'], gorunum: 'ikincil',
+        kosul: (b, k) => ayniKisiMi([b.gonderenId], k.id),
     },
     GOZETIM_IADE: {
         ad: 'Revizyon İste', kayit: 'Gözetim revizyon istedi', kaynak: [BULGU.GOZETIMDE], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: gozetimSorumlusu, gorunum: 'tehlike',
@@ -150,6 +160,15 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         ad: 'Tebliğ Et', kayit: 'Bulgu tebliğ edildi', kaynak: [BULGU.TEBLIGE_HAZIR], yetki: ['AUDIT:EDIT'], gorunum: 'birincil', pencere: 'TEBLIG',
         engel: b => (b.birimVar ? null : 'Tebliğ için önce sorumlu birimi seçin.'),
     },
+    TEBLIGI_GERI_AL: {
+        ad: 'Tebliği Geri Al', kayit: 'Bulgunun tebliği geri alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA, BULGU.REVIZYON],
+        yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'kaldirma', not: { etiket: 'Geri alma gerekçesi', zorunlu: true, enAz: 10 },
+        kosul: b => b.tebligEdildi, engel: raporEngeli,
+    },
+    YANITI_IADE_ET: {
+        ad: 'Yanıtı İade Et', kayit: 'Birimin yanıtı iade edildi', kaynak: [BULGU.BIRIM_YANITLADI], yetki: ['AUDIT:EDIT'], gorunum: 'ikincil',
+        not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: itirazEngeli,
+    },
     TAKIBE_AL: {
         ad: 'Takibe Al', kayit: 'Bulgu takibe alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.REVIZYON], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
         kosul: b => b.durum === BULGU.BIRIM_YANITLADI || b.tebligEdildi, engel: itirazEngeli,
@@ -173,19 +192,29 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'ikincil', pencere: 'RISK_KABUL', not: { etiket: 'Karar özeti', zorunlu: true },
         engel: (b, k) => (ayniKisiMi(b.hazirlayanlar, k.id) ? 'Kendi hazırladığınız bulgu için risk kabulü yapamazsınız.' : itirazEngeli(b)),
     },
+    YENIDEN_AC: {
+        ad: 'Yeniden Aç', kayit: 'Sonuçlanan bulgu yeniden açıldı', kaynak: SONUCLANMIS, yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'ikincil',
+        not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 },
+        // Tebliğ edilmiş bulgunun metni değişmez, yalnızca takibi sürer; hiç tebliğ edilmemiş bulgunun metni ise yeniden düzenlemeye açılır.
+        engel: b => (b.tebligEdildi ? null : raporEngeli(b)),
+    },
     SURE_UZAT: {
         ad: 'Süre Uzat', kayit: 'Süre uzatma istendi', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], yetki: ['AUDIT:EDIT'],
         gorunum: 'ikincil', pencere: 'SURE_UZAT', kosul: b => b.terminVar,
         engel: b => (b.bekleyenSureTalebi ? 'Karar bekleyen bir süre uzatma talebi var.' : null),
     },
     SILME_TALEBI: {
-        ad: 'Silme Talebi', kayit: 'Bulgu için silme talebi oluşturuldu', kaynak: TEBLIG_ONCESI, yetki: ['AUDIT:DELETE'], gorunum: 'tehlike', pencere: 'SIL',
+        ad: 'Silme Talebi', kayit: 'Bulgu için silme talebi oluşturuldu', kaynak: TEBLIG_ONCESI, yetki: ['AUDIT:DELETE'], gorunum: 'kaldirma', pencere: 'SIL',
         not: { etiket: 'Silme gerekçesi', zorunlu: true }, kosul: b => !b.tebligEdildi,
-        engel: (b, k) => (b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili bulunmuyor.'),
+        bekle: (b, k) => (b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili bulunmuyor.'),
+    },
+    SILME_GERI_CEK: {
+        ad: 'Silme Talebini Geri Çek', kayit: 'Bulgu silme talebi geri çekildi', kaynak: [BULGU.SILME_ONAYINDA], yetki: ['AUDIT:DELETE'], gorunum: 'ikincil',
+        kosul: (b, k) => ayniKisiMi([b.silmeTalepEdenId], k.id),
     },
     SILME_RED: {
         ad: 'Silme Talebini Reddet', kayit: 'Bulgu silme talebi reddedildi', kaynak: [BULGU.SILME_ONAYINDA], yetki: ['AUDIT:DELETE_APPROVE'], gorunum: 'ikincil',
-        not: { etiket: 'Ret gerekçesi', zorunlu: false },
+        not: { etiket: 'Ret gerekçesi', zorunlu: false }, kosul: (b, k) => !ayniKisiMi([b.silmeTalepEdenId], k.id),
     },
     SILME_ONAY: {
         ad: 'Silmeyi Onayla', kayit: 'Bulgu silindi', kaynak: [BULGU.SILME_ONAYINDA], yetki: ['AUDIT:DELETE_APPROVE'], gorunum: 'tehlike',

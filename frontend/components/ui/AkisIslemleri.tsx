@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Ban, Edit2, Trash2, Undo2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import IslemMenusu from '@/components/ui/IslemMenusu';
 import Tooltip from '@/components/ui/Tooltip';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -14,7 +16,8 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 export interface AkisIslemi<I extends string = string, P extends string = string> {
     islem: I;
     ad: string;
-    gorunum: 'birincil' | 'ikincil' | 'tehlike';
+    /** kaldirma: silme, iptal ve geri alma gibi seyrek işlemler; üç nokta menüsünde durur */
+    gorunum: 'birincil' | 'ikincil' | 'tehlike' | 'kaldirma';
     pencere: P | null;
     not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
     /** İşlem şu anda yapılamıyorsa nedeni */
@@ -47,8 +50,10 @@ interface AkisIslemleriProps<I extends string, A extends { islemler: AkisIslemi<
     silmeAciklamasi: string;
 }
 
-const GORUNUM = { birincil: 'primary', ikincil: 'secondary', tehlike: 'danger-outline' } as const;
-const SIRA = { tehlike: 0, ikincil: 1, birincil: 2 };
+const GORUNUM = { birincil: 'primary', ikincil: 'secondary', tehlike: 'danger-outline', kaldirma: 'danger-outline' } as const;
+const SIRA = { kaldirma: 0, tehlike: 1, ikincil: 2, birincil: 3 };
+const yikici = (i: AkisIslemi) => i.gorunum === 'tehlike' || i.gorunum === 'kaldirma';
+const simgesi = (islem: string) => (islem.startsWith('SIL') ? Trash2 : /IPTAL|KALDIR/.test(islem) ? Ban : Undo2);
 
 /**
  * Bir kayıtta kullanıcının yapabileceği akış işlemleri. Hangi düğmenin çıkacağına sunucu karar verir;
@@ -96,12 +101,16 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
     const yap = (islem: I, not?: string) => calistir(islem, () => uygula(islem, not?.trim() || undefined));
 
     const sec = (i: AkisIslemi<I>) => {
-        if (i.pencere || i.not || i.gorunum === 'tehlike') setSecilen(i);
+        if (i.pencere || i.not || yikici(i)) setSecilen(i);
         else yap(i.islem);
     };
 
     if (!akis) return null;
-    const islemler = [...akis.islemler].sort((a, b) => SIRA[a.gorunum] - SIRA[b.gorunum]);
+    const oncekiler = onceki?.(akis);
+    const sirali = [...akis.islemler].sort((a, b) => SIRA[a.gorunum] - SIRA[b.gorunum]);
+    // Seyrek işlem tek başınaysa menüye saklanmaz.
+    const menude = sirali.length > 1 || oncekiler ? sirali.filter(i => i.gorunum === 'kaldirma') : [];
+    const islemler = sirali.filter(i => !menude.includes(i));
     // Asıl adımın engeli açıkça yazılır; diğerlerininki düğmenin üzerine gelince görünür.
     const engeller = [...new Set(islemler.filter(i => i.gorunum === 'birincil').flatMap(i => i.engel ?? []))];
     const enAz = secilen?.not?.zorunlu ? secilen.not.enAz ?? 1 : 0;
@@ -110,9 +119,15 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
         <>
             <div className="ml-auto flex flex-col items-end gap-1.5">
                 <div className="flex flex-wrap justify-end gap-2">
-                    {onceki?.(akis)}
+                    {menude.length > 0 && (
+                        <IslemMenusu
+                            gorunum="dugme"
+                            satirlar={menude.map(i => ({ anahtar: i.islem, ad: i.ad, simge: simgesi(i.islem), ton: 'danger', disabled: bekliyor || !!i.engel, neden: i.engel, onClick: () => sec(i) }))}
+                        />
+                    )}
+                    {oncekiler}
                     {islemler.map(i => {
-                        const dugme = <Button variant={GORUNUM[i.gorunum]} disabled={bekliyor || !!i.engel} onClick={() => sec(i)}>{i.ad}</Button>;
+                        const dugme = <Button variant={GORUNUM[i.gorunum]} leftIcon={i.islem === 'DUZENLE' ? <Edit2 size={16} /> : undefined} disabled={bekliyor || !!i.engel} onClick={() => sec(i)}>{i.ad}</Button>;
                         return i.engel && i.gorunum !== 'birincil'
                             ? <Tooltip key={i.islem} content={i.engel}><span>{dugme}</span></Tooltip>
                             : <React.Fragment key={i.islem}>{dugme}</React.Fragment>;
@@ -126,7 +141,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
                     isOpen onClose={kapat} title={secilen.ad} altBaslik={kayit} size="md" isBusy={bekliyor}
                     footer={
                         <ModalFooter
-                            onCancel={kapat} submitText={secilen.ad} submitVariant={secilen.gorunum === 'tehlike' ? 'danger' : 'primary'}
+                            onCancel={kapat} submitText={secilen.ad} submitVariant={yikici(secilen) ? 'danger' : 'primary'}
                             loading={bekliyor} disabled={metin.trim().length < enAz} onSubmit={() => yap(secilen.islem, metin)}
                         />
                     }

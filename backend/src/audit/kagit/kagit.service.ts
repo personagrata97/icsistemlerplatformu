@@ -107,6 +107,7 @@ export class KagitService {
             GOZDEN_GECIR: { status: KAGIT.INCELENDI, reviewerId: user.id, reviewedAt: simdi },
             ONAYLA: { status: KAGIT.ONAYLANDI, supervisorId: user.id, supervisorApprovedAt: simdi },
             REVIZYON_ISTE: { status: KAGIT.REVIZYON, reviewerId: user.id, reviewedAt: null },
+            YENIDEN_AC: { status: KAGIT.REVIZYON, reviewerId: user.id, reviewedAt: null, supervisorId: null, supervisorApprovedAt: null },
             SIL: { isDeleted: true, deletedAt: simdi, deletedById: user.id, deletionReason: not },
         };
         if (dto.islem === 'YENI_SURUM') throw new BadRequestException('Tanımsız işlem.');
@@ -115,13 +116,14 @@ export class KagitService {
         });
         if (!count) throw new ConflictException('Çalışma kâğıdı bu arada değişti. Sayfayı yenileyin.');
         await this.kayitlar.createLog({ action: KAGIT_ISLEMLERI[dto.islem].kayit, details: `${kagit.title}${not ? `. ${not}` : ''}`, targetType: 'AuditWorkpaper', targetId: id, auditId: kagit.auditId });
-        if (dto.islem === 'REVIZYON_ISTE') {
+        if (dto.islem === 'REVIZYON_ISTE' || dto.islem === 'YENIDEN_AC') {
             await this.prisma.reviewNote.create({ data: { text: not!, authorId: user.id, authorName: user.displayName || user.username, type: 'CALISMA_KAGIDI', workpaperId: id } });
         }
 
         if (dto.islem === 'GOZDEN_GECIR') await this.bildir(baglam.gozetimSorumlulari, kagit, 'Gözetim onayı bekleyen çalışma kâğıdı', null, 'info', user);
         if (dto.islem === 'ONAYLA') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız onaylandı', null, 'success', user);
         if (dto.islem === 'REVIZYON_ISTE') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız için revizyon istendi', not, 'warning', user);
+        if (dto.islem === 'YENIDEN_AC') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız yeniden açıldı', not, 'warning', user);
         return { success: true };
     }
 

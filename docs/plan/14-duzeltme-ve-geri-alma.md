@@ -1,0 +1,48 @@
+# 14. Düzeltme, geri alma ve silme kuralı
+
+Her kayıtta aynı kural geçer. Akışı olan kayıtlarda kural, modülün akış tablosundadır (`*-akisi.ts`, `finding-workflow.ts`); `common/geri-donus.spec.ts` geri dönüşü olmayan bir aşama kalırsa testi düşürür.
+
+| Aşama | Düzeltme | Geri alma | Silme |
+|---|---|---|---|
+| Taslak, hazırlık | Serbest | Gerekmez | Yapılır, kayda geçer |
+| Onayda | Yapılmaz | Gönderen geri çeker; onaylayan gerekçeyle iade eder | Yapılmaz |
+| Birimde | Yapılmaz | Yetkili, gerekçeyle geri alır; birime haber verilir | Yapılmaz |
+| Onaylı, imzalı, kapanmış | Üzerine yazılmaz | Gerekçeyle yeniden açılır ya da yeni sürüm çıkar; eskisi saklanır | Yapılmaz |
+| İşlem kaydı | Yapılmaz | Yapılmaz | Yapılmaz |
+
+Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma'`). İşlem o anda yapılamıyorsa nedeni adının altında yazar.
+
+## Kayıt türleri
+
+| Kayıt | Hazırlıkta | Onayda ya da birimde | Sonuçlandıktan sonra |
+|---|---|---|---|
+| Denetim | Düzenle, silme talebi | Geri Çek, Sahaya İade Et, Gözden Geçirmeye İade Et; süre ve silme talebi geri çekilir | Yeniden Aç (imzalar geçersiz olur) |
+| Denetim planı | Düzenle, Sil | Onaydan geri dönüş | Plan Revizyonu (yeni sürüm) |
+| Çalışma programı, test adımı | Düzenle, Sil | Revizyon İste | Yeniden açma, Taslağa Geri Al |
+| Çalışma kâğıdı | Yeni sürüm, Sil (gerekçe) | Revizyon İste | Yeniden Aç; sonra yeni sürüm yüklenir |
+| Bulgu | Düzenle, silme talebi | Geri Çek, Revizyon İste, Yanıtı İade Et, Tebliği Geri Al | Yeniden Aç |
+| Bulgu, risk ve kontrol aksiyonu | Yanıtla birlikte düzeltilir | Gerekçeyle düzeltilir ya da yapılmadan kapatılır | Bulgu yeniden açılır |
+| Süre uzatma talebi | - | Gönderen geri çeker | Yeni talep |
+| Örneklem | Sonuç girilir | - | Sonuç gerekçeyle düzeltilir, önceki sonuç kayıtta kalır; bulguya dönüşen değişmez |
+| Resmî yazı, toplantı | Düzenle, Sil | Gönderilen yazı gerekçeyle taslağa döner | Gerçekleşen toplantı düzeltilir, silinmez |
+| Kontrol | Düzenle, Sil (testi yoksa) | - | Yürürlükten Kaldır, Yürürlüğe Al |
+| Kontrol testi, eksiklik, öz değerlendirme | Düzenle, Sil | Geri Çek, İade Et | Yeniden Aç |
+| Risk uyarısı | Birime Ata | Yanıtı İade Et, Birimden Geri Al | Yeniden Aç (yeni açık uyarı yoksa) |
+| Bilanço, likidite pozisyonu | Düzenle | - | Sil (gerekçe) |
+| Etik bildirimi | Not eklenir | Başkasına atanır | Yeniden Aç (gerekçe) |
+| İzin, efor, eğitim, özlük | Kişi düzenler | Yetkili karar verir | Gerekçeyle iptal ya da düzeltme |
+| Personel | Düzenle | - | Gerekçeyle pasife alınır, silinmez |
+| Belge (Bilgi Bankası) | Yeni sürüm | - | Gerekçeyle silinir; imzalı rapor silinmez |
+| Denetim kuralları, kurum bilgileri | Gerekçeli değişiklik | İkinci yetkili onaylar | Eski sürüme dönülür |
+
+## Kuralın henüz uygulanmadığı kayıtlar
+
+| Kayıt | Madde |
+|---|---|
+| Şüpheli işlem, sıkılaştırılmış tedbir, yaptırım eşleşmesi | M-03 |
+| İmzalanmış raporun gerekçeli revizyonu | T-25 |
+| Kalite değerlendirmesi | T-15 |
+| Kurum içi mevzuat | T-17 |
+| Denetim evreni kaydı | T-07 |
+| Organizasyon birimi, ünvan | Y-01, Y-02 |
+| Kullanıcı ve rol | Y-03, G-18 |

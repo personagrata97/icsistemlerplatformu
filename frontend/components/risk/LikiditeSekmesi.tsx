@@ -41,6 +41,7 @@ export default function LikiditeSekmesi() {
     const [yukleniyor, setYukleniyor] = useState(true);
     const [duzenlenen, setDuzenlenen] = useState<Pozisyon | 'yeni' | null>(null);
     const [silinen, setSilinen] = useState<Pozisyon | null>(null);
+    const [gerekce, setGerekce] = useState('');
     const [yuklemeAcik, setYuklemeAcik] = useState(false);
     const [indiriliyor, setIndiriliyor] = useState(false);
 
@@ -58,8 +59,9 @@ export default function LikiditeSekmesi() {
     const sil = async () => {
         if (!silinen) return;
         try {
-            showToast(...hesapIletisi('Pozisyon silindi.', await riskApi.deletePosition(silinen.id)));
+            showToast(...hesapIletisi('Pozisyon silindi.', await riskApi.deletePosition(silinen.id, gerekce.trim())));
             setSilinen(null);
+            setGerekce('');
             await oku();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Likidite pozisyonu silinemedi.'), 'error');
@@ -137,7 +139,7 @@ export default function LikiditeSekmesi() {
 
             {duzenlenen && <PozisyonPenceresi pozisyon={duzenlenen === 'yeni' ? null : duzenlenen} kayitli={veri?.pozisyonlar ?? []} onClose={() => setDuzenlenen(null)} onKaydedildi={() => { setDuzenlenen(null); oku(); }} />}
             {yuklemeAcik && <VeriYuklemePenceresi tur="LIKIDITE" onClose={() => setYuklemeAcik(false)} onYuklendi={oku} />}
-            <ConfirmModal isOpen={!!silinen} onClose={() => setSilinen(null)} onConfirm={sil} title="Pozisyonu Sil" message={silinen ? `${formatDate(silinen.tarih)} tarihli pozisyon silinecek ve göstergeler yeniden hesaplanacak.` : ''} confirmText="Sil" variant="danger" />
+            <ConfirmModal requireReason reason={gerekce} onReasonChange={setGerekce} isOpen={!!silinen} onClose={() => { setSilinen(null); setGerekce(''); }} onConfirm={sil} title="Pozisyonu Sil" message={silinen ? `${formatDate(silinen.tarih)} tarihli pozisyon silinecek ve göstergeler yeniden hesaplanacak.` : ''} confirmText="Sil" variant="danger" />
         </div>
     );
 }

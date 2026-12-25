@@ -21,8 +21,10 @@ export interface PortalKaydi {
 
 export interface PortalDetayi extends PortalKaydi {
     denetim: string | null;
+    /** Yanıtı iade edildiyse nedeni */
+    iadeGerekcesi: string | null;
     bolumler: { baslik: string; metin: string }[];
-    yanit: { gorus: string; aciklama: string; tarih: Date | null } | null;
+    yanit: { gorus: string; gorusKodu: string; aciklama: string; tarih: Date | null } | null;
     aksiyonlar: { id: string | null; tanim: string; termin: Date | null; sorumlu: string | null; durum: string | null }[];
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: Date; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
     sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; tarih: Date }[];

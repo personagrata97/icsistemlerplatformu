@@ -9,7 +9,7 @@ export const UYARI_DURUMU: Record<string, string> = {
 export const UYARI_ADIMLARI = Object.keys(UYARI_DURUMU);
 export const UYARI_SEVIYESI: Record<string, string> = { RED: 'Limit Aşımı', YELLOW: 'Erken Uyarı' };
 
-export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT';
+export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT' | 'BIRIMDEN_GERI_AL' | 'YENIDEN_AC';
 interface Kisi { id: string; displayName: string; title: string | null }
 
 export interface RiskUyarisi {

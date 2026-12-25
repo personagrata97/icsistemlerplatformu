@@ -2,7 +2,7 @@ import { icerigiGizli } from './log-catalog';
 
 /** Değişikliği anlamlı saymayan alanlar: yalnızca bunlar değiştiyse işlem kaydı yazılmaz. */
 const TEKNIK_ALANLAR = new Set([
-    'id', 'createdAt', 'updatedAt', 'created_at', 'updated_at', 'lastLoginAt', 'failedLoginAttempts', 'lockedUntil', 'lastEditedAt',
+    'id', 'createdAt', 'updatedAt', 'created_at', 'updated_at', 'lastLoginAt', 'failedLoginAttempts', 'lockedUntil', 'lastEditedAt', 'sonOlcumTarihi',
 ]);
 const GIZLI_ALANLAR = new Set([
     'token', 'refreshtoken', 'accesstoken', 'fasttracktoken', 'apikey', 'pin', 'tcno', 'vkn', 'tc_kimlik', 'kimlikno', 'pasaportno',

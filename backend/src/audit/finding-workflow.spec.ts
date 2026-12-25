@@ -15,7 +15,7 @@ const BIRIM = kisi('birim', ROL.BIRIM);
 
 const AYAR: BulguAyarlari = { requireManagerApprovalForNotification: true, criticalHighCloseMinRole: 'AUDIT_MANAGER' };
 const baglam = (ek: Partial<BulguBaglami> = {}): BulguBaglami => ({
-    durum: BULGU.TASLAK, risk: 'Orta', tebligEdildi: false, denetimdeGiderildi: false, hazirlayanlar: ['mufettis'], gozetimiOnaylayanId: null,
+    durum: BULGU.TASLAK, denetimTamam: false, gonderenId: 'mufettis', risk: 'Orta', tebligEdildi: false, denetimdeGiderildi: false, hazirlayanlar: ['mufettis'], gozetimiOnaylayanId: null,
     gozetimSorumlulari: ['gozetmen'], onaylayanlar: ['mudur'], silmeOnaylayanlar: ['mudur'], silmeTalepEdenId: null, eksikAlanlar: [],
     acikAksiyon: 0, bekleyenItiraz: false, bekleyenSureTalebi: false, birimVar: true, terminVar: true, ...ek,
 });
@@ -130,10 +130,41 @@ describe('bulgu akışı', () => {
         expect(bul('SILME_TALEBI', baglam({ durum: BULGU.TAKIPTE, tebligEdildi: true }), MUDUR)).toBeUndefined();
     });
 
-    it('sonuçlanan bulguda işlem kalmaz; sistem yöneticisi ve birim hiçbir işlem görmez', () => {
-        for (const durum of [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI, BULGU.SILINDI]) {
-            expect(sunulanIslemler(baglam({ durum, tebligEdildi: true }), MUDUR, AYAR)).toEqual([]);
+    it('onaydaki bulguyu yalnızca gönderen geri çeker', () => {
+        for (const durum of [BULGU.GOZETIMDE, BULGU.MUDURDE]) {
+            expect(engeli('GERI_CEK', baglam({ durum }), MUFETTIS)).toBeNull();
+            expect(bul('GERI_CEK', baglam({ durum }), GOZETMEN)).toBeUndefined();
         }
+        expect(bul('GERI_CEK', baglam({ durum: BULGU.TEBLIGE_HAZIR }), MUFETTIS)).toBeUndefined();
+    });
+
+    it('silme talebini açan geri çeker, reddi başkası verir', () => {
+        const b = baglam({ durum: BULGU.SILME_ONAYINDA, silmeTalepEdenId: 'mudur' });
+        expect(bul('SILME_GERI_CEK', b, MUDUR)).toBeTruthy();
+        expect(bul('SILME_RED', b, MUDUR)).toBeUndefined();
+        expect(bul('SILME_GERI_CEK', { ...b, silmeTalepEdenId: 'mufettis' }, MUDUR)).toBeUndefined();
+    });
+
+    it('tebliği müdür gerekçeyle geri alır; denetim tamamlandıysa önce denetim yeniden açılır', () => {
+        const b = baglam({ durum: BULGU.TAKIPTE, tebligEdildi: true });
+        expect(bul('TEBLIGI_GERI_AL', b, MUFETTIS)).toBeUndefined();
+        expect(bul('TEBLIGI_GERI_AL', b, MUDUR)?.not).toMatchObject({ zorunlu: true, enAz: 10 });
+        expect(engeli('TEBLIGI_GERI_AL', { ...b, denetimTamam: true }, MUDUR)).toContain('Önce denetimi yeniden açın');
+        expect(bul('TEBLIGI_GERI_AL', baglam({ durum: BULGU.REVIZYON }), MUDUR)).toBeUndefined();
+    });
+
+    it('birim yanıtı gerekçeyle iade edilir; itiraz beklerken edilemez', () => {
+        const b = baglam({ durum: BULGU.BIRIM_YANITLADI, tebligEdildi: true });
+        expect(engeli('YANITI_IADE_ET', b, MUFETTIS)).toBeNull();
+        expect(engeli('YANITI_IADE_ET', { ...b, bekleyenItiraz: true }, MUFETTIS)).toContain('itirazı');
+    });
+
+    it('sonuçlanan bulguyu müdür yeniden açar, başka işlem kalmaz; sistem yöneticisi ve birim hiçbir işlem görmez', () => {
+        for (const durum of [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI, BULGU.SILINDI]) {
+            expect(sunulanIslemler(baglam({ durum, tebligEdildi: true, denetimTamam: true }), MUDUR, AYAR).map(i => i.islem)).toEqual(durum === BULGU.SILINDI ? [] : ['YENIDEN_AC']);
+            expect(sunulanIslemler(baglam({ durum, tebligEdildi: true }), MUFETTIS, AYAR)).toEqual([]);
+        }
+        expect(engeli('YENIDEN_AC', baglam({ durum: BULGU.DENETIMDE_GIDERILDI, denetimTamam: true }), MUDUR)).toContain('Önce denetimi');
         for (const durum of Object.values(BULGU)) {
             expect(sunulanIslemler(baglam({ durum }), ADMIN, AYAR)).toEqual([]);
             expect(sunulanIslemler(baglam({ durum }), BIRIM, AYAR)).toEqual([]);

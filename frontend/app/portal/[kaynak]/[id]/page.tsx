@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, CheckCheck, Download, FileText, ListChecks, MessageSquare, Plus, Upload } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import { useKayitBasligi } from '@/context/PageTitleContext';
 import { PortalActionModal, PortalCompleteModal, PortalEvidenceModal, PortalExtensionModal } from '@/components/portal/PortalModals';
@@ -39,6 +40,7 @@ function siradakiAdim(k: PortalDetayi): string {
 export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; id: string } }) {
     const { kaynak, id } = params;
     const { showToast } = useToast();
+    const { user } = useAuth();
     const [kayit, setKayit] = useState<PortalDetayi | null>(null);
     const [hata, setHata] = useState<string | null>(null);
     const [pencere, setPencere] = useState<AcikPencere>(null);
@@ -57,6 +59,13 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
         setKayit(yeni);
         setPencere(null);
         showToast(mesaj, 'success');
+    };
+    const talebiGeriCek = async (talepId: string) => {
+        try {
+            guncelle(await portalApi.withdrawExtension(id, talepId), 'Süre uzatma talebi geri çekildi.');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Talep geri çekilemedi.'), 'error');
+        }
     };
     const indir = async (kanitId: string, ad: string) => {
         try {
@@ -115,14 +124,15 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
 
             {islemler.yanitla && <PortalResponseForm kayit={kayit} onSaved={guncelle} />}
 
-            {kayit.yanit && (
-                <SectionCard title={islemler.yanitla ? 'Önceki Yanıtınız' : 'Yanıtınız'} subtitle={kayit.yanit.tarih ? formatDateTime(kayit.yanit.tarih) : undefined} icon={<MessageSquare />}>
+            {/* Yanıt verilirken önceki yanıt ve plan formun içindedir. */}
+            {kayit.yanit && !islemler.yanitla && (
+                <SectionCard title="Yanıtınız" subtitle={kayit.yanit.tarih ? formatDateTime(kayit.yanit.tarih) : undefined} icon={<MessageSquare />}>
                     <p className="text-sm font-bold text-slate-900 mb-1">{kayit.yanit.gorus}</p>
                     <p className="text-sm text-slate-800 whitespace-pre-line">{kayit.yanit.aciklama}</p>
                 </SectionCard>
             )}
 
-            {(kayit.aksiyonlar.length > 0 || islemler.aksiyonEkle) && (
+            {!islemler.yanitla && (kayit.aksiyonlar.length > 0 || islemler.aksiyonEkle) && (
                 <SectionCard
                     title="Aksiyonlar"
                     icon={<ListChecks />}
@@ -183,7 +193,10 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                                     <p className="text-sm text-slate-600 whitespace-pre-line">{s.gerekce}</p>
                                     {s.not && <p className="text-xs text-slate-500 mt-1">Karar notu: {s.not}</p>}
                                 </div>
-                                <StatusBadge value={s.durum} />
+                                <div className="flex items-center gap-2">
+                                    <StatusBadge value={s.durum} />
+                                    {s.durum === 'Beklemede' && s.isteyenId === user?.id && <Button size="sm" variant="secondary" onClick={() => talebiGeriCek(s.id)}>Geri Çek</Button>}
+                                </div>
                             </li>
                         ))}
                     </ul>

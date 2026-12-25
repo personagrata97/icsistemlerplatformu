@@ -49,6 +49,19 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
 
     useEffect(() => { if (bulgu.notificationDate) mesajlariOku(); }, [bulgu.notificationDate, mesajlariOku]);
 
+    const talebiGeriCek = async (talepId: string) => {
+        setBekliyor(true);
+        try {
+            await auditApi.withdrawExtensionRequest(talepId);
+            showToast('Süre uzatma talebi geri çekildi.', 'success');
+            onDegisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Talep geri çekilemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
+
     const gonder = async () => {
         setBekliyor(true);
         try {
@@ -155,7 +168,14 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                                         <Button size="sm" variant="secondary" onClick={() => setKarar({ talep: t, sonuc: 'Reddedildi' })}>Reddet</Button>
                                         <Button size="sm" onClick={() => setKarar({ talep: t, sonuc: 'Onaylandı' })}>Onayla</Button>
                                     </div>
-                                ) : <StatusBadge value={t.status} />}
+                                ) : (
+                                    <div className="flex items-center gap-2">
+                                        <StatusBadge value={t.status} />
+                                        {t.status === 'Beklemede' && t.requestorId === user?.id && yetkili('AUDIT:EDIT') && (
+                                            <Button size="sm" variant="secondary" disabled={bekliyor} onClick={() => talebiGeriCek(t.id)}>Geri Çek</Button>
+                                        )}
+                                    </div>
+                                )}
                             </li>
                         ))}
                     </ul>

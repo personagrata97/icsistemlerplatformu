@@ -13,10 +13,6 @@ export class KurumIciKayitDto {
     @Metin('Gerekçe', { zorunlu: true, enAz: 10, enFazla: 1000 }) gerekce: string;
 }
 
-export class GerekceDto {
-    @Metin('Gerekçe', { zorunlu: true, enAz: 10, enFazla: 1000 }) gerekce: string;
-}
-
 export class ParametreDto {
     @Metin('Değer', { zorunlu: true, enFazla: 20 }) deger: string;
 }

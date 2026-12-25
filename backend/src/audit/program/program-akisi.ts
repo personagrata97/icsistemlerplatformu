@@ -67,7 +67,7 @@ const ONAYDA: string[] = [PROGRAM.KONTROLDE, PROGRAM.MUDURDE];
 /** Program akışı: Taslak → Gözetim → Müdür → Onaylandı. Hazırlayan ve kontrol eden onaylayamaz; onaylı program ancak revizyona alınarak değişir. */
 export const PROGRAM_ISLEMLERI: Record<ProgramIslemi, AkisIslemi<ProgramBaglami, null>> = {
     SIL: {
-        ad: 'Sil', kayit: 'Çalışma programı silindi', kaynak: HAZIRLIK, yetki: ['AUDIT:EDIT'], gorunum: 'tehlike', kosul: calisir,
+        ad: 'Sil', kayit: 'Çalışma programı silindi', kaynak: HAZIRLIK, yetki: ['AUDIT:EDIT'], gorunum: 'kaldirma', kosul: calisir,
         engel: b => (b.baslananAdim ? 'Sonucu girilmiş adımı olan program silinemez.' : null),
     },
     GOZETIME_GONDER: {
@@ -168,7 +168,7 @@ export const ADIM_ISLEMLERI: Record<AdimIslemi, AkisIslemi<AdimBaglami, null>> =
     },
     YENIDEN_AC: {
         ad: 'Yeniden Aç', kayit: 'Onaylı test adımı yeniden açıldı', kaynak: [ADIM.ONAYLANDI], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: adimGozetimi,
-        gorunum: 'ikincil', not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true }, kosul: sahada,
+        gorunum: 'ikincil', not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 }, kosul: sahada,
     },
 };
 export const ADIM_AKISI = akisKur(ADIM_ISLEMLERI);

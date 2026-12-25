@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import RadioGroup from '@/components/ui/RadioGroup';
 import SectionCard from '@/components/ui/SectionCard';
+import { formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { AksiyonGirdisi } from '@/lib/aksiyon';
 import { Gorus, portalApi, PortalDetayi } from '@/lib/portal-api';
@@ -20,11 +22,18 @@ interface Props {
 
 const BOS_AKSIYON: AksiyonGirdisi = { tanim: '', termin: '', sorumlu: '' };
 
+/** İade edilen yanıtta birim, önceki aksiyon planını düzelterek gönderir; tarihi geçmiş termin yeniden seçilir. */
+const oncekiPlan = (kayit: PortalDetayi): AksiyonGirdisi[] => {
+    const plan = kayit.aksiyonlar.filter(a => a.durum === 'ACIK')
+        .map(a => ({ tanim: a.tanim, termin: a.termin && new Date(a.termin) > new Date() ? a.termin.slice(0, 10) : '', sorumlu: a.sorumlu ?? '' }));
+    return plan.length ? plan : [BOS_AKSIYON];
+};
+
 export default function PortalResponseForm({ kayit, onSaved }: Props) {
     const { showToast } = useToast();
-    const [gorus, setGorus] = useState<Gorus | ''>('');
-    const [aciklama, setAciklama] = useState('');
-    const [aksiyonlar, setAksiyonlar] = useState<AksiyonGirdisi[]>([BOS_AKSIYON]);
+    const [gorus, setGorus] = useState<Gorus | ''>(kayit.yanit?.gorusKodu ?? '');
+    const [aciklama, setAciklama] = useState(kayit.yanit?.aciklama ?? '');
+    const [aksiyonlar, setAksiyonlar] = useState<AksiyonGirdisi[]>(() => oncekiPlan(kayit));
     const [gonderiliyor, setGonderiliyor] = useState(false);
 
     // Risk uyarısında aksiyon, yanıttan sonra ayrıca eklenir.
@@ -45,7 +54,8 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
     };
 
     return (
-        <SectionCard title="Yanıt Ver" icon={<MessageSquare />} bodyClassName="space-y-5">
+        <SectionCard title={kayit.yanit ? 'Yanıtınızı Düzeltin' : 'Yanıt Ver'} subtitle={kayit.yanit?.tarih ? `Önceki yanıt: ${formatDateTime(kayit.yanit.tarih)}` : undefined} icon={<MessageSquare />} bodyClassName="space-y-5">
+            {kayit.iadeGerekcesi && <Alert variant="warning" title="Yanıtınız iade edildi" description={kayit.iadeGerekcesi} />}
             <RadioGroup
                 name="gorus"
                 label="Tespite katılıyor musunuz?"
@@ -70,13 +80,13 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
                 <div className="space-y-3">
                     <h4 className="text-sm font-bold text-slate-800">Aksiyon Planı</h4>
                     {aksiyonlar.map((a, i) => (
-                        <div key={i} className="grid md:grid-cols-[1fr_190px_190px_auto] gap-3 items-end p-3 rounded-lg border border-slate-200">
+                        <div key={i} className={`grid gap-3 items-end p-3 rounded-lg border border-slate-200 ${aksiyonlar.length > 1 ? 'md:grid-cols-[1fr_190px_190px_auto]' : 'md:grid-cols-[1fr_190px_190px]'}`}>
                             <FormInput label="Yapılacak iş" required maxLength={2000} value={a.tanim} onChange={e => degistir(i, { tanim: e.target.value })} />
                             <DatePicker label="Termin" required value={a.termin} onChange={termin => degistir(i, { termin })} />
                             <FormInput label="Sorumlu" maxLength={200} value={a.sorumlu} onChange={e => degistir(i, { sorumlu: e.target.value })} />
-                            <Button variant="secondary" aria-label="Aksiyonu sil" disabled={aksiyonlar.length === 1} onClick={() => setAksiyonlar(aksiyonlar.filter((_, j) => j !== i))}>
-                                <Trash2 size={16} />
-                            </Button>
+                            {aksiyonlar.length > 1 && (
+                                <Button variant="secondary" leftIcon={<Trash2 size={16} />} onClick={() => setAksiyonlar(aksiyonlar.filter((_, j) => j !== i))}>Çıkar</Button>
+                            )}
                         </div>
                     ))}
                     <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setAksiyonlar([...aksiyonlar, BOS_AKSIYON])}>Aksiyon Ekle</Button>

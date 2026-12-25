@@ -20,7 +20,7 @@ import { KAGIT_DOSYALARI, ekTuruAdi, kagitApi, type Kagit, type KagitIslemi } fr
 
 const BASARILI: Record<KagitIslemi, string> = {
     YENI_SURUM: 'Yeni sürüm yüklendi.', DUZENLEMEYE_AL: 'Çalışma kâğıdı düzenlemenize ayrıldı.', DUZENLEMEYI_BIRAK: 'Düzenleme bırakıldı.', GOZDEN_GECIR: 'Çalışma kâğıdı gözden geçirildi.',
-    ONAYLA: 'Çalışma kâğıdı onaylandı.', REVIZYON_ISTE: 'Revizyon istendi.', SIL: 'Dosya silindi.',
+    ONAYLA: 'Çalışma kâğıdı onaylandı.', REVIZYON_ISTE: 'Revizyon istendi.', YENIDEN_AC: 'Çalışma kâğıdı yeniden açıldı.', SIL: 'Dosya silindi.',
 };
 
 function SurumPenceresi({ kagit, bekliyor, onClose, onYukle }: { kagit: Kagit; bekliyor: boolean; onClose: () => void; onYukle: (dosya: File, not: string) => void }) {
@@ -49,7 +49,7 @@ export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit
                     kayit={k.baslik} surum={`${k.id}|${k.durum}|${k.surum}|${k.duzenleyen}`} oku={async () => ({ islemler: k.islemler })}
                     uygula={(islem, not) => kagitApi.islem(k.id, islem, not)} basarili={BASARILI} onDegisti={onDegisti} silmeAciklamasi=""
                     onceki={() => <Button variant="secondary" onClick={onClose}>Kapat</Button>}
-                    aciklama={islem => (islem === 'REVIZYON_ISTE' ? `Çalışma kâğıdı ${k.hazirlayan ?? 'hazırlayan kişi'} tarafından düzeltilmek üzere geri gönderilir.` : null)}
+                    aciklama={islem => (islem === 'REVIZYON_ISTE' ? `Çalışma kâğıdı ${k.hazirlayan ?? 'hazırlayan kişi'} tarafından düzeltilmek üzere geri gönderilir.` : islem === 'YENIDEN_AC' ? 'Onay kalkar ve çalışma kâğıdı revizyona döner. Yeni sürüm yeniden gözden geçirilip onaylanır.' : null)}
                     pencere={({ bekliyor, kapat, calistir }) => <SurumPenceresi kagit={k} bekliyor={bekliyor} onClose={kapat} onYukle={(d, not) => calistir('YENI_SURUM', () => kagitApi.yeniSurum(k.id, d, not))} />}
                 />
             }>

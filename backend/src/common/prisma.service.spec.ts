@@ -73,6 +73,7 @@ describe('PrismaService', () => {
         targetType TEXT, targetId TEXT, auditId TEXT, changeData TEXT, ipAddress TEXT, requestId TEXT, device TEXT, previousHash TEXT, hash TEXT)`);
       await db.$executeRawUnsafe(`CREATE TABLE log_check (id TEXT PRIMARY KEY, date DATETIME, startedBy TEXT, totalChecked INTEGER, brokenCount INTEGER, brokenSequence INTEGER, brokenDate DATETIME, missingTail BOOLEAN, lastSequence INTEGER, lastHash TEXT, seal TEXT)`);
       await db.$executeRawUnsafe(`CREATE TABLE job_title (id TEXT PRIMARY KEY, name TEXT, module TEXT, cadre INTEGER, unitId TEXT, isActive BOOLEAN, createdAt DATETIME, updatedAt DATETIME)`);
+      await db.$executeRawUnsafe(`CREATE TABLE senaryo (senaryo_kodu TEXT PRIMARY KEY, ad TEXT, iptalArtisi REAL, gecikmeArtisi REAL, teslimatArtisi REAL, likiditeDususu REAL, created_at DATETIME)`);
     });
     afterAll(async () => {
       await db.$disconnect();
@@ -143,6 +144,13 @@ describe('PrismaService', () => {
       const kayit = await son();
       expect(kayit).toMatchObject({ action: 'GÜNCELLEME', details: 'Ünvan güncellendi (Uzman Yardımcısı).', targetId: id });
       expect(JSON.parse(kayit.changeData!)).toEqual({ name: { old: 'Uzman Yardımcısı', new: 'Kıdemli Uzman' } });
+    });
+
+    it('kimlik alanının adı id olmayan kayıtta da hedef yazılır, tek kayda updateMany toplu sayılmaz', async () => {
+      const { senaryo_kodu } = await db.senaryo.create({ data: { ad: 'Kriz' } });
+      expect(await son()).toMatchObject({ kind: 'create', targetType: 'Senaryo', targetId: senaryo_kodu });
+      await db.senaryo.updateMany({ where: { senaryo_kodu }, data: { iptalArtisi: 20 } });
+      expect(await son()).toMatchObject({ action: 'GÜNCELLEME', targetType: 'Senaryo', targetId: senaryo_kodu });
     });
 
     it('istek içinde değişiklik ile işlemin adı tek kayıtta birleşir, ilgisiz kayıtlar sırasıyla kalır', async () => {

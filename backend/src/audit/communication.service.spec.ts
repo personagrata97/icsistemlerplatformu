@@ -50,6 +50,16 @@ describe('Denetim yazışmaları ve toplantıları', () => {
         await expect(servis.yaziGuncelle('a1', 'y9', {}, MUFETTIS)).rejects.toMatchObject({ status: 404 });
     });
 
+    it('gönderilen yazı gerekçeyle taslağa döner, gerçekleşen toplantı silinmez', async () => {
+        await expect(servis.yaziGeriCek('a1', 'y1', 'Yanlış birime yazıldı.', MUFETTIS)).resolves.toBeTruthy();
+        expect(prisma.auditCommunication.updateMany.mock.calls[0][0]).toMatchObject({ where: { status: 'Gönderildi' }, data: { status: 'Taslak', sentAt: null } });
+        prisma.auditCommunication.updateMany.mockResolvedValue({ count: 0 });
+        await expect(servis.yaziGeriCek('a1', 'y1', 'Yanlış birime yazıldı.', MUFETTIS)).rejects.toThrow('gönderilmiş yazı');
+        await expect(servis.yaziGeriCek('a1', 'y1', 'Yanlış birime yazıldı.', BASKA)).rejects.toThrow('görevli olanlar');
+        prisma.auditMeeting.findFirst.mockResolvedValue({ id: 't1', title: 'Açılış', status: 'Gerçekleşti' });
+        await expect(servis.toplantiSil('a1', 't1', MUFETTIS)).rejects.toThrow('Gerçekleşen toplantı silinemez');
+    });
+
     it('tamamlanan denetimde rapor yazısı yazılır, toplantı değişmez', async () => {
         denetim.status = DENETIM.TAMAMLANDI;
         await expect(servis.yaziEkle('a1', { type: 'FINAL_REPORT', subject: 'K', content: 'M' }, MUFETTIS)).resolves.toMatchObject({ status: 'Taslak' });

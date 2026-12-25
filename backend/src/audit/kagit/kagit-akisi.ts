@@ -9,7 +9,7 @@ export const KAGIT = { TASLAK: 'Taslak', INCELENDI: 'Gözden Geçirildi', ONAYLA
 export const RAPOR_EKI_TURLERI = ['Açılış Tutanağı', 'Kapanış Tutanağı', 'Nihai Rapor', 'Bulgu Kanıtı', 'Rapor Eki'];
 export const kagitKosulu: Prisma.AuditWorkpaperWhereInput = { isDeleted: false, OR: [{ category: null }, { category: { notIn: RAPOR_EKI_TURLERI } }] };
 
-export type KagitIslemi = 'YENI_SURUM' | 'DUZENLEMEYE_AL' | 'DUZENLEMEYI_BIRAK' | 'GOZDEN_GECIR' | 'ONAYLA' | 'REVIZYON_ISTE' | 'SIL';
+export type KagitIslemi = 'YENI_SURUM' | 'DUZENLEMEYE_AL' | 'DUZENLEMEYI_BIRAK' | 'GOZDEN_GECIR' | 'ONAYLA' | 'REVIZYON_ISTE' | 'YENIDEN_AC' | 'SIL';
 
 export interface KagitBaglami {
     durum: string;
@@ -66,8 +66,12 @@ export const KAGIT_ISLEMLERI: Record<KagitIslemi, AkisIslemi<KagitBaglami, null,
         ad: 'Revizyon İste', kayit: 'Çalışma kâğıdı için revizyon istendi', kaynak: [KAGIT.TASLAK, KAGIT.INCELENDI], yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'], gorunum: 'ikincil',
         not: { etiket: 'Düzeltilecekler', zorunlu: true }, kosul: (b, k) => kagitta(b, k) && !hazirladi(b, k), bekle: duzenleniyor,
     },
+    YENIDEN_AC: {
+        ad: 'Yeniden Aç', kayit: 'Onaylı çalışma kâğıdı yeniden açıldı', kaynak: [KAGIT.ONAYLANDI], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: gozetimde, gorunum: 'ikincil',
+        not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 }, kosul: kagitta,
+    },
     SIL: {
-        ad: 'Sil', kayit: 'Çalışma kâğıdı silindi', kaynak: HAZIRLIK, yetki: ['AUDIT:EDIT'], gorunum: 'tehlike', not: { etiket: 'Gerekçe', zorunlu: true },
+        ad: 'Sil', kayit: 'Çalışma kâğıdı silindi', kaynak: HAZIRLIK, yetki: ['AUDIT:EDIT'], gorunum: 'kaldirma', not: { etiket: 'Gerekçe', zorunlu: true },
         kosul: (b, k) => calisir(b, k) && (hazirladi(b, k) || gozetimde(b, k) || yetkiliMi(k, 'AUDIT:FINDING_SUPERVISE')),
         bekle: (b, k) => baskasinda(b, k) ?? orneklemEngeli(b) ?? (b.bulgu ? `${b.bulgu} bulgusu bu çalışma kâğıdına dayanıyor.` : null),
     },

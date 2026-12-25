@@ -23,7 +23,7 @@ import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { EKSIKLIK_ADI, SONUC_ADI, TEST_ADI, TEST_TURU_ADI, type TestDetayi, type TestIslemi } from '@/lib/kontrol';
 
 const BASARILI: Record<TestIslemi, string> = {
-    DUZENLE: 'Test güncellendi.', SIL: 'Test silindi.', ONAYA_GONDER: 'Test onaya gönderildi.', GERI_AL: 'Test onaydan geri alındı.', IADE_ET: 'Test, yapan kişiye iade edildi.', ONAYLA: 'Test onaylandı.',
+    DUZENLE: 'Test güncellendi.', SIL: 'Test silindi.', ONAYA_GONDER: 'Test onaya gönderildi.', GERI_AL: 'Test geri çekildi.', IADE_ET: 'Test, yapan kişiye iade edildi.', ONAYLA: 'Test onaylandı.',
     EKSIKLIK_AC: 'Eksiklik açıldı.', YENIDEN_AC: 'Test yeniden açıldı.',
 };
 

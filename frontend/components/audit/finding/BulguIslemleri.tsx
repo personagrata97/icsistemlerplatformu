@@ -37,6 +37,11 @@ const BASARILI: Record<BulguIslemi, string> = {
     SILME_TALEBI: 'Silme talebi onaya gönderildi.',
     SILME_ONAY: 'Bulgu silindi.',
     SILME_RED: 'Silme talebi reddedildi.',
+    SILME_GERI_CEK: 'Silme talebi geri çekildi.',
+    GERI_CEK: 'Bulgu geri çekildi, taslakta düzenlenebilir.',
+    YANITI_IADE_ET: 'Yanıt birime iade edildi.',
+    TEBLIGI_GERI_AL: 'Tebliğ geri alındı, bulgu düzenlemeye açıldı.',
+    YENIDEN_AC: 'Bulgu yeniden açıldı.',
 };
 
 /** Bulguda yapılabilecek işlemler; bulgu penceresi ve bulgu sayfası aynı düğmeleri kullanır. */
@@ -58,6 +63,9 @@ export default function BulguIslemleri({ bulgu, onDegisti, onDuzenle }: BulguIsl
             )}
             aciklama={(islem, akis) => {
                 if (islem === 'KAPAT' && akis.acikAksiyon > 0) return `Bulguyu kapattığınızda açık olan ${akis.acikAksiyon} aksiyon da tamamlanmış sayılır.`;
+                if (islem === 'YANITI_IADE_ET') return 'Birim gerekçenizi portalda görür ve yeniden yanıt verir.';
+                if (islem === 'TEBLIGI_GERI_AL') return 'Bulgu birimin portalından kalkar; birimin yanıtı, bekleyen itirazı ve süre talebi sonuçlanır, açık aksiyonları kapanır. Bulgu düzeltilip onaylandıktan sonra yeniden tebliğ edilir. Eski kayıtlar bulgu geçmişinde kalır.';
+                if (islem === 'YENIDEN_AC') return 'Kapanış ya da risk kabulü bilgisi kalkar ve bulgu yeniden izlenir. Tebliğ edilmiş bulguda birime de haber verilir.';
                 return islem === 'SILME_ONAY' ? 'Bulgu silinen kayıtlara taşınır.' : null;
             }}
             silmeAciklamasi="Talep, silme onayı verebilen başka bir yetkiliye gider. Onaylanınca bulgu silinen kayıtlara taşınır."

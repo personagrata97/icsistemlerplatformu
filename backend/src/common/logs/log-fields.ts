@@ -300,6 +300,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     departmentResponse: 'Birim yanıtı',
     isAgreed: 'Mutabık mı',
     disagreementReason: 'Mutabık kalmama gerekçesi',
+    yanitIadeGerekcesi: 'Yanıtın iade gerekçesi',
     closingRemarks: 'Kapanış notu',
     reviewerId: 'Gözden geçiren',
     verifiedBy: 'Doğrulayan',
