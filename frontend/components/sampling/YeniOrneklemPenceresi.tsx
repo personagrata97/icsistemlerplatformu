@@ -160,7 +160,7 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
                                 options={[{ value: 'AUTO', label: 'Sözleşme tarihine göre' }, { value: 'PRE_2025', label: '30.05.2025 öncesi' }, { value: 'POST_2025', label: '30.05.2025 ve sonrası' }]}
                             />
                         </div>
-                        {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>Aykırı sayılan kayıt:</strong> {kural.formulaSummary}</p>}
+                        {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>Aykırı sayılan kayıt:</strong> {kural.aykirilik}</p>}
                         <RadioGroup label="Hangi Kayıtlar İncelenecek" value={form.kapsam} onChange={v => kaynakDegistir({ kapsam: v as Kapsam })} options={KAPSAMLAR} />
                     </>
                 )}

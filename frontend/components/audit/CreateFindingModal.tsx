@@ -337,20 +337,18 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         setSelectedRuleId(ruleId);
         const rule = mevzuatKurallari.find(r => r.id === ruleId);
         if (!rule) return;
-        const { previousPeriod: onceki, currentPeriod: guncel } = rule.periodComparison;
+        // Tespit ve kök neden boş kalır: bunları müfettiş incelemesine göre yazar.
         setForm(prev => ({
             ...prev,
-            title: `[${rule.code}] ${rule.findingTemplate.title}`,
+            title: rule.bulgu.baslik,
             risk: rule.riskLevel,
-            categories: Array.from(new Set([...prev.categories, 'Mevzuat', 'Uyum', 'Operasyonel'])),
-            criteria: `${rule.findingTemplate.criteria}\n\n• ${onceki.periodLabel}: ${onceki.thresholdSummary}\n• ${guncel.periodLabel}: ${guncel.thresholdSummary}`,
-            content: `${rule.findingTemplate.conditionTemplate}\n\nKontrol Edilen Dönemsel Değişkenler:\n${rule.variables.map(v => `- ${v}`).join('\n')}\n\nAykırılık Kuralı: ${rule.formulaSummary}`,
-            rootCause: rule.findingTemplate.rootCause,
-            effect: rule.findingTemplate.effect,
-            inspectorRecommendation: rule.findingTemplate.recommendation,
+            categories: Array.from(new Set([...prev.categories, 'Mevzuat', 'Uyum'])),
+            criteria: [rule.kural, rule.onceki].filter(Boolean).join('\n\n'),
+            effect: rule.bulgu.etki,
+            inspectorRecommendation: rule.bulgu.oneri,
             regulatoryRisk: true,
         }));
-        showToast(`"${rule.code}" şablonu bulgu alanlarına aktarıldı.`, 'info');
+        showToast('Başlık, kriter, etki ve öneri kurala göre dolduruldu.', 'info');
     };
 
     const etiketEkle = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -466,22 +464,13 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             options={audits.filter(a => !denetimKapali(a.status) || String(a.id) === form.auditId).map(a => ({ value: String(a.id), label: `${a.auditCode ? `[${a.auditCode}] ` : ''}${a.title}` }))}
                         />
                         <CustomSelect
-                            label="Kural Şablonu" showSearch
+                            label="Mevzuat Kuralı" showSearch
                             value={selectedRuleId}
                             onChange={val => sablonUygula(val as string)}
-                            options={[{ value: '', label: 'Şablon kullanma' }, ...mevzuatKurallari.map(r => ({ value: r.id, label: `[${r.code}] ${r.title}` }))]}
+                            options={[{ value: '', label: 'Kural seçilmedi' }, ...mevzuatKurallari.map(r => ({ value: r.id, label: `${r.code} ${r.title}` }))]}
                         />
                     </div>
-                    {kural && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                            {[kural.periodComparison.previousPeriod, kural.periodComparison.currentPeriod].map((donem, sira) => (
-                                <div key={donem.periodLabel} className={`p-3 rounded-lg border ${sira ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
-                                    <div className="font-bold mb-0.5">{donem.periodLabel}</div>
-                                    {donem.thresholdSummary}
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                    {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>Aykırı sayılan kayıt:</strong> {kural.aykirilik}</p>}
                     <FormInput label="Bulgu Başlığı" required placeholder="Bulguyu tek cümleyle özetleyin" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
                     <FormTextarea
                         label="Mevcut Durum" required rows={7}

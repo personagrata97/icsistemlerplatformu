@@ -319,44 +319,10 @@ type BeyanSahibi = { id: string; displayName: string; title: string | null; phot
 export interface EkipBeyani extends BekleyenBeyan { user: BeyanSahibi }
 export interface YilinBeyanlari { yil: number; beyanlar: EkipBeyani[]; vermeyenler: BeyanSahibi[] }
 
+/** Mevzuat kuralı (backend/src/audit/savings-finance-rules.ts) */
 export interface SavingsFinanceRule {
-    id: string;
-    code: string;
-    title: string;
-    category:
-        | 'MUSTERI_SOZLESME_LIMIT'
-        | 'TAHSISAT_VADE'
-        | 'ORGANIZASYON_TAKSIT'
-        | 'CAYMA_FESIH'
-        | 'GRUP_CEKILIS'
-        | 'TEMINAT_ODEME'
-        | 'LIKIDITE_FINANSAL_RASYO';
-    categoryLabel: string;
-    sourceTables: Array<'SOZLESME' | 'TESLIMAT' | 'ODEME'>;
-    riskLevel: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
-    periodComparison: {
-        previousPeriod: {
-            periodLabel: string;
-            thresholdSummary: string;
-        };
-        currentPeriod: {
-            periodLabel: string;
-            effectiveDate: string;
-            thresholdSummary: string;
-        };
-    };
-    variables: string[];
-    formulaSummary: string;
-    findingTemplate: {
-        title: string;
-        criteria: string;
-        conditionTemplate: string;
-        rootCause: string;
-        effect: string;
-        recommendation: string;
-    };
-    /** false: kural örneklem verisiyle değil, Risk Yönetimi hesaplamasıyla izlenir */
-    ornekleDenetlenebilir?: boolean;
+    id: string; code: string; title: string; konu: string; sourceTables: Array<'SOZLESME' | 'TESLIMAT' | 'ODEME'>; riskLevel: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
+    kural: string; onceki: string | null; aykirilik: string; bulgu: { baslik: string; etki: string; oneri: string };
 }
 
 export const buildQueryString = (params?: Record<string, any>): string => {

@@ -308,7 +308,7 @@ const k13: KuralFonksiyonu = (s, b) => {
         const iade = iadeler.reduce((t, o) => t + o.tutar, 0);
         if (odenen - iade > 0.01) ihlaller.push(`${tl(odenen)} tahsilata karşılık ${tl(iade)} iade edilmiş; caymada kesinti yapılamaz`);
     } else if (new Set(iadeler.map(o => gunAnahtari(o.tarih))).size > 1) {
-        ihlaller.push(`iade ${iadeler.length} parçada yapılmış; fesih iadesi tek seferde ödenmelidir`);
+        ihlaller.push(`iade ${iadeler.length} parçada yapılmış; fesih iadesi tek seferde ödenir`);
     }
     return ihlaller.length > 0 ? aykiri(`${ad}: ${ihlaller.join('; ')}.`) : UYGUN;
 };

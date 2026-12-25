@@ -288,10 +288,10 @@ export class SamplingService {
                 .map((i, n) => `${n + 1}. ${kayitAdi(secilen[i.sira - 1])}: ${i.aciklama ?? '-'}${i.hataliTutar ? ` (hatalı tutar ${Number(i.hataliTutar).toLocaleString('tr-TR')} TL)` : ''}`);
             const liste = aykirilar.length > 50 ? [...aykirilar.slice(0, 50), `Kalan ${aykirilar.length - 50} kayıt örneklem raporundadır.`] : aykirilar;
             const bulgu = await this.bulgular.createFinding({
-                auditId: o.auditId, title: kural?.findingTemplate.title ?? o.title, risk: kural?.riskLevel ?? 'Orta', category: kural?.categoryLabel,
+                auditId: o.auditId, title: kural?.bulgu.baslik ?? o.title, risk: kural?.riskLevel ?? 'Orta', category: kural?.konu,
                 description: [cumle, liste.length ? `Aykırı kayıtlar:\n${liste.join('\n')}` : '', o.testResult].filter(Boolean).join('\n\n'),
                 // Kök neden ve etki incelemeye dayanır; müfettiş yazar.
-                criteria: kural?.findingTemplate.criteria, recommendation: kural?.findingTemplate.recommendation,
+                criteria: kural?.kural, effect: kural?.bulgu.etki, recommendation: kural?.bulgu.oneri,
                 workpaperId: o.populationWorkpaperId, auditTestId: o.tests.length === 1 ? o.tests[0].id : null, assignedUserId: user.id,
             }, user);
             await this.prisma.auditSample.update({ where: { id: o.id }, data: { findingId: bulgu.id } });

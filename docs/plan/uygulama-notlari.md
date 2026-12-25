@@ -349,6 +349,7 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Sistemdeki kayıtlar:** Kural taraması kayıtların tamamına uygulanır, sayıları örneklemden ayrı yazılır. Taramanın bulduğu sonuç müfettişe öneri olarak gelir, kaydedilene kadar kayıt incelenmiş sayılmaz. Aykırı çıkan kaydı uygun işaretlemek açıklama ister.
 - **Yetki:** Denetimde görevli olmayan kişi örneklem oluşturamaz, kayıt inceleyemez; göremediği denetimin örneklemi sayılara da girmez.
 - **Kanaat:** Hesaplanan sonuçtan farklı kanaat en az 20 karakter gerekçe ister.
+- **Mevzuat kuralları:** `savings-finance-rules.ts` metinleri yeniden yazıldı, sınır değerleri değişmedi. Kural seçilince bulgunun başlığı, kriteri, etkisi ve önerisi dolar; tespit ve kök neden boş kalır, çünkü bunlar inceleme yapılmadan yazılamaz.
 
 ## Telefon görünümü
 

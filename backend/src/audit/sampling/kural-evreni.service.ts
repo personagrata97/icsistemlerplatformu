@@ -130,7 +130,7 @@ export class KuralEvreniService {
                     const eksikler = sonuclar.filter(x => x.sonuc.durum === 'VERI_EKSIK').map(x => `${x.kod}: ${x.sonuc.eksikAlanlar?.join(', ')}`);
                     satirlar.push({
                         ...temel,
-                        'Dönem Kural Seti': donem.periodLabel,
+                        'Kural Dönemi': donem.periodLabel,
                         [SONUC_KOLONU]: ihlaller.length > 0 ? 'AYKIRI' : eksikler.length > 0 ? 'VERİ EKSİK' : 'UYGUN',
                         [IHLAL_KOLONU]: ihlaller.join('; ') || '-',
                         [EKSIK_KOLONU]: eksikler.join('; ') || '-',
