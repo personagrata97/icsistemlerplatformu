@@ -1,6 +1,6 @@
 import {
-    ActivitySquare, ArrowDown, ArrowUp, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
-    Link2, Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, Plus, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
+    ActivitySquare, ArrowDown, ArrowUp, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Copy, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
+    KeyRound, Link2, Unlock, LogOut, Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, Plus, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, UserCog, Users, XCircle,
 } from 'lucide-react';
 
 export type IslemTonu = 'default' | 'success' | 'warning' | 'danger';
@@ -37,6 +37,12 @@ export const ISLEMLER = {
     limitDuzenle: i('Limitleri Düzenle', SlidersHorizontal),
     ata: i('Birime Ata', UserCheck),
     devret: i('Görevi Devret', Users),
+    rolDegistir: i('Rolleri Değiştir', UserCog),
+    adDegistir: i('Kullanıcı Adını Değiştir', Edit2),
+    sifreSifirla: i('Şifre Sıfırla', KeyRound),
+    kilitAc: i('Kilidi Aç', Unlock),
+    sirketeBagla: i('Şirket Hesabına Bağla', Link2),
+    kopyala: i('Örnek Alarak Yeni Rol', Copy),
     denetimAc: i('Denetimi Aç', CalendarPlus),
     incelemeAc: i('İnceleme Aç', FilePlus),
     planaEkle: i('Plana Ekle', CalendarPlus),
@@ -58,6 +64,7 @@ export const ISLEMLER = {
     // Geri alma ve kaldırma; menüde bir çizgiyle ayrılır
     geriYukle: i('Geri Yükle', RotateCcw),
     yenidenIncele: i('Yeniden İncele', RotateCcw, 'warning'),
+    oturumKapat: i('Oturumları Kapat', LogOut, 'warning'),
     etkinlestir: i('Etkinleştir', PlayCircle, 'success'),
     pasifeAl: i('Pasife Al', PauseCircle, 'danger'),
     geriCek: i('Geri Çek', Undo2, 'danger'),

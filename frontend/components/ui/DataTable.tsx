@@ -264,7 +264,7 @@ export default function DataTable<T>({
     const safeData = React.useMemo(() => (Array.isArray(data) ? data : []), [data]);
 
     const columns = React.useMemo(
-        () => sutunlar.map(col => (col.key === ISLEM_SUTUNU ? { ...col, header: 'İşlemler', align: 'center' as const } : col)),
+        () => sutunlar.map(col => (col.key === ISLEM_SUTUNU ? { ...col, header: 'İşlemler', align: 'center' as const } : col.grow && !col.align ? { ...col, align: 'left' as const } : col)),
         [sutunlar]
     );
     const growVar = columns.some(c => c.grow);
@@ -527,7 +527,7 @@ export default function DataTable<T>({
                                 return (
                                     <th
                                         key={col.key}
-                                        style={col.grow ? { width: '100%', minWidth: 220 } : { width: col.width }}
+                                        style={col.grow ? { minWidth: 260 } : { width: growVar ? col.width ?? '1px' : col.width }}
                                         className={`tbl-header ${col.key === ISLEM_SUTUNU ? 'tbl-islem' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'} ${col.wrapHeader ? 'whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
                                         onClick={() => canSort && handleSort(col.key)}
                                     >

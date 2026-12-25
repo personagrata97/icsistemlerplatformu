@@ -37,6 +37,9 @@ export async function yetkileriEsitle(prisma: PrismaClient): Promise<EsitlemeSon
                 const yeni = await tx.role.create({ data: { code: tanim.kod, name: tanim.ad, description: tanim.aciklama, isSystem: true } });
                 rol = { ...yeni, users: [], permissions: [] };
                 sonuc.eklenenRol.push(tanim.kod);
+            } else if (rol.name !== tanim.ad || rol.description !== tanim.aciklama) {
+                // Hazır rolün adı ve açıklaması ekrandan değişmez; katalogdaki hâli geçerlidir.
+                await tx.role.update({ where: { id: rol.id }, data: { name: tanim.ad, description: tanim.aciklama } });
             }
             const eksik = verilecek.map(yetkiId).filter(id => !mevcut.has(id));
             if (eksik.length) {

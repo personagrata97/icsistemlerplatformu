@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { LdapService } from './ldap.service';
@@ -15,7 +16,7 @@ const BOS_OZET = bcrypt.hashSync('-', 10);
 export class AuthService {
     private readonly logger = new Logger(AuthService.name);
 
-    constructor(private prisma: PrismaService, private ldapService: LdapService) { }
+    constructor(private prisma: PrismaService, private ldapService: LdapService, private bildirimler: NotificationService) { }
 
     async girisYap({ username, password }: LoginDto): Promise<OturumKullanicisi> {
         const ad = username.trim();
@@ -39,20 +40,32 @@ export class AuthService {
             throw new UnauthorizedException(kilitlendi ? KILITLI : HATALI);
         }
 
+        if (!user.isAdUser && user.geciciSifreBitis && user.geciciSifreBitis < new Date()) {
+            await this.basarisiz(`${user.username} (geçici şifrenin süresi dolmuş)`, user.id);
+            throw new UnauthorizedException('Geçici şifrenizin süresi dolmuş. Sistem yöneticinizden yenisini isteyin.');
+        }
+
         await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() } });
-        await this.kaydet(user.displayName, 'Sisteme Giriş', `${user.username} sisteme giriş yaptı.`, user.id);
+        const acilDurumHesabi = this.ldapService.etkin && !user.isAdUser;
+        await this.kaydet(user.displayName, 'Sisteme Giriş', `${user.username} ${acilDurumHesabi ? 'yerel (acil durum) hesabıyla ' : ''}sisteme giriş yaptı.`, user.id);
+        if (acilDurumHesabi) {
+            // Şirket hesapları açıkken yerel hesap yalnızca acil durumda kullanılır; her girişi denetleyenlere bildirilir.
+            await this.bildirimler.notifyByPermission('ADMIN:LOG_VIEW', {
+                title: 'Yerel hesapla giriş yapıldı', description: `${user.displayName} (${user.username}) şirket hesabı yerine yerel hesabıyla giriş yaptı.`, type: 'warning', category: 'Güvenlik', module: 'settings',
+            }).catch(e => this.logger.error('Yerel hesap girişi bildirilemedi:', e));
+        }
         return oturumKullanicisi(user);
     }
 
     /** Oturumu açık kişinin imza gibi önemli bir işlemden önce şifresini yeniden doğrular. Hatalı deneme girişteki gibi sayılır. */
-    async sifreyiDogrula(userId: string, password: string): Promise<void> {
+    async sifreyiDogrula(userId: string, password: string, islem = 'imza'): Promise<void> {
         const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: ROLLERIYLE });
         if (user.lockedUntil && user.lockedUntil > new Date()) throw new BadRequestException(KILITLI);
         if (await this.sifreDogru(user, password)) {
             if (user.failedLoginAttempts) await this.prisma.user.update({ where: { id: userId }, data: { failedLoginAttempts: 0, lockedUntil: null } });
             return;
         }
-        await this.basarisiz(`${user.username} (imza)`, userId);
+        await this.basarisiz(`${user.username} (${islem})`, userId);
         throw new BadRequestException(!user.isAdUser && await this.hataliDenemeyiSay(user) ? KILITLI : 'Şifre hatalı.');
     }
 

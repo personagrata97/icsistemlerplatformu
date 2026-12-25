@@ -1256,6 +1256,7 @@ model User {
   username            String    @unique
   email               String?
   passwordHash        String?
+  geciciSifreBitis    DateTime? // Doluysa şifre geçicidir; kişi girişte değiştirir
   displayName         String
   department          String?
   isActive            Boolean   @default(true)
@@ -1281,6 +1282,8 @@ model User {
   birthDay            String? // Kişinin kendisi yazar, yalnızca ay ve gün: "12-24"
   celebrationsHidden  Boolean   @default(false) // Kutlamalarını ekip arkadaşlarına göstermek istemiyor
 
+  yetkiTalepleri        YetkiTalebi[]    @relation("YetkiTalebiIsteyen")
+  yetkiKararlari        YetkiTalebi[]    @relation("YetkiTalebiKarar")
   yetkinlikPuanlari     YetkinlikPuani[] @relation("YetkinlikSahibi")
   verilenYetkinlikPuani YetkinlikPuani[] @relation("YetkinlikDegerlendiren")
 
@@ -1432,6 +1435,34 @@ model RolePermission {
 
   @@unique([roleId, permissionId])
   @@map("role_permission")
+}
+
+/// Yetki veren değişiklikler. Verilen yetkinin ait olduğu modülün yöneticisi onaylayınca uygulanır.
+model YetkiTalebi {
+  id               String    @id @default(cuid())
+  tur              String    // ROL | YETKI | SIFRE | KULLANICI_ADI
+  hedefKullaniciId String?
+  hedefRolId       String?
+  hedefAd          String
+  once             String    // JSON: değişiklikten önceki roller, yetkiler ya da kullanıcı adı
+  sonra            String    // JSON
+  fark             String    // JSON: verilen ve kaldırılan yetkiler
+  moduller         String    // Onayı gereken modüller, virgülle
+  onaylar          String    @default("[]") // JSON: { modul, id, ad, tarih }
+  gerekce          String
+  durum            String    @default("Onay Bekliyor") // Onay Bekliyor | Onaylandı | Reddedildi | Geri Çekildi
+  isteyenId        String
+  kararVerenId     String?
+  kararNotu        String?
+  kararTarihi      DateTime?
+  created_at       DateTime  @default(now())
+  isteyen          User      @relation("YetkiTalebiIsteyen", fields: [isteyenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  kararVeren       User?     @relation("YetkiTalebiKarar", fields: [kararVerenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([durum])
+  @@index([hedefKullaniciId])
+  @@index([hedefRolId])
+  @@map("yetki_talebi")
 }
 
 /// Açık oturumlar. Tarayıcıdaki oturum anahtarının yalnızca özeti tutulur.

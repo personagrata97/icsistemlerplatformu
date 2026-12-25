@@ -1,6 +1,7 @@
 import { kidem } from './kidem';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { HesapService } from '../auth/hesap.service';
 import { LdapService } from '../auth/ldap.service';
 import { HAZIR_ROLLER, ROL } from '../auth/permission-catalog';
 import { gorulebilirDenetim } from '../audit/audit-access.util';
@@ -8,8 +9,11 @@ import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { modulBirimi, ModulKodu } from '../common/modul-birimi';
+import { acikIsler, devirBildir } from './acik-isler';
+import { kimlikTekil } from './kimlik';
 import { EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
 import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
 
@@ -54,7 +58,7 @@ export function ekipModulu(user: any, ham: string, yonetim = false): EkipModulu 
  */
 @Injectable()
 export class EkipService {
-    constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private ldap: LdapService) { }
+    constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private ldap: LdapService, private hesaplar: HesapService, private bildirimler: NotificationService) { }
 
     private uyelik(modul: EkipModulu): Prisma.UserWhereInput {
         return { isDeleted: false, roles: { some: { role: { isDeleted: false, permissions: { some: { permission: { module: modul, action: { not: BIRIM_YANITI } } } } } } } };
@@ -180,15 +184,19 @@ export class EkipService {
             this.rolBul(modul, dto.rol || roller[0]),
         ]);
         if (mevcut) throw new ConflictException('Bu kullanıcı adı kayıtlı. Kişiyi ekibinize almak için sistem yöneticisinden rol tanımlamasını isteyin.');
+        await kimlikTekil(this.prisma, dto);
+        // Şirket hesabı kullanılmıyorsa kişi geçici şifreyle girer ve kendi şifresini belirler.
+        const gecici = this.ldap.etkin ? null : await this.hesaplar.yeniGeciciSifre();
         const u = await this.prisma.user.create({
-            data: { ...this.alanlar(dto), username, department: (await modulBirimi(this.prisma, modul.toLowerCase() as ModulKodu)) ?? yonetici.department, isAdUser: this.ldap.etkin, roles: { create: { roleId: role.id } } }, select: { id: true },
+            data: { ...this.alanlar(dto), username, department: (await modulBirimi(this.prisma, modul.toLowerCase() as ModulKodu)) ?? yonetici.department, isAdUser: true, ...gecici?.alanlar, roles: { create: { roleId: role.id } } }, select: { id: true },
         });
         await this.kayitlar.createLog({ action: 'Personel eklendi', details: `${ad}: ${dto.displayName} (${username}), ${role.name} rolüyle eklendi.`, targetType: 'Staff', targetId: u.id });
-        return u;
+        return { ...u, geciciSifre: gecici?.sifre ?? null };
     }
 
     async guncelle(modul: EkipModulu, id: string, dto: EkipUyesiDto, yoneticiId: string) {
         const u = await this.uyeBul(modul, id);
+        await kimlikTekil(this.prisma, dto, id);
         // Rol verilemiyorsa bilgiler de yazılmaz.
         if (dto.rol) await this.rolDegistir(modul, u, dto.rol, yoneticiId);
         await this.prisma.user.update({ where: { id }, data: this.alanlar(dto), select: { id: true } });
@@ -217,6 +225,10 @@ export class EkipService {
         if (!aktif && !gerekce?.trim()) throw new BadRequestException('Pasife alma gerekçesini yazın.');
         await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10), separationReason: aktif ? null : gerekce!.trim() }, select: { id: true } });
         await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id });
+        if (!aktif) {
+            await this.hesaplar.oturumlariKapat(id);
+            await devirBildir(this.bildirimler, u.displayName, await acikIsler(this.prisma, id));
+        }
         return { id };
     }
 

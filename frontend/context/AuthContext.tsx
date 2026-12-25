@@ -25,6 +25,10 @@ export interface User {
     permissions: UserPermission[];
     /** İşlem yapılmadan geçebilecek süre (dakika) */
     bostaKalmaDakika: number;
+    /** Şifresi şirketin dizininde; buradan değişmez */
+    sirketHesabi: boolean;
+    /** Geçici şifreyle girdi; şifresini değiştirmeden ilerleyemez */
+    sifreDegismeli: boolean;
 }
 
 interface AuthContextType {
@@ -32,6 +36,8 @@ interface AuthContextType {
     /** Sunucu oturumu açtıktan sonra çağrılır. */
     login: (user: User) => void;
     logout: () => Promise<void>;
+    /** Kullanıcının bilgilerini ve yetkilerini sunucudan yeniden okur. */
+    tazele: () => Promise<void>;
     isAuthenticated: boolean;
     isLoading: boolean;
     /** Kullanıcı sayılan yetkilerden en az birine sahip mi? */
@@ -160,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     // Bulgu süreleri ve kurum bilgileri her kullanıcının ekranında yürürlükteki hâliyle geçerlidir.
-    useEffect(() => { if (user?.id) parametreleriOku().catch(() => null); }, [user?.id]);
+    useEffect(() => { if (user?.id && !user.sifreDegismeli) parametreleriOku().catch(() => null); }, [user?.id, user?.sifreDegismeli]);
 
     useEffect(() => {
         if (isLoading || user || acikSayfa) return;
@@ -195,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         Boolean(user?.permissions?.some(p => kodlar.includes(`${p.module}:${p.action}` as YetkiKodu))), [user]);
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, isAuthenticated: !!user, isLoading, yetkili }}>
+        <AuthContext.Provider value={{ user, login, logout, tazele, isAuthenticated: !!user, isLoading, yetkili }}>
             {children}
             {user && <BostaKalma dakika={user.bostaKalmaDakika} tazele={tazele} kapat={cikis} />}
         </AuthContext.Provider>

@@ -148,6 +148,8 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
 export const KAYDI_TUTULMAYANLAR = new Set([
     'AuditLog', 'LogCheck', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
+    // Talebin her adımı, ilgilendirdiği kullanıcının ya da rolün geçmişine yazılır (YetkiTalebiService).
+    'YetkiTalebi',
     'DocumentChunk', 'GunlukRiskOzet',
     'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
     'KutlamaKaydi', 'NumaraSayaci', 'MusteriRiski',

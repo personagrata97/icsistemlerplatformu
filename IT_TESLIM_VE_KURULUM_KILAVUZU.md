@@ -163,7 +163,7 @@ server {
 
 | Entegrasyon | Ortam Değişkenleri | Fallback Davranışı |
 | :--- | :--- | :--- |
-| **Active Directory / LDAP** | `LDAP_ENABLED`, `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | `LDAP_ENABLED=false` ise yerel `bcrypt` parola doğrulaması kullanılır. |
+| **Active Directory / LDAP** | `LDAP_ENABLED`, `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | `LDAP_ENABLED=false` ise kullanıcılar platformdaki yerel hesaplarıyla girer. Geçici şifre 72 saat geçerlidir ve ilk girişte değiştirilir. LDAP açıkken yerel hesap yalnızca acil durum içindir; her girişi sistem yöneticilerine bildirilir. |
 | **Kurumsal SMTP E-Posta** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP ayarlı değilse bildirimler uygulama içi bildirim merkezine düşer ve uyarı loglanır. |
 | **Etik Hat IMAP Dinleyici** | `ETHICS_EMAIL_HOST`, `ETHICS_EMAIL_PORT`, `ETHICS_EMAIL_USER`, `ETHICS_EMAIL_PASSWORD` | Tanımlı değilse IMAP dinleyici güvenle devre dışı kalır; web Etik Hat portalı aktif kalır. |
 
@@ -193,6 +193,8 @@ server {
 
 - [ ] `.env` (Docker) veya `backend/.env` içinde `NODE_ENV=production`, `ENCRYPTION_KEY` (32+ byte), `LOG_SIGNING_KEY` (32+ byte) ve güçlü veritabanı parolası tanımlandı.
 - [ ] `FRONTEND_URL` kurumun HTTPS adresine ayarlandı, `COOKIE_SECURE=true` bırakıldı (TLS 1.2/1.3 kurumsal reverse proxy arkasında).
-- [ ] Varsayılan test hesaplarının (`admin` vb.) parolaları değiştirildi veya kurumsal LDAP/AD entegrasyonu aktif edildi.
+- [ ] Örnek veri hesapları (`admin`, `mudur` vb.) Ayarlar > Kullanıcılar ekranından pasife alındı ya da silindi.
+- [ ] En az iki sistem yöneticisi tanımlandı. Kimse kendi rolünü ve şifresini yönetici ekranından değiştiremez.
+- [ ] LDAP açıksa kişilerin yerel hesapları "Şirket Hesabına Bağla" ile dönüştürüldü.
 - [ ] Veritabanı (günlük artımlı + haftalık tam) ile `backend/uploads` ve `backend/private_uploads` dizinleri eş zamanlı yedekleme kapsamına alındı (6361 / BDDK 10 yıllık saklama yükümlülüğü).
 - [ ] `GET /api/v1/health` ucu kurum içi izleme (monitoring/SIEM) sistemine eklendi.

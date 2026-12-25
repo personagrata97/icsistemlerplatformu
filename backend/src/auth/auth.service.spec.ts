@@ -5,7 +5,7 @@ import { GIRIS } from './session-policy';
 
 describe('giriş', () => {
     const passwordHash = bcrypt.hashSync('Dogru1234!', 4);
-    let user: any; let prisma: any; let ldap: any; let servis: AuthService;
+    let user: any; let prisma: any; let ldap: any; let bildirimler: any; let servis: AuthService;
     const kayitlar = () => prisma.auditLog.create.mock.calls.map(([{ data }]: any) => `${data.action} ${data.details}`);
     const giris = (password = 'Dogru1234!', username = 'ayse') => servis.girisYap({ username, password });
 
@@ -23,7 +23,8 @@ describe('giriş', () => {
             auditLog: { create: jest.fn().mockResolvedValue({}) },
         };
         ldap = { authenticate: jest.fn() };
-        servis = new AuthService(prisma, ldap);
+        bildirimler = { notifyByPermission: jest.fn().mockResolvedValue(undefined) };
+        servis = new AuthService(prisma, ldap, bildirimler);
     });
 
     it('doğru şifreyle girer; şifre özeti ekrana gitmez', async () => {
@@ -32,6 +33,21 @@ describe('giriş', () => {
         expect(sonuc).toMatchObject({ id: 'u1', permissions: [] });
         expect(sonuc).not.toHaveProperty('passwordHash');
         expect(user.failedLoginAttempts).toBe(0);
+    });
+
+    it('süresi dolmuş geçici şifreyle girilmez, süresi dolmamışsa şifre değiştirmeden ilerlenmez', async () => {
+        user.geciciSifreBitis = new Date(Date.now() - 1000);
+        await expect(giris()).rejects.toThrow('süresi dolmuş');
+        user.geciciSifreBitis = new Date(Date.now() + 1000);
+        expect((await giris()).sifreDegismeli).toBe(true);
+    });
+
+    it('şirket hesapları açıkken yerel hesabın her girişi denetleyenlere bildirilir; şirket hesabı yerel şifreyle giremez', async () => {
+        ldap.etkin = true;
+        await giris();
+        expect(bildirimler.notifyByPermission).toHaveBeenCalledWith('ADMIN:LOG_VIEW', expect.objectContaining({ title: 'Yerel hesapla giriş yapıldı' }));
+        user.isAdUser = true; ldap.authenticate.mockResolvedValue(false);
+        await expect(giris()).rejects.toThrow('hatalı.');
     });
 
     it('kullanıcının olup olmadığı, pasifliği ve silinmişliği yanıttan anlaşılmaz', async () => {

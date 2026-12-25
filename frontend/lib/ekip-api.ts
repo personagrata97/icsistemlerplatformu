@@ -45,7 +45,7 @@ export const ekipApi = {
     liste: (m: EkipModulu) => cagir<EkipUyesi[]>(`ekip/${m}`, 'Ekip okunamadı.'),
     kisiler: (m: EkipModulu) => cagir<EkipKisisi[]>(`ekip/${m}/kisiler`, 'Personel listesi okunamadı.'),
     roller: (m: EkipModulu) => cagir<{ code: string; name: string }[]>(`ekip/${m}/roller`, 'Roller okunamadı.'),
-    ekle: (m: EkipModulu, uye: EkipUyesiGirisi & { username: string }) => cagir(`ekip/${m}`, 'Personel eklenemedi.', 'POST', uye),
+    ekle: (m: EkipModulu, uye: EkipUyesiGirisi & { username: string }) => cagir<{ id: string; geciciSifre: string | null }>(`ekip/${m}`, 'Personel eklenemedi.', 'POST', uye),
     guncelle: (m: EkipModulu, id: string, uye: EkipUyesiGirisi) => cagir(`ekip/${m}/${id}`, 'Personel bilgileri kaydedilemedi.', 'PUT', uye),
     durum: (m: EkipModulu, id: string, aktif: boolean, gerekce?: string) => cagir(`ekip/${m}/${id}/durum`, 'Personelin durumu değiştirilemedi.', 'PUT', { aktif, gerekce }),
     takvim: (m: YetkinlikModulu, yil: number, ay: number) => cagir<{ ilk: string; son: string; ekip: TakvimKisisi[] }>(`ekip/${m}/takvim?yil=${yil}&ay=${ay}`, 'Takvim okunamadı.'),

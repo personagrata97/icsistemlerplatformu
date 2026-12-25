@@ -312,7 +312,7 @@ export default function CustomSelect({
                             ...konum.stil,
                             minWidth: konum.en,
                             width: 'auto',
-                            maxWidth: `calc(100vw - ${Number(konum.stil.left) + 16}px)`
+                            maxWidth: `min(${Math.max(konum.en, 360)}px, calc(100vw - ${Number(konum.stil.left) + 16}px))`
                         }}
                     >
                         {finalShowSearch && (

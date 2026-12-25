@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import DevRoleSwitcher from '@/components/DevRoleSwitcher';
+import SifreBelirleme from '@/components/shared/SifreBelirleme';
 import { useAuth } from '@/context/AuthContext';
 import { isUnitOnlyUser, unitPortalTarget } from '@/lib/unit-routing';
 
@@ -21,7 +22,7 @@ export default function LayoutWrapper({ children }: { children: React.ReactNode 
 
     return (
         <main className="min-h-screen w-full">
-            {portalaGider ? null : children}
+            {user?.sifreDegismeli ? <SifreBelirleme /> : portalaGider ? null : children}
             {process.env.NODE_ENV === 'development' && <DevRoleSwitcher />}
         </main>
     );

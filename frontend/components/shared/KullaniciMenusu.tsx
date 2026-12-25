@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronDown, History, LogOut, LucideIcon, Moon, Siren, Sun, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, History, KeyRound, LogOut, LucideIcon, Moon, Siren, Sun, Trash2 } from 'lucide-react';
+import { SifrePenceresi } from '@/components/shared/SifreBelirleme';
 import SuphePenceresi from '@/components/shared/SuphePenceresi';
 import { Avatar } from '@/components/ui/PersonCell';
 import { useAuth } from '@/context/AuthContext';
@@ -19,6 +20,7 @@ export default function KullaniciMenusu() {
     const { isDark, toggleTheme } = useTheme();
     const [acik, setAcik] = useState(false);
     const [bildiriyor, setBildiriyor] = useState(false);
+    const [sifre, setSifre] = useState(false);
     const kutu = useRef<HTMLDivElement>(null);
     useOnClickOutside(kutu, () => setAcik(false));
     if (!user) return null;
@@ -33,6 +35,7 @@ export default function KullaniciMenusu() {
     const dugmeler: { ad: string; simge: LucideIcon; yap: () => void; ek?: string }[] = [
         { ad: 'Şüpheli İşlem Bildir', simge: Siren, yap: () => { setAcik(false); setBildiriyor(true); } },
         { ad: isDark ? 'Açık Görünüm' : 'Koyu Görünüm', simge: isDark ? Sun : Moon, yap: toggleTheme },
+        ...(user.sirketHesabi ? [] : [{ ad: 'Şifre Değiştir', simge: KeyRound, yap: () => { setAcik(false); setSifre(true); } }]),
         { ad: 'Çıkış Yap', simge: LogOut, yap: logout, ek: 'hover:!bg-red-50 hover:!text-red-700' },
     ];
 
@@ -67,6 +70,7 @@ export default function KullaniciMenusu() {
                     </div>
                 </div>
             )}
+            {sifre && <SifrePenceresi onClose={() => setSifre(false)} />}
             {bildiriyor && <SuphePenceresi onClose={() => setBildiriyor(false)} />}
         </div>
     );

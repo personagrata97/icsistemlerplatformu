@@ -27,6 +27,8 @@ export function oturumKullanicisi(user: RolleriyleKullanici) {
         email: user.email,
         department: user.department,
         photoUrl: user.photoUrl,
+        sirketHesabi: user.isAdUser,
+        sifreDegismeli: !user.isAdUser && Boolean(user.geciciSifreBitis),
         roles: user.roles.map(r => r.role.code),
         roleNames: user.roles.map(r => r.role.name),
         permissions: [...yetkiler.values()],

@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { baglamaKullaniciEkle } from '../../common/request-context';
+import { GECICI_SIFREYLE_KEY } from '../decorators/permissions.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { cerezdekiAnahtar, SessionService } from '../session.service';
 
@@ -19,6 +20,9 @@ export class SessionGuard implements CanActivate {
         // Çerezi tarayıcı kendiliğinden ekler. Bu başlığı ise başka bir siteden gönderilen istek taşıyamaz.
         if (!YAZMAYAN.has(req.method) && req.headers['x-requested-with'] !== 'pharos') {
             throw new ForbiddenException('İstek doğrulanamadı. Sayfayı yenileyip yeniden deneyin.');
+        }
+        if (user.sifreDegismeli && !this.reflector.getAllAndOverride<boolean>(GECICI_SIFREYLE_KEY, [context.getHandler(), context.getClass()])) {
+            throw new ForbiddenException('Devam etmek için önce şifrenizi değiştirin.');
         }
         req.user = { ...user, ipAddress: req.ip };
         // İşlem kayıtları yapan kişiyi istek bağlamından alır.

@@ -24,10 +24,9 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
     const [degisti, setDegisti] = useState(false);
     const menu = gorunenMenu(modul, yetkili);
     const ogeler = menu.flatMap(g => g.ogeler);
-    // Modülün ilk sayfası kullanıcıya kapalıysa açabildiği ilk sayfaya geçilir.
+    // Modülün ilk sayfası yoksa (Ayarlar) ya da kullanıcıya kapalıysa açabildiği ilk sayfaya geçilir.
     const kok = `/${modul}`;
-    const kokTanimli = MODULLER[modul].menu.some(g => g.ogeler.some(o => o.href === kok));
-    const yonlen = pathname === kok && kokTanimli && ogeler.length > 0 && !ogeler.some(o => o.href === kok) ? ogeler[0].href : null;
+    const yonlen = pathname === kok && ogeler.length > 0 && !ogeler.some(o => o.href === kok) ? ogeler[0].href : null;
 
     const icerik = () => {
         if (isLoading || !user || yonlen) return <LoadingState message="Yükleniyor..." />;

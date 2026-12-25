@@ -1,13 +1,14 @@
 import { Module } from '@nestjs/common';
-import { AdminController } from './admin.controller';
-import { AdminService } from './admin.service';
+import { AuthModule } from '../auth/auth.module';
 import { CommonModule } from '../common/common.module';
-import { AuditModule } from '../audit/audit.module';
+import { KullaniciController, RolController, YetkiTalebiController } from './admin.controller';
+import { KullaniciService } from './kullanici.service';
+import { RolService } from './rol.service';
+import { YetkiTalebiService } from './yetki-talebi.service';
 
 @Module({
-    imports: [CommonModule, AuditModule],
-    controllers: [AdminController],
-    providers: [AdminService],
-    exports: [AdminService],
+    imports: [CommonModule, AuthModule],
+    controllers: [KullaniciController, RolController, YetkiTalebiController],
+    providers: [KullaniciService, RolService, YetkiTalebiService],
 })
 export class AdminModule { }

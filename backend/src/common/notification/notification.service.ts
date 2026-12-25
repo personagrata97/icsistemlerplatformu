@@ -23,6 +23,9 @@ const DIKKAT: Prisma.NotificationWhereInput = { isRead: false, type: { in: ['war
 const DURUMLAR: Record<string, Prisma.NotificationWhereInput> = { OKUNMADI: { isRead: false }, OKUNDU: { isRead: true }, DIKKAT };
 const bol = (x?: string) => (x ?? '').split(',').filter(Boolean);
 
+/** Kişinin hesabına ve rollerine ilişkin bildirimler (settings) hangi modülde olursa olsun görünür. */
+const modulunki = (module?: string): Prisma.NotificationWhereInput => (module ? { module: { in: [module, 'settings'] } } : {});
+
 @Injectable()
 export class NotificationService {
     private readonly logger = new Logger(NotificationService.name);
@@ -45,7 +48,7 @@ export class NotificationService {
 
     async listele(userId: string, f: BildirimListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams({ page: f.page, pageSize: f.pageSize ?? 20 });
-        const kendi: Prisma.NotificationWhereInput = { userId, ...(f.module && { module: f.module }) };
+        const kendi: Prisma.NotificationWhereInput = { userId, ...modulunki(f.module) };
         const [durumlar, konular] = [bol(f.durum).filter(d => Object.keys(DURUMLAR).includes(d)), bol(f.konu)];
         const where: Prisma.NotificationWhereInput = {
             AND: [kendi, durumlar.length ? { OR: durumlar.map(d => DURUMLAR[d]) } : {}, konular.length ? { category: { in: konular } } : {}, aramaKosulu(f.ara, ['title', 'description'])],
@@ -60,7 +63,7 @@ export class NotificationService {
     }
 
     okunmamis(userId: string, module?: string) {
-        return this.prisma.notification.count({ where: { userId, isRead: false, ...(module && { module }) } });
+        return this.prisma.notification.count({ where: { userId, isRead: false, ...modulunki(module) } });
     }
 
     async oku(id: string, userId: string) {
@@ -69,7 +72,7 @@ export class NotificationService {
     }
 
     async hepsiniOku(userId: string, module?: string) {
-        const { count } = await this.prisma.notification.updateMany({ where: { userId, isRead: false, ...(module && { module }) }, data: { isRead: true } });
+        const { count } = await this.prisma.notification.updateMany({ where: { userId, isRead: false, ...modulunki(module) }, data: { isRead: true } });
         return { okunan: count };
     }
 }

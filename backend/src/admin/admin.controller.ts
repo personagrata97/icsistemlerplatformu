@@ -1,81 +1,62 @@
-import { Controller, Get, Post, Body, Patch, Delete, Param, Request } from '@nestjs/common';
-import { AdminService } from './admin.service';
-import { KullaniciRolleriDto, RolOlusturDto, RolSilDto, RolYetkileriDto } from './dto/admin.dto';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { CurrentUser } from '../common/current-user.decorator';
+import { GerekceDto } from '../common/gerekce.dto';
+import {
+    KullaniciAdiDto, KullaniciDto, KullaniciListesiDto, KullaniciOnizlemeDto, KullaniciRolleriDto, RolDto, RolOnizlemeDto, RolYetkileriDto, TalepListesiDto, TalepSonucuDto, YeniKullaniciDto, YeniRolDto,
+} from './admin.dto';
+import { KullaniciService } from './kullanici.service';
+import { RolService } from './rol.service';
+import { YetkiTalebiService } from './yetki-talebi.service';
 
-@Controller('admin')
-export class AdminController {
-    constructor(private readonly adminService: AdminService) { }
+@Controller('admin/users')
+@RequirePermissions('ADMIN:USER_MANAGE')
+export class KullaniciController {
+    constructor(private kullanicilar: KullaniciService, private talepler: YetkiTalebiService) { }
 
-    @Get('roles')
-    @RequirePermissions('ADMIN:ROLE_MANAGE', 'ADMIN:USER_MANAGE')
-    getRoles() {
-        return this.adminService.getAllRoles();
+    @Get() liste(@Query() q: KullaniciListesiDto) { return this.kullanicilar.liste(q); }
+    @Get('secenekler') secenekler() { return this.kullanicilar.secenekler(); }
+    @Get(':id') getir(@Param('id') id: string, @CurrentUser() user: any) { return this.kullanicilar.getir(id, user); }
+    @Post() ekle(@Body() dto: YeniKullaniciDto, @CurrentUser() user: any) { return this.kullanicilar.ekle(dto, user); }
+    @Put(':id') guncelle(@Param('id') id: string, @Body() dto: KullaniciDto) { return this.kullanicilar.guncelle(id, dto); }
+    @Delete(':id') sil(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.kullanicilar.sil(id, gerekce, user); }
+
+    /** Kaydetmeden önce: hangi yetkiler veriliyor, kim onaylayacak */
+    @Post(':id/onizle') onizle(@Param('id') id: string, @Body() { tur, roller }: KullaniciOnizlemeDto, @CurrentUser() user: any) {
+        return this.talepler.onizle(tur, { kullaniciId: id }, tur === 'ROL' ? roller ?? [] : null, user.id);
     }
+    @Patch(':id/roller') roller(@Param('id') id: string, @Body() dto: KullaniciRolleriDto, @CurrentUser() user: any) { return this.kullanicilar.rolleriDegistir(id, dto, user); }
+    @Patch(':id/kullanici-adi') kullaniciAdi(@Param('id') id: string, @Body() dto: KullaniciAdiDto, @CurrentUser() user: any) { return this.kullanicilar.kullaniciAdiDegistir(id, dto, user); }
+    @Post(':id/sifre') sifre(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.kullanicilar.sifreSifirla(id, gerekce, user); }
+    @Post(':id/sirket-hesabi') sirketHesabi(@Param('id') id: string) { return this.kullanicilar.sirketeBagla(id); }
+    @Post(':id/kilit-ac') kilitAc(@Param('id') id: string) { return this.kullanicilar.kilitAc(id); }
+    @Post(':id/oturum-kapat') oturumKapat(@Param('id') id: string, @CurrentUser() user: any) { return this.kullanicilar.oturumKapat(id, user); }
+    @Post(':id/pasif') pasif(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.kullanicilar.durumDegistir(id, false, gerekce, user); }
+    @Post(':id/etkin') etkin(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.kullanicilar.durumDegistir(id, true, gerekce, user); }
+}
 
-    @Post('roles')
-    @RequirePermissions('ADMIN:ROLE_MANAGE')
-    createRole(
-        @Body() data: RolOlusturDto,
-        @Request() req: any
-    ) {
-        return this.adminService.createRole(data, req.user);
-    }
+@Controller('admin/roles')
+@RequirePermissions('ADMIN:ROLE_MANAGE')
+export class RolController {
+    constructor(private roller: RolService, private talepler: YetkiTalebiService) { }
 
-    @Get('roles/deleted')
-    @RequirePermissions('ADMIN:ROLE_MANAGE')
-    getDeletedRoles() {
-        return this.adminService.getDeletedRoles();
-    }
+    @Get() liste() { return this.roller.liste(); }
+    @Get(':id') getir(@Param('id') id: string, @CurrentUser() user: any) { return this.roller.getir(id, user); }
+    @Post() ekle(@Body() dto: YeniRolDto) { return this.roller.ekle(dto); }
+    @Put(':id') guncelle(@Param('id') id: string, @Body() dto: RolDto) { return this.roller.guncelle(id, dto); }
+    @Delete(':id') sil(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.roller.sil(id, gerekce, user); }
+    @Post(':id/onizle') onizle(@Param('id') id: string, @Body() { yetkiler }: RolOnizlemeDto, @CurrentUser() user: any) { return this.talepler.onizle('YETKI', { rolId: id }, yetkiler ?? [], user.id); }
+    @Patch(':id/yetkiler') yetkiler(@Param('id') id: string, @Body() dto: RolYetkileriDto, @CurrentUser() user: any) { return this.roller.yetkileriDegistir(id, dto, user); }
+    @Post(':id/pasif') pasif(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.roller.durumDegistir(id, false, gerekce, user); }
+    @Post(':id/etkin') etkin(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.roller.durumDegistir(id, true, gerekce, user); }
+}
 
-    @Delete('roles/:id')
-    @RequirePermissions('ADMIN:ROLE_MANAGE')
-    deleteRole(
-        @Param('id') id: string,
-        @Body() body: RolSilDto,
-        @Request() req: any
-    ) {
-        return this.adminService.deleteRole(id, req.user, body.reason);
-    }
+@Controller('admin/yetki-talepleri')
+@RequirePermissions('ADMIN:USER_MANAGE', 'ADMIN:ROLE_MANAGE', 'ADMIN:ROLE_APPROVE', 'AUDIT:ROLE_APPROVE', 'CONTROL:ROLE_APPROVE', 'RISK:ROLE_APPROVE', 'SANCTION:ROLE_APPROVE', 'ETHICS:ROLE_APPROVE')
+export class YetkiTalebiController {
+    constructor(private talepler: YetkiTalebiService) { }
 
-    @Post('roles/:id/restore')
-    @RequirePermissions('ADMIN:ROLE_MANAGE')
-    restoreRole(
-        @Param('id') id: string,
-        @Request() req: any
-    ) {
-        return this.adminService.restoreRole(id, req.user);
-    }
-
-    @Patch('roles/:id/permissions')
-    @RequirePermissions('ADMIN:ROLE_MANAGE')
-    updateRolePermissions(
-        @Param('id') id: string,
-        @Body() body: RolYetkileriDto,
-        @Request() req: any
-    ) {
-        return this.adminService.updateRolePermissions(id, body.permissions, req.user);
-    }
-
-    @Get('permissions')
-    @RequirePermissions('ADMIN:ROLE_MANAGE')
-    getPermissions() {
-        return this.adminService.getAllPermissions();
-    }
-
-    @Get('users')
-    @RequirePermissions('ADMIN:USER_MANAGE')
-    getUsers() {
-        return this.adminService.getAllUsers();
-    }
-
-    @Patch('users/:id/roles')
-    @RequirePermissions('ADMIN:USER_MANAGE')
-    updateUserRoles(
-        @Param('id') id: string,
-        @Body() body: KullaniciRolleriDto,
-        @Request() req: any
-    ) {
-        return this.adminService.updateUserRoles(id, body.roleIds, req.user);
-    }
+    @Get() liste(@Query() q: TalepListesiDto, @CurrentUser() user: any) { return this.talepler.liste(q, user); }
+    @Get(':id') getir(@Param('id') id: string, @CurrentUser() user: any) { return this.talepler.getir(id, user); }
+    @Post(':id') sonuclandir(@Param('id') id: string, @Body() { islem, not }: TalepSonucuDto, @CurrentUser() user: any) { return this.talepler.sonuclandir(id, islem, not, user); }
 }

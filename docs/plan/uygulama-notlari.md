@@ -351,6 +351,16 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Kanaat:** Hesaplanan sonuçtan farklı kanaat en az 20 karakter gerekçe ister.
 - **Mevzuat kuralları:** `savings-finance-rules.ts` metinleri yeniden yazıldı, sınır değerleri değişmedi. Kural seçilince bulgunun başlığı, kriteri, etkisi ve önerisi dolar; tespit ve kök neden boş kalır, çünkü bunlar inceleme yapılmadan yazılamaz.
 
+## Kullanıcılar, roller ve yetki talepleri (25.12.2026)
+
+- **Ekranlar:** `/settings/users`, `/settings/roles`, `/settings/access-requests`. Sunucu tarafı `backend/src/admin`.
+- **Onay:** Yetki veren her değişiklik, yetkinin ait olduğu modülde `ROLE_APPROVE` yetkisi olan kişinin onayına gider; birden çok modülü ilgilendiriyorsa hepsi onaylar. Yalnızca yetki kaldıran değişiklik hemen uygulanır. Onaylayabilecek ikinci kişi yoksa değişiklik uygulanır ve bu durum işlem kaydına yazılır.
+- **Hesap devralma:** Modül yetkisi olan birinin şifresini sıfırlamak ya da kullanıcı adını değiştirmek de onay ister. Geçici şifreyi onaylayan kişi görür.
+- **Kendi hesabı:** Kimse kendi rolünü, taşıdığı rolün yetkilerini ya da kendi şifresini yönetici ekranından değiştiremez. Son rol yöneticisinin yetkisi kaldırılamaz.
+- **Görev ayrılığı:** Teftiş Kurulu ile öteki iç sistem görevleri aynı kişide birleşirse uyarı çıkar, işlem engellenmez.
+- **Yerel hesap:** Geçici şifre bir kez gösterilir, 72 saat geçerlidir, ilk girişte değiştirilir (en az 12 karakter).
+- **Tablo genişliği:** `grow` verilen sütun kalan yeri alır; öteki sütunlar kendi `width` değerini korur.
+
 ## Telefon görünümü
 
 - Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.

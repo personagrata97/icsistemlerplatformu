@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import GeciciSifrePenceresi from '@/components/settings/erisim/GeciciSifrePenceresi';
 import KadroUnvani from '@/components/shared/KadroUnvani';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -22,6 +23,7 @@ export default function PersonelPenceresi({ modul, uye, onKapat, onKaydedildi }:
     });
     const [roller, setRoller] = useState<{ code: string; name: string }[]>([]);
     const [mesgul, setMesgul] = useState(false);
+    const [sifre, setSifre] = useState<string | null>(null);
     const yaz = (alan: keyof EkipUyesiGirisi) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [alan]: e.target.value }));
     // Yöneticinin rolünü sistem yöneticisi verir; kimse kendi rolünü değiştiremez.
     const rolSecilir = roller.length > 1 && (!uye || (!!uye.rol && uye.id !== user?.id));
@@ -33,9 +35,9 @@ export default function PersonelPenceresi({ modul, uye, onKapat, onKaydedildi }:
         setMesgul(true);
         try {
             const giris = { ...form, rol: rolSecilir ? form.rol : undefined };
-            if (uye) await ekipApi.guncelle(modul, uye.id, giris); else await ekipApi.ekle(modul, { ...giris, username: kullaniciAdi.trim() });
+            const yeni = uye ? await ekipApi.guncelle(modul, uye.id, giris).then(() => null) : await ekipApi.ekle(modul, { ...giris, username: kullaniciAdi.trim() });
             showToast(uye ? 'Personel bilgileri kaydedildi.' : 'Personel ekibe eklendi.', 'success');
-            onKapat();
+            if (yeni?.geciciSifre) setSifre(yeni.geciciSifre); else onKapat();
             await onKaydedildi();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Personel kaydedilemedi.'), 'error');
@@ -43,6 +45,7 @@ export default function PersonelPenceresi({ modul, uye, onKapat, onKaydedildi }:
         }
     };
 
+    if (sifre) return <GeciciSifrePenceresi kisi={form.displayName} sifre={sifre} onClose={onKapat} />;
     return (
         <Modal
             isOpen onClose={onKapat} title={uye ? 'Personeli Düzenle' : 'Yeni Personel'} altBaslik={uye?.displayName} size="lg" isBusy={mesgul}

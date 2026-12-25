@@ -29,6 +29,8 @@
 - **Kalan (T-16 ile):** Tebliğ, toplantı ve hatırlatma alıcılarını karttan okuyan tek hizmet; alıcısı olmayan birimde eksik bilgiyi söyleyen uyarı. Şubenin birim türünden anlaşılması.
 
 ## Y-03 — Kullanıcılar ekranı
+
+> **Durum:** Yapıldı (25.12.2026). AD'den ada göre arama G-09 ile, işlerin tek ekrandan devri Y-03b ile gelecek.
 - **Öncelik:** YÜKSEK
 - **Yapılacak:** Kişi ekleme, birim, ünvan, rol ve durum değiştirme; AD'den ada göre arama; ayrılan kişinin açık işlerinin devri. AD yokken geçici parola ilk girişte değiştirilir (G-20). Yetki veren değişiklik ikinci kişinin onayıyla yürürlüğe girer (G-18).
 

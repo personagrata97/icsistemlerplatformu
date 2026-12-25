@@ -3,18 +3,20 @@ import { Matches } from 'class-validator';
 import { Eposta, EvetHayir, Kimlikler, Liste, Metin, Sayi, Tarih } from '../common/alanlar';
 import { EgitimDto } from './ozluk.dto';
 
-const KullaniciAdi = () => applyDecorators(
+export const KullaniciAdi = () => applyDecorators(
     Metin('Kullanıcı adı', { zorunlu: true, enAz: 3, enFazla: 60 }),
     Matches(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, { message: 'Kullanıcı adında yalnızca harf (Türkçe karakter olmadan), rakam, nokta, tire ve alt çizgi kullanılabilir.' }),
 );
 
-export class EkipUyesiDto {
+export class KisiBilgisiDto {
     @Metin('Ad soyad', { zorunlu: true, enAz: 3, enFazla: 150 }) displayName: string;
     @Metin('Ünvan', { enFazla: 150 }) title?: string;
     @Metin('Sicil no', { enFazla: 40 }) registerNumber?: string;
     @Eposta('E-posta') email?: string;
     @Metin('Telefon', { enFazla: 30 }) phoneNumber?: string;
     @Tarih('İşe başlama tarihi') jobStartDate?: string;
+}
+export class EkipUyesiDto extends KisiBilgisiDto {
     /** Modül yöneticisinin verebildiği rollerden biri; gönderilmezse kişinin rolü değişmez */
     @Metin('Rol', { enFazla: 60 }) rol?: string;
 }

@@ -5,7 +5,7 @@ describe('giriş ve çıkış uçları', () => {
     const servis: any = { girisYap: jest.fn().mockResolvedValue(user), cikisYap: jest.fn() };
     const oturumlar: any = { ac: jest.fn().mockResolvedValue('anahtar'), kapat: jest.fn(), anahtarlaKapat: jest.fn() };
     const res: any = { cookie: jest.fn(), clearCookie: jest.fn() };
-    const uc = new AuthController(servis, oturumlar);
+    const uc = new AuthController(servis, oturumlar, {} as any);
 
     it('anahtar yalnızca betiklerin okuyamadığı çerezde gider, yanıtta yer almaz; önceki oturum kapanır', async () => {
         const eski = 'e'.repeat(43);

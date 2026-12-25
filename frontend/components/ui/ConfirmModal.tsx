@@ -1,6 +1,6 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 import React from 'react';
-import { Trash2, AlertCircle, Info, RotateCcw } from 'lucide-react';
+import { Trash2, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 
@@ -62,7 +62,7 @@ export default function ConfirmModal({
     const getIcon = () => {
         if (isDanger) return <Trash2 size={32} strokeWidth={1.5} />;
         if (isWarning) return <AlertCircle size={32} strokeWidth={1.5} />;
-        if (isSuccess) return <RotateCcw size={32} strokeWidth={1.5} />;
+        if (isSuccess) return <CheckCircle2 size={32} strokeWidth={1.5} />;
         return <Info size={32} strokeWidth={1.5} />;
     };
 

@@ -3,7 +3,7 @@ import {
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
     ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
-    Trash2, UserCircle, Users, LucideIcon,
+    ShieldQuestion, Trash2, UserCircle, UserCog, Users, LucideIcon,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
 
@@ -58,6 +58,8 @@ const bilgiBankasi = (aciklama: string): SayfaTanimi => ({ ad: 'Bilgi Bankası',
 const islemKayitlari = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'İşlem Kayıtları', simge: History, aciklama: 'Kimin, ne zaman, hangi kayıtta ne yaptığı', yetki: [yetki] });
 const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Geri Dönüşüm Kutusu', simge: Trash2, aciklama: 'Silinen kayıtlar', yetki: [yetki] });
 const bildirimler = (yetki?: YetkiKodu[]): SayfaTanimi => ({ ad: 'Bildirimler', simge: Bell, aciklama: 'Size gelen bildirimler', yetki });
+/** Talebi açan sistem yöneticisi ve kendi modülünün yetkisini onaylayan yöneticiler */
+const YETKI_ONAYI: YetkiKodu[] = ['ADMIN:USER_MANAGE', 'ADMIN:ROLE_MANAGE', 'ADMIN:ROLE_APPROVE', 'AUDIT:ROLE_APPROVE', 'CONTROL:ROLE_APPROVE', 'RISK:ROLE_APPROVE', 'SANCTION:ROLE_APPROVE', 'ETHICS:ROLE_APPROVE'];
 const EKIP_ACIKLAMASI = 'Ekip üyeleri, izinleri ve özlük bilgileri';
 const ekipSayfalari = (kok: string, { matris = true, sure, beyan }: { /** Yetkinlik ve takvim yalnızca alanları tanımlı modüllerdedir */ matris?: boolean; sure?: YetkiKodu[]; beyan?: YetkiKodu[] } = {}): Record<string, SayfaTanimi> => ({
     ...(matris && {
@@ -244,7 +246,13 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         aciklama: 'Kurum bilgilerini, modül kurallarını, rolleri ve kullanıcıları yönetin.',
         simge: Settings,
         yetki: ['ADMIN:PARAM_EDIT'],
-        digerSayfalar: { '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW') },
+        digerSayfalar: {
+            '/settings': { ad: 'Ayarlar', simge: Settings, aciklama: 'Kurum, modül ve erişim ayarları' },
+            '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW'),
+            '/settings/users/[id]': { ad: 'Kullanıcı', simge: UserCog, aciklama: 'Hesap bilgileri, rolleri ve yetkileri', yetki: ['ADMIN:USER_MANAGE'] },
+            '/settings/roles/[id]': { ad: 'Rol', simge: Shield, aciklama: 'Rolün yetkileri ve kişileri', yetki: ['ADMIN:ROLE_MANAGE'] },
+            '/settings/access-requests/[id]': { ad: 'Yetki Talebi', simge: ShieldQuestion, aciklama: 'İstenen değişiklik ve onayları', yetki: YETKI_ONAYI },
+        },
         menu: [
             {
                 ad: 'Kurum',
@@ -265,7 +273,9 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Erişim',
                 ogeler: [
-                    { href: '/settings', ad: 'Roller ve Yetkiler', simge: Shield, aciklama: 'Roller, yetkileri ve kullanıcıları', yetki: ['ADMIN:ROLE_MANAGE', 'ADMIN:USER_MANAGE'] },
+                    { href: '/settings/users', ad: 'Kullanıcılar', simge: UserCog, aciklama: 'Hesaplar, rolleri ve giriş durumları', yetki: ['ADMIN:USER_MANAGE'] },
+                    { href: '/settings/roles', ad: 'Roller', simge: Shield, aciklama: 'Rollerin yetkileri ve kişi sayıları', yetki: ['ADMIN:ROLE_MANAGE'] },
+                    { href: '/settings/access-requests', ad: 'Yetki Talepleri', simge: ShieldQuestion, aciklama: 'Onay bekleyen ve sonuçlanan yetki değişiklikleri', yetki: YETKI_ONAYI },
                 ],
             },
         ],

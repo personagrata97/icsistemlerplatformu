@@ -12,3 +12,10 @@ export const GIRIS = {
     hataliDeneme: 5,
     kilitDakika: 15,
 };
+/** Yerel hesabın şifresi. Şirket hesabının şifre kuralı dizindedir. */
+export const SIFRE = {
+    enAz: 12,
+    /** Yöneticinin verdiği geçici şifre bu kadar saat geçerlidir; kişi ilk girişte kendi şifresini belirler. */
+    geciciSaat: 72,
+    ozetGucu: 12,
+};

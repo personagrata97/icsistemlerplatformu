@@ -378,6 +378,8 @@ Faz sonunda sağlanmış olması gerekenler:
 
 ## G-18 — Rol atamada görev ayrılığı ve onay
 
+> **Durum:** Yapıldı (25.12.2026). Uygulanan kural `uygulama-notlari.md` içindedir.
+
 - **Öncelik:** KRİTİK
 - **Yer:** `backend/src/admin/admin.service.ts` (`updateUserRoles`, `updateRolePermissions`), `frontend/app/settings/page.tsx` (Kullanıcı Rol Atamaları sekmesi)
 - **Sorun:** Sistem yöneticisi kendine dahil herkese her rolü tek başına atayabiliyor; kendine teftiş ya da etik rolü verip bu verilere erişebilir. Rol yetkileri de tek kişi tarafından değiştiriliyor. İz kaydına kullanıcı kimliği yerine görünen ad, değişiklikten önceki hal yerine yalnızca yeni liste yazılıyor.
@@ -402,6 +404,8 @@ Faz sonunda sağlanmış olması gerekenler:
 - **Bağımlılık:** E-01
 
 ## G-20 — Yerel hesaplar
+
+> **Durum:** Yapıldı (25.12.2026). Uygulanan kural `uygulama-notlari.md` içindedir.
 
 - **Öncelik:** ORTA
 - **Yer:** `backend/src/auth/auth.service.ts`, `backend/prisma/schema.prisma` `User`

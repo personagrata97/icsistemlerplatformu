@@ -38,6 +38,8 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | Personel | Düzenle | - | Gerekçeyle pasife alınır, silinmez |
 | Belge (Bilgi Bankası) | Yeni sürüm | - | Gerekçeyle silinir; imzalı rapor silinmez |
 | Organizasyon birimi, ünvan | Düzenle (ad bütün kayıtlarda değişir), kullanılmamışsa Sil | - | Gerekçeyle pasife alınır, işleri devredilir; Etkinleştir |
+| Kullanıcı | Bilgileri düzenlenir; hiç girmemiş ve kayda geçmemiş hesap silinir | Rol, şifre ve kullanıcı adı değişikliği onayda beklerken geri çekilir ya da gerekçeyle reddedilir | Gerekçeyle pasife alınır, önceki rolleriyle etkinleştirilir |
+| Rol | Kuruma özel rol düzenlenir, kimsede yoksa silinir | Yetki veren değişiklik onayda beklerken geri çekilir ya da reddedilir | Pasife alınır, etkinleştirilir; hazır rol ilk hâline döndürülür |
 | Denetim kuralları, kurum bilgileri | Gerekçeli değişiklik | İkinci yetkili onaylar | Eski sürüme dönülür |
 
 ## Kuralın henüz uygulanmadığı kayıtlar
@@ -48,4 +50,3 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | Kalite değerlendirmesi | T-15 |
 | Kurum içi mevzuat | T-17 |
 | Denetim evreni kaydı | T-07 |
-| Kullanıcı ve rol | Y-03, G-18 |

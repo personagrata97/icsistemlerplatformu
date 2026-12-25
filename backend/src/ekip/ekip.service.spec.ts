@@ -15,13 +15,13 @@ describe('Modül ekibi', () => {
         uye = { id: 'u1', displayName: 'Ayşe Kaya', isActive: true, roles: [rol(ROL.RISK_UZMANI)] };
         prisma = {
             user: {
-                findFirst: jest.fn(async () => uye), findUnique: jest.fn(async () => null), findUniqueOrThrow: jest.fn(async () => ({ department: 'Risk Yönetimi' })),
+                findFirst: jest.fn(async ({ where }: any) => (where.roles ? uye : null)), findUnique: jest.fn(async () => null), findUniqueOrThrow: jest.fn(async () => ({ department: 'Risk Yönetimi' })),
                 update: jest.fn(async () => ({ id: 'u1' })), create: jest.fn(async () => ({ id: 'yeni' })), count: jest.fn(async () => 1),
             },
             orgUnit: { findFirst: jest.fn(async () => ({ name: 'Risk Yönetimi' })) },
             role: { findFirst: jest.fn(async () => ({ id: 'r1', name: 'Risk Uzmanı' })) },
         };
-        servis = new EkipService(prisma, kayitlar as any, { etkin: true } as any);
+        servis = new EkipService(prisma, kayitlar as any, { etkin: true } as any, { oturumlariKapat: jest.fn() } as any, {} as any);
     });
 
     it('ekipte olmayan kişinin kaydına ulaşılamaz', async () => {
@@ -78,7 +78,7 @@ describe('Yetkinlik değerlendirmesi', () => {
     beforeEach(() => {
         kayitlar = [{ userId: 'u1', alan: 'RAPORLAMA', puan: 2 }];
         prisma = { user: { count: jest.fn(async () => 1) }, yetkinlikPuani: { findMany: jest.fn(async () => kayitlar), createMany: jest.fn() } };
-        servis = new EkipService(prisma, { createLog: jest.fn() } as any, {} as any);
+        servis = new EkipService(prisma, { createLog: jest.fn() } as any, {} as any, {} as any, {} as any);
     });
     const ver = (puanlar: any[], id = 'u1') => servis.yetkinlikDegerlendir('CONTROL', id, { puanlar, gerekce: 'Dönem testlerinde gözlendi' }, mudur);
 
@@ -112,7 +112,7 @@ describe('Ekip takvimi', () => {
         auditTeamMember: { findMany: jest.fn(async () => [denetim('d1', '2026-06-08', '2026-06-19'), denetim('d2', '2026-06-15', '2026-06-19')]) },
         audit: { findMany: jest.fn(async () => [{ id: 'd1' }]) },
     };
-    const servis = new EkipService(prisma, {} as any, {} as any);
+    const servis = new EkipService(prisma, {} as any, {} as any, {} as any, {} as any);
 
     it('günler bir kez sayılır: önce izin, sonra eğitim, sonra görev', async () => {
         const { ilk, son, ekip: [k] } = await servis.takvim('AUDIT', { yil: 2026, ay: 6 }, { id: 'm1' });

@@ -6,11 +6,11 @@ export const YETKI_KATALOGU = {
     AUDIT: {
         ad: 'Teftiş Kurulu',
         yetkiler: {
-            VIEW: 'Teftiş kayıtlarını görüntüleme',
+            VIEW: 'Denetim ve bulguları görüntüleme',
             CONFIDENTIAL_VIEW: 'Gizli denetim ve bulguları görüntüleme',
             EXECUTIVE_VIEW: 'Yönetici panelini görüntüleme',
             CREATE: 'Denetim, bulgu ve çalışma kâğıdı oluşturma',
-            EDIT: 'Teftiş kayıtlarını düzenleme',
+            EDIT: 'Denetim, bulgu ve çalışma kâğıdını düzenleme',
             DELETE: 'Silme talebi oluşturma',
             DELETE_APPROVE: 'Silme taleplerini onaylama ve silinen kayıtları yönetme',
             EXPORT: 'Denetim raporu ve belgelerini indirme',
@@ -24,12 +24,13 @@ export const YETKI_KATALOGU = {
             FINDING_APPROVE: 'Bulguyu onaylama, risk kabulü ve mutabakat kararı verme',
             AUDIT_APPROVE: 'Denetimi onaylama, kapatma ve yeniden açma',
             QUALITY_MANAGE: 'Kalite güvence kayıtlarını yönetme',
-            STAFF_MANAGE: 'Teftiş kadrosunu ve efor kayıtlarını yönetme',
+            STAFF_MANAGE: 'Denetim ekibini ve efor kayıtlarını yönetme',
             INDEPENDENCE_REVIEW: 'Bağımsızlık beyanlarını inceleme',
-            GOVERNANCE_EDIT: 'Teftiş kurallarında taslak hazırlama',
-            GOVERNANCE_PUBLISH: 'Teftiş kurallarını yayımlama',
-            LOG_VIEW: 'Teftiş işlem kayıtlarını görüntüleme',
-            PII_VIEW: 'Teftiş kayıtlarında kişisel veriyi maskesiz görme',
+            GOVERNANCE_EDIT: 'Denetim kurallarında taslak hazırlama',
+            GOVERNANCE_PUBLISH: 'Denetim kurallarını yayımlama',
+            ROLE_APPROVE: 'Teftiş Kurulu yetkisi veren değişiklikleri onaylama',
+            LOG_VIEW: 'Teftiş Kurulu işlem kayıtlarını görüntüleme',
+            PII_VIEW: 'Teftiş Kurulu kayıtlarında kişisel veriyi maskesiz görme',
             UNIT_RESPOND: 'Birimine tebliğ edilen bulguya yanıt verme',
         },
     },
@@ -44,7 +45,8 @@ export const YETKI_KATALOGU = {
             TEST_APPROVE: 'Kontrol testini onaylama',
             DEFICIENCY_DECIDE: 'Eksikliği birime gönderme, karar verme ve kapatma',
             ASSESSMENT_REVIEW: 'Birim öz değerlendirmesini başlatma ve onaylama',
-            STAFF_MANAGE: 'İç kontrol kadrosunu yönetme',
+            STAFF_MANAGE: 'İç kontrol ekibini yönetme',
+            ROLE_APPROVE: 'İç Kontrol ve Uyum yetkisi veren değişiklikleri onaylama',
             LOG_VIEW: 'İç kontrol işlem kayıtlarını görüntüleme',
             PII_VIEW: 'İç kontrol kayıtlarında kişisel veriyi maskesiz görme',
             UNIT_RESPOND: 'Birimine bildirilen eksikliğe yanıt verme',
@@ -58,10 +60,11 @@ export const YETKI_KATALOGU = {
             CALCULATE: 'Risk hesaplamasını çalıştırma',
             EDIT: 'Uyarı ve aksiyonları düzenleme',
             DELETE: 'Girilen risk verisini silme',
-            EXPORT: 'Resmi risk raporlarını dışa aktarma',
+            EXPORT: 'Resmî risk raporlarını dışa aktarma',
             LIMIT_EDIT: 'Limit ve eşikleri değiştirme',
             ALERT_CLOSE: 'Kanıtı onaylama ve uyarıyı kapatma',
-            STAFF_MANAGE: 'Risk yönetimi kadrosunu yönetme',
+            STAFF_MANAGE: 'Risk yönetimi ekibini yönetme',
+            ROLE_APPROVE: 'Risk Yönetimi yetkisi veren değişiklikleri onaylama',
             LOG_VIEW: 'Risk işlem kayıtlarını görüntüleme',
             PII_VIEW: 'Risk kayıtlarında kişisel veriyi maskesiz görme',
             UNIT_RESPOND: 'Birimine bildirilen uyarıya yanıt verme',
@@ -78,6 +81,7 @@ export const YETKI_KATALOGU = {
             CASE_DECIDE: 'Şüpheli işlem hakkında karar verme ve bildirimi kaydetme',
             LIST_UPDATE: 'Yaptırım listelerini güncelleme',
             PARAM_EDIT: 'Tarama kurallarını değiştirme',
+            ROLE_APPROVE: 'MASAK Uyum yetkisi veren değişiklikleri onaylama',
             LOG_VIEW: 'Uyum işlem kayıtlarını görüntüleme',
             PII_VIEW: 'Müşteri kimlik bilgisini maskesiz görme',
         },
@@ -90,6 +94,7 @@ export const YETKI_KATALOGU = {
             ASSIGN: 'Etik bildirimi inceleyiciye atama',
             INVESTIGATE: 'Etik bildirimi inceleme, not ve mesaj yazma',
             CLOSE: 'Etik bildirimi sonuçlandırma',
+            ROLE_APPROVE: 'Etik Hat yetkisi veren değişiklikleri onaylama',
         },
     },
     DOCUMENT: {
@@ -103,8 +108,9 @@ export const YETKI_KATALOGU = {
     ADMIN: {
         ad: 'Sistem Yönetimi',
         yetkiler: {
-            USER_MANAGE: 'Kullanıcılara rol atama',
-            ROLE_MANAGE: 'Rol ve yetki matrisini yönetme',
+            USER_MANAGE: 'Kullanıcı ekleme, düzenleme ve rol verme',
+            ROLE_MANAGE: 'Rolleri ve yetkilerini yönetme',
+            ROLE_APPROVE: 'Sistem yönetimi yetkisi veren değişiklikleri onaylama',
             ORG_MANAGE: 'Organizasyon yapısını ve ünvanları yönetme',
             PARAM_EDIT: 'Kurum bilgilerini ve sistem parametrelerini düzenleme',
             LOG_VIEW: 'Sistem yönetimi işlem kayıtlarını görüntüleme',
@@ -115,6 +121,8 @@ export const YETKI_KATALOGU = {
 export type YetkiModulu = keyof typeof YETKI_KATALOGU;
 export type YetkiKodu = { [M in YetkiModulu]: `${M}:${Extract<keyof (typeof YETKI_KATALOGU)[M]['yetkiler'], string>}` }[YetkiModulu];
 export type YetkiKapsami = 'OWN' | 'DEPARTMENT' | 'ALL';
+/** Kapsamı daraltılabilen yetkiler. Öteki yetkiler ya vardır ya yoktur; birime yanıt verme her zaman kişinin kendi birimiyle sınırlıdır. */
+export const KAPSAMLI_YETKILER: YetkiKodu[] = ['AUDIT:VIEW'];
 
 export interface YetkiTanimi { kod: YetkiKodu; modul: YetkiModulu; islem: string; modulAdi: string; ad: string }
 
@@ -164,7 +172,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.TEFTIS_MUDURU, ad: 'Teftiş Kurulu Müdürü', kapsam: 'ALL', eskiKodlar: ['AUDIT_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'],
-        aciklama: 'Teftiş Kurulu modülünün ve etik hattın bütün işlemlerini yapar.',
+        aciklama: 'Teftiş Kurulu ve Etik Hat modüllerinin bütün işlemlerini yapar.',
         yetkiler: [...modulun('AUDIT'), ...modulun('ETHICS'), ...modulun('DOCUMENT')],
     },
     {
@@ -187,7 +195,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.IC_KONTROL_YONETICISI, ad: 'İç Kontrol Yöneticisi', kapsam: 'ALL', eskiKodlar: ['COMPLIANCE_ADMIN', 'CONTROL_ADMIN', 'CONTROL_MANAGER', 'KONTROL_YONETICISI'],
-        aciklama: 'İç kontrol modülünün bütün işlemlerini yapar.',
+        aciklama: 'İç Kontrol ve Uyum modülünün bütün işlemlerini yapar.',
         yetkiler: [...modulun('CONTROL'), ...modulun('DOCUMENT')],
     },
     {
@@ -197,7 +205,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.RISK_YONETICISI, ad: 'Risk Yönetimi Yöneticisi', kapsam: 'ALL', eskiKodlar: ['RISK_ADMIN', 'RISK_MANAGER'],
-        aciklama: 'Risk yönetimi modülünün bütün işlemlerini yapar.',
+        aciklama: 'Risk Yönetimi modülünün bütün işlemlerini yapar.',
         yetkiler: [...modulun('RISK'), ...modulun('DOCUMENT')],
     },
     {
@@ -212,7 +220,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.UYUM_GOREVLISI, ad: 'Uyum Görevlisi', kapsam: 'ALL', eskiKodlar: ['SANCTION_ADMIN', 'COMPLIANCE_ADMIN', 'UYUM_YONETICISI', 'COMPLIANCE_MANAGER', 'MASAK_OFFICER'],
-        aciklama: 'MASAK uyum modülünün bütün işlemlerini yapar.',
+        aciklama: 'MASAK Uyum modülünün bütün işlemlerini yapar.',
         yetkiler: [...modulun('SANCTION'), ...modulun('DOCUMENT')],
     },
     {

@@ -5,6 +5,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | Uç | Gereken yetki | Birim kullanıcısına açık |
 |---|---|---|
 | DELETE /admin/roles/:id | ADMIN:ROLE_MANAGE |  |
+| DELETE /admin/users/:id | ADMIN:USER_MANAGE |  |
 | DELETE /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
@@ -35,10 +36,13 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
 | DELETE /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
 | DELETE /timesheets/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
-| GET /admin/permissions | ADMIN:ROLE_MANAGE |  |
-| GET /admin/roles | ADMIN:ROLE_MANAGE veya ADMIN:USER_MANAGE |  |
-| GET /admin/roles/deleted | ADMIN:ROLE_MANAGE |  |
+| GET /admin/roles | ADMIN:ROLE_MANAGE |  |
+| GET /admin/roles/:id | ADMIN:ROLE_MANAGE |  |
 | GET /admin/users | ADMIN:USER_MANAGE |  |
+| GET /admin/users/:id | ADMIN:USER_MANAGE |  |
+| GET /admin/users/secenekler | ADMIN:USER_MANAGE |  |
+| GET /admin/yetki-talepleri | ADMIN:USER_MANAGE veya ADMIN:ROLE_MANAGE veya ADMIN:ROLE_APPROVE veya AUDIT:ROLE_APPROVE veya CONTROL:ROLE_APPROVE veya RISK:ROLE_APPROVE veya SANCTION:ROLE_APPROVE veya ETHICS:ROLE_APPROVE |  |
+| GET /admin/yetki-talepleri/:id | ADMIN:USER_MANAGE veya ADMIN:ROLE_MANAGE veya ADMIN:ROLE_APPROVE veya AUDIT:ROLE_APPROVE veya CONTROL:ROLE_APPROVE veya RISK:ROLE_APPROVE veya SANCTION:ROLE_APPROVE veya ETHICS:ROLE_APPROVE |  |
 | GET /alerts | RISK:VIEW |  |
 | GET /alerts/:id | RISK:VIEW |  |
 | GET /alerts/actions | RISK:VIEW |  |
@@ -219,8 +223,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /timesheets | AUDIT:VIEW veya CONTROL:VIEW |  |
 | GET /timesheets/audit/:auditId | AUDIT:VIEW |  |
 | GET /timesheets/team | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE |  |
-| PATCH /admin/roles/:id/permissions | ADMIN:ROLE_MANAGE |  |
-| PATCH /admin/users/:id/roles | ADMIN:USER_MANAGE |  |
+| PATCH /admin/roles/:id/yetkiler | ADMIN:ROLE_MANAGE |  |
+| PATCH /admin/users/:id/kullanici-adi | ADMIN:USER_MANAGE |  |
+| PATCH /admin/users/:id/roller | ADMIN:USER_MANAGE |  |
 | PATCH /audit/kvkk/data-subject-requests/:id | ADMIN:PARAM_EDIT |  |
 | PATCH /audit/kvkk/retention-policies/:id | ADMIN:PARAM_EDIT |  |
 | PATCH /documents/:id | DOCUMENT:MANAGE |  |
@@ -228,7 +233,18 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PATCH /notifications/read-all | Oturum yeterli | Evet |
 | PATCH /profile/me | Oturum yeterli | Evet |
 | POST /admin/roles | ADMIN:ROLE_MANAGE |  |
-| POST /admin/roles/:id/restore | ADMIN:ROLE_MANAGE |  |
+| POST /admin/roles/:id/etkin | ADMIN:ROLE_MANAGE |  |
+| POST /admin/roles/:id/onizle | ADMIN:ROLE_MANAGE |  |
+| POST /admin/roles/:id/pasif | ADMIN:ROLE_MANAGE |  |
+| POST /admin/users | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/etkin | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/kilit-ac | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/onizle | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/oturum-kapat | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/pasif | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/sifre | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/sirket-hesabi | ADMIN:USER_MANAGE |  |
+| POST /admin/yetki-talepleri/:id | ADMIN:USER_MANAGE veya ADMIN:ROLE_MANAGE veya ADMIN:ROLE_APPROVE veya AUDIT:ROLE_APPROVE veya CONTROL:ROLE_APPROVE veya RISK:ROLE_APPROVE veya SANCTION:ROLE_APPROVE veya ETHICS:ROLE_APPROVE |  |
 | POST /alerts/:id/actions | RISK:EDIT |  |
 | POST /alerts/:id/assign | RISK:EDIT |  |
 | POST /alerts/:id/workflow | RISK:EDIT veya RISK:ALERT_CLOSE |  |
@@ -314,6 +330,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/workpapers/:id/islem | AUDIT:EDIT veya AUDIT:FINDING_SUPERVISE |  |
 | POST /auth/login | Herkese açık | Evet |
 | POST /auth/logout | Oturum yeterli | Evet |
+| POST /auth/sifre | Oturum yeterli | Evet |
 | POST /control/assessments | CONTROL:ASSESSMENT_REVIEW |  |
 | POST /control/assessments/:id/deadline | CONTROL:ASSESSMENT_REVIEW |  |
 | POST /control/assessments/:id/workflow | CONTROL:ASSESSMENT_REVIEW |  |
@@ -414,6 +431,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |
 | POST /timesheets | AUDIT:VIEW veya CONTROL:VIEW |  |
 | POST /timesheets/submit | AUDIT:VIEW veya CONTROL:VIEW |  |
+| PUT /admin/roles/:id | ADMIN:ROLE_MANAGE |  |
+| PUT /admin/users/:id | ADMIN:USER_MANAGE |  |
 | PUT /alerts/actions/:id | RISK:ALERT_CLOSE |  |
 | PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
