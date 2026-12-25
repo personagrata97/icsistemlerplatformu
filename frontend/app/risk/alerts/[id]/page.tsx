@@ -13,6 +13,7 @@ import DataTable from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
+import MetinBolumu from '@/components/ui/MetinBolumu';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -21,7 +22,7 @@ import { useToast } from '@/components/Toast';
 import useUrlTab from '@/hooks/useUrlTab';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { GORUS_ADI, type Gorus } from '@/lib/portal-api';
 import { riskApi } from '@/lib/risk-api';
 import { gostergeDegeri, UYARI_ADIMLARI, UYARI_DURUMU, type RiskUyarisiDetayi } from '@/lib/risk-uyari';
@@ -59,7 +60,7 @@ export default function RiskAlertDetailPage() {
     return (
         <div className="space-y-6">
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
-                <WorkflowStepper variant="line" steps={Object.values(UYARI_DURUMU)} currentIndex={UYARI_ADIMLARI.indexOf(uyari.durum)} />
+                <WorkflowStepper steps={Object.values(UYARI_DURUMU)} currentIndex={UYARI_ADIMLARI.indexOf(uyari.durum)} />
 
                 <div className="flex flex-wrap justify-between items-start gap-4 pt-5 border-t border-slate-100">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
@@ -101,16 +102,16 @@ export default function RiskAlertDetailPage() {
                                 { label: 'Atanma Tarihi', value: uyari.atanmaTarihi ? formatDate(uyari.atanmaTarihi) : '-' },
                             ]}
                         />
-                        {uyari.iadeGerekcesi && <Metin baslik="Yanıtın İade Gerekçesi">{uyari.iadeGerekcesi}</Metin>}
+                        {uyari.iadeGerekcesi && <MetinBolumu baslik="Yanıtın İade Gerekçesi">{uyari.iadeGerekcesi}</MetinBolumu>}
                         {uyari.birimYaniti && (
-                            <Metin baslik="Birimin Yanıtı" alt={[GORUS_ADI[uyari.birimYaniti as Gorus] ?? uyari.birimYaniti, uyari.yanitTarihi && formatDate(uyari.yanitTarihi)].filter(Boolean).join(' · ')}>
+                            <MetinBolumu baslik="Birimin Yanıtı" alt={[GORUS_ADI[uyari.birimYaniti as Gorus] ?? uyari.birimYaniti, uyari.yanitTarihi && formatDateTime(uyari.yanitTarihi)].filter(Boolean).join(' · ')}>
                                 {uyari.yanitGerekcesi}
-                            </Metin>
+                            </MetinBolumu>
                         )}
                         {kapandi && (
-                            <Metin baslik="Kapatma Gerekçesi" alt={[uyari.kapatan?.displayName, uyari.kapanisTarihi && formatDate(uyari.kapanisTarihi)].filter(Boolean).join(' · ')}>
+                            <MetinBolumu baslik="Kapatma Gerekçesi" alt={[uyari.kapatan?.displayName, uyari.kapanisTarihi && formatDateTime(uyari.kapanisTarihi)].filter(Boolean).join(' · ')}>
                                 {uyari.kapanisGerekcesi}
-                            </Metin>
+                            </MetinBolumu>
                         )}
                     </div>
                 )}
@@ -148,15 +149,5 @@ export default function RiskAlertDetailPage() {
                 />
             )}
         </div>
-    );
-}
-
-function Metin({ baslik, alt, children }: { baslik: string; alt?: string; children: React.ReactNode }) {
-    return (
-        <section className="space-y-1">
-            <h3 className="text-sm font-bold text-slate-800">{baslik}</h3>
-            {alt && <p className="text-xs text-slate-500">{alt}</p>}
-            <p className="text-sm text-slate-700 whitespace-pre-line">{children}</p>
-        </section>
     );
 }

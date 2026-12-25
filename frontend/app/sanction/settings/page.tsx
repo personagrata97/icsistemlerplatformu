@@ -5,7 +5,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';

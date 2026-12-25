@@ -1,11 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import AksiyonFormPenceresi from '@/components/shared/aksiyon/AksiyonFormPenceresi';
 import BirimKisiSecimi, { type BirimKisi } from '@/components/shared/BirimKisiSecimi';
 import AkisIslemleri, { type AkisPenceresi } from '@/components/ui/AkisIslemleri';
-import DatePicker from '@/components/ui/DatePicker';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { riskApi } from '@/lib/risk-api';
@@ -34,7 +32,12 @@ export default function UyariIslemleri({ uyari, onDegisti }: { uyari: RiskUyaris
                 return uyari.normaleDonme ? null : 'Gösterge hâlâ limitin dışında. Kapattığınızda, gösterge limitin içine dönüp yeniden aşmadıkça ya da aşım ağırlaşmadıkça yeni uyarı açılmaz.';
             }}
             silmeAciklamasi=""
-            pencere={p => (p.secilen.pencere === 'ATA' ? <AtamaPenceresi uyari={uyari} {...p} /> : <AksiyonEklemePenceresi uyari={uyari} {...p} />)}
+            pencere={p => (p.secilen.pencere === 'ATA' ? <AtamaPenceresi uyari={uyari} {...p} /> : (
+                <AksiyonFormPenceresi
+                    altBaslik={uyari.kpi.aciklama} sorumlu={uyari.atanan?.displayName} bekliyor={p.bekliyor} onClose={p.kapat}
+                    onKaydet={({ tanim, termin, sorumlu }) => p.calistir('AKSIYON_EKLE', () => riskApi.addAlertAction(id, { tanim, termin, sorumlu }))}
+                />
+            ))}
         />
     );
 }
@@ -51,24 +54,6 @@ function AtamaPenceresi({ uyari, bekliyor, kapat, calistir }: PencereOzellikleri
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Uyarı, birimin portalında açılır ve birimden yanıt istenir.</p>
                 <BirimKisiSecimi oku={riskApi.getAlertUnits} value={secim} onChange={setSecim} />
-            </div>
-        </Modal>
-    );
-}
-
-function AksiyonEklemePenceresi({ uyari, bekliyor, kapat, calistir }: PencereOzellikleri) {
-    const [aksiyon, setAksiyon] = useState({ tanim: '', termin: '', sorumlu: uyari.atanan?.displayName ?? '' });
-    return (
-        <Modal
-            isOpen onClose={kapat} title="Aksiyon Ekle" altBaslik={uyari.kpi.aciklama} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Kaydet" loading={bekliyor} disabled={!aksiyon.tanim.trim() || !aksiyon.termin} onSubmit={() => calistir('AKSIYON_EKLE', () => riskApi.addAlertAction(uyari.uyari_id, aksiyon))} />}
-        >
-            <div className="space-y-4">
-                <FormTextarea label="Yapılacak iş" required rows={3} maxLength={2000} value={aksiyon.tanim} onChange={e => setAksiyon(a => ({ ...a, tanim: e.target.value }))} />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <DatePicker label="Termin Tarihi" required value={aksiyon.termin} onChange={termin => setAksiyon(a => ({ ...a, termin }))} />
-                    <FormInput label="Sorumlu" maxLength={200} value={aksiyon.sorumlu} onChange={e => setAksiyon(a => ({ ...a, sorumlu: e.target.value }))} />
-                </div>
             </div>
         </Modal>
     );

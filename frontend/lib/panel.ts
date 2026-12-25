@@ -30,11 +30,11 @@ export interface YoneticiPaneli extends DenetimPaneli {
 }
 
 export interface KontrolPaneli {
-    aksiyonlar: { denenmeyen: number; uyusmaz: number; ozDegerlendirme: number; aksiyonBekleyen: number; geciken: number; yaklasan: number; kanit: number };
-    gostergeler: { test: number; etkin: number; beyan: number; dogrulanan: number; risk: RiskSayilari };
+    aksiyonlar: { testiGeciken: number; onaydakiTest: number; yanitlanan: number; ozDegerlendirme: number; geciken: number; yaklasan: number; kanit: number };
+    gostergeler: { test: number; etkin: number; degerlendirme: number; onaylanan: number; risk: RiskSayilari };
     yillar: number[];
-    sonTestler: { id: string; testDate: string; kod: string; baslik: string; sonuc: string }[];
-    sonEksiklikler: { id: string; code: string | null; title: string; status: string; dueDate: string | null; birim: string | null }[];
+    sonTestler: { id: string; testDate: string; kod: string; baslik: string; result: string | null }[];
+    sonEksiklikler: { id: string; code: string; title: string; status: string; severity: string; birim: string }[];
 }
 
 export interface KontrolYoneticiPaneli {

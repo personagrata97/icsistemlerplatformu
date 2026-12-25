@@ -10,7 +10,7 @@ import { ErrorState } from '@/components/ui/EmptyState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatCard from '@/components/ui/StatCard';
-import { useAuth } from '@/context/AuthContext';
+import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { ASAMA, Asama, Kaynak, KAYNAK_ADI, portalApi, PortalKaydi } from '@/lib/portal-api';
@@ -19,7 +19,6 @@ import { secenekler } from '@/lib/alanlar';
 
 export default function BirimPortaliPage() {
     const router = useRouter();
-    const { user } = useAuth();
     const [kayitlar, setKayitlar] = useState<PortalKaydi[] | null>(null);
     const [hata, setHata] = useState<string | null>(null);
 
@@ -41,6 +40,7 @@ export default function BirimPortaliPage() {
     });
     const kart = (s: Asama | 'GECIKEN') => ({ value: kayitlar ? liste.say('durum', [s]) : '-', ...liste.kart('durum', [s]) });
 
+    const ac = (k: PortalKaydi) => router.push(`/portal/${k.kaynak}/${k.id}`);
     const kolonlar: Column<PortalKaydi>[] = [
         {
             key: 'baslik', header: 'Kayıt', align: 'left', sortable: true,
@@ -51,13 +51,14 @@ export default function BirimPortaliPage() {
                 </div>
             ),
         },
-        { key: 'seviye', header: 'Önem', type: 'risk', sortable: true, width: '110px' },
-        { key: 'tebligTarihi', header: 'Tebliğ', type: 'date', sortable: true, width: '120px' },
+        { key: 'seviye', header: 'Risk Seviyesi', type: 'risk', sortable: true, width: '140px' },
+        { key: 'tebligTarihi', header: 'Tebliğ Tarihi', type: 'date', sortable: true, width: '120px' },
         {
             key: 'sonTarih', header: 'Son Tarih', type: 'date', sortable: true, width: '150px',
             render: k => k.sonTarih ? <span className={k.gecikti ? 'font-bold text-red-700' : ''}>{formatDate(k.sonTarih)}{k.gecikti && <span className="block text-xs">Gecikti</span>}</span> : '-',
         },
         { key: 'asama', header: 'Durum', width: '150px', sortable: true, sortValue: k => ASAMA[k.asama].ad, render: k => <Badge variant={ASAMA[k.asama].renk}>{ASAMA[k.asama].ad}</Badge> },
+        { key: 'actions', render: k => <TableActions items={[{ islem: 'incele', onClick: () => ac(k) }]} /> },
     ];
 
     return (
@@ -84,7 +85,7 @@ export default function BirimPortaliPage() {
                     columns={kolonlar}
                     loading={kayitlar === null}
                     rowKey={k => `${k.kaynak}-${k.id}`}
-                    onRowClick={k => router.push(`/portal/${k.kaynak}/${k.id}`)}
+                    onRowClick={ac}
                     emptyTitle="Biriminize iletilmiş kayıt yok"
                     emptyDescription="Yeni bir kayıt iletildiğinde burada görünür ve bildirim alırsınız."
                     paginated

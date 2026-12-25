@@ -1,70 +1,19 @@
-import React from 'react';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 
-export type DateFormatOption = 'date' | 'datetime' | 'relative' | Intl.DateTimeFormatOptions;
+type Tarih = string | Date | number | null | undefined;
 
-export interface DateDisplayProps {
-    date?: string | Date | number | null;
-    value?: string | Date | number | null;
-    endDate?: string | Date | number | null;
+interface DateDisplayProps {
+    date?: Tarih;
+    value?: Tarih;
+    endDate?: Tarih;
     className?: string;
-    format?: DateFormatOption;
+    format?: 'date' | 'datetime';
 }
 
-export const DateDisplay: React.FC<DateDisplayProps> = ({
-    date,
-    value,
-    endDate,
-    className = '',
-    format = 'date',
-}) => {
-    const rawDate = date !== undefined ? date : value;
-
-    if (!rawDate) return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
-
-    const formatDateValue = (d: string | Date | number): string => {
-        try {
-            const dateObj = new Date(d);
-            if (isNaN(dateObj.getTime())) return '-';
-
-            if (format === 'datetime') {
-                const dateStr = dateObj.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-                const timeStr = dateObj.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-                return `${dateStr} ${timeStr}`;
-            }
-
-            if (format === 'relative') {
-                const now = new Date();
-                const diffMs = now.getTime() - dateObj.getTime();
-                const diffSec = Math.floor(diffMs / 1000);
-                const diffMin = Math.floor(diffSec / 60);
-                const diffHour = Math.floor(diffMin / 60);
-                const diffDay = Math.floor(diffHour / 24);
-
-                if (diffSec < 60) return 'Şimdi';
-                if (diffMin < 60) return `${diffMin} dakika önce`;
-                if (diffHour < 24) return `${diffHour} saat önce`;
-                if (diffDay < 30) return `${diffDay} gün önce`;
-                return dateObj.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            }
-
-            if (format === 'date' || typeof format === 'string') {
-                return dateObj.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            }
-
-            // Custom Intl options
-            return dateObj.toLocaleDateString('tr-TR', format);
-        } catch (e) {
-            return '-';
-        }
-    };
-
-    const dateStr = formatDateValue(rawDate);
-    if (dateStr === '-') return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
-
-    const endDateStr = endDate ? formatDateValue(endDate) : null;
-    const finalStr = endDateStr && endDateStr !== '-' ? `${dateStr} - ${endDateStr}` : dateStr;
-
-    return <span className={`whitespace-nowrap tabular-nums ${className}`}>{finalStr}</span>;
-};
-
-export default DateDisplay;
+export default function DateDisplay({ date, value, endDate, className = '', format = 'date' }: DateDisplayProps) {
+    const yaz = format === 'datetime' ? formatDateTime : formatDate;
+    const [bas, son] = [yaz(date !== undefined ? date : value), yaz(endDate)];
+    return bas === '-'
+        ? <span className={`text-slate-400 tabular-nums ${className}`}>-</span>
+        : <span className={`whitespace-nowrap tabular-nums ${className}`}>{son === '-' ? bas : `${bas} - ${son}`}</span>;
+}

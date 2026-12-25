@@ -64,7 +64,7 @@ export default function FindingDetailPage() {
     return (
         <div className="space-y-6">
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
-                <WorkflowStepper variant="line" steps={adimlar} currentIndex={sira} />
+                <WorkflowStepper steps={adimlar} currentIndex={sira} />
 
                 <div className="flex flex-wrap justify-between items-start gap-4 pt-5 border-t border-slate-100">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">

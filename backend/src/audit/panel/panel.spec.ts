@@ -66,9 +66,9 @@ describe('Denetim ana paneli', () => {
 });
 
 describe('İç kontrol ana paneli', () => {
-    it('sonuç adlarının eski ve yeni yazımını birlikte sayar, boş önem düzeyini sıfır verir', async () => {
+    it('sonuçları onaylı testlerden sayar, boş önem düzeyini sıfır verir', async () => {
         const { prisma } = bosVeri({
-            'controlTest.groupBy': [{ result: 'ETKIN', _count: 2 }, { result: 'Etkin', _count: 1 }, { result: 'ETKIN_DEGIL', _count: 3 }],
+            'controlTest.groupBy': [{ result: 'ETKIN', _count: 3 }, { result: 'ETKIN_DEGIL', _count: 3 }],
             'controlDeficiency.groupBy': [{ severity: 'Yüksek', _count: 4 }],
         });
         const p = await new KontrolPaneliService(prisma, ekip).panel(2026);

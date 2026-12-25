@@ -70,13 +70,6 @@ export const sanctionApi = {
         return handleResponse(res, 'İtibar sinyalleri alınamadı.');
     },
 
-    async createFindingFromMatch(matchId: string) {
-        const res = await istek(`${API_BASE_URL}/sanction/matches/${encodeURIComponent(matchId)}/finding`, {
-            method: 'POST',
-        });
-        return handleResponse(res, 'Uyum eksikliği kaydı oluşturulamadı.');
-    },
-
     async runMasakScan() {
         const res = await istek(`${API_BASE_URL}/sanction/masak/scan`, {
             timeout: UZUN_ISLEM,

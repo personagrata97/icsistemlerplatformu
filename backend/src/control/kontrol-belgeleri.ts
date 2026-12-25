@@ -12,6 +12,11 @@ import { PrismaService } from '../common/prisma.service';
 import { yetkiliMi } from '../auth/permission.util';
 import { IMZA, ImzaService, type ImzaciTanimi } from '../imza/imza.service';
 import { ImzaModule } from '../imza/imza.module';
+import { bitmemis, gecikmis } from '../common/aksiyon';
+import { DEGERLENDIRME } from './degerlendirme-akisi';
+import { EKSIKLIK, EKSIKLIK_ACIK, EKSIKLIK_ADI } from './eksiklik-akisi';
+import { AKTIF, RISKLER, SONUC_ADI, TEST_TURU_ADI } from './kontrol';
+import { TEST } from './test-akisi';
 import { DocumentsModule } from '../documents/documents.module';
 import { DocumentsService } from '../documents/documents.service';
 
@@ -28,12 +33,11 @@ export class KontrolRaporuDto {
 }
 
 const SUNULDU = 'KURULA SUNULDU';
-const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
-const SONUC: Record<string, [ad: string, renk: Renk]> = { ETKIN: ['Etkin', 'yesil'], KISMEN_ETKIN: ['Kısmen Etkin', 'turuncu'], ETKIN_DEGIL: ['Etkin Değil', 'kirmizi'] };
-const sonucAdi = (s: string) => SONUC[s]?.[0] ?? s;
+const SONUC_RENGI: Record<string, Renk> = { ETKIN: 'yesil', KISMEN_ETKIN: 'turuncu', ETKIN_DEGIL: 'kirmizi' };
+const sonucRengi = (ad: string) => SONUC_RENGI[Object.keys(SONUC_ADI).find(k => SONUC_ADI[k] === ad) ?? ''] ?? 'gri';
+const sonucSayilari = (degerler: (string | null)[]) => Object.entries(SONUC_ADI).map(([kod, ad]) => ({ ad, renk: SONUC_RENGI[kod], sayi: degerler.filter(d => d === kod).length }));
 const DURUM: Kolon = { ad: 'Durum', etiket: durumRengi };
 const tarih = (d?: Date | string | null) => { const t = d ? new Date(d) : null; return t && !isNaN(t.getTime()) ? t.toLocaleDateString('tr-TR') : null; };
-const kapali = (d: { status: string }) => ['Kapalı', 'Kapatıldı', 'İptal'].includes(d.status);
 
 /** İç kontrol raporları; sayılar ve listeler raporun alındığı andaki kayıtlardan yazılır. */
 @Injectable()
@@ -110,34 +114,50 @@ export class KontrolBelgeleriService {
         return { baslik, ayar, yaz, ad: [no, baslik].filter(Boolean).join(' - ') };
     }
 
+    /** Yalnızca onaylanmış testler ve birime iletilmiş eksiklikler yazılır; taslaklar rapora girmez. */
     private async donemBolumleri(b: BelgeYazici, bas: Date, son: Date) {
-        const [aktif, testler, eksikler] = await Promise.all([
-            this.prisma.controlItem.count({ where: { isDeleted: false, status: 'Aktif' } }),
-            this.prisma.controlTest.findMany({ where: { isDeleted: false, testDate: { gte: bas, lte: son } }, include: { control: { select: { code: true, title: true, department: true } } }, orderBy: { testDate: 'asc' } }),
+        const aralik = { gte: bas, lte: son };
+        const suren = EKSIKLIK_ACIK.filter(d => d !== EKSIKLIK.TASLAK);
+        const [aktif, testler, eksikler, aksiyonlar, degerlendirmeler] = await Promise.all([
+            this.prisma.controlItem.count({ where: { status: AKTIF } }),
+            this.prisma.controlTest.findMany({ where: { status: TEST.ONAYLANDI, testDate: aralik }, include: { control: { select: { code: true, title: true, department: true } } }, orderBy: { testDate: 'asc' } }),
             this.prisma.controlDeficiency.findMany({
-                where: { isDeleted: false, OR: [{ created_at: { gte: bas, lte: son } }, { created_at: { lte: son }, status: { notIn: ['Kapalı', 'Kapatıldı', 'İptal', 'Taslak'] } }] },
-                include: { control: { select: { department: true } } }, orderBy: { created_at: 'asc' },
+                where: { status: { notIn: [EKSIKLIK.TASLAK, EKSIKLIK.IPTAL] }, sentToUnitAt: { lte: son }, OR: [{ sentToUnitAt: aralik }, { closedAt: aralik }, { status: { in: suren } }] },
+                include: { aksiyonlar: { where: bitmemis(), select: { terminTarihi: true }, orderBy: { terminTarihi: 'asc' }, take: 1 } }, orderBy: { sentToUnitAt: 'asc' },
             }),
+            this.prisma.controlAction.findMany({ where: { ...gecikmis(), eksiklik: { status: EKSIKLIK.AKSIYONDA } }, include: { eksiklik: { select: { code: true, responsibleUnit: true } } }, orderBy: { terminTarihi: 'asc' } }),
+            this.prisma.controlAssessment.findMany({ where: { status: DEGERLENDIRME.ONAYLANDI, reviewedAt: aralik }, include: { items: { select: { rating: true } } }, orderBy: { department: 'asc' } }),
         ]);
-        const acik = eksikler.filter(e => !kapali(e)), geciken = acik.filter(e => e.dueDate && e.dueDate < new Date());
+        const acik = eksikler.filter(e => suren.includes(e.status));
         b.baslik('Dönemin Özeti');
         b.sayilar([
             { ad: 'Yürürlükteki kontrol', deger: aktif, renk: 'mavi' }, { ad: 'Yapılan test', deger: testler.length, renk: 'mavi' },
-            { ad: 'Açık eksiklik', deger: acik.length, renk: 'turuncu' }, { ad: 'Termini geçen eksiklik', deger: geciken.length, renk: 'kirmizi' },
+            { ad: 'Açık eksiklik', deger: acik.length, renk: 'turuncu' }, { ad: 'Termini geçen aksiyon', deger: aksiyonlar.length, renk: 'kirmizi' },
         ]);
-        b.dagilim(Object.entries(SONUC).map(([kod, [ad, renk]]) => ({ ad, renk, sayi: testler.filter(t => t.result === kod || t.result === ad).length })), 'Test sonuçları');
+        b.dagilim(sonucSayilari(testler.map(t => t.result)), 'Test sonuçları');
         b.dagilim(RISKLER.map(ad => ({ ad, sayi: acik.filter(e => e.severity === ad).length, renk: riskRengi(ad) })), 'Açık eksikliklerin risk dağılımı');
         b.baslik('Kontrol Testleri');
         b.tablo({
-            kolonlar: ['Kontrol No', { ad: 'Kontrol', hiza: 'left' }, 'Test Tarihi', 'Örneklem', 'Sapma', { ad: 'Sonuç', etiket: s => Object.values(SONUC).find(([ad]) => ad === s)?.[1] ?? 'gri' }],
-            satirlar: testler.map(t => [t.control.code, [t.control.title, t.control.department], tarih(t.testDate), t.sampleSize, t.deviationCount, sonucAdi(t.result)]), bos: 'Bu dönemde kontrol testi yapılmadı.',
+            kolonlar: ['Kontrol No', { ad: 'Kontrol', hiza: 'left' }, 'Test', 'Test Tarihi', 'Örnek', 'Sapma', { ad: 'Sonuç', etiket: sonucRengi }],
+            satirlar: testler.map(t => [t.control.code, [t.control.title, t.control.department], TEST_TURU_ADI[t.testType], tarih(t.testDate), t.sampleSize, t.deviationCount, SONUC_ADI[t.result!]]), bos: 'Bu dönemde kontrol testi yapılmadı.',
         });
         b.baslik('Kontrol Eksiklikleri');
         b.tablo({
             kolonlar: ['Eksiklik No', { ad: 'Eksiklik', hiza: 'left' }, { ad: 'Risk', etiket: riskRengi }, DURUM, 'Termin'],
-            satirlar: [...eksikler].sort((x, y) => RISKLER.indexOf(x.severity) - RISKLER.indexOf(y.severity)).map(e => [e.code, [e.title, e.responsibleUnit || e.control.department], e.severity, e.status, tarih(e.dueDate)]),
+            satirlar: [...eksikler].sort((x, y) => RISKLER.indexOf(x.severity) - RISKLER.indexOf(y.severity)).map(e => [e.code, [e.title, e.responsibleUnit], e.severity, EKSIKLIK_ADI[e.status], tarih(e.aksiyonlar[0]?.terminTarihi)]),
             bos: 'Bu dönemde kontrol eksikliği yok.',
         });
+        if (aksiyonlar.length) {
+            b.baslik('Termini Geçen Aksiyonlar');
+            b.tablo({ kolonlar: ['Eksiklik No', { ad: 'Aksiyon', hiza: 'left' }, 'Birim', 'Termin'], satirlar: aksiyonlar.map(a => [a.eksiklik.code, a.aksiyonTanimi, a.eksiklik.responsibleUnit, tarih(a.terminTarihi)]) });
+        }
+        if (degerlendirmeler.length) {
+            b.baslik('Birim Öz Değerlendirmeleri');
+            b.tablo({
+                kolonlar: [{ ad: 'Birim', hiza: 'left' }, 'Dönem', 'Kontrol', ...Object.values(SONUC_ADI)],
+                satirlar: degerlendirmeler.map(d => [d.department, d.donem, d.items.length, ...Object.keys(SONUC_ADI).map(k => d.items.filter(i => i.rating === k).length)]),
+            });
+        }
     }
 }
 

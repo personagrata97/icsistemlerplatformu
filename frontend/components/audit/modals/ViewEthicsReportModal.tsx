@@ -402,12 +402,7 @@ export default function ViewEthicsReportModal({
                             </div>
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-3">
                                 <span className="text-2xs font-bold text-slate-400 block mb-1">Tarih</span>
-                                <span className="font-bold text-slate-700 text-sm flex flex-col">
-                                    <span>{formatDate(r.created_at || r.date)}</span>
-                                    <span className="text-2xs text-slate-400 font-medium">
-                                        {r.created_at ? formatDateTime(r.created_at).split(' - ')[1] : ''}
-                                    </span>
-                                </span>
+                                <span className="font-bold text-slate-700 text-sm">{formatDateTime(r.created_at || r.date)}</span>
                             </div>
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-4 flex flex-col justify-between overflow-hidden">
                                 <div>

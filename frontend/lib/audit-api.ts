@@ -1,4 +1,5 @@
-import type { Aksiyon, AksiyonListesi, AksiyonSuzgeci } from './aksiyon';
+import type { Aksiyon, AksiyonDuzeltmesi, AksiyonKarari, AksiyonListesi, AksiyonSuzgeci } from './aksiyon';
+import { cagir } from './cagir';
 import { sorguMetni } from './http';
 import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { yanitiIndir } from './dosya-indir';
@@ -1269,7 +1270,8 @@ export const auditApi = {
         const res = await istek(`${API_BASE_URL}/audit/follow-up?${sorguMetni({ ...suzgec })}`);
         return handleResponse(res);
     },
-    updateFollowUpStatus: async (id: string, durum: 'TAMAMLANDI' | 'ACIK', aciklama: string) => {
+    updateFollowUpAction: (id: string, aksiyon: AksiyonDuzeltmesi) => cagir(`audit/follow-up/${id}`, 'Aksiyon düzeltilemedi.', 'PUT', aksiyon),
+    updateFollowUpStatus: async (id: string, durum: AksiyonKarari, aciklama: string) => {
         const res = await istek(`${API_BASE_URL}/audit/follow-up/${id}/status`, {
             method: 'PUT',
             body: JSON.stringify({ durum, aciklama })

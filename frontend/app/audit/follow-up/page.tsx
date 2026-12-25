@@ -12,6 +12,7 @@ import { SONUCLANMIS } from '@/lib/finding-status';
 const KURALLAR: AksiyonKurallari = {
     kararYetkisi: 'AUDIT:FINDING_SUPERVISE',
     kararVer: auditApi.updateFollowUpStatus,
+    duzelt: auditApi.updateFollowUpAction,
     yenidenAcma: 'Aksiyon yeniden açılır, doğrulamadaki bulgu takibe döner.',
 };
 

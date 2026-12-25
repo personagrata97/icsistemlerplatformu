@@ -89,7 +89,7 @@ export const ALANLAR = {
     tarama: 'Tarama',
     taramayiBaslatan: 'Taramayı Başlatan',
     tatil: 'Tatil',
-    test: 'Bu Yılki Test',
+    testDurumu: 'Test Durumu',
     testSonucu: 'Test Sonucu',
     tur: 'Tür',
     takipKodu: 'Takip Kodu',

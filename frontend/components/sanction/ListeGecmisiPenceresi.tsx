@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { History } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';

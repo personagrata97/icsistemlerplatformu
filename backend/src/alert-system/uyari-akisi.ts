@@ -48,4 +48,4 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
     },
 };
 
-export const uyariAkisi = akisKur(UYARI_ISLEMLERI);
+export const uyariAkisi = akisKur(UYARI_ISLEMLERI, UYARI_ADI);

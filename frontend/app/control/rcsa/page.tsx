@@ -1,474 +1,89 @@
 'use client';
-import Tooltip from '@/components/ui/Tooltip';
-import { formatDate } from '@/lib/format-utils';
-import { getRiskDotColor, getRiskSoftBadgeClass, type RiskLevel } from '@/lib/risk-colors';
-import React, { useState, useEffect, useCallback } from 'react';
+
+import React, { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertTriangle, CheckCircle2, Clock, Component, FileCheck, Grid3X3 } from 'lucide-react';
+import Bilesenler from '@/components/kontrol/Bilesenler';
+import DegerlendirmeBaslatPenceresi from '@/components/kontrol/DegerlendirmeBaslatPenceresi';
+import RiskHaritasi from '@/components/kontrol/RiskHaritasi';
 import DataTable from '@/components/ui/DataTable';
-import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
-import UnitBadge from '@/components/ui/UnitBadge';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
+import LoadingState from '@/components/ui/LoadingState';
 import PageToolbar from '@/components/ui/PageToolbar';
-import StatCard from '@/components/ui/StatCard';
-import Button from '@/components/ui/Button';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import CustomSelect from '@/components/ui/CustomSelect';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import SectionCard from '@/components/ui/SectionCard';
-import Badge from '@/components/ui/Badge';
-import Alert from '@/components/ui/Alert';
+import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { FileCheck, CheckCircle2, Clock, Plus, ShieldCheck, XCircle, RotateCcw, Grid3X3, Activity } from 'lucide-react';
-import { useToast } from '@/components/Toast';
-import { controlApi } from '@/lib/control-api';
+import UnitBadge from '@/components/ui/UnitBadge';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
 import useUrlTab from '@/hooks/useUrlTab';
-import useListe from '@/hooks/useListe';
+import { gunu, secenekler } from '@/lib/alanlar';
+import { kontrolApi } from '@/lib/control-api';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
+import { DEGERLENDIRME_ADI, type Degerlendirme } from '@/lib/kontrol';
 
-interface SelfAssessmentRow {
-    id: string;
-    department: string;
-    period: string;
-    controlId: string;
-    selfRating: 'Etkin' | 'Kısmen Etkin' | 'Etkin Değil';
-    justification?: string;
-    verifierName?: string;
-    verificationResult?: string;
-    verifiedAt?: string;
-    created_at?: string;
-    control?: { id: string; code: string; title: string };
-}
-
-function ControlRCSAPageContent() {
-    const { showToast } = useToast();
-    const [activeTab, setActiveTab] = useUrlTab(['assessments', 'heatmap', 'kci'] as const, 'assessments');
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [cosoData, setCosoData] = useState<any>(null);
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const [verifyTarget, setVerifyTarget] = useState<SelfAssessmentRow | null>(null);
-
-    const [selfAssessments, setSelfAssessments] = useState<SelfAssessmentRow[]>([]);
-    const [controls, setControls] = useState<{ id: string; kod?: string; ad?: string; birim?: string; code?: string; title?: string; department?: string }[]>([]);
-
-    const [newForm, setNewForm] = useState({
-        controlId: '',
-        department: '',
-        period: `${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`,
-        selfRating: 'Etkin' as 'Etkin' | 'Kısmen Etkin' | 'Etkin Değil',
-        justification: '',
-    });
-
-    const loadData = useCallback(async () => {
-        setLoading(true);
-        try {
-            const [saRes, invRes, cosoRes] = await Promise.all([
-                controlApi.getSelfAssessments(undefined, { page: 1, pageSize: 200 }),
-                controlApi.getInventory({ page: 1, pageSize: 200 }),
-                controlApi.getCosoRcsaMatrix().catch(() => null),
-            ]);
-            const saItems = saRes?.items || (Array.isArray(saRes) ? saRes : []);
-            const invItems = invRes?.items || (Array.isArray(invRes) ? invRes : []);
-            setSelfAssessments(saItems);
-            setControls(invItems);
-            if (cosoRes) setCosoData(cosoRes);
-            if (invItems.length > 0 && !newForm.controlId) {
-                setNewForm((prev) => ({
-                    ...prev,
-                    controlId: prev.controlId || invItems[0].id,
-                    department: prev.department || invItems[0].birim || invItems[0].department || 'İç Kontrol ve Uyum Müdürlüğü',
-                }));
-            }
-        } catch (err: any) {
-            showToast(err?.message || 'Öz değerlendirme verileri yüklenemedi.', 'error');
-        } finally {
-            setLoading(false);
-        }
-    }, [showToast]);
-
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    const handleSaveForm = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newForm.controlId || !newForm.department.trim()) {
-            showToast('Kontrol noktası ve ilgili birimi seçin.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            await controlApi.createSelfAssessment({
-                controlId: newForm.controlId,
-                department: newForm.department.trim(),
-                period: newForm.period,
-                selfRating: newForm.selfRating,
-                justification: newForm.justification.trim() || undefined,
-            });
-            setIsAddModalOpen(false);
-            setNewForm((prev) => ({ ...prev, justification: '' }));
-            showToast('Birim Öz Değerlendirme (RCSA) kaydı veritabanına kaydedildi.', 'success');
-            await loadData();
-        } catch (err: any) {
-            showToast(err?.message || 'Öz değerlendirme kaydedilemedi.', 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleVerify = async (result: 'Onaylandı' | 'Revize İste' | 'Reddedildi') => {
-        if (!verifyTarget) return;
-        setSubmitting(true);
-        try {
-            await controlApi.verifySelfAssessment(verifyTarget.id, result);
-            showToast(`Öz değerlendirme "${result}" olarak doğrulandı.`, 'success');
-            setVerifyTarget(null);
-            await loadData();
-        } catch (err: any) {
-            showToast(err?.message || 'Doğrulama işlemi başarısız oldu.', 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const normalizedRows = selfAssessments.map((item) => {
-        const statusLabel = item.verificationResult === 'BEKLEMEDE' || !item.verificationResult
-            ? 'Doğrulama Bekliyor'
-            : item.verificationResult;
-        const score = item.selfRating === 'Etkin' ? 100 : item.selfRating === 'Kısmen Etkin' ? 65 : 30;
-        return {
-            ...item,
-            codeDisplay: item.control?.code || item.id.slice(0, 8).toLocaleUpperCase('tr-TR'),
-            controlTitle: item.control?.title || 'Kontrol Noktası',
-            statusLabel,
-            score,
-        };
-    });
-
-    const liste = useListe(normalizedRows, {
-        ara: { kontrolKodu: a => a.codeDisplay, kontrol: a => a.controlTitle, birim: a => a.department },
-        suzgec: { durum: { deger: a => a.statusLabel }, donem: { deger: a => a.period } },
-        yenile: () => loadData(),
-    });
-
-    const approvedCount = normalizedRows.filter((a) => a.statusLabel === 'Onaylandı').length;
-    const pendingCount = normalizedRows.filter((a) => a.statusLabel === 'Doğrulama Bekliyor').length;
-    const completionPct = normalizedRows.length > 0 ? Math.round((approvedCount / normalizedRows.length) * 100) : 0;
-    const avgScore = normalizedRows.length > 0
-        ? Math.round(normalizedRows.reduce((acc, row) => acc + row.score, 0) / normalizedRows.length)
-        : 0;
-
-    const seviye = (puan: number): RiskLevel => (puan >= 20 ? 'Kritik' : puan >= 15 ? 'Yüksek' : puan >= 10 ? 'Orta' : 'Düşük');
-
-    const renderHeatmap = (title: string, subtitle: string, cells: any[]) => (
-        <SectionCard title={title} subtitle={subtitle} icon={<Grid3X3 size={18} className="text-primary" />}>
-            <div className="space-y-2">
-                <div className="grid grid-cols-5 gap-1.5">
-                    {(cells || []).map((cell: any) => (
-                        <Tooltip key={`${cell.likelihood}-${cell.impact}`} content={cell.controlCodes?.join(', ')} disabled={!cell.controlCodes?.length}>
-                        <div
-                            className={`p-2.5 rounded-lg border text-center transition-all ${getRiskSoftBadgeClass(seviye(cell.score))}`}
-                        >
-                            <div className="text-2xs opacity-80 tabular-nums">
-                                O{cell.likelihood}×E{cell.impact} ({cell.score})
-                            </div>
-                            <div className="text-base font-bold tabular-nums mt-0.5">{cell.count}</div>
-                        </div>
-                        </Tooltip>
-                    ))}
-                </div>
-                <div className="flex flex-wrap gap-3 pt-2 text-2xs text-slate-600">
-                    {([['Düşük', '1–9'], ['Orta', '10–14'], ['Yüksek', '15–19'], ['Kritik', '20–25']] as const).map(([ad, aralik]) => (
-                        <span key={ad} className="flex items-center gap-1"><span className={`w-3 h-3 rounded ${getRiskDotColor(ad)}`} /> {ad} ({aralik})</span>
-                    ))}
-                </div>
-            </div>
-        </SectionCard>
-    );
-
+export default function OzDegerlendirmeSayfasi() {
+    const [sekme, setSekme] = useUrlTab(['units', 'map', 'components'] as const, 'units');
     return (
         <div className="space-y-6">
             <SegmentedTabs
-                activeTab={activeTab}
-                onChange={(id) => setActiveTab(id as 'assessments' | 'heatmap' | 'kci')}
-                tabs={[
-                    { id: 'assessments', label: 'Öz Değerlendirmeler', icon: FileCheck, count: normalizedRows.length },
-                    { id: 'heatmap', label: 'Isı Haritası', icon: Grid3X3 },
-                    { id: 'kci', label: 'Kontrol Göstergeleri', icon: Activity, count: cosoData?.kciAlerts?.length || undefined },
-                ]}
+                activeTab={sekme} onChange={s => setSekme(s as typeof sekme)}
+                tabs={[{ id: 'units', label: 'Birim Değerlendirmeleri', icon: FileCheck }, { id: 'map', label: 'Risk Haritası', icon: Grid3X3 }, { id: 'components', label: 'İç Kontrol Bileşenleri', icon: Component }]}
             />
-
-            {activeTab === 'assessments' && (
-                <>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard
-                    title="Toplam Öz Değerlendirme"
-                    value={normalizedRows.length}
-                    icon={FileCheck}
-                    {...liste.kart('durum', [])}
-                />
-                <StatCard
-                    title="Doğrulama Oranı"
-                    value={`%${completionPct}`}
-                    icon={CheckCircle2}
-                    {...liste.kart('durum', ['Onaylandı'])}
-                />
-                <StatCard title="Ortalama Etkinlik Skoru" value={`%${avgScore}`} icon={ShieldCheck} />
-                <StatCard
-                    title="Doğrulama Bekleyen"
-                    value={pendingCount}
-                    icon={Clock}
-                    tone="warning"
-                    {...liste.kart('durum', ['Doğrulama Bekliyor'])}
-                />
-            </div>
-
-            <PageToolbar
-                cubuk={liste.cubuk}
-                rightActions={
-                    <Button
-                        yetki="CONTROL:CREATE"
-                        variant="primary"
-                        leftIcon={<Plus size={18} />}
-                        onClick={() => setIsAddModalOpen(true)}
-                    >
-                        Yeni Öz Değerlendirme
-                    </Button>
-                }
-            />
-
-            <DataTable
-                loading={loading}
-                data={liste.satirlar}
-                columns={[
-                    { key: 'codeDisplay', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.codeDisplay}/> },
-                    { key: 'controlTitle', header: 'Kontrol & Birim', sortable: true, render: (item: any) => (
-                        <div>
-                            <div className="font-semibold text-slate-900 text-xs">{item.controlTitle}</div>
-                            <div className="mt-1"><UnitBadge name={item.department} /></div>
-                        </div>
-                    ) },
-                    { key: 'period', header: 'Dönem', width: '120px' },
-                    { key: 'selfRating', header: 'Birim Beyanı', width: '140px', render: (item: any) => <StatusBadge value={item.selfRating} type="status" /> },
-                    { key: 'verifierName', header: 'Doğrulayan', width: '160px', render: (item: any) => <span className="text-xs font-medium text-slate-700">{item.verifierName || '-'}</span> },
-                    { key: 'statusLabel', header: 'Doğrulama Durumu', width: '165px', render: (item: any) => <StatusBadge value={item.statusLabel} type="status" /> },
-                    { key: 'verifiedAt', header: 'Tarih', type: 'date', width: '130px', render: (item: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(item.verifiedAt || item.created_at)}</span> },
-                    { key: 'actions', render: (item: any) => (
-                        <TableActions items={[
-                            { islem: item.statusLabel === 'Onaylandı' ? 'incele' : 'dogrula', onClick: () => setVerifyTarget(item) },
-                        ]} />
-                    ) },
-                ]}
-                rowKey="id"
-                paginated
-                itemsPerPage={10}
-                {...liste.tablo}
-            />
-                </>
-            )}
-
-            {activeTab === 'heatmap' && (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                        {(cosoData?.cosoSummary || []).map((c: any) => (
-                            <StatCard
-                                key={c.component}
-                                title={c.component}
-                                value={`%${c.effectivenessRate}`}
-                                tone={c.effectivenessRate >= 80 ? 'success' : c.effectivenessRate >= 50 ? 'warning' : 'danger'}
-                                subtext={`${c.effectiveCount} / ${c.controlCount} kontrol etkin`}
-                                icon={ShieldCheck}
-                            />
-                        ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {renderHeatmap(
-                            'Doğal Risk Isı Haritası (Inherent 5×5)',
-                            'Kontrol uygulanmadan önceki yapısal risk dağılımı',
-                            cosoData?.inherentMatrix || []
-                        )}
-                        {renderHeatmap(
-                            'Artık Risk Isı Haritası (Residual 5×5)',
-                            'Kontroller uygulandıktan sonraki kalıntı risk dağılımı',
-                            cosoData?.residualMatrix || []
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {activeTab === 'kci' && (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <StatCard
-                            title="Tasarım Etkinliği Testi (ToD)"
-                            value={cosoData?.todToeSummary?.todCount ?? 0}
-                            icon={FileCheck}
-                            subtext={`Etkin: ${cosoData?.todToeSummary?.todEffective ?? 0}`}
-                        />
-                        <StatCard
-                            title="İşleyiş Etkinliği Testi (ToE)"
-                            value={cosoData?.todToeSummary?.toeCount ?? 0}
-                            icon={ShieldCheck}
-                            subtext={`Etkin: ${cosoData?.todToeSummary?.toeEffective ?? 0}`}
-                        />
-                        <StatCard
-                            title="KCI Eşiği Aşan Kontrol"
-                            value={cosoData?.kciAlerts?.length ?? 0}
-                            icon={Activity}
-                            tone="danger"
-                        />
-                        <StatCard
-                            title="COSO 2013 İlkeleri"
-                            value={cosoData?.cosoPrinciples?.length ?? 17}
-                            icon={Grid3X3}
-                            subtext="5 Bileşen / 17 İlke kapsamı"
-                        />
-                    </div>
-
-                    <Alert
-                        variant={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'warning' : 'success'}
-                        title={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'Eşiğini aşan kontrol göstergeleri var' : 'Kontrol göstergeleri eşiklerin içinde'}
-                    />
-
-                    <DataTable
-                        data={cosoData?.kciAlerts || []}
-                        rowKey="controlId"
-                        paginated={false}
-                        emptyTitle="KCI Eşik Aşımı Bulunmuyor"
-                        emptyDescription="Tanımlı tüm kontrollerin gerçekleşen KCI değerleri eşik sınırları içindedir."
-                        columns={[
-                            { key: 'code', header: 'Kontrol Kodu', width: '140px', render: (r: any) => <CodeBadge code={r.code} /> },
-                            { key: 'title', header: 'Kontrol Adı' },
-                            { key: 'department', header: 'Sorumlu Birim', width: '200px' },
-                            { key: 'kciName', header: 'KCI Göstergesi' },
-                            {
-                                key: 'kciActual',
-                                header: 'Gerçekleşen / Eşik',
-                                width: '170px',
-                                render: (r: any) => (
-                                    <Badge variant="danger" size="sm">
-                                        {r.kciActual} / {r.kciThreshold} {r.kciUnit}
-                                    </Badge>
-                                )
-                            }
-                        ]}
-                    />
-                </div>
-            )}
-
-            {/* Yeni RCSA Modalı */}
-            <Modal
-                isOpen={isAddModalOpen}
-                onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Öz Değerlendirme"
-                size="lg"
-                footer={
-                    <ModalFooter
-                        onCancel={() => setIsAddModalOpen(false)}
-                        submitType="submit"
-                        submitForm="control-rcsa-form"
-                        submitText="Kaydet"
-                        loading={submitting}
-                    />
-                }
-            >
-                <form id="control-rcsa-form" onSubmit={handleSaveForm} className="space-y-4">
-                    <CustomSelect
-                        label="Kontrol Noktası"
-                        options={controls.map((c) => ({ value: c.id, label: `${c.kod || c.code || '-'} - ${c.ad || c.title || 'Kontrol Noktası'}` }))}
-                        value={newForm.controlId}
-                        onChange={(val) => {
-                            const selected = controls.find((c) => c.id === val);
-                            setNewForm((prev) => ({
-                                ...prev,
-                                controlId: val as string,
-                                department: selected?.birim || selected?.department || prev.department,
-                            }));
-                        }}
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <FormInput
-                            label="Değerlendirilen Birim"
-                            required
-                            value={newForm.department}
-                            onChange={(e) => setNewForm({ ...newForm, department: e.target.value })}
-                        />
-                        <CustomSelect
-                            label="Değerlendirme Dönemi"
-                            options={[
-                                { value: '2026-Q1', label: '2026 Q1' },
-                                { value: '2026-Q2', label: '2026 Q2' },
-                                { value: '2026-Q3', label: '2026 Q3' },
-                                { value: '2026-Q4', label: '2026 Q4' },
-                                { value: '2026-Yıllık', label: '2026 Yıllık' },
-                            ]}
-                            value={newForm.period}
-                            onChange={(val) => setNewForm({ ...newForm, period: val as string })}
-                        />
-                    </div>
-                    <CustomSelect
-                        label="Birim Öz Değerlendirme Beyanı"
-                        options={[
-                            { value: 'Etkin', label: 'Etkin' },
-                            { value: 'Kısmen Etkin', label: 'Kısmen Etkin' },
-                            { value: 'Etkin Değil', label: 'Etkin Değil' },
-                        ]}
-                        value={newForm.selfRating}
-                        onChange={(val) => setNewForm({ ...newForm, selfRating: val as any })}
-                    />
-                    <FormTextarea
-                        label="Gerekçe / Kontrol İşletim Açıklaması"
-                        rows={3}
-                        placeholder="Dönem içindeki kontrol uygulamaları, varsa aksaklıklar ve alınan önlemler..."
-                        value={newForm.justification}
-                        onChange={(e) => setNewForm({ ...newForm, justification: e.target.value })}
-                    />
-                </form>
-            </Modal>
-
-            {/* Doğrulama Modalı */}
-            <Modal
-                isOpen={!!verifyTarget}
-                onClose={() => setVerifyTarget(null)}
-                title="Öz Değerlendirme Doğrulaması"
-                size="md"
-                footer={
-                    verifyTarget ? (
-                        <ModalFooter onCancel={() => setVerifyTarget(null)}>
-                            {verifyTarget.verificationResult !== 'Onaylandı' ? (
-                                <>
-                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="danger" leftIcon={<XCircle size={14} />} disabled={submitting} onClick={() => handleVerify('Reddedildi')}>Reddet</Button>
-                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="secondary" leftIcon={<RotateCcw size={14} />} disabled={submitting} onClick={() => handleVerify('Revize İste')}>Revizyon İste</Button>
-                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="primary" leftIcon={<CheckCircle2 size={14} />} disabled={submitting} onClick={() => handleVerify('Onaylandı')}>Onayla</Button>
-                                </>
-                            ) : (
-                                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
-                                    Onaylandı (Mühürlü Kayıt)
-                                </span>
-                            )}
-                        </ModalFooter>
-                    ) : undefined
-                }
-            >
-                {verifyTarget && (
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs">
-                        <div className="font-bold text-slate-900">{verifyTarget.control?.code} - {verifyTarget.control?.title}</div>
-                        <div className="text-slate-600">Birim: <span className="font-semibold text-slate-800">{verifyTarget.department}</span> • Dönem: <span className="font-semibold">{verifyTarget.period}</span></div>
-                        <div className="text-slate-600">Birim Beyanı: <StatusBadge value={verifyTarget.selfRating} type="status" /></div>
-                        {verifyTarget.justification && (
-                            <p className="pt-2 text-slate-700 border-t border-slate-200 mt-2">{verifyTarget.justification}</p>
-                        )}
-                    </div>
-                )}
-            </Modal>
+            {sekme === 'units' && <Suspense fallback={<LoadingState message="Öz değerlendirmeler yükleniyor..." />}><BirimDegerlendirmeleri /></Suspense>}
+            {sekme === 'map' && <RiskHaritasi />}
+            {sekme === 'components' && <Bilesenler />}
         </div>
     );
 }
 
-export default function ControlRCSAPage() {
+function BirimDegerlendirmeleri() {
+    const router = useRouter();
+    const adres = useSearchParams();
+    const [baslatiliyor, setBaslatiliyor] = useState(false);
+    const [donemler, setDonemler] = useState<string[]>([]);
+    const liste = useSunucuListesi(
+        async ({ suzgec, tarih: _, ...i }) => {
+            const veri = await kontrolApi.degerlendirmeler({ ...i, durum: suzgec.durum.join(','), donem: suzgec.donem.join(',') });
+            setDonemler(veri.donemler);
+            return veri;
+        },
+        { ara: ['birim', 'donem'], sira: { sutun: 'created_at', yon: 'desc' }, hata: 'Öz değerlendirmeler okunamadı.', suzgec: { durum: { secenekler: secenekler(DEGERLENDIRME_ADI), acilis: adres.get('durum')?.split(',') }, donem: { secenekler: secenekler(donemler) } } },
+    );
+    const { veri } = liste;
+    const ozet = veri?.ozet;
+    const ac = (d: Degerlendirme) => router.push(`/control/rcsa/${d.id}`);
+    const bugun = gunu(new Date());
+
     return (
-        <ControlRCSAPageContent />
+        <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="Birimde" value={ozet?.birimde ?? '-'} icon={Clock} tone="warning" infoTooltip="Birimin doldurması beklenen değerlendirmeler" {...liste.kart('durum', ['BIRIMDE'])} />
+                <StatCard title="Süresi Geçen" value={ozet?.geciken ?? '-'} icon={AlertTriangle} tone="danger" />
+                <StatCard title="Onay Bekleyen" value={ozet?.onayBekleyen ?? '-'} icon={FileCheck} tone="warning" {...liste.kart('durum', ['YANITLANDI'])} />
+                <StatCard title="Onaylanan" value={ozet?.onaylanan ?? '-'} icon={CheckCircle2} tone="success" {...liste.kart('durum', ['ONAYLANDI'])} />
+            </div>
+            <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Değerlendirme Başlat" addYetki="CONTROL:ASSESSMENT_REVIEW" onAddClick={() => setBaslatiliyor(true)} />
+            <DataTable<Degerlendirme>
+                data={veri?.items ?? []} rowKey="id" onRowClick={ac}
+                columns={[
+                    { key: 'department', header: 'Birim', grow: true, align: 'left', sortable: true, render: d => <UnitBadge name={d.department} /> },
+                    { key: 'donem', header: 'Dönem', width: '190px', sortable: true },
+                    { key: 'kontrol', header: 'Kontrol', width: '100px' },
+                    { key: 'etkinOlmayan', header: 'Etkin Bulunmayan', width: '160px', render: d => (d.respondedAt ? d.etkinOlmayan : '-') },
+                    {
+                        key: 'sonTarih', header: 'Son Tarih', width: '130px', sortable: true, render: d => {
+                            const gecti = d.status === 'BIRIMDE' && !!d.sonTarih && gunu(d.sonTarih) < bugun;
+                            return <span className={gecti ? 'text-sm font-semibold text-red-700' : 'text-sm text-slate-600'}>{formatDate(d.sonTarih)}{gecti && <span className="block text-xs">Gecikti</span>}</span>;
+                        },
+                    },
+                    { key: 'respondedAt', header: 'Yanıtlayan', width: '210px', render: d => (d.respondedAt ? <div className="whitespace-nowrap"><div className="text-sm text-slate-700">{d.respondedBy?.displayName}</div><div className="text-xs text-slate-500">{formatDateTime(d.respondedAt)}</div></div> : '-') },
+                    { key: 'status', header: 'Durum', width: '150px', sortable: true, render: d => <StatusBadge value={DEGERLENDIRME_ADI[d.status]} /> },
+                    { key: 'actions', render: d => <TableActions items={[{ islem: 'incele', onClick: () => ac(d) }]} /> },
+                ]}
+                emptyIcon={FileCheck} emptyTitle="Öz değerlendirme yok" emptyDescription="Birimlerden kendi kontrollerini değerlendirmelerini istediğinizde burada izlersiniz."
+                {...liste.tablo} totalItems={veri?.total ?? 0} itemUnit="değerlendirme"
+            />
+            {baslatiliyor && <DegerlendirmeBaslatPenceresi onClose={() => setBaslatiliyor(false)} onBaslatildi={liste.yenile} />}
+        </>
     );
 }

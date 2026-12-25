@@ -3,7 +3,7 @@ import { API_BASE_URL } from './config';
 import { yanitiIndir } from './dosya-indir';
 import { istek, sorguMetni, UZUN_ISLEM } from './http';
 import { parseApiError } from './error-utils';
-import type { AksiyonSuzgeci } from './aksiyon';
+import type { AksiyonDuzeltmesi, AksiyonGirdisi, AksiyonKarari, AksiyonSuzgeci } from './aksiyon';
 import { kanitFormu, type KanitBilgisi } from './kanit-api';
 import type { LyoRaporu, TakipRaporu } from './risk-rapor';
 import type {
@@ -27,9 +27,10 @@ export const riskApi = {
     getAlertUnits: () => cagir<YanitBirimi[]>('alerts/units', 'Birimler okunamadı.'),
     applyAlertWorkflow: (id: string, islem: UyariIslemi, not?: string) => cagir(`alerts/${id}/workflow`, 'İşlem yapılamadı.', 'POST', { islem, not }),
     assignAlert: (id: string, birim: string, atananId: string | null) => cagir(`alerts/${id}/assign`, 'Uyarı birime atanamadı.', 'POST', { birim, atananId }),
-    addAlertAction: (id: string, aksiyon: { tanim: string; termin: string; sorumlu: string }) => cagir(`alerts/${id}/actions`, 'Aksiyon eklenemedi.', 'POST', aksiyon),
+    addAlertAction: (id: string, aksiyon: AksiyonGirdisi) => cagir(`alerts/${id}/actions`, 'Aksiyon eklenemedi.', 'POST', aksiyon),
     getAlertActions: (suzgec: AksiyonSuzgeci) => cagir<RiskAksiyonListesi>(`alerts/actions?${sorguMetni({ ...suzgec })}`, 'Aksiyonlar okunamadı.'),
-    decideAlertAction: (id: string, durum: 'TAMAMLANDI' | 'ACIK', aciklama: string) => cagir(`alerts/actions/${id}/status`, 'Aksiyon güncellenemedi.', 'PUT', { durum, aciklama }),
+    decideAlertAction: (id: string, durum: AksiyonKarari, aciklama: string) => cagir(`alerts/actions/${id}/status`, 'Aksiyon güncellenemedi.', 'PUT', { durum, aciklama }),
+    updateAlertAction: (id: string, aksiyon: AksiyonDuzeltmesi) => cagir(`alerts/actions/${id}`, 'Aksiyon düzeltilemedi.', 'PUT', aksiyon),
     addAlertActionEvidence: (id: string, dosya: File, bilgi: KanitBilgisi) => cagir(`alerts/actions/${id}/evidence`, 'Kanıt eklenemedi.', 'POST', kanitFormu(dosya, bilgi)),
 
     // Göstergeler

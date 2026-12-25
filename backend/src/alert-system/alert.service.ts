@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { yetkiliMi } from '../auth/permission.util';
-import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis, gelecekTermin } from '../common/aksiyon';
-import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
+import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis, gelecekTermin, aksiyonDuzeltmesi, aksiyonKarari } from '../common/aksiyon';
+import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { birimeBildir, yanitBirimiDenetle, yanitVerenBirimler } from '../common/birim-yanit';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
@@ -288,7 +288,7 @@ export class AlertService implements OnModuleInit {
         return kanit;
     }
 
-    /** Belge beklenmeden verilen karar: yerinde görülen aksiyon tamamlanır, yetersiz bulunan yeniden açılır. */
+    /** Belge beklenmeden verilen karar: yerinde görülen aksiyon tamamlanır, gereği kalmayan kapatılır, yetersiz bulunan yeniden açılır. */
     async aksiyonDurumu(id: string, { durum, aciklama }: AksiyonDurumuDto, user: any) {
         const aksiyon = await this.acikAksiyon(id);
         const tamam = durum === AKSIYON.TAMAMLANDI;
@@ -296,14 +296,22 @@ export class AlertService implements OnModuleInit {
             farkliKisiOlmali([aksiyon.olusturanId], user.id, 'Kendi eklediğiniz aksiyonu tamamlandı olarak işaretleyemezsiniz.');
             if (await this.kanitlar.kararBekleyen(RISK_KANITI, id)) throw new BadRequestException('Aksiyonun incelenmeyi bekleyen belgesi var. Önce belge hakkında karar verin.');
         }
-        const { count } = await this.prisma.riskAction.updateMany({
-            where: { id, durum: tamam ? { notIn: AKSIYON_BITTI } : AKSIYON.TAMAMLANDI }, data: { durum, tamamlanmaTarihi: tamam ? new Date() : null },
-        });
+        const { kosul, data, ad } = aksiyonKarari(durum);
+        const { count } = await this.prisma.riskAction.updateMany({ where: { id, durum: kosul }, data });
         if (count === 0) throw new ConflictException('Aksiyon bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.auditLogService.createLog({
-            action: tamam ? 'Aksiyon tamamlandı' : 'Aksiyon yeniden açıldı', details: `"${aksiyon.aksiyonTanimi}". Açıklama: ${aciklama}`, targetType: 'Uyari', targetId: aksiyon.alertId,
+            action: ad, details: `"${aksiyon.aksiyonTanimi}". Açıklama: ${aciklama}`, targetType: 'Uyari', targetId: aksiyon.alertId,
         });
-        if (!tamam) await this.birime(aksiyon.uyari, { title: 'Aksiyon Yeniden Açıldı', description: `"${aksiyon.aksiyonTanimi}". ${aciklama}`, type: 'warning' });
+        if (!tamam) await this.birime(aksiyon.uyari, { title: data.tamamlanmaTarihi ? 'Aksiyon Yapılmadan Kapatıldı' : 'Aksiyon Yeniden Açıldı', description: `"${aksiyon.aksiyonTanimi}". ${aciklama}`, type: data.tamamlanmaTarihi ? 'info' : 'warning' });
+        return { success: true };
+    }
+
+    async aksiyonDuzelt(id: string, dto: AksiyonDuzeltDto) {
+        const aksiyon = await this.acikAksiyon(id);
+        const { count } = await this.prisma.riskAction.updateMany({ where: { id, durum: { notIn: AKSIYON_BITTI } }, data: aksiyonDuzeltmesi(aksiyon, dto) });
+        if (!count) throw new ConflictException('Sonuçlanan aksiyon düzeltilemez. Önce yeniden açın.');
+        await this.auditLogService.createLog({ action: 'Aksiyon düzeltildi', details: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, targetType: 'Uyari', targetId: aksiyon.alertId });
+        await this.birime(aksiyon.uyari, { title: 'Aksiyon Düzeltildi', description: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, type: 'info' });
         return { success: true };
     }
 

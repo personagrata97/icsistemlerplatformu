@@ -146,10 +146,10 @@ export class EkipService {
 
     private async testGorevleri(kimlikler: string[], ilk: Date, son: Date): Promise<TakvimOlayi[]> {
         const testler = await this.prisma.controlTest.findMany({
-            where: { testerId: { in: kimlikler }, isDeleted: false, testDate: { gte: ilk, lt: new Date(son.getTime() + 86400000) } },
+            where: { testerId: { in: kimlikler }, testDate: { gte: ilk, lt: new Date(son.getTime() + 86400000) } },
             select: { testerId: true, testDate: true, control: { select: { code: true, title: true } } },
         });
-        return testler.map(t => ({ kisiId: t.testerId!, tur: 'GOREV', ad: `Kontrol testi: ${[t.control.code, t.control.title].filter(Boolean).join(' ')}`, ilk: gunAnahtari(t.testDate), son: gunAnahtari(t.testDate), kayitId: null }));
+        return testler.map(t => ({ kisiId: t.testerId, tur: 'GOREV', ad: `Kontrol testi: ${[t.control.code, t.control.title].filter(Boolean).join(' ')}`, ilk: gunAnahtari(t.testDate), son: gunAnahtari(t.testDate), kayitId: null }));
     }
 
     ekipteMi = async (id: string, ...moduller: EkipModulu[]) => moduller.length > 0 && (await this.prisma.user.count({ where: { id, OR: moduller.map(m => this.uyelik(m)) } })) > 0;

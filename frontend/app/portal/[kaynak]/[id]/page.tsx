@@ -21,7 +21,7 @@ import { ASAMA, Kaynak, KAYNAK_ADI, portalApi, PortalDetayi } from '@/lib/portal
 
 const BELGE_DURUMU = {
     BEKLIYOR: { ad: 'İnceleniyor', renk: 'info' },
-    KABUL: { ad: 'Kabul edildi', renk: 'success' },
+    KABUL: { ad: 'Kabul Edildi', renk: 'success' },
     RED: { ad: 'Reddedildi', renk: 'danger' },
 } as const;
 
@@ -29,7 +29,7 @@ type AcikPencere = 'aksiyon' | 'belge' | 'tamamla' | 'sure' | null;
 
 function siradakiAdim(k: PortalDetayi): string {
     if (k.asama === 'YANIT_BEKLIYOR') return 'Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.';
-    if (k.asama === 'INCELEMEDE') return 'Yanıtınız inceleniyor. Sonucu bildirim olarak alacaksınız.';
+    if (k.asama === 'INCELEMEDE') return 'Gönderdikleriniz inceleniyor. Sonucu bildirim olarak alacaksınız.';
     if (k.asama === 'KAPANDI') return 'Bu kayıt kapatıldı. Yapmanız gereken bir işlem yok.';
     if (k.islemler.tamamla) return 'Her aksiyonu tamamladığınızda belgesini ekleyin; belgeler tamamlanınca bulguyu doğrulamaya gönderin.';
     if (k.aksiyonlar.length === 0) return 'Yapacağınız işi ve termin tarihini aksiyon olarak ekleyin.';
@@ -128,14 +128,14 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                     icon={<ListChecks />}
                     actions={islemler.aksiyonEkle && (
                         <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setPencere('aksiyon')}>
-                            {kaynak === 'KONTROL' && kayit.aksiyonlar.length > 0 ? 'Planı Değiştir' : 'Aksiyon Ekle'}
+                            Aksiyon Ekle
                         </Button>
                     )}
                 >
                     {kayit.aksiyonlar.length === 0 && <p className="text-sm text-slate-500">Henüz aksiyon eklenmedi.</p>}
                     <ul className="divide-y divide-slate-100">
                         {kayit.aksiyonlar.map((a, i) => (
-                            <li key={a.id ?? i} className="py-3 first:pt-0 last:pb-0 flex flex-wrap justify-between gap-3">
+                            <li key={a.id ?? i} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="text-sm text-slate-800 whitespace-pre-line">{a.tanim}</p>
                                     <p className="text-xs text-slate-500 mt-1">{[a.termin && `Termin: ${formatDate(a.termin)}`, a.sorumlu && `Sorumlu: ${a.sorumlu}`].filter(Boolean).join(' · ')}</p>
@@ -177,7 +177,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                 <SectionCard title="Süre Uzatma Talepleri" icon={<CalendarClock />}>
                     <ul className="divide-y divide-slate-100">
                         {kayit.sureUzatmalar.map(s => (
-                            <li key={s.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap justify-between gap-3">
+                            <li key={s.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <p className="text-sm font-semibold text-slate-800">İstenen tarih: {formatDate(s.yeniTarih)}</p>
                                     <p className="text-sm text-slate-600 whitespace-pre-line">{s.gerekce}</p>

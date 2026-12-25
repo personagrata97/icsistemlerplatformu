@@ -161,6 +161,14 @@ export class KanitService {
         }
     }
 
+    /** Kaydı silinen kaynağın bütün kanıtlarını dosyalarıyla kaldırır; silme yetkisini çağıran denetler. */
+    async kaynagiSil(kaynakTuru: string, kaynakId: string) {
+        const klasor = this.kaynak(kaynakTuru).klasor ?? VARSAYILAN_KLASOR;
+        const kanitlar = await this.prisma.evidence.findMany({ where: { kaynakTuru, kaynakId }, select: { dosyaId: true } });
+        await this.prisma.evidence.deleteMany({ where: { kaynakTuru, kaynakId } });
+        kanitlar.forEach(k => saklananDosyayiSil(klasor, k.dosyaId));
+    }
+
     /** Yanlış yüklenen kanıtı, hakkında karar verilmeden yükleyen kişi silebilir; hangi aşamada silinebileceğini kaydın modülü belirler. */
     async sil(id: string, user: any) {
         const kanit = await this.gorulebilir(id, user);

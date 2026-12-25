@@ -2,7 +2,7 @@ import { ACIK_SAYILMAYAN, BULGU } from './finding-workflow';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ADIM, TEST_SONUCU } from './program/program-akisi';
-import { ControlService } from '../control/control.service';
+import { KontrolService } from '../control/kontrol.service';
 
 @Injectable()
 export class AuditRiskService {
@@ -10,7 +10,7 @@ export class AuditRiskService {
 
     constructor(
         private prisma: PrismaService,
-        private controlService: ControlService
+        private kontroller: KontrolService
     ) { }
 
     async updateOpenFindingsCount(auditId: string): Promise<void> {
@@ -145,17 +145,15 @@ export class AuditRiskService {
                 else if (negativeTests > 0) testPenalty = 10;
             }
 
-            // Pharos Control 2. Hat entegrasyonu: Etkin olmayan kontrol testleri riski yükseltir
-            const cosoControlTests = await this.controlService.getFailedTestsByDepartment(unit.name);
+            // İç Kontrol'ün son testinde etkin bulunmayan kontroller birimin riskini yükseltir
+            const etkinOlmayan = await this.kontroller.etkinOlmayanlar(unit.name);
             
             // Ayarlardan ağırlığı al, yoksa 15 varsay
             let controlPenaltyWeight = 15;
             const controlParam = await this.prisma.auditParameter.findUnique({ where: { code: 'CONTROL_FAIL_WEIGHT' } }).catch(() => null);
             if (controlParam) controlPenaltyWeight = parseInt(controlParam.value, 10);
 
-            if (cosoControlTests.length > 0) {
-                testPenalty += cosoControlTests.length * controlPenaltyWeight;
-            }
+            testPenalty += etkinOlmayan.length * controlPenaltyWeight;
 
             // --- MEVZUAT & RİSK MOTORU ALARMLARI ENTEGRASYONU ---
             let riskPenaltyWeight = 15;

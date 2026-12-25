@@ -5,6 +5,7 @@ import type { RiskUyarisi } from './risk-uyari';
 export const RISK_AKSIYON_KURALLARI: AksiyonKurallari = {
     kararYetkisi: 'RISK:ALERT_CLOSE',
     kararVer: riskApi.decideAlertAction,
+    duzelt: riskApi.updateAlertAction,
     yenidenAcma: 'Aksiyon yeniden açılır ve birime bildirilir.',
     kanit: { yetki: 'RISK:EDIT', ekle: riskApi.addAlertActionEvidence },
 };

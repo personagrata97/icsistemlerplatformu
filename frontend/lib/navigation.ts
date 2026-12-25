@@ -136,7 +136,9 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         digerSayfalar: {
             '/control/knowledge-base': bilgiBankasi('Mevzuat, kontrol rehberleri, prosedürler ve şablonlar'),
             '/control/logs': islemKayitlari('CONTROL:LOG_VIEW'),
-            '/control/trash': geriDonusum('CONTROL:DELETE'),
+            '/control/inventory/[id]': { ad: 'Kontrol Detayı', simge: Layers, aciklama: 'Kontrolün bilgileri, testleri ve eksiklikleri' },
+            '/control/deficiencies/[id]': { ad: 'Eksiklik Detayı', simge: AlertOctagon, aciklama: 'Tespit, birimin yanıtı, kararlar ve aksiyonlar' },
+            '/control/rcsa/[id]': { ad: 'Öz Değerlendirme Detayı', simge: FileCheck, aciklama: 'Birimin kontrolleri için verdiği cevaplar' },
             '/control/notifications': bildirimler(),
             ...ekipSayfalari('/control/staff', { sure: ['CONTROL:STAFF_MANAGE'] }),
         },
@@ -148,16 +150,16 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Kontrol İşlemleri',
                 ogeler: [
-                    { href: '/control/inventory', ad: 'Süreç ve Kontrol Envanteri', simge: Layers, aciklama: 'Süreçler, riskler ve kontroller' },
-                    { href: '/control/rcsa', ad: 'Birim Öz Değerlendirmeleri', simge: FileCheck, aciklama: 'Birimlerin kendi risk ve kontrollerini değerlendirmesi' },
+                    { href: '/control/inventory', ad: 'Kontrol Envanteri', simge: Layers, aciklama: 'Birimlerin kontrolleri, riskleri ve test tarihleri' },
+                    { href: '/control/rcsa', ad: 'Öz Değerlendirme', simge: FileCheck, aciklama: 'Birimlerin kendi kontrollerini değerlendirmesi' },
                     { href: '/control/testing', ad: 'Kontrol Testleri', simge: ClipboardCheck, aciklama: 'Kontrollerin tasarım ve işleyiş testleri' },
                 ],
             },
             {
                 ad: 'Eksiklik ve Aksiyonlar',
                 ogeler: [
-                    { href: '/control/deficiencies', ad: 'Eksiklik Takibi', simge: AlertOctagon, aciklama: 'Testlerde görülen eksiklikler ve kapanışları' },
-                    { href: '/control/conciliation', ad: 'Tebliğ ve Mutabakat', simge: FileSignature, aciklama: 'Birimlerin yanıtları, itirazları ve verilen kararlar' },
+                    { href: '/control/deficiencies', ad: 'Kontrol Eksiklikleri', simge: AlertOctagon, aciklama: 'Eksiklikler, birimlerin yanıtları ve kararlar' },
+                    { href: '/control/actions', ad: 'Aksiyon Takibi', simge: ListChecks, aciklama: 'Birimlerin aksiyonları, belgeleri ve terminleri' },
                 ],
             },
             { ad: 'Raporlama', ogeler: [{ href: '/control/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'İç Kontrolün dönem raporları' }] },
@@ -268,11 +270,15 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         ad: 'Birim Portalı',
         simge: Building2,
         yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
-        digerSayfalar: { '/portal/[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler' } },
+        digerSayfalar: {
+            '/portal/degerlendirme/[id]': { ad: 'Öz Değerlendirme Formu', simge: FileCheck, aciklama: 'Kontrollerinizin işleyişi ve kalan risk', yetki: ['CONTROL:UNIT_RESPOND'] },
+            '/portal/[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler' },
+        },
         menu: [{
             ad: 'Birim Portalı',
             ogeler: [
                 { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
+                { href: '/portal/degerlendirme', ad: 'Öz Değerlendirme', simge: FileCheck, aciklama: 'Kontrollerinizi değerlendirmeniz istenen dönemler', yetki: ['CONTROL:UNIT_RESPOND'] },
                 { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: ['AUDIT:UNIT_RESPOND'] },
                 { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: 'İletişim bilgileriniz' },
             ],

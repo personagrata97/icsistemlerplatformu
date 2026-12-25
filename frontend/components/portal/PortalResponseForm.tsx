@@ -10,7 +10,8 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import RadioGroup from '@/components/ui/RadioGroup';
 import SectionCard from '@/components/ui/SectionCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { AksiyonGirdisi, Gorus, portalApi, PortalDetayi } from '@/lib/portal-api';
+import type { AksiyonGirdisi } from '@/lib/aksiyon';
+import { Gorus, portalApi, PortalDetayi } from '@/lib/portal-api';
 
 interface Props {
     kayit: PortalDetayi;
@@ -26,8 +27,8 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
     const [aksiyonlar, setAksiyonlar] = useState<AksiyonGirdisi[]>([BOS_AKSIYON]);
     const [gonderiliyor, setGonderiliyor] = useState(false);
 
-    // Kontrol eksikliği ve risk uyarısında aksiyon, yanıttan sonra ayrıca eklenir.
-    const aksiyonIster = kayit.kaynak === 'TEFTIS' && gorus !== '' && gorus !== 'KATILMIYOR';
+    // Risk uyarısında aksiyon, yanıttan sonra ayrıca eklenir.
+    const aksiyonIster = kayit.kaynak !== 'RISK' && gorus !== '' && gorus !== 'KATILMIYOR';
     const aksiyonlarTamam = aksiyonlar.every(a => a.tanim.trim() && a.termin);
     const hazir = gorus !== '' && aciklama.trim().length >= 10 && (!aksiyonIster || aksiyonlarTamam);
     const degistir = (i: number, alan: Partial<AksiyonGirdisi>) => setAksiyonlar(aksiyonlar.map((a, j) => (j === i ? { ...a, ...alan } : a)));

@@ -28,13 +28,13 @@ export async function demoBirimVerisi(prisma: PrismaClient) {
         const ornekler = [
             {
                 code: 'OPR-DENEME-001', title: 'Sözleşme dosyalarında kimlik belgesi eksikliği', risk: 'Yüksek', status: 'Tebliğ Edildi', notificationDate: gun(-3), dueDate: null,
-                description: 'İncelenen 60 sözleşme dosyasının 7 adedinde müşteri kimlik belgesi örneği bulunmamaktadır.', criteria: 'Sözleşme Kuruluş Prosedürü, belge listesi',
-                recommendation: 'Eksik belgeler tamamlanmalı, sözleşme onayından önce belge kontrolü zorunlu hale getirilmelidir.',
+                description: 'İncelenen 60 sözleşme dosyasının 7 adedinde müşteri kimlik belgesi örneği yok.', criteria: 'Sözleşme Kuruluş Prosedürü, belge listesi',
+                recommendation: 'Eksik belgelerin tamamlanması ve sözleşme onayından önce belge kontrolünün zorunlu tutulması',
             },
             {
                 code: 'OPR-DENEME-002', title: 'Kasa sayım tutanaklarında ikinci imza bulunmaması', risk: 'Orta', status: 'Takip Ediliyor', notificationDate: gun(-60), dueDate: gun(-2),
-                description: 'Haftalık kasa sayım tutanaklarının bir kısmı tek imza ile düzenlenmiştir.', recommendation: 'Sayımlar iki yetkili tarafından yapılmalı ve imzalanmalıdır.',
-                departmentResponse: 'Tespite katılıyoruz, sayım formu güncellenecektir.', isAgreed: true, responseDate: gun(-55), actionPlan: '1. Sayım formuna ikinci imza alanı eklenmesi',
+                description: 'Haftalık kasa sayım tutanaklarının bir kısmı tek imzayla düzenlenmiş.', recommendation: 'Sayımların iki yetkiliyle yapılıp imzalanması',
+                departmentResponse: 'Tespite katılıyoruz, sayım formunu güncelleyeceğiz.', isAgreed: true, responseDate: gun(-55), actionPlan: '1. Sayım formuna ikinci imza alanı eklenmesi',
             },
         ];
         for (const o of ornekler) {
@@ -49,13 +49,14 @@ export async function demoBirimVerisi(prisma: PrismaClient) {
 
     const kontrol = await prisma.controlItem.upsert({
         where: { code: 'KNT-DENEME-001' }, update: {},
-        create: { code: 'KNT-DENEME-001', title: 'Tahsisat öncesi belge kontrolü', department: BIRIM, processName: 'Tahsisat' },
+        create: { code: 'KNT-DENEME-001', title: 'Tahsisat öncesi belge kontrolü', department: BIRIM, processName: 'Tahsisat', riskTitle: 'Eksik belgeyle tahsisat yapılması' },
     });
-    if (!(await prisma.controlDeficiency.findFirst({ where: { code: 'EKS-DENEME-001' } }))) {
+    const acan = await prisma.user.findFirst({ where: { username: 'compliance_user' } });
+    if (acan && !(await prisma.controlDeficiency.findFirst({ where: { code: 'EKS-DENEME-001' } }))) {
         await prisma.controlDeficiency.create({
             data: {
-                code: 'EKS-DENEME-001', controlId: kontrol.id, severity: 'Yüksek', title: 'Tahsisat öncesi kontrol listesi doldurulmuyor', responsibleUnit: BIRIM,
-                description: 'Test edilen 25 tahsisatın 4 adedinde kontrol listesi bulunmamaktadır.', status: 'Mutabakata Gönderildi', sentToUnitAt: gun(-1), replyDeadline: gun(6), unitResponse: 'BEKLEMEDE',
+                code: 'EKS-DENEME-001', controlId: kontrol.id, createdById: acan.id, severity: 'Yüksek', title: 'Tahsisat öncesi kontrol listesi doldurulmuyor', responsibleUnit: BIRIM,
+                description: 'Test edilen 25 tahsisatın 4 adedinde kontrol listesi yok.', status: 'BIRIMDE', sentToUnitAt: gun(-1), replyDeadline: gun(6),
             },
         });
     }

@@ -21,6 +21,11 @@ export interface Aksiyon {
     kararVerebilir?: boolean;
 }
 
+export interface AksiyonGirdisi { tanim: string; termin: string; sorumlu?: string }
+export type AksiyonDuzeltmesi = AksiyonGirdisi & { gerekce: string };
+/** Belge beklenmeden verilen karar */
+export type AksiyonKarari = 'TAMAMLANDI' | 'ACIK' | 'KAPATILDI';
+
 export interface AksiyonSuzgeci { page: number; pageSize: number; durum: string; ara: string; sortBy: string; sortDir: 'asc' | 'desc' }
 
 export interface AksiyonListesi<T extends Aksiyon = Aksiyon> {

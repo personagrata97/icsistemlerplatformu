@@ -35,6 +35,24 @@ export const durumKosullari = (durum?: string) =>
 /** Bugünden önce olmayan termin tarihi (Türkiye saatine göre). */
 export function gelecekTermin(deger: string): Date {
     const d = new Date(deger);
-    if (d < new Date(new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10))) throw new BadRequestException('Termin tarihi geçmiş bir gün olamaz.');
+    if (d < new Date(new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10))) throw new BadRequestException('Geçmiş bir tarih seçilemez.');
     return d;
+}
+
+interface AksiyonAlanlari { aksiyonTanimi: string; terminTarihi: Date; sorumlu: string | null }
+/** Düzeltilen aksiyonun yazılacak alanları; termin değişmediyse geçmiş bir gün olabilir. */
+export function aksiyonDuzeltmesi(a: AksiyonAlanlari, { tanim, termin, sorumlu }: { tanim: string; termin: string; sorumlu?: string | null }): AksiyonAlanlari {
+    const ayniGun = new Date(termin).toISOString().slice(0, 10) === a.terminTarihi.toISOString().slice(0, 10);
+    const yeni = { aksiyonTanimi: tanim, terminTarihi: ayniGun ? a.terminTarihi : gelecekTermin(termin), sorumlu: sorumlu?.trim() || null };
+    if (ayniGun && yeni.aksiyonTanimi === a.aksiyonTanimi && yeni.sorumlu === a.sorumlu) throw new BadRequestException('Aksiyonda değişiklik yapılmadı.');
+    return yeni;
+}
+
+/** Aksiyon kararının kayıttaki karşılığı: hangi durumdan geçilebileceği, yazılacak alanlar ve işlem adı */
+export function aksiyonKarari(durum: string) {
+    const bitti = durum !== AKSIYON.ACIK;
+    return {
+        kosul: bitti ? { notIn: AKSIYON_BITTI } : { in: AKSIYON_BITTI }, data: { durum, tamamlanmaTarihi: bitti ? new Date() : null },
+        ad: durum === AKSIYON.TAMAMLANDI ? 'Aksiyon tamamlandı' : bitti ? 'Aksiyon yapılmadan kapatıldı' : 'Aksiyon yeniden açıldı',
+    };
 }

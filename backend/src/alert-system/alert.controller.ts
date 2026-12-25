@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Request, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
+import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { RiskAksiyonuDto, UyariAtaDto, UyariIslemDto, UyariListesiDto } from './alert.dto';
@@ -45,6 +45,10 @@ export class AlertController {
     @Put('actions/:id/status')
     @RequirePermissions('RISK:ALERT_CLOSE')
     aksiyonDurumu(@Param('id') id: string, @Body() dto: AksiyonDurumuDto, @Request() req: any) { return this.alertService.aksiyonDurumu(id, dto, req.user); }
+
+    @Put('actions/:id')
+    @RequirePermissions('RISK:ALERT_CLOSE')
+    aksiyonDuzelt(@Param('id') id: string, @Body() dto: AksiyonDuzeltDto) { return this.alertService.aksiyonDuzelt(id, dto); }
 
     @Post('actions/:id/evidence')
     @RequirePermissions('RISK:EDIT')

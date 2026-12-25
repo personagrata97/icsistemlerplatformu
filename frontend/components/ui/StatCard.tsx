@@ -29,7 +29,7 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
 
     const kart = (
         <div
-            className={`relative h-full overflow-hidden rounded-xl border bg-white p-4 shadow-sm transition-shadow group ${renk.kenar} ${onClick || href ? `cursor-pointer select-none hover:shadow-md ${renk.halka}` : ''} ${active ? renk.secili : ''}`}
+            className={`relative h-full overflow-hidden rounded-xl border bg-white p-3 sm:p-4 shadow-sm transition-shadow group ${renk.kenar} ${onClick || href ? `cursor-pointer select-none hover:shadow-md ${renk.halka}` : ''} ${active ? renk.secili : ''}`}
             onClick={onClick}
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
@@ -39,9 +39,9 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
             <div className={`absolute right-0 top-0 h-24 w-24 -mr-4 -mt-4 rounded-bl-full ${renk.zemin}`} />
             <div className="relative z-10 flex h-full min-h-[72px] flex-col justify-between">
                 <div>
-                    <div className="mb-2 flex items-start gap-2.5">
+                    <div className="mb-2 flex items-start gap-2 sm:gap-2.5">
                         {icon && (
-                            <div className={`shrink-0 rounded-lg p-2 ${renk.simge}`}>
+                            <div className={`shrink-0 rounded-lg p-1.5 sm:p-2 ${renk.simge}`}>
                                 {React.isValidElement(icon) ? icon : <Simge size={18} />}
                             </div>
                         )}
@@ -49,7 +49,7 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
                             <span className="line-clamp-2 text-kart font-semibold leading-snug text-slate-600">{title}</span>
                             {infoTooltip && (
                                 <Tooltip content={infoTooltip} position="top">
-                                    <Info size={14} className="mt-0.5 shrink-0 cursor-help text-slate-400 outline-none hover:text-primary" />
+                                    <Info size={14} className="max-sm:absolute max-sm:bottom-1 max-sm:right-0 mt-0.5 shrink-0 cursor-help text-slate-400 outline-none hover:text-primary" />
                                 </Tooltip>
                             )}
                         </div>

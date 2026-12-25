@@ -1,511 +1,126 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import StatCard from '@/components/ui/StatCard';
-import PageToolbar from '@/components/ui/PageToolbar';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
-import DataTable from '@/components/ui/DataTable';
-import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
+import React, { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertOctagon, CalendarClock, ClipboardCheck, Layers, Library } from 'lucide-react';
+import KontrolPenceresi from '@/components/kontrol/KontrolPenceresi';
+import KutuphanePenceresi from '@/components/kontrol/KutuphanePenceresi';
+import { useToast } from '@/components/Toast';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import CustomSelect from '@/components/ui/CustomSelect';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import { Layers, CheckCircle2, Sliders, Activity, Plus, BookOpen } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
-import { useToast } from '@/components/Toast';
-import { controlApi } from '@/lib/control-api';
+import CodeBadge from '@/components/ui/CodeBadge';
+import DataTable from '@/components/ui/DataTable';
+import LoadingState from '@/components/ui/LoadingState';
+import PageToolbar from '@/components/ui/PageToolbar';
+import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { gunu, secenekler } from '@/lib/alanlar';
+import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import useListe from '@/hooks/useListe';
-import { secenekler } from '@/lib/alanlar';
+import { formatDate } from '@/lib/format-utils';
+import { KONTROL_DURUMU, KONTROL_TURLERI, SONUC_ADI, TEST_DURUMU, type Kontrol, type KontrolBilgisi } from '@/lib/kontrol';
 
-function ControlInventoryPageContent() {
+export default function KontrolEnvanteriSayfasi() {
+    return <Suspense fallback={<LoadingState message="Kontroller yükleniyor..." />}><KontrolEnvanteri /></Suspense>;
+}
+
+function KontrolEnvanteri() {
+    const router = useRouter();
+    const adres = useSearchParams();
     const { showToast } = useToast();
-    const testAcilisi = useSearchParams().get('test');
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [controlsList, setControlsList] = useState<any[]>([]);
-    const [cosoMetaMap, setCosoMetaMap] = useState<Record<string, any>>({});
-    const [cosoPrinciples, setCosoPrinciples] = useState<any[]>([]);
-    const [seedingLibrary, setSeedingLibrary] = useState(false);
-    const [cosoModalTarget, setCosoModalTarget] = useState<any>(null);
-    const [cosoForm, setCosoForm] = useState({
-        cosoComponent: 'Kontrol Faaliyetleri',
-        cosoPrinciple: '10',
-        kciName: '',
-        kciActual: '0',
-        kciThreshold: '0',
-        kciUnit: 'Adet',
-        inherentLikelihood: '4',
-        inherentImpact: '4',
-        residualLikelihood: '2',
-        residualImpact: '2',
-    });
-
-    const [newControl, setNewControl] = useState({
-        title: '',
-        description: '',
-        processName: 'Kredi Tahsis ve Operasyon',
-        riskTitle: '',
-        type: 'Önleyici',
-        method: 'Otomatik',
-        frequency: 'Sürekli',
-        department: 'Kredi Operasyonları Müdürlüğü',
-        status: 'Aktif'
-    });
-
-    const loadControls = async () => {
-        setLoading(true);
-        try {
-            const [res, cosoRes] = await Promise.all([
-                controlApi.getInventory({ page: 1, pageSize: 1000 }),
-                controlApi.getCosoRcsaMatrix().catch(() => null),
-            ]);
-            setControlsList(res.items || res.data || []);
-            if (cosoRes?.controlsMeta) setCosoMetaMap(cosoRes.controlsMeta);
-            if (Array.isArray(cosoRes?.cosoPrinciples)) setCosoPrinciples(cosoRes.cosoPrinciples);
-        } catch (error) {
-            console.error('Kontrol envanteri yükleme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Kontrol envanteri yüklenirken hata oluştu'), 'error');
-            setControlsList([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleSeedTfsLibrary = async () => {
-        setSeedingLibrary(true);
-        try {
-            const res = await controlApi.seedTfsLibrary();
-            showToast(`6361 SK TFŞ Kütüphanesi uygulandı: ${res?.created ?? 0} yeni kontrol eklendi, ${res?.skipped ?? 0} mevcut kontrol korundu.`, 'success');
-            await loadControls();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'TFŞ kontrol kütüphanesi yüklenemedi.'), 'error');
-        } finally {
-            setSeedingLibrary(false);
-        }
-    };
-
-    const openCosoModal = (item: any) => {
-        const meta = cosoMetaMap[item.id] || {};
-        setCosoModalTarget(item);
-        setCosoForm({
-            cosoComponent: meta.cosoComponent || 'Kontrol Faaliyetleri',
-            cosoPrinciple: String(meta.cosoPrinciple || 10),
-            kciName: meta.kciName || 'Test Sapma Sayısı',
-            kciActual: String(meta.kciActual ?? 0),
-            kciThreshold: String(meta.kciThreshold ?? 0),
-            kciUnit: meta.kciUnit || 'Adet',
-            inherentLikelihood: String(meta.inherentLikelihood ?? 4),
-            inherentImpact: String(meta.inherentImpact ?? 4),
-            residualLikelihood: String(meta.residualLikelihood ?? 2),
-            residualImpact: String(meta.residualImpact ?? 2),
-        });
-    };
-
-    const handleSaveCosoKci = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!cosoModalTarget) return;
-        setSubmitting(true);
-        try {
-            await controlApi.updateControlCosoKci(cosoModalTarget.id, {
-                cosoComponent: cosoForm.cosoComponent,
-                cosoPrinciple: Number(cosoForm.cosoPrinciple),
-                kciName: cosoForm.kciName,
-                kciActual: Number(cosoForm.kciActual),
-                kciThreshold: Number(cosoForm.kciThreshold),
-                kciUnit: cosoForm.kciUnit,
-                inherentLikelihood: Number(cosoForm.inherentLikelihood),
-                inherentImpact: Number(cosoForm.inherentImpact),
-                residualLikelihood: Number(cosoForm.residualLikelihood),
-                residualImpact: Number(cosoForm.residualImpact),
-            });
-            showToast(`${cosoModalTarget.kod} için COSO 2013 & KCI profili güncellendi.`, 'success');
-            setCosoModalTarget(null);
-            await loadControls();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'COSO / KCI bilgisi kaydedilemedi.'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    useEffect(() => {
-        loadControls();
-    }, []);
-
-    const handleAddControl = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newControl.title) {
-            showToast('Kontrol başlığı girmek zorunludur.', 'warning');
-            return;
-        }
-
-        setSubmitting(true);
-        try {
-            await controlApi.createControlItem(newControl);
-            showToast('Yeni kontrol tanımı başarıyla veritabanına eklendi.', 'success');
-            setIsAddModalOpen(false);
-            setNewControl({
-                title: '',
-                description: '',
-                processName: 'Kredi Tahsis ve Operasyon',
-                riskTitle: '',
-                type: 'Önleyici',
-                method: 'Otomatik',
-                frequency: 'Sürekli',
-                department: 'Kredi Operasyonları Müdürlüğü',
-                status: 'Aktif'
-            });
-            await loadControls();
-        } catch (error) {
-            console.error('Kontrol ekleme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Kontrol eklenirken hata oluştu'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const statusOptions = [
-        { value: 'ALL', label: 'Tüm Durumlar' },
-        { value: 'Aktif', label: 'Aktif Kontroller' },
-        { value: 'Pasif', label: 'Pasif Kontroller' },
-    ];
-
-    const liste = useListe(controlsList, {
-        ara: { kontrolKodu: k => k.kod ?? k.code, kontrol: k => k.ad ?? k.baslik ?? k.title, surec: k => k.surec, risk: k => k.risk },
-        suzgec: {
-            durum: { deger: k => (k.durum === 'Aktif' || k.durum === 'ETKİN' ? 'Aktif' : 'Pasif'), secenekler: secenekler(['Aktif', 'Pasif']) },
-            test: { deger: k => (k.durum !== 'Aktif' ? null : k.sonTestTarihi?.startsWith(String(new Date().getFullYear())) ? 'Yapılan' : 'Bekleyen'), secenekler: secenekler(['Bekleyen', 'Yapılan']), acilis: testAcilisi ? [testAcilisi] : undefined },
-            kontrolTuru: { deger: k => k.tur, secenekler: secenekler(['Önleyici', 'Tespit Edici', 'Düzeltici']) },
+    const [pencere, setPencere] = useState<'yeni' | 'kutuphane' | null>(null);
+    const [bekliyor, setBekliyor] = useState(false);
+    const [birimler, setBirimler] = useState<string[]>([]);
+    const liste = useSunucuListesi(
+        async ({ suzgec, tarih: _, ...i }) => {
+            const veri = await kontrolApi.kontroller({ ...i, durum: suzgec.durum.join(','), test: suzgec.testDurumu.join(','), birim: suzgec.birim.join(','), tur: suzgec.kontrolTuru.join(',') });
+            setBirimler(veri.birimler);
+            return veri;
         },
-        yenile: () => loadControls(),
-    });
-
-    const effectiveControls = controlsList.filter(c => c.durum === 'Aktif' || c.durum === 'ETKİN').length;
+        {
+            ara: ['kontrolKodu', 'kontrol', 'surec', 'risk', 'birim'], sira: { sutun: 'code', yon: 'asc' }, hata: 'Kontroller okunamadı.',
+            suzgec: {
+                testDurumu: { secenekler: secenekler(TEST_DURUMU), acilis: adres.get('test')?.split(',') }, birim: { secenekler: secenekler(birimler) },
+                kontrolTuru: { secenekler: secenekler(KONTROL_TURLERI) }, durum: { secenekler: secenekler(KONTROL_DURUMU), acilis: ['Aktif'] },
+            },
+        },
+    );
+    const { veri } = liste;
+    const ozet = veri?.ozet;
+    const ac = (k: Kontrol) => router.push(`/control/inventory/${k.id}`);
+    const kaydet = async (k: KontrolBilgisi) => {
+        setBekliyor(true);
+        try {
+            const { id, code } = await kontrolApi.kontrolEkle(k);
+            showToast(`${code} numaralı kontrol eklendi.`, 'success');
+            router.push(`/control/inventory/${id}`);
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Kontrol kaydedilemedi.'), 'error');
+            setBekliyor(false);
+        }
+    };
+    const bugun = gunu(new Date());
 
     return (
         <div className="space-y-6">
-            {/* Stat Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard
-                    title="Toplam Kontrol Envanteri"
-                    value={controlsList.length}
-                    icon={Layers}
-                    {...liste.kart('durum', [])}
-                />
-                <StatCard
-                    title="Aktif Kontroller"
-                    value={effectiveControls}
-                    icon={CheckCircle2}
-                    tone="success"
-                    {...liste.kart('durum', ['Aktif'])}
-                />
-                <StatCard
-                    title="Gelişime Açık Kontroller"
-                    value={controlsList.length - effectiveControls}
-                    icon={Activity}
-                    tone="warning"
-                    infoTooltip="Son testinde aksama görülen kontroller"
-                    {...liste.kart('durum', ['Pasif'])}
-                />
-                <StatCard
-                    title="Otomatik Kontrol Oranı"
-                    value={`%${controlsList.length > 0 ? Math.round((controlsList.filter(c => c.yontem === 'Otomatik').length / controlsList.length) * 100) : 0}`}
-                    icon={Sliders}
-                />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="Yürürlükteki Kontrol" value={ozet?.aktif ?? '-'} icon={Layers} {...liste.kart('durum', ['Aktif'])} />
+                <StatCard title="Test Tarihi Geçen" value={ozet?.geciken ?? '-'} icon={CalendarClock} tone="danger" {...liste.kart('testDurumu', ['GECIKEN'])} />
+                <StatCard title="Hiç Test Edilmeyen" value={ozet?.hic ?? '-'} icon={ClipboardCheck} tone="warning" {...liste.kart('testDurumu', ['HIC'])} />
+                <StatCard title="Etkin Bulunmayan" value={ozet?.etkinDegil ?? '-'} icon={AlertOctagon} tone="danger" infoTooltip="Son onaylı testinin sonucu Etkin Değil olan kontroller" {...liste.kart('testDurumu', ['ETKIN_DEGIL'])} />
             </div>
 
-            {/* Page Toolbar */}
             <PageToolbar
-                cubuk={liste.cubuk}
-                rightActions={
-                    <div className="flex flex-wrap gap-2">
-                        <Button yetki="CONTROL:CREATE" variant="secondary" isLoading={seedingLibrary} leftIcon={<BookOpen size={16} />} onClick={handleSeedTfsLibrary}>
-                            6361 SK TFŞ Kontrol Kütüphanesi Yükle
-                        </Button>
-                        <Button yetki="CONTROL:CREATE" variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsAddModalOpen(true)}>
-                            Yeni Kontrol
-                        </Button>
-                    </div>
-                }
+                cubuk={liste.cubuk} showAddButton addButtonText="Yeni Kontrol" addYetki="CONTROL:CREATE" onAddClick={() => setPencere('yeni')}
+                rightActions={<Button yetki="CONTROL:CREATE" variant="secondary" leftIcon={<Library size={18} />} onClick={() => setPencere('kutuphane')}>Kütüphaneden Ekle</Button>}
             />
 
-            {/* DataTable */}
-            <DataTable
-                loading={loading}
-                data={liste.satirlar}
+            <DataTable<Kontrol>
+                data={veri?.items ?? []} rowKey="id" onRowClick={ac}
                 columns={[
+                    { key: 'code', header: 'Kontrol Kodu', width: '140px', sortable: true, render: k => <CodeBadge code={k.code} /> },
                     {
-                        key: 'kod',
-                        header: 'Kontrol Kodu',
-                        width: '160px',
-                        render: (item: any) => <CodeBadge code={item.kod} />
-                    },
-                    {
-                        key: 'ad',
-                        header: 'Kontrol Tanımı & Süreç',
-                        sortable: true,
-                        render: (item: any) => (
+                        key: 'title', header: 'Kontrol', grow: true, align: 'left', sortable: true, render: k => (
                             <div>
-                                <div className="font-bold text-slate-900 text-sm">{item.ad}</div>
-                                <div className="text-xs text-slate-500 mt-0.5">Süreç: {item.surec} • Birim: {item.birim}</div>
+                                <div className="text-sm font-semibold text-slate-900 line-clamp-2">{k.title}</div>
+                                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs font-normal text-slate-500">{k.riskTitle}{k.keyControl && <Badge size="sm" variant="info">Anahtar</Badge>}</div>
                             </div>
-                        )
+                        ),
                     },
                     {
-                        key: 'tur',
-                        header: 'Tür & Yöntem',
-                        width: '180px',
-                        render: (item: any) => (
-                            <div className="text-xs text-slate-700 space-y-0.5">
-                                <div className="font-semibold text-blue-900">{item.tur}</div>
-                                <div className="text-2xs text-slate-500">{item.yontem} ({item.siklik})</div>
+                        key: 'department', header: 'Birim', width: '190px', align: 'left', sortable: true, render: k => (
+                            <div>
+                                <div className="text-sm text-slate-700">{k.department}</div>
+                                {k.owner && <div className="text-xs text-slate-500">{k.owner.displayName}</div>}
                             </div>
-                        )
+                        ),
                     },
                     {
-                        key: 'coso',
-                        header: 'COSO & KCI',
-                        width: '210px',
-                        render: (item: any) => {
-                            const meta = cosoMetaMap[item.id];
-                            if (!meta) return <span className="text-xs text-slate-400">Standart</span>;
-                            return (
-                                <div className="space-y-1">
-                                    <Badge variant="info" size="sm">{meta.cosoComponent}</Badge>
-                                    <div className="text-2xs text-slate-600 tabular-nums">
-                                        <span className={meta.isKciBreached ? 'text-red-700 font-bold' : ''}>
-                                            KCI: {meta.kciActual} / {meta.kciThreshold} {meta.kciUnit}
-                                        </span>
-                                    </div>
-                                </div>
-                            );
-                        }
+                        key: 'sonTestTarihi', header: 'Son Test', width: '140px', sortable: false, render: k => (k.sonTestSonucu ? (
+                            <div className="space-y-1">
+                                <StatusBadge size="sm" value={SONUC_ADI[k.sonTestSonucu]} />
+                                <div className="text-xs text-slate-500">{formatDate(k.sonTestTarihi)}</div>
+                            </div>
+                        ) : <span className="text-sm text-slate-400 whitespace-nowrap">Test edilmedi</span>),
                     },
                     {
-                        key: 'durum',
-                        header: 'Durum',
-                        width: '120px',
-                        render: (item: any) => <StatusBadge value={item.durum} type="status" />
+                        key: 'sonrakiTest', header: 'Sonraki Test', width: '130px', sortable: true, render: k => {
+                            if (!k.sonrakiTest || k.status !== 'Aktif') return '-';
+                            const gecti = gunu(k.sonrakiTest) < bugun;
+                            return <span className={gecti ? 'text-sm font-semibold text-red-700' : 'text-sm text-slate-600'}>{formatDate(k.sonrakiTest)}{gecti && <span className="block text-xs">Gecikti</span>}</span>;
+                        },
                     },
-                    {
-                        key: 'cosoAction',
-                        header: 'COSO / KCI',
-                        width: '120px',
-                        align: 'center',
-                        render: (item: any) => (
-                            <Button yetki="CONTROL:EDIT" size="sm" variant="secondary" onClick={() => openCosoModal(item)}>
-                                COSO / KCI
-                            </Button>
-                        )
-                    }
+                    { key: 'status', header: 'Durum', width: '170px', sortable: true, render: k => <StatusBadge value={KONTROL_DURUMU[k.status]} /> },
+                    { key: 'actions', render: k => <TableActions items={[{ islem: 'incele', onClick: () => ac(k) }]} /> },
                 ]}
-                rowKey="id"
-                paginated={true}
-                itemsPerPage={10}
-                {...liste.tablo}
+                emptyIcon={Layers} emptyTitle="Kontrol yok" emptyDescription="Yeni kontrol tanımlayın ya da hazır kontrollerden ekleyin."
+                {...liste.tablo} totalItems={veri?.total ?? 0} itemUnit="kontrol"
             />
 
-            {/* Modal: Yeni Kontrol */}
-            <Modal
-                isOpen={isAddModalOpen}
-                onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Kontrol"
-                size="lg"
-                footer={
-                    <ModalFooter
-                        onCancel={() => setIsAddModalOpen(false)}
-                        submitText="Kaydet"
-                        submitType="submit"
-                        submitForm="control-inventory-add-form"
-                        loading={submitting}
-                    />
-                }
-            >
-                <form id="control-inventory-add-form" onSubmit={handleAddControl} className="space-y-4 text-xs">
-                    <FormInput
-                        label="Kontrol Adı / Tanımı"
-                        required
-                        placeholder="Örn: Tasarruf Finansman Tahsisat Yetki Limitlerinin Sistemsel Kısıtlanması Kontrolü"
-                        value={newControl.title}
-                        onChange={(e) => setNewControl({ ...newControl, title: e.target.value })}
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <FormInput
-                            label="İlişkili Süreç"
-                            value={newControl.processName}
-                            onChange={(e) => setNewControl({ ...newControl, processName: e.target.value })}
-                        />
-                        <FormInput
-                            label="Sorumlu Birim"
-                            value={newControl.department}
-                            onChange={(e) => setNewControl({ ...newControl, department: e.target.value })}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                            <CustomSelect
-                                label="Kontrol Türü"
-                                options={[
-                                    { value: 'Önleyici', label: 'Önleyici' },
-                                    { value: 'Tespit Edici', label: 'Tespit Edici' },
-                                    { value: 'Düzeltici', label: 'Düzeltici' },
-                                ]}
-                                value={newControl.type}
-                                onChange={(val: any) => setNewControl({ ...newControl, type: Array.isArray(val) ? val[0] : val })}
-                            />
-                        </div>
-                        <div>
-                            <CustomSelect
-                                label="Uygulama Yöntemi"
-                                options={[
-                                    { value: 'Otomatik', label: 'Otomatik (Sistemsel)' },
-                                    { value: 'Elle', label: 'Manuel (Elle)' },
-                                    { value: 'Yarı Otomatik', label: 'Yarı Otomatik' },
-                                ]}
-                                value={newControl.method}
-                                onChange={(val: any) => setNewControl({ ...newControl, method: Array.isArray(val) ? val[0] : val })}
-                            />
-                        </div>
-                        <div>
-                            <CustomSelect
-                                label="Kontrol Sıklığı"
-                                options={[
-                                    { value: 'Sürekli', label: 'Sürekli (Anlık)' },
-                                    { value: 'Günlük', label: 'Günlük' },
-                                    { value: 'Haftalık', label: 'Haftalık' },
-                                    { value: 'Aylık', label: 'Aylık' },
-                                ]}
-                                value={newControl.frequency}
-                                onChange={(val: any) => setNewControl({ ...newControl, frequency: Array.isArray(val) ? val[0] : val })}
-                            />
-                        </div>
-                    </div>
-
-                    <FormTextarea
-                        label="Bağlı Risk Açıklaması"
-                        rows={2}
-                        placeholder="Bu kontrolün azaltmayı hedeflediği ana operasyonel/mali risk..."
-                        value={newControl.riskTitle}
-                        onChange={(e) => setNewControl({ ...newControl, riskTitle: e.target.value })}
-                    />
-                </form>
-            </Modal>
-
-            <Modal
-                isOpen={!!cosoModalTarget}
-                onClose={() => setCosoModalTarget(null)}
-                title="Kontrol Profilini Düzenle"
-                altBaslik={cosoModalTarget?.kod}
-                size="lg"
-                footer={
-                    <ModalFooter
-                        onCancel={() => setCosoModalTarget(null)}
-                        submitText="Kaydet"
-                        submitType="submit"
-                        submitForm="control-coso-kci-form"
-                        loading={submitting}
-                    />
-                }
-            >
-                <form id="control-coso-kci-form" onSubmit={handleSaveCosoKci} className="space-y-4 text-xs">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-                        <CustomSelect
-                            label="COSO Bileşeni"
-                            value={cosoForm.cosoComponent}
-                            onChange={(val) => setCosoForm({ ...cosoForm, cosoComponent: val as string })}
-                            options={[
-                                { value: 'Kontrol Ortamı', label: 'Kontrol Ortamı' },
-                                { value: 'Risk Değerlendirmesi', label: 'Risk Değerlendirmesi' },
-                                { value: 'Kontrol Faaliyetleri', label: 'Kontrol Faaliyetleri' },
-                                { value: 'Bilgi ve İletişim', label: 'Bilgi ve İletişim' },
-                                { value: 'İzleme Faaliyetleri', label: 'İzleme Faaliyetleri' },
-                            ]}
-                        />
-                        <CustomSelect
-                            label="COSO İlkesi (1–17)"
-                            value={cosoForm.cosoPrinciple}
-                            onChange={(val) => setCosoForm({ ...cosoForm, cosoPrinciple: val as string })}
-                            options={
-                                cosoPrinciples.length > 0
-                                    ? cosoPrinciples.map((p: any) => ({ value: String(p.id), label: p.title }))
-                                    : Array.from({ length: 17 }, (_, i) => ({ value: String(i + 1), label: `COSO İlke ${i + 1}` }))
-                            }
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
-                        <div className="md:col-span-2">
-                            <FormInput
-                                label="Anahtar Kontrol Göstergesi (KCI)"
-                                value={cosoForm.kciName}
-                                onChange={(e) => setCosoForm({ ...cosoForm, kciName: e.target.value })}
-                            />
-                        </div>
-                        <FormInput
-                            label="Gerçekleşen KCI"
-                            type="number"
-                            step="0.01"
-                            value={cosoForm.kciActual}
-                            onChange={(e) => setCosoForm({ ...cosoForm, kciActual: e.target.value })}
-                        />
-                        <FormInput
-                            label="KCI Eşiği"
-                            type="number"
-                            step="0.01"
-                            value={cosoForm.kciThreshold}
-                            onChange={(e) => setCosoForm({ ...cosoForm, kciThreshold: e.target.value })}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <FormInput
-                            label="Doğal Olasılık (1–5)"
-                            type="number"
-                            min="1"
-                            max="5"
-                            value={cosoForm.inherentLikelihood}
-                            onChange={(e) => setCosoForm({ ...cosoForm, inherentLikelihood: e.target.value })}
-                        />
-                        <FormInput
-                            label="Doğal Etki (1–5)"
-                            type="number"
-                            min="1"
-                            max="5"
-                            value={cosoForm.inherentImpact}
-                            onChange={(e) => setCosoForm({ ...cosoForm, inherentImpact: e.target.value })}
-                        />
-                        <FormInput
-                            label="Artık Olasılık (1–5)"
-                            type="number"
-                            min="1"
-                            max="5"
-                            value={cosoForm.residualLikelihood}
-                            onChange={(e) => setCosoForm({ ...cosoForm, residualLikelihood: e.target.value })}
-                        />
-                        <FormInput
-                            label="Artık Etki (1–5)"
-                            type="number"
-                            min="1"
-                            max="5"
-                            value={cosoForm.residualImpact}
-                            onChange={(e) => setCosoForm({ ...cosoForm, residualImpact: e.target.value })}
-                        />
-                    </div>
-                </form>
-            </Modal>
+            {pencere === 'yeni' && <KontrolPenceresi bekliyor={bekliyor} onClose={() => setPencere(null)} onKaydet={kaydet} />}
+            {pencere === 'kutuphane' && <KutuphanePenceresi onClose={() => setPencere(null)} onEklendi={liste.yenile} />}
         </div>
-    );
-}
-
-export default function ControlInventoryPage() {
-    return (
-        <ControlInventoryPageContent />
     );
 }

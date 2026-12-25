@@ -1,333 +1,129 @@
-import {
-    Controller,
-    Get,
-    Post,
-    Put,
-    Delete,
-    Body,
-    Param,
-    Query,
-    Request,
-    ForbiddenException,
-} from '@nestjs/common';
-import { ControlService } from './control.service';
-import { yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
+import { Body, Controller, Get, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { CurrentUser } from '../common/current-user.decorator';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
+import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
+import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
+import { DegerlendirmeService } from './degerlendirme.service';
+import { EksiklikService } from './eksiklik.service';
+import {
+    DegerlendirmeBaslatDto, DegerlendirmeIslemDto, DegerlendirmeListesiDto, EksiklikDto, EksiklikGonderDto, EksiklikIslemDto, EksiklikListesiDto, KontrolAksiyonuDto, KontrolDto, KontrolGuncelleDto,
+    KontrolIslemDto, KontrolListesiDto, KutuphaneDto, SureDto, TestDto, TestIslemDto, TestListesiDto, UstYonetimKarariDto, YeniEksiklikDto, YeniTestDto,
+} from './kontrol.dto';
+import { KontrolService } from './kontrol.service';
+import { KontrolTestiService } from './test.service';
 
 @Controller('control')
 export class ControlController {
-    constructor(private readonly controlService: ControlService) {}
+    constructor(private kontroller: KontrolService, private testler: KontrolTestiService, private eksiklikler: EksiklikService, private degerlendirmeler: DegerlendirmeService) { }
 
-    private isUnitOnlyUser(user: any): boolean {
-        return yalnizBirimMi(user);
-    }
+    // ------------------------------------------------------------ Kontrol envanteri
+    @Get('inventory') @RequirePermissions('CONTROL:VIEW')
+    kontrolListesi(@Query() f: KontrolListesiDto) { return this.kontroller.listele(f); }
 
-    // İstatistikler
-    @Get('stats')
-    @RequirePermissions('CONTROL:VIEW')
-    async getStats() {
-        return this.controlService.getControlStats();
-    }
+    @Get('inventory/form') @RequirePermissions('CONTROL:CREATE', 'CONTROL:EDIT')
+    formBilgileri() { return this.kontroller.formBilgileri(); }
 
-    // Kontrol Envanteri Listeleme
-    @Get('inventory')
-    @RequirePermissions('CONTROL:VIEW')
-    async getInventory(
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Query('limit') limit?: string,
-        @Query('search') search?: string,
-        @Query('status') status?: string,
-        @Query('department') department?: string,
-    ) {
-        return this.controlService.getControlInventory({
-            page: page ? parseInt(page) : undefined,
-            pageSize: pageSize ? parseInt(pageSize) : (limit ? parseInt(limit) : undefined),
-            sortBy,
-            sortDir,
-            search,
-            status,
-            department,
-        });
-    }
+    @Get('inventory/library') @RequirePermissions('CONTROL:CREATE')
+    kutuphane() { return this.kontroller.kutuphane(); }
 
-    // Yeni Kontrol Tanımı Oluştur
-    @Post('inventory')
-    @RequirePermissions('CONTROL:CREATE')
-    async createControlItem(@Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.createControlItem(body, userId);
-    }
+    @Get('inventory/components') @RequirePermissions('CONTROL:VIEW')
+    bilesenler() { return this.kontroller.bilesenler(); }
 
-    // Kontrol Testleri Listeleme
-    @Get('tests')
-    @RequirePermissions('CONTROL:VIEW')
-    async getControlTests(
-        @Query('controlId') controlId?: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-    ) {
-        return this.controlService.getControlTests(controlId, {
-            page: page ? parseInt(page) : undefined,
-            pageSize: pageSize ? parseInt(pageSize) : undefined,
-            sortBy,
-            sortDir,
-        });
-    }
+    @Get('inventory/risk-map') @RequirePermissions('CONTROL:VIEW')
+    riskHaritasi() { return this.kontroller.riskHaritasi(); }
 
-    // Kontrol Testi Kaydetme (Sonuç Etkin Değilse Otomatik Eksiklik Oluşur)
-    @Post('tests')
-    @RequirePermissions('CONTROL:TEST_EXECUTE')
-    async createControlTest(@Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.createControlTest(body, userId);
-    }
+    @Get('inventory/:id') @RequirePermissions('CONTROL:VIEW')
+    kontrol(@Param('id') id: string, @CurrentUser() user: any) { return this.kontroller.getir(id, user); }
 
-    // Kontrol Eksiklikleri Listeleme
-    @Get('deficiencies')
-    @RequirePermissions('CONTROL:VIEW')
-    async getControlDeficiencies(
-        @Query('status') status?: string,
-        @Query('severity') severity?: string,
-        @Query('department') department?: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Request() req?: any,
-    ) {
-        let dept = department;
-        if (this.isUnitOnlyUser(req?.user)) {
-            if (!req?.user?.department) {
-                throw new ForbiddenException('Birim bilginiz tanımlı olmadığı için kayıtlara erişemezsiniz.');
-            }
-            dept = req.user.department;
-        }
-        return this.controlService.getControlDeficiencies(
-            { status, severity, department: dept },
-            {
-                page: page ? parseInt(page) : undefined,
-                pageSize: pageSize ? parseInt(pageSize) : undefined,
-                sortBy,
-                sortDir,
-            }
-        );
-    }
+    @Post('inventory') @RequirePermissions('CONTROL:CREATE')
+    kontrolEkle(@Body() dto: KontrolDto, @CurrentUser() user: any) { return this.kontroller.olustur(dto, user); }
 
-    // Kontrol Eksikliği Durum Güncelleme
-    @Put('deficiencies/:id/status')
-    @RequirePermissions('CONTROL:EDIT')
-    async updateDeficiencyStatus(
-        @Param('id') id: string,
-        @Body('status') status: string,
-        @Body('actionPlan') actionPlan?: string,
-        @Request() req?: any,
-    ) {
-        if (status === 'Kapalı' && !yetkiliMi(req.user, 'CONTROL:DEFICIENCY_DECIDE')) {
-            throw new ForbiddenException('Eksikliği yalnızca karar yetkisi olan kişi kapatabilir.');
-        }
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.updateDeficiencyStatus(id, status, userId, actionPlan);
-    }
+    @Post('inventory/library') @RequirePermissions('CONTROL:CREATE')
+    kutuphanedenEkle(@Body() dto: KutuphaneDto, @CurrentUser() user: any) { return this.kontroller.kutuphanedenEkle(dto, user); }
 
-    // Mutabakata Gönder
-    @Post('deficiencies/:id/send-to-conciliation')
-    @RequirePermissions('CONTROL:EDIT')
-    async sendToConciliation(@Param('id') id: string, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.sendToConciliation(id, userId);
-    }
+    @Put('inventory/:id') @RequirePermissions('CONTROL:EDIT')
+    kontrolGuncelle(@Param('id') id: string, @Body() dto: KontrolGuncelleDto, @CurrentUser() user: any) { return this.kontroller.guncelle(id, dto, user); }
 
-    // Birim Mutabakat Yanıtı Gir (Birim kullanıcısı yalnızca kendi biriminin eksikliğine yanıt verebilir)
-    @Post('deficiencies/:id/unit-response')
-    @RequirePermissions('CONTROL:EDIT')
-    async submitUnitResponse(
-        @Param('id') id: string,
-        @Body('response') response: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR',
-        @Body('reason') reason: string,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        return this.controlService.submitUnitResponse(id, response, reason, userId, unitOnly ? req.user.department : undefined);
-    }
+    @Post('inventory/:id/workflow') @RequirePermissions('CONTROL:EDIT', 'CONTROL:DELETE')
+    kontrolIslemi(@Param('id') id: string, @Body() dto: KontrolIslemDto, @CurrentUser() user: any) { return this.kontroller.islem(id, dto, user); }
 
-    // Birim Aksiyon Planı Gir (Birim kullanıcısı kendi biriminin eksikliğine aksiyon planı girebilir)
-    @Post('deficiencies/:id/action-plan')
-    @RequirePermissions('CONTROL:EDIT')
-    async submitUnitActionPlan(
-        @Param('id') id: string,
-        @Body('actionPlan') actionPlan: string,
-        @Body('dueDate') dueDate: string | undefined,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        return this.controlService.submitUnitActionPlan(id, actionPlan, dueDate, userId, unitOnly ? req.user.department : undefined);
-    }
+    // ------------------------------------------------------------ Testler
+    @Get('tests') @RequirePermissions('CONTROL:VIEW')
+    testListesi(@Query() f: TestListesiDto) { return this.testler.listele(f); }
 
-    // Mutabakat Değerlendirme Kararı (İç Kontrol Yöneticisi)
-    @Post('deficiencies/:id/decide-conciliation')
-    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
-    async decideConciliation(
-        @Param('id') id: string,
-        @Body('decision') decision: 'UZLASILDI' | 'UST_YONETIM',
-        @Body('reason') reason: string,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.decideConciliation(id, decision, reason, userId);
-    }
+    @Get('tests/:id') @RequirePermissions('CONTROL:VIEW')
+    test(@Param('id') id: string, @CurrentUser() user: any) { return this.testler.getir(id, user); }
 
-    // Resmi Tebliğ Et
-    @Post('deficiencies/:id/notify')
-    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
-    async officiallyNotify(@Param('id') id: string, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.officiallyNotify(id, userId);
-    }
+    @Post('tests') @RequirePermissions('CONTROL:TEST_EXECUTE')
+    testEkle(@Body() dto: YeniTestDto, @CurrentUser() user: any) { return this.testler.olustur(dto, user); }
 
-    // Kanıt Yükle (Birim kullanıcısı yalnızca kendi biriminin eksikliğine kanıt yükleyebilir)
-    @Post('deficiencies/:id/evidences')
-    @RequirePermissions('CONTROL:EDIT')
-    async uploadEvidence(
-        @Param('id') id: string,
-        @Body('fileName') fileName: string,
-        @Body('description') description: string,
-        @Body('filePath') filePath: string,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        return this.controlService.uploadEvidence(id, fileName, description, userId, filePath, unitOnly ? req.user.department : undefined);
-    }
+    @Put('tests/:id') @RequirePermissions('CONTROL:TEST_EXECUTE')
+    testGuncelle(@Param('id') id: string, @Body() dto: TestDto, @CurrentUser() user: any) { return this.testler.guncelle(id, dto, user); }
 
-    // Kanıt Değerlendir (Onayla / Reddet)
-    @Put('evidences/:id/approval')
-    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
-    async approveEvidence(
-        @Param('id') id: string,
-        @Body('approvalStatus') approvalStatus: 'ONAYLANDI' | 'REDDEDILDI',
-        @Body('rejectionReason') rejectionReason: string,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.approveEvidence(id, approvalStatus, rejectionReason, userId);
-    }
+    @Post('tests/:id/workflow') @RequirePermissions('CONTROL:TEST_EXECUTE', 'CONTROL:TEST_APPROVE')
+    testIslemi(@Param('id') id: string, @Body() dto: TestIslemDto, @CurrentUser() user: any) { return this.testler.islem(id, dto, user); }
 
-    // Birim Öz Değerlendirme Listeleme
-    @Get('self-assessment')
-    @RequirePermissions('CONTROL:VIEW')
-    async getSelfAssessments(
-        @Query('department') department?: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Request() req?: any,
-    ) {
-        let dept = department;
-        if (this.isUnitOnlyUser(req?.user)) {
-            if (!req?.user?.department) {
-                throw new ForbiddenException('Birim bilginiz tanımlı olmadığı için kayıtlara erişemezsiniz.');
-            }
-            dept = req.user.department;
-        }
-        return this.controlService.getSelfAssessments(dept, {
-            page: page ? parseInt(page) : undefined,
-            pageSize: pageSize ? parseInt(pageSize) : undefined,
-            sortBy,
-            sortDir,
-        });
-    }
+    @Post('tests/:id/evidence') @RequirePermissions('CONTROL:TEST_EXECUTE') @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
+    testKaniti(@Param('id') id: string, @UploadedFile() dosya: Express.Multer.File, @Body() bilgi: KanitBilgisiDto, @CurrentUser() user: any) { return this.testler.kanitEkle(id, dosya, bilgi, user); }
 
-    // Birim Öz Değerlendirme Girişi
-    @Post('self-assessment')
-    @RequirePermissions('CONTROL:CREATE')
-    async createSelfAssessment(@Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        const payload = unitOnly
-            ? { ...body, department: req.user.department }
-            : body;
-        return this.controlService.createSelfAssessment(payload, userId);
-    }
+    // ------------------------------------------------------------ Eksiklikler ve aksiyonlar
+    @Get('deficiencies') @RequirePermissions('CONTROL:VIEW')
+    eksiklikListesi(@Query() f: EksiklikListesiDto) { return this.eksiklikler.listele(f); }
 
-    // Birim Öz Değerlendirme Doğrulama (Kontrol Yöneticisi)
-    @Put('self-assessment/:id/verify')
-    @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
-    async verifySelfAssessment(
-        @Param('id') id: string,
-        @Body('result') result: 'Onaylandı' | 'Revize İste' | 'Reddedildi',
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        const userName = req.user?.displayName || req.user?.username || 'Kontrol Yöneticisi';
-        return this.controlService.verifySelfAssessment(id, result, userId, userName);
-    }
+    @Get('units') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    yanitBirimleri() { return this.kontroller.yanitBirimleri(); }
 
-    // ─── İÇ KONTROL ÇÖP KUTUSU ─────────────────
-    @Get('trash')
-    @RequirePermissions('CONTROL:DELETE')
-    async getControlTrash() {
-        return this.controlService.getControlTrash();
-    }
+    @Get('actions') @RequirePermissions('CONTROL:VIEW')
+    aksiyonlar(@Query() f: AksiyonListesiDto) { return this.eksiklikler.aksiyonlar(f); }
 
-    @Post('trash/:entityType/:id/restore')
-    @RequirePermissions('CONTROL:DELETE')
-    async restoreControlTrashItem(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.restoreControlTrashItem(entityType, id, userId);
-    }
+    @Put('actions/:id/status') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    aksiyonDurumu(@Param('id') id: string, @Body() dto: AksiyonDurumuDto, @CurrentUser() user: any) { return this.eksiklikler.aksiyonDurumu(id, dto, user); }
 
-    @Delete('trash/empty')
-    @RequirePermissions('CONTROL:DELETE')
-    async emptyControlTrash(@Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.emptyControlTrash(userId);
-    }
+    @Put('actions/:id') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    aksiyonDuzelt(@Param('id') id: string, @Body() dto: AksiyonDuzeltDto) { return this.eksiklikler.aksiyonDuzelt(id, dto); }
 
-    @Delete('trash/:entityType/:id/permanent')
-    @RequirePermissions('CONTROL:DELETE')
-    async permanentDeleteControlTrashItem(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.permanentDeleteControlTrashItem(entityType, id, userId);
-    }
+    @Get('deficiencies/:id') @RequirePermissions('CONTROL:VIEW')
+    eksiklik(@Param('id') id: string, @CurrentUser() user: any) { return this.eksiklikler.getir(id, user); }
 
-    // ─── COSO 2013 / KCI / 5×5 RCSA & 6361 SK TFŞ KÜTÜPHANESİ ─────────
-    @Post('seed-tfs-library')
-    @RequirePermissions('CONTROL:CREATE')
-    async seedTfsLibrary(@Request() req: any) {
-        const userId = req.user?.id || req.user?.sub || 'Sistem';
-        return this.controlService.seedTfsControlLibrary(userId);
-    }
+    @Post('deficiencies') @RequirePermissions('CONTROL:CREATE')
+    eksiklikAc(@Body() dto: YeniEksiklikDto, @CurrentUser() user: any) { return this.eksiklikler.olustur(dto, user); }
 
-    @Get('coso-rcsa')
-    @RequirePermissions('CONTROL:VIEW')
-    async getCosoRcsaMatrix() {
-        return this.controlService.getCosoRcsaMatrix();
-    }
+    @Put('deficiencies/:id') @RequirePermissions('CONTROL:CREATE', 'CONTROL:EDIT')
+    eksiklikGuncelle(@Param('id') id: string, @Body() dto: EksiklikDto, @CurrentUser() user: any) { return this.eksiklikler.guncelle(id, dto, user); }
 
-    @Put('inventory/:id/coso-kci')
-    @RequirePermissions('CONTROL:EDIT')
-    async updateControlCosoKci(@Param('id') id: string, @Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub || 'Sistem';
-        return this.controlService.updateControlCosoKci(id, body, userId);
-    }
+    @Post('deficiencies/:id/workflow') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE', 'CONTROL:CREATE')
+    eksiklikIslemi(@Param('id') id: string, @Body() dto: EksiklikIslemDto, @CurrentUser() user: any) { return this.eksiklikler.islem(id, dto, user); }
+
+    @Post('deficiencies/:id/send') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    birimeGonder(@Param('id') id: string, @Body() dto: EksiklikGonderDto, @CurrentUser() user: any) { return this.eksiklikler.gonder(id, dto, user); }
+
+    @Post('deficiencies/:id/decision') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    ustYonetimKarari(@Param('id') id: string, @Body() dto: UstYonetimKarariDto, @CurrentUser() user: any) { return this.eksiklikler.karar(id, dto, user); }
+
+    @Post('deficiencies/:id/deadline') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
+    yanitSuresi(@Param('id') id: string, @Body() dto: SureDto, @CurrentUser() user: any) { return this.eksiklikler.sureDegistir(id, dto, user); }
+
+    @Post('deficiencies/:id/actions') @RequirePermissions('CONTROL:EDIT')
+    aksiyonEkle(@Param('id') id: string, @Body() dto: KontrolAksiyonuDto, @CurrentUser() user: any) { return this.eksiklikler.aksiyonEkle(id, dto, user); }
+
+    // ------------------------------------------------------------ Öz değerlendirme
+    @Get('assessments') @RequirePermissions('CONTROL:VIEW')
+    degerlendirmeListesi(@Query() f: DegerlendirmeListesiDto) { return this.degerlendirmeler.listele(f); }
+
+    @Get('assessments/units') @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
+    degerlendirmeBirimleri() { return this.degerlendirmeler.birimler(); }
+
+    @Get('assessments/:id') @RequirePermissions('CONTROL:VIEW')
+    degerlendirme(@Param('id') id: string, @CurrentUser() user: any) { return this.degerlendirmeler.getir(id, user); }
+
+    @Post('assessments') @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
+    degerlendirmeBaslat(@Body() dto: DegerlendirmeBaslatDto, @CurrentUser() user: any) { return this.degerlendirmeler.baslat(dto, user); }
+
+    @Post('assessments/:id/deadline') @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
+    degerlendirmeSuresi(@Param('id') id: string, @Body() dto: SureDto, @CurrentUser() user: any) { return this.degerlendirmeler.sureDegistir(id, dto, user); }
+
+    @Post('assessments/:id/workflow') @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
+    degerlendirmeIslemi(@Param('id') id: string, @Body() dto: DegerlendirmeIslemDto, @CurrentUser() user: any) { return this.degerlendirmeler.islem(id, dto, user); }
 }

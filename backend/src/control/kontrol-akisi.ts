@@ -1,0 +1,26 @@
+import { AkisIslemi, akisKur } from '../common/akis';
+import { AKTIF, PASIF } from './kontrol';
+
+export type KontrolIslemi = 'DUZENLE' | 'YURURLUKTEN_KALDIR' | 'YURURLUGE_AL' | 'SIL';
+export interface KontrolBaglami {
+    durum: string;
+    /** Bu kontrole bağlı test, eksiklik ve öz değerlendirme sayısı */
+    bagliKayit: number;
+    acikEksiklik: number;
+}
+
+/** Testi ya da değerlendirmesi olan kontrol silinmez, yürürlükten kaldırılır; geçmişi raporlarda kalır. */
+export const KONTROL_ISLEMLERI: Record<KontrolIslemi, AkisIslemi<KontrolBaglami, null, 'FORM'>> = {
+    DUZENLE: { ad: 'Düzenle', kayit: 'Kontrol güncellendi', kaynak: [AKTIF], yetki: ['CONTROL:EDIT'], gorunum: 'ikincil', pencere: 'FORM' },
+    YURURLUKTEN_KALDIR: {
+        ad: 'Yürürlükten Kaldır', kayit: 'Kontrol yürürlükten kaldırıldı', kaynak: [AKTIF], yetki: ['CONTROL:EDIT'], gorunum: 'tehlike',
+        not: { etiket: 'Gerekçe', zorunlu: true, enAz: 10 },
+        bekle: b => (b.acikEksiklik ? `Bu kontrolün ${b.acikEksiklik} açık eksikliği var. Önce onları sonuçlandırın.` : null),
+    },
+    YURURLUGE_AL: { ad: 'Yürürlüğe Al', kayit: 'Kontrol yürürlüğe alındı', kaynak: [PASIF], yetki: ['CONTROL:EDIT'], gorunum: 'birincil' },
+    SIL: {
+        ad: 'Sil', kayit: 'Kontrol silindi', kaynak: [AKTIF, PASIF], yetki: ['CONTROL:DELETE'], gorunum: 'tehlike', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 },
+        kosul: b => b.bagliKayit === 0,
+    },
+};
+export const kontrolAkisi = akisKur(KONTROL_ISLEMLERI, { Aktif: 'Yürürlükte', Pasif: 'Yürürlükten Kaldırıldı' });

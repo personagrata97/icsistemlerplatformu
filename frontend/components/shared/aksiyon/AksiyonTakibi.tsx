@@ -43,16 +43,14 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
 
     return (
         <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Takipteki Aksiyonlar" value={ozet?.acik ?? '-'} icon={Clock} {...liste.kart('durum', ['ACIK', 'KANIT_BEKLENIYOR'])} />
                 <StatCard title="Belgesi İncelenecekler" value={ozet?.incelemede ?? '-'} icon={FileCheck} tone="warning" infoTooltip="Belgesi eklenmiş, karar bekleyen aksiyonlar" {...liste.kart('durum', ['KANIT_BEKLENIYOR'])} />
                 <StatCard title="Termini Geçenler" value={ozet?.geciken ?? '-'} icon={AlertTriangle} tone="danger" {...liste.kart('durum', ['GECIKMIS'])} />
                 <StatCard title="Tamamlananlar" value={ozet?.tamamlanan ?? '-'} icon={CheckCircle2} tone="success" infoTooltip="Belgesi kabul edilmiş ya da yerinde doğrulanmış aksiyonlar" {...liste.kart('durum', ['TAMAMLANDI'])} />
             </div>
 
-            <PageToolbar
-            cubuk={liste.cubuk}
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             <DataTable<T>
                 data={veri?.items ?? []}

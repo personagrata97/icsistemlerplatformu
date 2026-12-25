@@ -1,3 +1,5 @@
+import { gecikmis } from '../../common/aksiyon';
+import { EKSIKLIK, EKSIKLIK_ACIK } from '../../control/eksiklik-akisi';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { UYARI_BITTI } from '../../alert-system/uyari-akisi';
 import { buildPaginatedResponse, parsePaginationParams } from '../../common/pagination.util';
@@ -7,7 +9,8 @@ import { AdaydanBulguDto, AdayGerekGorulmediDto, AdayListesiDto } from '../dto/b
 import { FindingService } from '../finding.service';
 import { ADAY_DURUMU, ADAY_KARARI, ADAY_KAYNAGI, adayKarari, BulguAdayi } from './bulgu-adayi';
 
-const EKSIKLIK_BITTI = ['Taslak', 'Kapalı', 'Kapatıldı', 'İptal'];
+/** Birime iletilmiş ve süren eksiklikler; İç Kontrol'ün taslağı Teftiş Kurulu'na görünmez. */
+const SUREN = EKSIKLIK_ACIK.filter(d => d !== EKSIKLIK.TASLAK);
 const RISK_SIRASI = ['Düşük', 'Orta', 'Yüksek', 'Kritik'];
 const KARAR_ALANLARI = { kararVeren: { select: { displayName: true } }, bulgu: { select: { id: true, code: true, isDeleted: true } } } as const;
 const anahtar = (tur: string, id: string) => `${tur}:${id}`;
@@ -115,10 +118,10 @@ export class BulguAdayiService {
             }) : [],
             istenen(ADAY_KAYNAGI.KONTROL_EKSIKLIGI) ? this.prisma.controlDeficiency.findMany({
                 where: {
-                    isDeleted: false, ...(tek && { id: tek.kaynakId }),
+                    ...(tek && { id: tek.kaynakId }),
                     OR: [
-                        { status: { notIn: EKSIKLIK_BITTI }, severity: { in: ['Kritik', 'Yüksek'] } },
-                        { status: { notIn: EKSIKLIK_BITTI }, dueDate: { lt: new Date(new Date().setHours(0, 0, 0, 0)) } },
+                        { status: { in: SUREN }, severity: { in: ['Kritik', 'Yüksek'] } },
+                        { status: EKSIKLIK.AKSIYONDA, aksiyonlar: { some: gecikmis() } },
                         { id: { in: kararliler(ADAY_KAYNAGI.KONTROL_EKSIKLIGI) } },
                     ],
                 },

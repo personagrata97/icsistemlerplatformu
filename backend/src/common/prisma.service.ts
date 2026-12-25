@@ -46,9 +46,18 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         for (const data of kayitlar) await this.auditLog.create({ data }).catch(e => this.logger.error('İşlem kaydı yazılamadı:', e));
     }
 
+    /** Kayıt kuralları kurulumda bağlanır; sunucu açılırken başka servislerin yazdıkları da işlem kayıtlarına girer. */
+    constructor() {
+        super();
+        this.islemKayitlariniBagla();
+    }
+
     async onModuleInit() {
         await this.$connect();
+        this.logger.log('Veritabanı bağlantısı kuruldu, işlem kayıtları açık.');
+    }
 
+    private islemKayitlariniBagla() {
         // İşlem kayıtları yalnızca eklenebilir; değiştirilemez ve silinemez.
         this.$use(async (params, next) => {
             if (params.model !== 'AuditLog') return next(params);
@@ -86,8 +95,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             }
             return sonuc;
         });
-
-        this.logger.log('Veritabanı bağlantısı kuruldu, işlem kayıtları açık.');
     }
 
     async onModuleDestroy() {

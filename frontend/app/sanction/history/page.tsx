@@ -3,7 +3,7 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import TableActions from '@/components/ui/TableActions';
 import { useToast } from '@/components/Toast';
 import PageToolbar from '@/components/ui/PageToolbar';

@@ -1,3 +1,4 @@
+import { AKTIF, SONUC } from '../../control/kontrol';
 import { UYARI_BITTI } from '../../alert-system/uyari-akisi';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditPlan, AuditPlanItem, Prisma } from '@prisma/client';
@@ -126,7 +127,7 @@ export class PlanService {
                 where: { isDeleted: false, status: { notIn: ACIK_SAYILMAYAN }, audit: { isDeleted: false, auditableUnitId: { not: null } } },
                 select: { audit: { select: { auditableUnitId: true } } },
             }),
-            this.prisma.controlTest.findMany({ where: { isDeleted: false, result: 'ETKIN_DEGIL' }, select: { control: { select: { department: true } } } }),
+            this.prisma.controlItem.findMany({ where: { status: AKTIF, sonTestSonucu: SONUC.ETKIN_DEGIL }, select: { department: true } }),
             this.prisma.uyari.findMany({ where: { durum: { notIn: UYARI_BITTI }, risk_seviyesi: 'RED' }, select: { birimId: true } }),
             plan.kind === PLAN_TURU.YILLIK ? this.dayanak(plan) : null,
             this.prisma.auditPlanItem.findMany({ where: { planId: id }, select: { auditableUnitId: true } }),
@@ -140,7 +141,7 @@ export class PlanService {
             return sayac;
         };
         const [bulguSayisi, kontrolSayisi, uyariSayisi] = [
-            say(bulgular.map(b => b.audit?.auditableUnitId)), say(kontroller.map(k => k.control?.department)), say(uyarilar.map(u => u.birimId)),
+            say(bulgular.map(b => b.audit?.auditableUnitId)), say(kontroller.map(k => k.department)), say(uyarilar.map(u => u.birimId)),
         ];
         const RISK: Record<string, number> = { Kritik: 4, Yüksek: 3, Orta: 2, Düşük: 1 };
         return birimler.map(b => ({

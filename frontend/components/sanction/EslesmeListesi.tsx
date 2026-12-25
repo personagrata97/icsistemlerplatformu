@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -31,15 +31,6 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => { if (secim !== undefined) suz('durum', secim ? secim.split(',') : []); }, [secim]);
 
-    const uyumKaydi = async (e: Eslesme) => {
-        try {
-            await sanctionApi.createFindingFromMatch(e.id);
-            showToast('İç Kontrol ve Uyum modülünde eksiklik kaydı açıldı.', 'success');
-        } catch (hata) {
-            showToast(getUserErrorMessage(hata, 'Eksiklik kaydı açılamadı.'), 'error');
-        }
-    };
-
     return (
         <div className="space-y-4">
             <PageToolbar
@@ -58,7 +49,6 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
                         key: 'actions', render: e => (
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => setSecili(e) },
-                                { islem: 'uyumKaydi', hidden: e.durum !== 'DOGRULANDI', yetki: 'SANCTION:MATCH_DECIDE', onClick: () => uyumKaydi(e) },
                             ]} />
                         ),
                     },

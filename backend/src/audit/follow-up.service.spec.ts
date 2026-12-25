@@ -15,7 +15,7 @@ describe('bulgu aksiyonlarının takibi', () => {
         prisma = {
             findingAction: {
                 findUnique: jest.fn().mockResolvedValue(aksiyon()), findFirst: jest.fn().mockResolvedValue(aksiyon()), findMany: jest.fn().mockResolvedValue([]),
-                update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn().mockResolvedValue(0), deleteMany: jest.fn(), createMany: jest.fn(),
+                update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn(({ where }) => Promise.resolve(where.durum === 'TAMAMLANDI' ? 1 : 0)), deleteMany: jest.fn(), createMany: jest.fn(),
             },
             evidence: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
         };
@@ -26,6 +26,25 @@ describe('bulgu aksiyonlarının takibi', () => {
         await servis.kanitKarari('x1', true, 'form.pdf');
         expect(prisma.findingAction.update.mock.calls[0][0].data.durum).toBe('TAMAMLANDI');
         expect(akis.kendiliginden).toHaveBeenCalledWith('f1', ['Takip Ediliyor', 'Tarihi Geçmiş'], 'Doğrulama Bekliyor', expect.any(String));
+    });
+
+    it('hiç aksiyonu tamamlanmayan bulgu, son aksiyon yapılmadan kapatılınca doğrulamaya geçmez', async () => {
+        prisma.findingAction.count.mockResolvedValue(0);
+        await servis.durumDegistir('x1', { durum: 'KAPATILDI', aciklama: 'Aynı aksiyon iki kez girilmiş.' }, GOZETIM);
+        expect(prisma.findingAction.updateMany.mock.calls[0][0].data.durum).toBe('KAPATILDI');
+        expect(akis.kendiliginden).not.toHaveBeenCalled();
+    });
+
+    it('aksiyon gerekçeyle düzeltilir; termin bulgununkini aşamaz, geçmiş bir güne çekilemez', async () => {
+        const gun = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+        const eski = { terminTarihi: new Date(gun(-3)), sorumlu: null };
+        prisma.findingAction.findFirst.mockResolvedValue(aksiyon({ ...eski, finding: { status: 'Takip Ediliyor', dueDate: new Date(gun(10)) } }));
+        const dto = (termin: string, tanim = 'Form yenilenecek') => ({ tanim, termin, gerekce: 'Yanlış tarih girilmişti.' });
+        await expect(servis.duzelt('x1', dto(gun(20)), GOZETIM)).rejects.toThrow('süresi uzatılır');
+        await expect(servis.duzelt('x1', dto(gun(-1)), GOZETIM)).rejects.toThrow('Geçmiş bir tarih seçilemez.');
+        await expect(servis.duzelt('x1', dto(gun(-3), 'Form güncellenecek'), GOZETIM)).rejects.toThrow('değişiklik yapılmadı');
+        await servis.duzelt('x1', dto(gun(-3)), GOZETIM);
+        expect(prisma.findingAction.updateMany.mock.calls[0][0].data).toEqual({ aksiyonTanimi: 'Form yenilenecek', terminTarihi: new Date(gun(-3)), sorumlu: null });
     });
 
     it('karar bekleyen başka belge varken aksiyon, açık aksiyon varken bulgu ilerlemez', async () => {

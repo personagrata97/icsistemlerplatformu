@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building, Users, MapPin, Plus, ChevronDown, ChevronRight, Download, AlertTriangle, CheckCircle, Shield, TrendingUp, Calendar, FileText, Briefcase, Scale, Activity, Upload, Table, LayoutGrid, GitBranch, Maximize } from 'lucide-react';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import { SectionCard } from '@/components/ui/SectionCard';
 import LoadingState from '@/components/ui/LoadingState';
 import Tooltip from '@/components/ui/Tooltip';
@@ -1240,7 +1240,7 @@ function AuditUniversePageContent() {
                                         <div className="flex items-center gap-2 text-slate-600">
                                             <DateDisplay
                                                 date={item.lastAuditDate}
-                                                format={{ day: '2-digit', month: '2-digit', year: 'numeric' }}
+                                               
                                             />
                                             {!item.lastAuditDate && <span className="text-slate-400 text-sm">Henüz denetlenmedi</span>}
                                         </div>

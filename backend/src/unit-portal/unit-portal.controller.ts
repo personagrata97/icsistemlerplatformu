@@ -1,5 +1,5 @@
 import {
-    Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Request, Res, StreamableFile, UploadedFile, UseInterceptors,
+    Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Put, Request, Res, StreamableFile, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -9,6 +9,8 @@ import { yetkiliMi } from '../auth/permission.util';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
+import { DegerlendirmeService } from '../control/degerlendirme.service';
+import { DegerlendirmeYanitiDto } from '../control/kontrol.dto';
 import { UnitPortalService } from './unit-portal.service';
 import { Kaynak, KAYNAK_YETKISI, KAYNAKLAR } from './unit-portal.types';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -19,11 +21,29 @@ const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k
 @BirimeAcik()
 @Controller('portal')
 export class UnitPortalController {
-    constructor(private readonly portal: UnitPortalService) { }
+    constructor(private readonly portal: UnitPortalService, private readonly degerlendirmeler: DegerlendirmeService) { }
 
     private birim(req: any) {
         if (!req.user.department) throw new ForbiddenException('Hesabınıza birim tanımlanmamış. Sistem yöneticinize başvurun.');
         return { id: req.user.id, ad: req.user.displayName || req.user.username, birim: req.user.department, kaynaklar: KAYNAKLAR.filter(k => yetkiliMi(req.user, KAYNAK_YETKISI[k])) };
+    }
+
+    @Get('assessments')
+    @RequirePermissions('CONTROL:UNIT_RESPOND')
+    assessments(@Request() req: any) {
+        return this.degerlendirmeler.biriminListesi(this.birim(req).birim);
+    }
+
+    @Get('assessments/:id')
+    @RequirePermissions('CONTROL:UNIT_RESPOND')
+    assessment(@Param('id') id: string, @Request() req: any) {
+        return this.degerlendirmeler.biriminDetayi(id, this.birim(req).birim);
+    }
+
+    @Put('assessments/:id')
+    @RequirePermissions('CONTROL:UNIT_RESPOND')
+    answerAssessment(@Param('id') id: string, @Body() dto: DegerlendirmeYanitiDto, @Request() req: any) {
+        return this.degerlendirmeler.yanitla(id, dto, this.birim(req).birim, req.user.id);
     }
 
     @Get('items')

@@ -23,8 +23,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/trash/empty | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/findings/:id/permanent | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
-| DELETE /control/trash/:entityType/:id/permanent | CONTROL:DELETE |  |
-| DELETE /control/trash/empty | CONTROL:DELETE |  |
 | DELETE /documents/:id | DOCUMENT:DELETE |  |
 | DELETE /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT |  |
@@ -131,13 +129,21 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /auth/me | Oturum yeterli | Evet |
 | GET /contracts | RISK:VIEW |  |
 | GET /contracts/:no | RISK:VIEW |  |
-| GET /control/coso-rcsa | CONTROL:VIEW |  |
+| GET /control/actions | CONTROL:VIEW |  |
+| GET /control/assessments | CONTROL:VIEW |  |
+| GET /control/assessments/:id | CONTROL:VIEW |  |
+| GET /control/assessments/units | CONTROL:ASSESSMENT_REVIEW |  |
 | GET /control/deficiencies | CONTROL:VIEW |  |
+| GET /control/deficiencies/:id | CONTROL:VIEW |  |
 | GET /control/inventory | CONTROL:VIEW |  |
-| GET /control/self-assessment | CONTROL:VIEW |  |
-| GET /control/stats | CONTROL:VIEW |  |
+| GET /control/inventory/:id | CONTROL:VIEW |  |
+| GET /control/inventory/components | CONTROL:VIEW |  |
+| GET /control/inventory/form | CONTROL:CREATE veya CONTROL:EDIT |  |
+| GET /control/inventory/library | CONTROL:CREATE |  |
+| GET /control/inventory/risk-map | CONTROL:VIEW |  |
 | GET /control/tests | CONTROL:VIEW |  |
-| GET /control/trash | CONTROL:DELETE |  |
+| GET /control/tests/:id | CONTROL:VIEW |  |
+| GET /control/units | CONTROL:DEFICIENCY_DECIDE |  |
 | GET /documents | DOCUMENT:VIEW |  |
 | GET /documents/:id | DOCUMENT:VIEW |  |
 | GET /documents/:id/history | DOCUMENT:VIEW |  |
@@ -154,7 +160,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /ekip/:modul/roller | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /ekip/:modul/takvim | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /ekip/:modul/yetkinlikler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
-| GET /governance/config | Oturum yeterli |  |
+| GET /governance/config | Oturum yeterli | Evet |
 | GET /governance/versions | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /governance/versions/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /health | Herkese açık |  |
@@ -172,6 +178,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /organization/tree | Oturum yeterli |  |
 | GET /organization/units | Oturum yeterli |  |
 | GET /ozluk/:kisi | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| GET /portal/assessments | CONTROL:UNIT_RESPOND | Evet |
+| GET /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
@@ -297,17 +305,21 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/workpapers/:id/islem | AUDIT:EDIT veya AUDIT:FINDING_SUPERVISE |  |
 | POST /auth/login | Herkese açık | Evet |
 | POST /auth/logout | Oturum yeterli | Evet |
-| POST /control/deficiencies/:id/action-plan | CONTROL:EDIT |  |
-| POST /control/deficiencies/:id/decide-conciliation | CONTROL:DEFICIENCY_DECIDE |  |
-| POST /control/deficiencies/:id/evidences | CONTROL:EDIT |  |
-| POST /control/deficiencies/:id/notify | CONTROL:DEFICIENCY_DECIDE |  |
-| POST /control/deficiencies/:id/send-to-conciliation | CONTROL:EDIT |  |
-| POST /control/deficiencies/:id/unit-response | CONTROL:EDIT |  |
+| POST /control/assessments | CONTROL:ASSESSMENT_REVIEW |  |
+| POST /control/assessments/:id/deadline | CONTROL:ASSESSMENT_REVIEW |  |
+| POST /control/assessments/:id/workflow | CONTROL:ASSESSMENT_REVIEW |  |
+| POST /control/deficiencies | CONTROL:CREATE |  |
+| POST /control/deficiencies/:id/actions | CONTROL:EDIT |  |
+| POST /control/deficiencies/:id/deadline | CONTROL:DEFICIENCY_DECIDE |  |
+| POST /control/deficiencies/:id/decision | CONTROL:DEFICIENCY_DECIDE |  |
+| POST /control/deficiencies/:id/send | CONTROL:DEFICIENCY_DECIDE |  |
+| POST /control/deficiencies/:id/workflow | CONTROL:DEFICIENCY_DECIDE veya CONTROL:CREATE |  |
 | POST /control/inventory | CONTROL:CREATE |  |
-| POST /control/seed-tfs-library | CONTROL:CREATE |  |
-| POST /control/self-assessment | CONTROL:CREATE |  |
+| POST /control/inventory/:id/workflow | CONTROL:EDIT veya CONTROL:DELETE |  |
+| POST /control/inventory/library | CONTROL:CREATE |  |
 | POST /control/tests | CONTROL:TEST_EXECUTE |  |
-| POST /control/trash/:entityType/:id/restore | CONTROL:DELETE |  |
+| POST /control/tests/:id/evidence | CONTROL:TEST_EXECUTE |  |
+| POST /control/tests/:id/workflow | CONTROL:TEST_EXECUTE veya CONTROL:TEST_APPROVE |  |
 | POST /documents | DOCUMENT:MANAGE |  |
 | POST /documents/:id/restore/:versionId | DOCUMENT:MANAGE |  |
 | POST /documents/:id/update | DOCUMENT:MANAGE |  |
@@ -363,7 +375,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/masak/cases/:id/status | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/masak/scan | SANCTION:SCREEN |  |
 | POST /sanction/matches/:id/decide | SANCTION:MATCH_DECIDE |  |
-| POST /sanction/matches/:id/finding | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/matches/:id/reopen | SANCTION:MATCH_APPROVE |  |
 | POST /sanction/parameters/:id | SANCTION:PARAM_EDIT |  |
 | POST /sanction/query | SANCTION:SCREEN |  |
@@ -374,6 +385,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |
 | POST /timesheets | AUDIT:VIEW veya CONTROL:VIEW |  |
 | POST /timesheets/submit | AUDIT:VIEW veya CONTROL:VIEW |  |
+| PUT /alerts/actions/:id | RISK:ALERT_CLOSE |  |
 | PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
@@ -384,6 +396,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/extension-requests/:id/status | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/findings/:id | AUDIT:EDIT |  |
+| PUT /audit/follow-up/:id | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
 | PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
@@ -402,10 +415,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/sampling/:id/results | AUDIT:EDIT |  |
 | PUT /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/workpapers/:id/dosya | AUDIT:EDIT |  |
-| PUT /control/deficiencies/:id/status | CONTROL:EDIT |  |
-| PUT /control/evidences/:id/approval | CONTROL:DEFICIENCY_DECIDE |  |
-| PUT /control/inventory/:id/coso-kci | CONTROL:EDIT |  |
-| PUT /control/self-assessment/:id/verify | CONTROL:ASSESSMENT_REVIEW |  |
+| PUT /control/actions/:id | CONTROL:DEFICIENCY_DECIDE |  |
+| PUT /control/actions/:id/status | CONTROL:DEFICIENCY_DECIDE |  |
+| PUT /control/deficiencies/:id | CONTROL:CREATE veya CONTROL:EDIT |  |
+| PUT /control/inventory/:id | CONTROL:EDIT |  |
+| PUT /control/tests/:id | CONTROL:TEST_EXECUTE |  |
 | PUT /documents/:id | DOCUMENT:MANAGE |  |
 | PUT /ekip/:modul/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/:id/durum | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
@@ -421,6 +435,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /ozluk/:kisi/gorevler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | PUT /ozluk/:kisi/ogrenimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | PUT /ozluk/:kisi/sertifikalar/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| PUT /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
 | PUT /risk/indicators/:kod/limits | RISK:LIMIT_EDIT |  |
 | PUT /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
 | PUT /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |

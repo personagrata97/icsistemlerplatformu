@@ -7,7 +7,7 @@ import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import EmptyState from '@/components/ui/EmptyState';
 import { FileUpload } from '@/components/ui/FileUpload';
 import Alert from '@/components/ui/Alert';

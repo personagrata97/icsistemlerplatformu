@@ -11,7 +11,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import { FileUpload } from '@/components/ui/FileUpload';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';

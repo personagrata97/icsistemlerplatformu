@@ -19,6 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import * as fs from 'fs';
 import * as path from 'path';
 import { GovernanceConfigService } from './governance-config.service';
+import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('governance')
@@ -27,6 +28,7 @@ export class GovernanceController {
 
     @Get('config')
     @OturumYeterli()
+    @BirimeAcik()
     yururlukte(@Request() req: any) { return this.governanceService.yururlukte(req.user); }
 
     /** Kaydedilmeden önce değişecek değerlerin listesi */

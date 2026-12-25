@@ -1,201 +1,70 @@
-import { API_BASE_URL } from './config';
-import { istek } from './http';
-import { parseApiError } from './error-utils';
+import { cagir } from './cagir';
+import { sorguMetni } from './http';
+import { kanitFormu, type KanitBilgisi } from './kanit-api';
+import type { AksiyonDuzeltmesi, AksiyonGirdisi, AksiyonKarari, AksiyonSuzgeci } from './aksiyon';
+import type { YanitBirimi } from './risk-uyari';
+import type {
+    Bilesen, DegerlendirmeDetayi, DegerlendirmeIslemi, DegerlendirmeListesi, EksiklikBilgisi, EksiklikDetayi, EksiklikIslemi, EksiklikKaynagi, EksiklikListesi, FormBilgileri, KontrolAksiyonListesi, KontrolBilgisi,
+    KontrolDetayi, KontrolIslemi, KontrolListesi, KutuphaneKontrolu, RiskNoktasi, SunucuSuzgeci, TestBilgisi, TestDetayi, TestIslemi, TestListesi,
+} from './kontrol';
 
-async function handleResponse(res: Response, fallback?: string) {
-    if (!res.ok) {
-        throw await parseApiError(res, fallback);
-    }
-    return res.json();
-}
+type Kayit = { id: string; code: string };
+const api = <T = unknown>(yol: string, hata: string, method?: string, govde?: object) => cagir<T>(`control/${yol}`, hata, method, govde);
+const liste = (suzgec: object) => sorguMetni({ ...suzgec });
+const KAYDEDILEMEDI = 'Kaydedilemedi.', YAPILAMADI = 'İşlem yapılamadı.';
 
-export const controlApi = {
-    getStats: async () => {
-        const res = await istek(`${API_BASE_URL}/control/stats`);
-        return handleResponse(res);
+export const kontrolApi = {
+    // Kontroller
+    kontroller: (s: SunucuSuzgeci & { durum?: string; birim?: string; test?: string; tur?: string }) => api<KontrolListesi>(`inventory?${liste(s)}`, 'Kontroller okunamadı.'),
+    kontrol: (id: string) => api<KontrolDetayi>(`inventory/${id}`, 'Kontrol okunamadı.'),
+    formBilgileri: () => api<FormBilgileri>('inventory/form', 'Birimler ve çalışanlar okunamadı.'),
+    kontrolEkle: (k: KontrolBilgisi) => api<Kayit>('inventory', KAYDEDILEMEDI, 'POST', k),
+    kontrolGuncelle: (id: string, k: KontrolBilgisi) => api(`inventory/${id}`, KAYDEDILEMEDI, 'PUT', k),
+    kontrolIslemi: (id: string, islem: KontrolIslemi, not?: string) => api(`inventory/${id}/workflow`, YAPILAMADI, 'POST', { islem, not }),
+    kutuphane: () => api<KutuphaneKontrolu[]>('inventory/library', 'Kontrol kütüphanesi okunamadı.'),
+    kutuphanedenEkle: (kontroller: { kod: string; birim: string }[]) => api<{ eklenen: number }>('inventory/library', 'Kontroller eklenemedi.', 'POST', { kontroller }),
+    bilesenler: () => api<Bilesen[]>('inventory/components', 'Bileşenler okunamadı.'),
+    riskHaritasi: () => api<RiskNoktasi[]>('inventory/risk-map', 'Risk haritası okunamadı.'),
+    /** Seçim kutuları için yürürlükteki bütün kontroller */
+    async yururluktekiler() {
+        const hepsi: KontrolListesi['items'] = [];
+        for (let page = 1; ; page++) {
+            const { items, total } = await kontrolApi.kontroller({ page, pageSize: 200, durum: 'Aktif' });
+            hepsi.push(...items);
+            if (!items.length || hepsi.length >= total) return hepsi;
+        }
     },
 
-    getInventory: async (filters?: { page?: number; pageSize?: number; limit?: number; search?: string; status?: string; department?: string }) => {
-        const params = new URLSearchParams();
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize || filters?.limit) params.append('pageSize', String(filters?.pageSize || filters?.limit));
-        if (filters?.search) params.append('search', filters.search);
-        if (filters?.status) params.append('status', filters.status);
-        if (filters?.department) params.append('department', filters.department);
+    // Testler
+    testler: (s: SunucuSuzgeci & { durum?: string; sonuc?: string; birim?: string; kontrolId?: string }) => api<TestListesi>(`tests?${liste(s)}`, 'Kontrol testleri okunamadı.'),
+    test: (id: string) => api<TestDetayi>(`tests/${id}`, 'Kontrol testi okunamadı.'),
+    testEkle: (controlId: string, t: TestBilgisi) => api<{ id: string }>('tests', KAYDEDILEMEDI, 'POST', { controlId, ...t }),
+    testGuncelle: (id: string, t: TestBilgisi) => api(`tests/${id}`, KAYDEDILEMEDI, 'PUT', t),
+    testIslemi: (id: string, islem: TestIslemi, not?: string) => api(`tests/${id}/workflow`, YAPILAMADI, 'POST', { islem, not }),
+    testKaniti: (id: string, dosya: File, bilgi: KanitBilgisi) => api(`tests/${id}/evidence`, 'Kanıt eklenemedi.', 'POST', kanitFormu(dosya, bilgi)),
 
-        const res = await istek(`${API_BASE_URL}/control/inventory?${params.toString()}`);
-        return handleResponse(res);
-    },
+    // Eksiklikler
+    eksiklikler: (s: SunucuSuzgeci & { durum?: string; risk?: string; birim?: string; gecikme?: string }) => api<EksiklikListesi>(`deficiencies?${liste(s)}`, 'Kontrol eksiklikleri okunamadı.'),
+    eksiklik: (id: string) => api<EksiklikDetayi>(`deficiencies/${id}`, 'Kontrol eksikliği okunamadı.'),
+    eksiklikAc: (kaynak: EksiklikKaynagi, e: EksiklikBilgisi) => api<Kayit>('deficiencies', 'Eksiklik açılamadı.', 'POST', { ...kaynak, ...e }),
+    eksiklikGuncelle: (id: string, e: EksiklikBilgisi) => api(`deficiencies/${id}`, KAYDEDILEMEDI, 'PUT', e),
+    eksiklikIslemi: (id: string, islem: EksiklikIslemi, not?: string) => api(`deficiencies/${id}/workflow`, YAPILAMADI, 'POST', { islem, not }),
+    birimeGonder: (id: string, g: { birim: string; kisiId: string | null; sonYanit: string }) => api(`deficiencies/${id}/send`, 'Eksiklik birime gönderilemedi.', 'POST', g),
+    kararGir: (id: string, k: { karar: 'AKSIYON' | 'RISK_KABUL'; makam: string; tarih: string; gerekce: string }) => api(`deficiencies/${id}/decision`, 'Karar kaydedilemedi.', 'POST', k),
+    yanitSuresi: (id: string, s: { tarih: string; gerekce: string }) => api(`deficiencies/${id}/deadline`, KAYDEDILEMEDI, 'POST', s),
+    yanitBirimleri: () => api<YanitBirimi[]>('units', 'Birimler okunamadı.'),
 
-    createControlItem: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/control/inventory`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
+    // Aksiyonlar
+    aksiyonlar: (s: AksiyonSuzgeci) => api<KontrolAksiyonListesi>(`actions?${sorguMetni({ ...s })}`, 'Aksiyonlar okunamadı.'),
+    aksiyonEkle: (id: string, a: AksiyonGirdisi) => api(`deficiencies/${id}/actions`, 'Aksiyon eklenemedi.', 'POST', a),
+    aksiyonKarari: (id: string, durum: AksiyonKarari, aciklama: string) => api(`actions/${id}/status`, 'Aksiyon güncellenemedi.', 'PUT', { durum, aciklama }),
+    aksiyonDuzelt: (id: string, a: AksiyonDuzeltmesi) => api(`actions/${id}`, 'Aksiyon düzeltilemedi.', 'PUT', a),
 
-    getTests: async (controlId?: string, filters?: { page?: number; pageSize?: number }) => {
-        const params = new URLSearchParams();
-        if (controlId) params.append('controlId', controlId);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-
-        const res = await istek(`${API_BASE_URL}/control/tests?${params.toString()}`);
-        return handleResponse(res);
-    },
-
-    createTest: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/control/tests`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    getDeficiencies: async (filters?: { status?: string; severity?: string; department?: string; page?: number; pageSize?: number }) => {
-        const params = new URLSearchParams();
-        if (filters?.status) params.append('status', filters.status);
-        if (filters?.severity) params.append('severity', filters.severity);
-        if (filters?.department) params.append('department', filters.department);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-
-        const res = await istek(`${API_BASE_URL}/control/deficiencies?${params.toString()}`);
-        return handleResponse(res);
-    },
-
-    updateDeficiencyStatus: async (id: string, status: string, actionPlan?: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/status`, {
-            method: 'PUT',
-            body: JSON.stringify({ status, actionPlan }),
-        });
-        return handleResponse(res);
-    },
-
-    sendToConciliation: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/send-to-conciliation`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-
-    submitUnitResponse: async (id: string, response: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR', reason: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/unit-response`, {
-            method: 'POST',
-            body: JSON.stringify({ response, reason }),
-        });
-        return handleResponse(res);
-    },
-
-    decideConciliation: async (id: string, decision: 'UZLASILDI' | 'UST_YONETIM', reason: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/decide-conciliation`, {
-            method: 'POST',
-            body: JSON.stringify({ decision, reason }),
-        });
-        return handleResponse(res);
-    },
-
-    officiallyNotify: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/notify`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-
-    uploadEvidence: async (id: string, fileName: string, description: string, filePath?: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/evidences`, {
-            method: 'POST',
-            body: JSON.stringify({ fileName, description, filePath }),
-        });
-        return handleResponse(res);
-    },
-
-    approveEvidence: async (id: string, approvalStatus: 'ONAYLANDI' | 'REDDEDILDI', rejectionReason?: string) => {
-        const res = await istek(`${API_BASE_URL}/control/evidences/${id}/approval`, {
-            method: 'PUT',
-            body: JSON.stringify({ approvalStatus, rejectionReason }),
-        });
-        return handleResponse(res);
-    },
-
-    getSelfAssessments: async (department?: string, filters?: { page?: number; pageSize?: number }) => {
-        const params = new URLSearchParams();
-        if (department) params.append('department', department);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-
-        const res = await istek(`${API_BASE_URL}/control/self-assessment?${params.toString()}`);
-        return handleResponse(res);
-    },
-
-    createSelfAssessment: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/control/self-assessment`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    verifySelfAssessment: async (id: string, result: 'Onaylandı' | 'Revize İste' | 'Reddedildi') => {
-        const res = await istek(`${API_BASE_URL}/control/self-assessment/${id}/verify`, {
-            method: 'PUT',
-            body: JSON.stringify({ result }),
-        });
-        return handleResponse(res);
-    },
-
-    submitActionPlan: async (id: string, actionPlan: string, dueDate?: string) => {
-        const res = await istek(`${API_BASE_URL}/control/deficiencies/${id}/action-plan`, {
-            method: 'POST',
-            body: JSON.stringify({ actionPlan, dueDate }),
-        });
-        return handleResponse(res);
-    },
-
-    getTrash: async () => {
-        const res = await istek(`${API_BASE_URL}/control/trash`);
-        return handleResponse(res);
-    },
-
-    restoreTrashItem: async (entityType: string, id: string) => {
-        const res = await istek(`${API_BASE_URL}/control/trash/${entityType}/${id}/restore`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-
-    permanentDeleteTrashItem: async (entityType: string, id: string) => {
-        const res = await istek(`${API_BASE_URL}/control/trash/${entityType}/${id}/permanent`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    emptyTrash: async () => {
-        const res = await istek(`${API_BASE_URL}/control/trash/empty`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    seedTfsLibrary: async () => {
-        const res = await istek(`${API_BASE_URL}/control/seed-tfs-library`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-
-    getCosoRcsaMatrix: async () => {
-        const res = await istek(`${API_BASE_URL}/control/coso-rcsa`);
-        return handleResponse(res);
-    },
-
-    updateControlCosoKci: async (id: string, payload: any) => {
-        const res = await istek(`${API_BASE_URL}/control/inventory/${encodeURIComponent(id)}/coso-kci`, {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-        });
-        return handleResponse(res);
-    },
+    // Öz değerlendirme
+    degerlendirmeler: (s: SunucuSuzgeci & { durum?: string; donem?: string }) => api<DegerlendirmeListesi>(`assessments?${liste(s)}`, 'Öz değerlendirmeler okunamadı.'),
+    degerlendirme: (id: string) => api<DegerlendirmeDetayi>(`assessments/${id}`, 'Öz değerlendirme okunamadı.'),
+    degerlendirilecekler: () => api<{ birim: string; kontrol: number }[]>('assessments/units', 'Birimler okunamadı.'),
+    degerlendirmeBaslat: (d: { donem: string; birimler: string[]; sonTarih: string }) => api<{ baslatilan: number }>('assessments', 'Öz değerlendirme başlatılamadı.', 'POST', d),
+    degerlendirmeIslemi: (id: string, islem: DegerlendirmeIslemi, not?: string) => api(`assessments/${id}/workflow`, YAPILAMADI, 'POST', { islem, not }),
+    degerlendirmeSuresi: (id: string, s: { tarih: string; gerekce: string }) => api(`assessments/${id}/deadline`, KAYDEDILEMEDI, 'POST', s),
 };

@@ -51,7 +51,7 @@ describe('AuditRiskService - 3 Hatlı Model Birim Risk Skorlama', () => {
             },
         };
         mockControlService = {
-            getFailedTestsByDepartment: jest.fn().mockResolvedValue([]),
+            etkinOlmayanlar: jest.fn().mockResolvedValue([]),
         };
         service = new AuditRiskService(mockPrisma, mockControlService);
     });
@@ -70,7 +70,7 @@ describe('AuditRiskService - 3 Hatlı Model Birim Risk Skorlama', () => {
                 risk_seviyesi: 'RED',
             },
         ]);
-        mockControlService.getFailedTestsByDepartment.mockResolvedValue([{ id: 'ct-1' }]);
+        mockControlService.etkinOlmayanlar.mockResolvedValue([{ id: 'ct-1' }]);
 
         await service.updateOpenFindingsCount('a1');
         const boostedScore = mockPrisma.auditableUnit.update.mock.calls[0][0].data.riskScore;

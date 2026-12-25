@@ -1,3 +1,4 @@
+import type { AksiyonGirdisi } from './aksiyon';
 import { dosyaIndir } from './dosya-indir';
 import { API_BASE_URL } from './config';
 import { istek, type IstekAyari } from './http';
@@ -31,16 +32,10 @@ export interface PortalDetayi extends PortalKaydi {
     islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean };
 }
 
-export interface AksiyonGirdisi {
-    tanim: string;
-    termin: string;
-    sorumlu?: string;
-}
-
 export const KAYNAK_ADI: Record<Kaynak, string> = { TEFTIS: 'Denetim Bulgusu', KONTROL: 'Kontrol Eksikliği', RISK: 'Risk Uyarısı' };
 export const ASAMA: Record<Asama, { ad: string; renk: 'danger' | 'warning' | 'info' | 'success' }> = {
-    YANIT_BEKLIYOR: { ad: 'Yanıt bekliyor', renk: 'danger' },
-    AKSIYONDA: { ad: 'Aksiyon sürüyor', renk: 'warning' },
+    YANIT_BEKLIYOR: { ad: 'Yanıt Bekliyor', renk: 'danger' },
+    AKSIYONDA: { ad: 'Aksiyon Sürüyor', renk: 'info' },
     INCELEMEDE: { ad: 'İnceleniyor', renk: 'info' },
     KAPANDI: { ad: 'Kapandı', renk: 'success' },
 };
@@ -53,7 +48,16 @@ async function iste(yol: string, ayar?: IstekAyari): Promise<Response> {
 const gonder = async (yol: string, govde: object): Promise<PortalDetayi> => (await iste(yol, { method: 'POST', body: JSON.stringify(govde) })).json();
 const kayitYolu = (kaynak: Kaynak, id: string) => `items/${kaynak}/${encodeURIComponent(id)}`;
 
+/** Birimin doldurduğu öz değerlendirme */
+export interface PortalDegerlendirme { id: string; donem: string; sonTarih: string | null; status: 'BIRIMDE' | 'YANITLANDI' | 'ONAYLANDI'; returnReason: string | null; respondedAt: string | null; kontrol: number }
+export interface PortalDegerlendirmeSatiri { id: string; rating: string | null; justification: string | null; likelihood: number | null; impact: number | null; control: { code: string; title: string; description: string | null; riskTitle: string | null } }
+export interface PortalDegerlendirmeDetayi extends Omit<PortalDegerlendirme, 'kontrol'> { respondedBy: string | null; items: PortalDegerlendirmeSatiri[] }
+
 export const portalApi = {
+    degerlendirmeler: async (): Promise<PortalDegerlendirme[]> => (await iste('assessments')).json(),
+    degerlendirme: async (id: string): Promise<PortalDegerlendirmeDetayi> => (await iste(`assessments/${encodeURIComponent(id)}`)).json(),
+    degerlendirmeKaydet: async (id: string, satirlar: Omit<PortalDegerlendirmeSatiri, 'control'>[], gonder: boolean): Promise<PortalDegerlendirmeDetayi> =>
+        (await iste(`assessments/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ satirlar, gonder }) })).json(),
     list: async (): Promise<PortalKaydi[]> => (await iste('items')).json(),
     detail: async (kaynak: Kaynak, id: string): Promise<PortalDetayi> => (await iste(kayitYolu(kaynak, id))).json(),
     respond: (kaynak: Kaynak, id: string, govde: { gorus: Gorus; aciklama: string; aksiyonlar?: AksiyonGirdisi[] }) => gonder(`${kayitYolu(kaynak, id)}/response`, govde),

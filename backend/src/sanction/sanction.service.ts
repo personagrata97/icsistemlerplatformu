@@ -1,4 +1,3 @@
-import { NumaraService } from '../common/numara/numara.service';
 import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -28,7 +27,6 @@ export class SanctionService {
         private prisma: PrismaService,
         private notificationService: NotificationService,
         private auditLogService: AuditLogService,
-        private numaralar: NumaraService,
     ) {}
 
     async yenidenIncele(matchId: string, reason: string, username: string = 'Sistem') {
@@ -287,67 +285,6 @@ export class SanctionService {
         });
 
         return match;
-    }
-
-    /** Doğrulanan eşleşme için İç Kontrolde eksiklik kaydı açar. Müşterinin adı ve kimliği yazılmaz: kayıt, MASAK yetkisi olmayanlara da açıktır. */
-    async createFindingFromMatch(matchId: string, username: string = 'Sistem') {
-        const match = await this.prisma.sanctionMatch.findUnique({
-            where: { id: matchId },
-            include: { musteri: true, entity: { include: { list: true } } }
-        });
-
-        if (!match) throw new NotFoundException('Eşleşme bulunamadı.');
-        if (match.durum !== 'DOGRULANDI') {
-            throw new BadRequestException('Yalnızca doğrulanan eşleşmeler için uyum eksikliği/bildirimi oluşturulabilir.');
-        }
-
-        const listeAd = match.entity?.list?.ad || 'Yaptırım Listesi';
-
-        // 2. Hat İç Kontrol ve Uyum Müdürlüğü kapsamında kontrol eksikliği kaydı oluştur
-        const code = await this.numaralar.sonraki('KONTROL_EKSIKLIGI');
-
-        // İlgili bir uyum kontrolü bul veya temel MASAK uyum kontrolünü kullan
-        let control = await this.prisma.controlItem.findFirst({
-            where: { code: 'KNT-UYUM-MASAK' }
-        });
-        if (!control) {
-            control = await this.prisma.controlItem.create({
-                data: {
-                    code: 'KNT-UYUM-MASAK',
-                    title: 'MASAK, OFAC, BM ve AB Yaptırım Tarama Kontrolü',
-                    description: '6415, 7262 ve 5549 sayılı Kanunlar kapsamında müşteri yaptırım taraması ve malvarlığı dondurma kontrolü',
-                    type: 'Önleyici',
-                    method: 'Otomatik',
-                    frequency: 'Günlük',
-                    department: 'İç Kontrol ve Uyum Müdürlüğü',
-                    owner: 'Uyum Birimi',
-                    status: 'Aktif',
-                }
-            });
-        }
-
-        const deficiency = await this.prisma.controlDeficiency.create({
-            data: {
-                controlId: control.id,
-                code,
-                title: 'Yaptırım listesinde doğrulanan müşteri eşleşmesi',
-                description: `Bir müşterinin ${listeAd} listesindeki kayıtla aynı kişi olduğu doğrulandı. Müşteri bilgisi MASAK Uyum modülündeki eşleşme kaydındadır.`,
-                severity: 'Kritik',
-                responsibleUnit: 'İç Kontrol ve Uyum Müdürlüğü',
-                status: 'Taslak',
-                dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-            }
-        });
-
-        await this.auditLogService.createLog({
-            user: username,
-            action: 'Eşleşme için kontrol eksikliği açıldı',
-            details: `Açılan eksiklik: ${code}`,
-            targetType: 'SanctionMatch',
-            targetId: matchId,
-        });
-
-        return deficiency;
     }
 
     async getHistory(sorgu: PaginationParams & { ara?: string; neden?: string }) {

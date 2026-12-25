@@ -6,10 +6,10 @@ import { yetkiliMi } from '../auth/permission.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
 import { gorulebilirBulgu, gozetimindeki } from './audit-access.util';
-import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis } from '../common/aksiyon';
+import { AKSIYON, AKSIYON_BITTI, aksiyonDuzeltmesi, aksiyonKarari, bitmemis, durumKosullari, gecikmis } from '../common/aksiyon';
 import { BULGU, SONUCLANMIS } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
-import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
+import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { aramaKosulu } from '../common/arama';
 
 const KANIT_ALANLARI = {
@@ -57,29 +57,47 @@ export class FollowUpService {
         return { ...buildPaginatedResponse(items, total, page, pageSize), ozet: { acik, incelemede, geciken, tamamlanan } };
     }
 
-    /** Belge beklenmeden verilen karar: yerinde görülen aksiyon tamamlanır, yetersiz bulunan yeniden açılır. */
-    async durumDegistir(id: string, { durum, aciklama }: AksiyonDurumuDto, user: any) {
+    /** Aksiyon hakkında karar verebilen kişi için kaydı okur. */
+    private async kararVerilecek(id: string, user: any) {
         const aksiyon = await this.prisma.findingAction.findFirst({
-            where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } }, include: { finding: { select: { code: true, status: true } } },
+            where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } }, include: { finding: { select: { code: true, status: true, dueDate: true } } },
         });
         if (!aksiyon) throw new NotFoundException('Aksiyon bulunamadı.');
         if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE') && !(await this.gozettikleri([id], user)).has(id)) throw new ForbiddenException('Aksiyon hakkında denetimin gözetim sorumlusu ya da müdür karar verebilir.');
         if (SONUCLANMIS.includes(aksiyon.finding.status)) throw new BadRequestException('Sonuçlanan bulgunun aksiyonu değiştirilemez.');
+        return aksiyon;
+    }
+
+    /** Girilmiş aksiyonun gerekçeli düzeltilmesi. Bulgunun termininden sonrası için süre uzatma istenir. */
+    async duzelt(id: string, dto: AksiyonDuzeltDto, user: any) {
+        const aksiyon = await this.kararVerilecek(id, user);
+        const data = aksiyonDuzeltmesi(aksiyon, dto);
+        const { dueDate } = aksiyon.finding;
+        if (dueDate && data.terminTarihi > dueDate && data.terminTarihi > aksiyon.terminTarihi) {
+            throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${dueDate.toLocaleDateString('tr-TR')}) sonra olamaz. Önce bulgunun süresi uzatılır.`);
+        }
+        const { count } = await this.prisma.findingAction.updateMany({ where: { id, durum: { notIn: AKSIYON_BITTI } }, data });
+        if (!count) throw new ConflictException('Sonuçlanan aksiyon düzeltilemez. Önce yeniden açın.');
+        await this.auditLogService.createLog({ action: 'Aksiyon düzeltildi', details: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, targetType: 'Finding', targetId: aksiyon.findingId });
+        return { success: true };
+    }
+
+    /** Belge beklenmeden verilen karar: yerinde görülen aksiyon tamamlanır, gereği kalmayan kapatılır, yetersiz bulunan yeniden açılır. */
+    async durumDegistir(id: string, { durum, aciklama }: AksiyonDurumuDto, user: any) {
+        const aksiyon = await this.kararVerilecek(id, user);
         const tamam = durum === AKSIYON.TAMAMLANDI;
         if (tamam) {
             farkliKisiOlmali([aksiyon.olusturanId], user.id, 'Kendi bildirdiğiniz aksiyonu tamamlandı olarak işaretleyemezsiniz.');
             if (await this.bekleyenKanit(id)) throw new BadRequestException('Aksiyonun incelenmeyi bekleyen belgesi var. Önce belge hakkında karar verin.');
         }
-        const { count } = await this.prisma.findingAction.updateMany({
-            where: { id, durum: tamam ? { notIn: AKSIYON_BITTI } : AKSIYON.TAMAMLANDI }, data: { durum, tamamlanmaTarihi: tamam ? new Date() : null },
-        });
+        const { kosul, data, ad } = aksiyonKarari(durum);
+        const { count } = await this.prisma.findingAction.updateMany({ where: { id, durum: kosul }, data });
         if (count === 0) throw new ConflictException('Aksiyon bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.auditLogService.createLog({
-            action: tamam ? 'Aksiyon tamamlandı' : 'Aksiyon yeniden açıldı',
-            details: `"${aksiyon.aksiyonTanimi}" aksiyonu ${tamam ? 'tamamlandı' : 'yeniden açıldı'}. Açıklama: ${aciklama}`,
+            action: ad, details: `"${aksiyon.aksiyonTanimi}". Açıklama: ${aciklama}`,
             targetType: 'Finding', targetId: aksiyon.findingId,
         });
-        await (tamam ? this.dogrulamayaGecir(aksiyon.findingId) : this.takibeAl(aksiyon.findingId, `"${aksiyon.aksiyonTanimi}" aksiyonu yeniden açıldığı için bulgu takibe geri alındı.`));
+        await (data.tamamlanmaTarihi ? this.dogrulamayaGecir(aksiyon.findingId) : this.takibeAl(aksiyon.findingId, `"${aksiyon.aksiyonTanimi}" aksiyonu yeniden açıldığı için bulgu takibe geri alındı.`));
         return { success: true };
     }
 
@@ -113,7 +131,9 @@ export class FollowUpService {
 
     /** Bütün aksiyonlar tamamlanınca bulgu doğrulamaya geçer; kapatma kararı bulgu ekranında ayrıca verilir. */
     private async dogrulamayaGecir(findingId: string) {
-        if (await this.prisma.findingAction.count({ where: { findingId, ...bitmemis() } })) return;
+        const say = (durum: object) => this.prisma.findingAction.count({ where: { findingId, ...durum } });
+        // Yapılmış aksiyonu olmayan bulguda doğrulanacak bir iş yoktur; takipte kalır.
+        if ((await say(bitmemis())) || !(await say({ durum: AKSIYON.TAMAMLANDI }))) return;
         await this.workflow.kendiliginden(
             findingId, [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], BULGU.DOGRULAMADA, 'Bütün aksiyonlar tamamlandığı için bulgu doğrulamaya alındı.',
         );

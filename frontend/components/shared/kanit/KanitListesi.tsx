@@ -11,7 +11,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { kimNeZaman } from '@/lib/format-utils';
 import { kanitApi, type Kanit } from '@/lib/kanit-api';
 import type { YetkiKodu } from '@/lib/permission-codes';
 
@@ -78,9 +78,9 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
                                 {k.aksiyon && <p className="text-xs text-slate-600"><b>Aksiyon:</b> {k.aksiyon}</p>}
                                 {k.aciklama && k.aciklama !== k.ad && <p className="text-xs text-slate-600 whitespace-pre-line">{k.aciklama}</p>}
                                 <p className="text-xs text-slate-500">
-                                    {[k.kanitTuru, k.kaynagi && `Kaynak: ${k.kaynagi}`, k.eldeEdilmeYontemi, `${k.yukleyen?.displayName ?? '-'}, ${formatDate(k.createdAt)}`].filter(Boolean).join(' · ')}
+                                    {[k.kanitTuru, k.kaynagi && `Kaynak: ${k.kaynagi}`, k.eldeEdilmeYontemi, kimNeZaman(k.yukleyen?.displayName, k.createdAt)].filter(Boolean).join(' · ')}
                                 </p>
-                                {k.dogrulandiMi && k.dogrulayan && <p className="text-xs text-emerald-700">Doğrulayan: {k.dogrulayan.displayName}, {formatDate(k.dogrulamaTarihi)}</p>}
+                                {k.dogrulandiMi && k.dogrulayan && <p className="text-xs text-emerald-700">Doğrulayan: {kimNeZaman(k.dogrulayan.displayName, k.dogrulamaTarihi)}</p>}
                                 {k.gecersizMi && <p className="text-xs text-red-700">Gerekçe: {k.gecersizlikGerekcesi}</p>}
                             </div>
                             <div className="flex flex-wrap items-center gap-2 shrink-0">

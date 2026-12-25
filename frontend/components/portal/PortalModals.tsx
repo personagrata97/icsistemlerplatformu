@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import ExtensionModal from '@/components/audit/modals/ExtensionModal';
+import AksiyonFormPenceresi from '@/components/shared/aksiyon/AksiyonFormPenceresi';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
-import DatePicker from '@/components/ui/DatePicker';
 import { FileUpload } from '@/components/ui/FileUpload';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -37,21 +37,11 @@ function useGonder(onSaved: Props['onSaved']) {
 
 export function PortalActionModal({ kayit, onClose, onSaved }: Props) {
     const { bekliyor, gonder } = useGonder(onSaved);
-    const [tanim, setTanim] = useState('');
-    const [termin, setTermin] = useState('');
-    const [sorumlu, setSorumlu] = useState('');
     return (
-        <Modal
-            isOpen onClose={onClose} title="Aksiyon Planı" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={!tanim.trim() || !termin}
-                onSubmit={() => gonder(() => portalApi.addAction(kayit.kaynak, kayit.id, { tanim, termin, sorumlu }), 'Aksiyon kaydedildi.')} />}
-        >
-            <div className="space-y-4">
-                <FormTextarea label="Yapılacak iş" required rows={3} maxLength={2000} value={tanim} onChange={e => setTanim(e.target.value)} />
-                <DatePicker label="Termin" required value={termin} onChange={setTermin} />
-                <FormInput label="Sorumlu" maxLength={200} value={sorumlu} onChange={e => setSorumlu(e.target.value)} />
-            </div>
-        </Modal>
+        <AksiyonFormPenceresi
+            altBaslik={kayit.baslik} bekliyor={bekliyor} onClose={onClose}
+            onKaydet={({ tanim, termin, sorumlu }) => gonder(() => portalApi.addAction(kayit.kaynak, kayit.id, { tanim, termin, sorumlu }), 'Aksiyon kaydedildi.')}
+        />
     );
 }
 
@@ -59,7 +49,7 @@ export function PortalEvidenceModal({ kayit, onClose, onSaved }: Props) {
     const { bekliyor, gonder } = useGonder(onSaved);
     const [dosya, setDosya] = useState<File | null>(null);
     const [aciklama, setAciklama] = useState('');
-    const aksiyonlar = kayit.kaynak === 'RISK' || (kayit.kaynak === 'TEFTIS' && kayit.asama === 'AKSIYONDA')
+    const aksiyonlar = kayit.kaynak !== 'TEFTIS' || kayit.asama === 'AKSIYONDA'
         ? kayit.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum ?? '')) : [];
     const [aksiyonId, setAksiyonId] = useState(aksiyonlar.length === 1 ? aksiyonlar[0].id ?? '' : '');
     return (

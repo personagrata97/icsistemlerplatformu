@@ -5,7 +5,7 @@ import { History } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DateDisplay from '@/components/ui/DateDisplay';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import FormTextarea from '@/components/ui/FormTextarea';
 import LoadingState from '@/components/ui/LoadingState';

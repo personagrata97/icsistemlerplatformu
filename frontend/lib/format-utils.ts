@@ -1,75 +1,31 @@
 import { resolveAssetUrl } from './config';
 
-/**
- * Kurumsal tarih formatlayıcı — dd.MM.yyyy (Örn: 23.09.2026)
- */
-export const formatDate = (dateString?: string | Date | null): string => {
-    if (!dateString) return '-';
-    try {
-        const date = dateString instanceof Date ? dateString : new Date(dateString);
+const BICIM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-        if (isNaN(date.getTime())) {
-            if (typeof dateString === 'string' && dateString.includes('.')) {
-                const parts = dateString.split(/[.\s-]/);
-                if (parts.length >= 3) {
-                    const day = parts[0].padStart(2, '0');
-                    const month = parts[1].padStart(2, '0');
-                    const year = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
-                    const testDate = new Date(`${year}-${month}-${day}`);
-                    if (!isNaN(testDate.getTime())) return `${day}.${month}.${year}`;
-                }
-            }
-            return '-';
-        }
+/** Tarihi parçalarına ayırır. Bilgisayarın saat dilimi ne olursa olsun Türkiye saati kullanılır; "24.12.2026 14:30" yazımı da okunur. */
+function parcalar(deger: unknown): Record<string, string> | null {
+    if (deger === null || deger === undefined || deger === '') return null;
+    const yazim = typeof deger === 'string' ? deger.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[\s-]+(\d{1,2}):(\d{2}))?/) : null;
+    const an = yazim
+        ? new Date(`${yazim[3]}-${yazim[2].padStart(2, '0')}-${yazim[1].padStart(2, '0')}T${(yazim[4] ?? '00').padStart(2, '0')}:${yazim[5] ?? '00'}:00+03:00`)
+        : new Date(deger as string | number | Date);
+    return isNaN(an.getTime()) ? null : Object.fromEntries(BICIM.formatToParts(an).map(p => [p.type, p.value]));
+}
 
-        const day = date.getDate().toString().padStart(2, '0');
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const year = date.getFullYear();
-        return `${day}.${month}.${year}`;
-    } catch {
-        return '-';
-    }
+/** Tarih: gg.aa.yyyy */
+export const formatDate = (tarih?: string | number | Date | null): string => {
+    const p = parcalar(tarih);
+    return p ? `${p.day}.${p.month}.${p.year}` : '-';
 };
 
-/**
- * Kurumsal tarih-saat formatlayıcı — dd.MM.yyyy - HH:mm (Örn: 23.09.2026 - 14:30)
- */
-export const formatDateTime = (dateString?: any): string => {
-    if (dateString === null || dateString === undefined || dateString === '') return '-';
-
-    try {
-        let date =
-            dateString instanceof Date ||
-            Object.prototype.toString.call(dateString) === '[object Date]' ||
-            (dateString && typeof dateString.getTime === 'function')
-                ? dateString
-                : new Date(dateString);
-
-        if (isNaN(date.getTime()) && typeof dateString === 'string') {
-            const parts = dateString.split(/[.\s-:]+/).filter(Boolean);
-            if (parts.length >= 3) {
-                const day = parts[0].padStart(2, '0');
-                const month = parts[1].padStart(2, '0');
-                const year = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
-                const hours = parts[3]?.padStart(2, '0') || '00';
-                const minutes = parts[4]?.padStart(2, '0') || '00';
-                date = new Date(`${year}-${month}-${day}T${hours}:${minutes}:00`);
-            }
-        }
-
-        if (isNaN(date.getTime())) return '-';
-
-        const day = date.getDate().toString().padStart(2, '0');
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const year = date.getFullYear();
-        const hours = date.getHours().toString().padStart(2, '0');
-        const minutes = date.getMinutes().toString().padStart(2, '0');
-
-        return `${day}.${month}.${year} - ${hours}:${minutes}`;
-    } catch {
-        return '-';
-    }
+/** Tarih ve saat: gg.aa.yyyy ss:dd */
+export const formatDateTime = (tarih?: string | number | Date | null): string => {
+    const p = parcalar(tarih);
+    return p ? `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}` : '-';
 };
+
+/** Sistemde yapılan bir işlemin kişisi ve anı: "Mert Yıldız, 24.12.2026 14:32". Hazırlama, onay, iade, imza ve yükleme bilgilerinin tek yazımıdır. */
+export const kimNeZaman = (ad?: string | null, tarih?: string | Date | null): string => [ad, tarih && formatDateTime(tarih)].filter(Boolean).join(', ') || '-';
 
 /**
  * Telefon numarası formatlayıcı — 05XX XXX XX XX

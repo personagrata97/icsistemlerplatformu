@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import FieldLabel from './FieldLabel';
 
 export interface RadioOption {
@@ -19,7 +19,7 @@ interface RadioGroupProps {
 }
 
 export default function RadioGroup({
-    name = `radio-group-${Math.random().toString(36).substring(2, 9)}`,
+    name,
     options,
     value,
     onChange,
@@ -27,6 +27,7 @@ export default function RadioGroup({
     direction = 'vertical',
     className = ''
 }: RadioGroupProps) {
+    const kimlik = useId();
     return (
         <div className={`space-y-2 ${className}`}>
             {label && <FieldLabel label={label} />}
@@ -40,12 +41,12 @@ export default function RadioGroup({
                     >
                         <input
                             type="radio"
-                            name={name}
+                            name={name ?? kimlik}
                             value={option.value}
                             checked={value === option.value}
                             onChange={() => !option.disabled && onChange(option.value)}
                             disabled={option.disabled}
-                            className="mt-0.5 h-4 w-4 text-primary border-slate-300 focus:ring-primary"
+                            className="mt-0.5 h-4 w-4 shrink-0 cursor-[inherit] accent-primary"
                         />
                         <div className="flex flex-col">
                             <span className="text-sm font-medium text-slate-900">{option.label}</span>

@@ -66,13 +66,6 @@ export class SanctionController {
         return this.sanctionService.yenidenIncele(id, dto.gerekce, req.user.displayName);
     }
 
-    @Post('matches/:id/finding')
-    @RequirePermissions('SANCTION:MATCH_DECIDE')
-    async createFindingFromMatch(@Param('id') id: string, @Req() req: any) {
-        const username = req.user?.displayName || req.user?.username || 'Sistem';
-        return this.sanctionService.createFindingFromMatch(id, username);
-    }
-
     @Get('lists')
     @RequirePermissions('SANCTION:VIEW')
     listeler() {

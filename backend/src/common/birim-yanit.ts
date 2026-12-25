@@ -27,8 +27,9 @@ export async function yanitBirimiDenetle(prisma: PrismaService, yetki: YetkiKodu
 
 /** Seçilen kişiye, kişi seçilmemişse birimin yanıt verebilecek bütün kullanıcılarına bildirim gönderir. */
 export async function birimeBildir(prisma: PrismaService, bildirim: NotificationService, yetki: YetkiKodu, birim: string, kisiId: string | null, veri: NotificationPayload) {
-    const kisiler = await prisma.user.findMany({
-        where: { ...etkinYetkili(yetki), isDeleted: false, department: birim, ...(kisiId && { id: kisiId }) }, select: { id: true },
-    });
+    const yanitlayanlar = await prisma.user.findMany({ where: { ...etkinYetkili(yetki), isDeleted: false, department: birim }, select: { id: true } });
+    // Seçilen kişi görevden ayrıldıysa bildirim boşa gitmez, birimin yanıt verebilecek herkesine gider.
+    const secilen = yanitlayanlar.filter(k => k.id === kisiId);
+    const kisiler = secilen.length ? secilen : yanitlayanlar;
     await Promise.allSettled(kisiler.map(k => bildirim.create({ ...veri, userId: k.id })));
 }

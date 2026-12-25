@@ -37,7 +37,11 @@ export interface SunulanAkisIslemi<I extends string, P extends string = string> 
     engel: string | null;
 }
 
-export function akisKur<I extends string, B extends { durum: string }, A, P extends string = string>(tablo: Record<I, AkisIslemi<B, A, P>>) {
+export function akisKur<I extends string, B extends { durum: string }, A, P extends string = string>(
+    tablo: Record<I, AkisIslemi<B, A, P>>,
+    /** Durum kod olarak saklanıyorsa iletide görünecek adı */
+    durumAdlari: Record<string, string> = {},
+) {
     const notKurali = (islem: I, ayar: A) => {
         const not = tablo[islem].not;
         return not ? { ...not, zorunlu: typeof not.zorunlu === 'function' ? not.zorunlu(ayar) : not.zorunlu } : null;
@@ -66,7 +70,7 @@ export function akisKur<I extends string, B extends { durum: string }, A, P exte
             if (!gecerli(islem, b, kullanici)) {
                 // Yetkisi olan kişinin geç kalan isteği yetkisiz erişim sayılmaz, güvenlik kaydı bırakmaz.
                 const Hata = yetkisiVar(islem, b, kullanici) && !tanim.kaynak.includes(b.durum) ? ConflictException : ForbiddenException;
-                throw new Hata(`"${tanim.ad}" işlemini yapamazsınız. ${kayitAdi} durumu: ${b.durum}.`);
+                throw new Hata(`"${tanim.ad}" işlemini yapamazsınız. ${kayitAdi} durumu: ${durumAdlari[b.durum] ?? b.durum}.`);
             }
             const neden = engel(islem, b, kullanici, ayar);
             if (neden) throw tanim.bekle?.(b, kullanici) ? new ConflictException(neden) : new ForbiddenException(neden);
