@@ -22,7 +22,7 @@ const KALAN: string[] = [
     'AuditController', 'CompanyDocumentController',
     'ControlController', 'DocumentsController', 'EthicsController', 'KvkkController',
     'OrganizationController', 'QualityController', 'SamplingController',
-    'SanctionController', 'WorkpaperController', 'WorkpaperTemplateController',
+    'SanctionController',
 ];
 
 describe('İstek gövdeleri', () => {

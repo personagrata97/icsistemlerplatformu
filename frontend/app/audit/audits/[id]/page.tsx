@@ -1,16 +1,11 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
 import { auditApi, Finding, type DenetimAkisi } from '@/lib/audit-api';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { useKayitBasligi } from '@/context/PageTitleContext';
@@ -19,15 +14,11 @@ import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import EmptyState from '@/components/ui/EmptyState';
 import DenetimIslemleri from '@/components/audit/DenetimIslemleri';
 import FindingDetailModal from '@/components/modals/FindingDetailModal';
-import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
-import ConfirmModal from '@/components/ConfirmModal';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import IndependenceQuickPanel from '@/components/audit/IndependenceQuickPanel';
-import { FileUpload } from '@/components/ui/FileUpload';
 import { belgeIndir } from '@/lib/belgeler';
 
-// Modular Detail Components
 import AuditDetailHeader from '@/components/audit/detail/AuditDetailHeader';
 import AuditWorkflowStepper from '@/components/audit/detail/AuditWorkflowStepper';
 import AuditInformationGrid from '@/components/audit/detail/AuditInformationGrid';
@@ -36,7 +27,7 @@ import AuditReportSection from '@/components/audit/detail/AuditReportSection';
 import InvestigationReportSection from '@/components/audit/detail/InvestigationReportSection';
 import AuditOverviewTab from '@/components/audit/detail/AuditOverviewTab';
 import AuditFindingsTab from '@/components/audit/detail/AuditFindingsTab';
-import AuditAttachmentsTab from '@/components/audit/detail/AuditAttachmentsTab';
+import KagitListesi from '@/components/audit/kagit/KagitListesi';
 import AuditTeamTab, { type EkipUyesi } from '@/components/audit/detail/AuditTeamTab';
 import type { IslemKaydi } from '@/lib/logs-api';
 import AuditHistoryTab from '@/components/audit/detail/AuditHistoryTab';
@@ -48,20 +39,6 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import { takvimApi } from '@/lib/takvim-api';
 import { DENETIM, denetimKapali } from '@/lib/denetim-durumu';
-import { dosyaBoyutu } from '@/lib/format-utils';
-
-
-interface Attachment {
-    id: string;
-    name: string;
-    type: string;
-    description?: string;
-    uploadedBy: string;
-    uploadedAt: string;
-    size: string;
-    _category?: string;
-}
-
 
 const opinionOptions = [
     { value: "Olumlu - Etkin", label: "Olumlu (Etkin)", subtitle: "Kontroller etkin, riskler yeterli düzeyde yönetiliyor", className: "text-emerald-700 bg-emerald-50" },
@@ -86,33 +63,15 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const id = params.id as string;
 
     const gozetimYetkisi = yetkili('AUDIT:FINDING_SUPERVISE');
-    // Determine back URL
 
     const [duration, setDuration] = useState(0);
     const [actualDuration, setActualDuration] = useState(0);
     const [activeTab, setActiveTab] = useUrlTab(SEKMELER, 'overview');
     const [loading, setLoading] = useState(true);
 
-
-    // Independence States
-
-    // Modal States
     const [showFindingModal, setShowFindingModal] = useState(false);
     const [showViewFindingModal, setShowViewFindingModal] = useState(false);
     const [selectedFinding, setSelectedFinding] = useState<any>(null);
-    const [showAttachmentModal, setShowAttachmentModal] = useState(false);
-    const [showReportAttachmentModal, setShowReportAttachmentModal] = useState(false);
-    const [showUploadFinalModal, setShowUploadFinalModal] = useState(false);
-    // Unified Confirmation State
-    const [confirmation, setConfirmation] = useState<{
-        isOpen: boolean;
-        type: 'DELETE_ATTACHMENT' | null;
-        data: any;
-        title: string;
-        message: string;
-    }>({ isOpen: false, type: null, data: null, title: '', message: '' });
-
-    // Data States - FROM API
     const [auditData, setAuditData] = useState<any>(null);
     useKayitBasligi(auditData?.code, auditData?.title);
     const [findings, setFindings] = useState<Finding[]>([]);
@@ -123,24 +82,17 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [akisSurumu, setAkisSurumu] = useState(0);
     /** Test adımından bulgu yazılınca program yeniden okunur */
     const [programSurumu, setProgramSurumu] = useState(0);
-    const [attachments, setAttachments] = useState<Attachment[]>([]);
-    const [reportAttachments, setReportAttachments] = useState<Attachment[]>([]);
     const [auditLogs, setAuditLogs] = useState<IslemKaydi[]>([]);
 
     /** Planlama sekmesinden istenen resmî yazı türü */
     const [acilacakYazi, setAcilacakYazi] = useState<string | null>(null);
     const yaziAcildi = useCallback(() => setAcilacakYazi(null), []);
 
-    // New State for Staff Selection
     const [allStaff, setAllStaff] = useState<EkipKisisi[]>([]);
 
-    // Opinion & Report States
-    const [finalReportFile, setFinalReportFile] = useState<File | null>(null);
-    const [newAttachment, setNewAttachment] = useState({ name: '', description: '', file: null as File | null });
-    const [newReportAttachment, setNewReportAttachment] = useState({ name: '', description: '', file: null as File | null, category: 'Açılış Tutanağı' });
-
+    /** İmzalı rapor yüklenince rapor ekleri yeniden okunur */
+    const [ekSurumu, setEkSurumu] = useState(0);
     const [showEditAuditModal, setShowEditAuditModal] = useState(false);
-    // Load data from API
     useEffect(() => {
         loadData();
     }, [id, user?.id]);
@@ -148,10 +100,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const loadData = async (tamEkran = true) => {
         if (tamEkran) setLoading(true);
         try {
-            // Fetch audit by ID
             const audit = await auditApi.getAuditById(id);
 
-            // Get Staff List for Team Selection
             try {
                 setAllStaff(await ekipApi.kisiler('audit'));
             } catch (e) { showToast(getUserErrorMessage(e, 'Personel listesi okunamadı.'), 'error'); }
@@ -174,52 +124,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     takvimApi.isGunu(audit.actualStartDate, end).then(setActualDuration).catch(() => setActualDuration(0));
                 }
 
-                try {
-                    const wpFiles = await auditApi.getWorkpapers(id);
-                    const wpArray = Array.isArray(wpFiles) ? wpFiles : [];
-                    
-                    const REPORT_CATEGORIES = ['Rapor Eki', 'Açılış Tutanağı', 'Kapanış Tutanağı', 'Bulgu Kanıtı', 'Nihai Rapor'];
-                    const mapWp = (w: any) => ({
-                        id: w.id,
-                        name: w.title || w.filename || 'İsimsiz Dosya',
-                        type: w.fileType || 'Dosya',
-                        description: w.category || '',
-                        uploadedBy: w.preparer?.displayName || w.preparer?.username || 'Sistem',
-                        uploadedAt: (() => {
-                            const dateStr = w.preparedAt || w.created_at || w.createdAt || w.updated_at || w.updatedAt;
-                            if (!dateStr) return '-';
-                            try {
-                                const parts = String(dateStr).split('T')[0].split('-');
-                                if (parts.length === 3) {
-                                    return `${parts[2]}.${parts[1]}.${parts[0]}`;
-                                }
-                                return String(dateStr).split('T')[0];
-                            } catch (e) {
-                                return '-';
-                            }
-                        })(),
-                        size: dosyaBoyutu(w.size),
-                        url: w.url || '',
-                        _category: w.category || ''
-                    });
-                    const allMapped = wpArray.map(mapWp);
-                    setAttachments(allMapped.filter(a => !REPORT_CATEGORIES.includes(a._category)));
-                    setReportAttachments(allMapped.filter(a => REPORT_CATEGORIES.includes(a._category)));
-                } catch (e) {
-                    console.error('Workpaper parse error:', e);
-                    setAttachments([]);
-                }
-
-                // Set opinion
-
-                // Set findings
                 setFindings(audit.findings || []);
 
             } else {
                 setAuditData(null);
             }
 
-            // Fetch logs for this audit from specific history endpoint to include findings, workpapers, etc.
             const historyLogs = await auditApi.getAuditHistory(id as string);
             setAuditLogs(Array.isArray(historyLogs) ? historyLogs : []);
 
@@ -243,16 +153,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    const handleDownloadWorkpaper = async (wp: any) => {
-        try {
-            await auditApi.downloadWorkpaper(wp.id, wp.filename || wp.title);
-            showToast('Dosya indirildi.', 'success');
-        } catch (e) {
-            console.error('Download error:', e);
-            showToast(getUserErrorMessage(e, 'Dosya indirme başarısız'), 'error');
-        }
-    };
-
     const handleEditFinding = (finding: any) => {
         setSelectedFinding(finding);
         setShowFindingModal(true);
@@ -269,102 +169,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    // Upload Final Report
-    const handleUploadFinalReport = async (e?: React.FormEvent) => {
-        e?.preventDefault();
-        if (!auditData || !finalReportFile) return;
-
-        try {
-            await auditApi.uploadWorkpaper(id, finalReportFile, 'Nihai Rapor');
-
-            gecmisiYenile();
-            showToast('İmzalı rapor yüklendi.', 'success');
-            setShowUploadFinalModal(false);
-            setFinalReportFile(null);
-            loadData();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'İmzalı rapor yüklenemedi.'), 'error');
-        }
-    };
-
-    // Add Attachment
-    const handleAddAttachment = async (e?: React.FormEvent) => {
-        e?.preventDefault();
-        if (!auditData || !newAttachment.file) return;
-
-        try {
-            const category = newAttachment.description ? `Ek: ${newAttachment.description}` : 'Genel';
-            await auditApi.uploadWorkpaper(id, newAttachment.file, category);
-
-            gecmisiYenile();
-            showToast('Çalışma kâğıdı yüklendi', 'success');
-            setShowAttachmentModal(false);
-            setNewAttachment({ name: '', description: '', file: null });
-            loadData();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Dosya yüklenirken hata oluştu'), 'error');
-        }
-    };
-
-    // Add Report Attachment
-    const handleAddReportAttachment = async (e?: React.FormEvent) => {
-        e?.preventDefault();
-        if (!auditData || !newReportAttachment.file) return;
-
-        try {
-            await auditApi.uploadWorkpaper(id, newReportAttachment.file, newReportAttachment.category);
-
-            gecmisiYenile();
-            showToast('Rapor eki yüklendi', 'success');
-            setShowReportAttachmentModal(false);
-            setNewReportAttachment({ name: '', description: '', file: null, category: 'Açılış Tutanağı' });
-            loadData();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Rapor eki yüklenirken hata oluştu'), 'error');
-        }
-    };
-
-    // Delete Attachment
-    const handleDeleteAttachment = (att: Attachment) => {
-        setConfirmation({
-            isOpen: true,
-            type: 'DELETE_ATTACHMENT',
-            data: att,
-            title: 'Çalışma Kâğıdını Sil',
-            message: 'Bu çalışma kâğıdını silmek istediğinize emin misiniz?'
-        });
-    };
-
-    const confirmDeleteAttachment = async (att: Attachment) => {
-        try {
-            await auditApi.deleteWorkpaper(att.id);
-            gecmisiYenile();
-            showToast(`${att.name} silindi`, 'success');
-            loadData(); // Gerçek veriyi veritabanından yenile
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Ek silinirken hata oluştu'), 'error');
-        }
-    };
-
     const belgeyiIndir = async () => {
         try {
             await belgeIndir.denetim(id);
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Belge indirilemedi.'), 'error');
         }
-    };
-
-    // Unified Confirm Handler
-    const handleConfirmAction = async () => {
-        const { type, data } = confirmation;
-        if (!type) return;
-
-        // Execute action based on type
-        switch (type) {
-            case 'DELETE_ATTACHMENT': await confirmDeleteAttachment(data); break;
-        }
-
-        setConfirmation({ isOpen: false, type: null, data: null, title: '', message: '' });
     };
 
     if (loading) return <LoadingState />;
@@ -471,19 +281,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
                     {effectiveTab === 'attachments' && (
                         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <WorkpaperList
-                                auditId={id as string}
-                                currentUser={user}
-                            />
-                            {attachments.length > 0 && (
-                                <AuditAttachmentsTab
-                                    attachments={attachments}
-                                    kilitli={denetimKapali(auditData.status)}
-                                    onAddAttachment={() => setShowAttachmentModal(true)}
-                                    onDeleteAttachment={handleDeleteAttachment}
-                                    onDownloadAttachment={handleDownloadWorkpaper}
-                                />
-                            )}
+                            <KagitListesi denetimId={id} onDegisti={gecmisiYenile} />
                         </div>
                     )}
 
@@ -501,25 +299,14 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                     <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6 items-start">
                                         <AuditOpinionSection denetim={auditData} bulgular={findings} secenekler={opinionOptions} kilitli={!akis?.icerikDuzenlenebilir} onKaydedildi={() => { gecmisiYenile(); loadData(false); }} />
                                         <AuditReportSection
-                                            denetim={auditData} imzaliRaporlar={reportAttachments.filter(a => a._category === 'Nihai Rapor')}
-                                            onImzaliIndir={handleDownloadWorkpaper} onImzaliYukle={() => setShowUploadFinalModal(true)}
+                                            denetim={auditData} surum={ekSurumu} onDegisti={() => { setEkSurumu(s => s + 1); gecmisiYenile(); }}
                                         />
                                     </div>
                                 ) : (
                                     <EmptyState icon={FileText} title="Sonuç ve Rapor" description="Denetim görüşü ve rapor, denetim gözden geçirmeye gönderilince burada açılır." />
                                 )}
                             {!isSensitiveTabBlocked && (
-                                <AuditAttachmentsTab
-                                    attachments={reportAttachments}
-                                    onAddAttachment={() => setShowReportAttachmentModal(true)}
-                                    onDeleteAttachment={handleDeleteAttachment}
-                                    onDownloadAttachment={handleDownloadWorkpaper}
-                                    kilitli={denetimKapali(auditData.status)}
-                                    title="Rapor Ekleri"
-                                    isReportTab
-                                    emptyTitle="Rapor Eki Yok"
-                                    emptyDescription="Açılış ve kapanış tutanakları, bulgu kanıtları ve imzalı rapor burada saklanır."
-                                />
+                                <KagitListesi ek denetimId={id} surum={ekSurumu} onDegisti={() => { setEkSurumu(s => s + 1); gecmisiYenile(); }} />
                             )}
                         </div>
                     )}
@@ -545,10 +332,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 </div>
             </div>
 
-
-            {/* MODALS */}
-
-            {/* Finding Modal */}
             {showFindingModal && (
                 <CreateFindingModal
                     isOpen={showFindingModal}
@@ -560,7 +343,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 />
             )}
 
-            {/* View Finding Modal */}
             {showViewFindingModal && selectedFinding && (
                 <FindingDetailModal
                     isOpen={showViewFindingModal}
@@ -571,109 +353,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 />
             )}
 
-            {/* Standard Confirmation Modal */}
-            {confirmation.isOpen && (
-                <ConfirmModal
-                    isOpen={confirmation.isOpen}
-                    title={confirmation.title}
-                    message={confirmation.message}
-                    onConfirm={handleConfirmAction}
-                    onClose={() => setConfirmation({ isOpen: false, type: null, data: null, title: '', message: '' })}
-                    confirmText="Sil"
-                    type="danger"
-                />
-            )}
-
-            {/* Attachment Modal */}
-            <Modal
-                isOpen={showAttachmentModal}
-                onClose={() => setShowAttachmentModal(false)}
-                title="Yeni Ek"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowAttachmentModal(false)} onSubmit={() => handleAddAttachment()} submitText="Yükle" disabled={!newAttachment.file} />}
-            >
-                <div className="space-y-6">
-                    <div className="flex flex-col gap-2">
-                        <FormInput label="Dosya Adı / Başlık"
-                            type="text"
-                            placeholder="Örn: Açılış Tutanağı"
-                            value={newAttachment.name}
-                            onChange={e => setNewAttachment(prev => ({ ...prev, name: e.target.value }))}
-                            required
-                        />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <FormTextarea label="Açıklama" className="resize-none"
-                            rows={3}
-                            placeholder="Dosya içeriği hakkında kısa bilgi..."
-                            value={newAttachment.description}
-                            onChange={e => setNewAttachment(prev => ({ ...prev, description: e.target.value }))}
-                        />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Seçimi</label>
-                        <FileUpload 
-                            multiple={false}
-                            onFileSelect={(files) => setNewAttachment(prev => ({ ...prev, file: files?.[0] || null }))}
-                            description="Dosyayı buraya sürükleyin"
-                        />
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Report Attachment Upload Modal */}
-            <Modal
-                isOpen={showReportAttachmentModal}
-                onClose={() => setShowReportAttachmentModal(false)}
-                title="Yeni Rapor Eki"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowReportAttachmentModal(false)} onSubmit={() => handleAddReportAttachment()} submitText="Yükle" disabled={!newReportAttachment.file} />}
-            >
-                <div className="space-y-6">
-                    <div className="flex flex-col gap-2">
-                        <CustomSelect label="Ek Kategorisi"
-                            value={newReportAttachment.category}
-                            onChange={(val) => setNewReportAttachment(prev => ({ ...prev, category: val as string }))}
-                            options={[
-                                { value: 'Açılış Tutanağı', label: 'Açılış Tutanağı' },
-                                { value: 'Kapanış Tutanağı', label: 'Kapanış Tutanağı' },
-                                { value: 'Bulgu Kanıtı', label: 'Bulgu Kanıtı' },
-                                { value: 'Nihai Rapor', label: 'Nihai Rapor' },
-                                { value: 'Rapor Eki', label: 'Diğer Rapor Eki' },
-                            ]}
-                        />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <FormTextarea label="Açıklama" className="resize-none"
-                            rows={2}
-                            placeholder="Ek hakkında kısa bilgi (opsiyonel)..."
-                            value={newReportAttachment.description}
-                            onChange={e => setNewReportAttachment(prev => ({ ...prev, description: e.target.value }))}
-                        />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Seçimi</label>
-                        <FileUpload 
-                            multiple={false}
-                            onFileSelect={(files) => setNewReportAttachment(prev => ({ ...prev, file: files?.[0] || null }))}
-                            description="Rapor ekini buraya sürükleyin"
-                        />
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Upload Signed Final Report Modal */}
-            <Modal
-                isOpen={showUploadFinalModal}
-                onClose={() => setShowUploadFinalModal(false)}
-                title="İmzalı Rapor Yükle"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowUploadFinalModal(false)} onSubmit={() => handleUploadFinalReport()} submitText="Yükle" disabled={!finalReportFile} />}
-            >
-                <FileUpload label="İmzalı Rapor (PDF)" multiple={false} accept=".pdf" onFileSelect={(files) => setFinalReportFile(files?.[0] || null)} />
-            </Modal>
-
-            {/* Edit Audit Modal */}
             {showEditAuditModal && (
                 <CreateAuditModal
                     isOpen={showEditAuditModal}
@@ -687,7 +366,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         </div>
     );
 }
-
 
 export default function AuditDetailPage(props: any) {
     return (

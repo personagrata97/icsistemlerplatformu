@@ -18,7 +18,7 @@ import {
 import { IHLAL_KOLONU, KuralEvreniService, SONUC_KOLONU, TUTAR_KOLONU } from './sampling/kural-evreni.service';
 import { ornekleDenetlenebilir } from './sampling/rules/kural-motoru';
 import { SAVINGS_FINANCE_RULES } from './savings-finance-rules';
-import { WorkpaperService } from './workpaper.service';
+import { KagitService } from './kagit/kagit.service';
 import { aramaKosulu } from '../common/arama';
 
 /** Örneklem oluşturma, sonuç girme ve bulguya dönüştürmenin serbest olduğu denetim durumları */
@@ -63,7 +63,7 @@ const LISTE_ALANLARI = Object.fromEntries(
 export class SamplingService {
     constructor(
         private readonly prisma: PrismaService,
-        private readonly workpaperService: WorkpaperService,
+        private readonly kagitlar: KagitService,
         private readonly auditLogService: AuditLogService,
         private readonly kuralEvreni: KuralEvreniService,
     ) { }
@@ -143,7 +143,7 @@ export class SamplingService {
         };
         const tohum = randomInt(1, 2 ** 31 - 1);
         const secim = this.sec(satirlar, parametreler, tohum);
-        const calismaKagidi = await this.workpaperService.uploadAndCreateWorkpaper(config.auditId, user.id, file, 'Örneklem Evreni');
+        const calismaKagidi = await this.kagitlar.evreniSakla(config.auditId, file, config.title, user);
 
         const sample = await this.prisma.auditSample.create({
             data: {

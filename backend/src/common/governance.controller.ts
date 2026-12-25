@@ -27,7 +27,7 @@ export class GovernanceController {
 
     @Get('config')
     @OturumYeterli()
-    yururlukte() { return this.governanceService.yururlukte(); }
+    yururlukte(@Request() req: any) { return this.governanceService.yururlukte(req.user); }
 
     /** Kaydedilmeden önce değişecek değerlerin listesi */
     @Post('config/onizle')

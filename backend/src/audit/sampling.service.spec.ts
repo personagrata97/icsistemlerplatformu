@@ -15,7 +15,7 @@ function kur(satirlar: any[] = []) {
     };
     const log = { createLog: jest.fn() };
     const servis = new SamplingService(
-        prisma, { uploadAndCreateWorkpaper: jest.fn().mockResolvedValue({ id: 'w1' }) } as any, log as any,
+        prisma, { evreniSakla: jest.fn().mockResolvedValue({ id: 'w1' }) } as any, log as any,
         { olustur: jest.fn().mockResolvedValue({ satirlar, kapsamDisi: 0 }) } as any,
     );
     return { servis, prisma, log };

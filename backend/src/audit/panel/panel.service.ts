@@ -10,6 +10,7 @@ import { EkipService } from '../../ekip/ekip.service';
 import { IZIN } from '../../ekip/izin.dto';
 import { doneminDenetimi, gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
 import { EKIP_ROLU } from '../denetim-ekibi';
+import { KAGIT, kagitKosulu } from '../kagit/kagit-akisi';
 import { DENETIM, DENETIM_ETKIN } from '../denetim-durumu';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
 import { PLAN } from '../plan/plan-akisi';
@@ -200,7 +201,7 @@ export class PanelService {
                 }, orderBy: eski, select: denetimSecimi,
             }),
             this.prisma.auditWorkpaper.findMany({
-                where: { isDeleted: false, status: { in: ['Taslak', 'Gözden Geçirildi'] }, AND: benDegil('preparerId', 'reviewerId'), audit: { AND: [denetim, gozetimimde, { status: { in: [DENETIM.SAHADA, DENETIM.INCELEMEDE] } }] } },
+                where: { ...kagitKosulu, status: { in: [KAGIT.TASLAK, KAGIT.INCELENDI] }, AND: benDegil('preparerId', 'reviewerId'), audit: { AND: [denetim, gozetimimde, { status: { in: [DENETIM.SAHADA, DENETIM.INCELEMEDE] } }] } },
                 orderBy: eski, select: kagitSecimi,
             }),
             planOnay ? this.prisma.auditPlan.findMany({ where: { status: PLAN.ONAYDA, AND: benDegil('submittedById') }, orderBy: eski, select: { id: true, title: true, kind: true, status: true, updated_at: true } }) : [],
@@ -209,7 +210,7 @@ export class PanelService {
                 orderBy: eski, select: bulguSecimi,
             }),
             this.prisma.auditProgram.findMany({ where: { audit: denetim, onayDurumu: PROGRAM.REVIZYON, OR: [{ sorumluId: id }, { sorumluId: null, createdById: id }] }, orderBy: { updatedAt: 'asc' }, select: programSecimi }),
-            this.prisma.auditWorkpaper.findMany({ where: { isDeleted: false, status: 'Revizyon Bekliyor', preparerId: id, audit: denetim }, orderBy: eski, select: kagitSecimi }),
+            this.prisma.auditWorkpaper.findMany({ where: { ...kagitKosulu, status: KAGIT.REVIZYON, preparerId: id, audit: denetim }, orderBy: eski, select: kagitSecimi }),
             this.prisma.audit.findMany({
                 where: { AND: [denetim, { status: { in: DENETIM_ETKIN } }, { OR: [{ supervisorId: id }, { teamMembers: { some: { userId: id, aktif: true } } }] }] }, orderBy: { plannedEndDate: 'asc' }, select: denetimSecimi,
             }),

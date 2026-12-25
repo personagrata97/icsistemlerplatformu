@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
-import { bulguKanitlariniSil, kanitDosyalariniSil } from './finding-cleanup';
+import { bulguKanitlariniSil, kagitDosyalariniSil, kagitlariSil, kanitDosyalariniSil } from './finding-cleanup';
 
 @Injectable()
 export class DataRetentionService {
@@ -48,41 +48,9 @@ export class DataRetentionService {
                 this.logger.log(`[Retention] Fiziksel silinen bulgu sayısı (ve alt kayıtları): ${deletedFindings.count}`);
             }
 
-            // 3. Silinmiş Çalışma Kağıtları (Fiziksel Dosyalar ile Birlikte)
-            const workpapersToDelete = await this.prisma.auditWorkpaper.findMany({
-                where: { isDeleted: true, deletedAt: { lte: thirtyDaysAgo } },
-                select: { id: true, fileUrl: true, auditId: true }
-            });
-
-            if (workpapersToDelete.length > 0) {
-                const fsPromises = require('fs').promises;
-                const path = require('path');
-                let deletedFileCount = 0;
-
-                for (const wp of workpapersToDelete) {
-                    if (wp.fileUrl && wp.fileUrl.includes('/secure-files/workpapers/')) {
-                        try {
-                            const fileName = wp.fileUrl.split('/').pop();
-                            if (fileName) {
-                                const fullPath = path.join(process.cwd(), 'uploads', 'workpapers', wp.auditId, fileName);
-                                await fsPromises.unlink(fullPath);
-                                deletedFileCount++;
-                            }
-                        } catch (err: any) {
-                            if (err.code !== 'ENOENT') {
-                                this.logger.warn(`Çalışma kağıdı fiziksel dosyası silinemedi: ${wp.fileUrl} - Error: ${err.message}`);
-                            }
-                        }
-                    }
-                }
-
-                // Veritabanı kayıtlarını sil
-                const deletedWorkpaperDb = await this.prisma.auditWorkpaper.deleteMany({
-                    where: { id: { in: workpapersToDelete.map(w => w.id) } }
-                });
-
-                this.logger.log(`[Retention] Fiziksel silinen çalışma kağıdı dosyası (Disk): ${deletedFileCount}, DB kaydı: ${deletedWorkpaperDb.count}`);
-            }
+            // 3. Silinen çalışma kâğıtları, bütün sürümleriyle
+            const kagitDosyalari = await this.prisma.$transaction(tx => kagitlariSil(tx, { isDeleted: true, deletedAt: { lte: thirtyDaysAgo } }));
+            await kagitDosyalariniSil(kagitDosyalari);
 
             this.logger.log('KVKK Data Retention cron job finished successfully.');
         } catch (error) {

@@ -13,8 +13,7 @@ jest.mock('fs');
 describe('SecureFileController', () => {
   let controller: SecureFileController;
   const prisma = {
-    audit: { count: jest.fn() }, finding: { count: jest.fn() }, evidence: { findFirst: jest.fn() },
-    ethicsReport: { count: jest.fn() }, ethicsEvidence: { findFirst: jest.fn() }, auditWorkpaper: { findFirst: jest.fn() },
+    ethicsReport: { count: jest.fn() }, ethicsEvidence: { findFirst: jest.fn() },
   };
 
   const mockResponse = {
@@ -52,13 +51,6 @@ describe('SecureFileController', () => {
       await expect(controller.getEthicsFileAuthenticated('e.pdf', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
     });
 
-    it('çalışma kâğıdını ve denetim dosyasını yalnızca denetimi görebilene verir', async () => {
-      prisma.audit.count.mockResolvedValue(0);
-      await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
-      prisma.audit.count.mockResolvedValue(1);
-      await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
-      expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'image/png' });
-    });
   });
 
   describe('serveFile Logic', () => {

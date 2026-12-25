@@ -185,6 +185,7 @@ describe('FindingService', () => {
     describe('süre uzatma', () => {
         const talep = { id: 't1', findingId: 'f1', requestorId: 'u2', requestedDeadline: '2027-06-01T00:00:00.000Z', finding: { code: 'F-1' } };
         const mudur = { id: 'u1' };
+        beforeEach(() => { mockPrisma.finding.findFirst.mockResolvedValue({ id: 'f1' }); });
 
         it('talebi açan karar veremez', async () => {
             mockPrisma.extensionRequest.findUnique.mockResolvedValue({ ...talep, requestorId: 'u1' });

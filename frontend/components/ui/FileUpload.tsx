@@ -21,7 +21,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     maxSizeMB = 100,
     multiple = true,
     label = "Dosya Yükle",
-    description = "Dosyaları buraya bırakın veya tıklayarak seçin",
+    description = multiple ? "Dosyaları buraya bırakın ya da tıklayıp seçin" : "Dosyayı buraya bırakın ya da tıklayıp seçin",
     hideList = false
 }) => {
     const [dragActive, setDragActive] = useState(false);
@@ -149,7 +149,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                         </p>
                         {!description?.toUpperCase().includes('MB') && (
                             <p className="text-xs text-slate-400">
-                                (En fazla {maxSizeMB} MB)
+                                En fazla {maxSizeMB} MB
                             </p>
                         )}
                     </div>

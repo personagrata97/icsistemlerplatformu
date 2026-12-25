@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { yetkiliMi } from '../auth/permission.util';
 import type { YetkiKodu } from '../auth/permission-catalog';
 
@@ -22,7 +22,9 @@ export interface AkisIslemi<B, A, P extends string = string> {
     pencere?: P;
     /** Sağlanmıyorsa işlem hiç sunulmaz */
     kosul?: (b: B, kullanici: any) => boolean;
-    /** Sunulan işlem şu anda yapılamıyorsa nedeni */
+    /** Kaydın o anki durumundan doğan, kişiyle ilgisi olmayan engel; yetkisiz erişim sayılmaz */
+    bekle?: (b: B, kullanici: any) => string | null;
+    /** Sunulan işlemi bu kişi yapamıyorsa nedeni */
     engel?: (b: B, kullanici: any, ayar: A) => string | null;
 }
 
@@ -40,12 +42,12 @@ export function akisKur<I extends string, B extends { durum: string }, A, P exte
         const not = tablo[islem].not;
         return not ? { ...not, zorunlu: typeof not.zorunlu === 'function' ? not.zorunlu(ayar) : not.zorunlu } : null;
     };
+    const yetkisiVar = (islem: I, b: B, kullanici: any) => yetkiliMi(kullanici, ...tablo[islem].yetki) || Boolean(tablo[islem].gorevliYapabilir?.(b, kullanici));
     const gecerli = (islem: I, b: B, kullanici: any): boolean => {
         const t = tablo[islem];
-        const yetkili = yetkiliMi(kullanici, ...t.yetki) || Boolean(t.gorevliYapabilir?.(b, kullanici));
-        return yetkili && t.kaynak.includes(b.durum) && (t.kosul?.(b, kullanici) ?? true);
+        return yetkisiVar(islem, b, kullanici) && t.kaynak.includes(b.durum) && (t.kosul?.(b, kullanici) ?? true);
     };
-    const engel = (islem: I, b: B, kullanici: any, ayar: A): string | null => tablo[islem].engel?.(b, kullanici, ayar) ?? null;
+    const engel = (islem: I, b: B, kullanici: any, ayar: A): string | null => tablo[islem].bekle?.(b, kullanici) ?? tablo[islem].engel?.(b, kullanici, ayar) ?? null;
 
     return {
         gecerli,
@@ -62,10 +64,12 @@ export function akisKur<I extends string, B extends { durum: string }, A, P exte
             const tanim = Object.prototype.hasOwnProperty.call(tablo, islem) ? tablo[islem] : null;
             if (!tanim) throw new BadRequestException('Tanımsız işlem.');
             if (!gecerli(islem, b, kullanici)) {
-                throw new ForbiddenException(`"${tanim.ad}" işlemini yapamazsınız. ${kayitAdi} durumu: ${b.durum}.`);
+                // Yetkisi olan kişinin geç kalan isteği yetkisiz erişim sayılmaz, güvenlik kaydı bırakmaz.
+                const Hata = yetkisiVar(islem, b, kullanici) && !tanim.kaynak.includes(b.durum) ? ConflictException : ForbiddenException;
+                throw new Hata(`"${tanim.ad}" işlemini yapamazsınız. ${kayitAdi} durumu: ${b.durum}.`);
             }
             const neden = engel(islem, b, kullanici, ayar);
-            if (neden) throw new ForbiddenException(neden);
+            if (neden) throw tanim.bekle?.(b, kullanici) ? new ConflictException(neden) : new ForbiddenException(neden);
             const metin = not?.trim() || null;
             const kural = notKurali(islem, ayar);
             const enAz = kural?.enAz ?? 1;

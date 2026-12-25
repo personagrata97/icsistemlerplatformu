@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { Cron } from '@nestjs/schedule';
+import type { BekleyenKayitlar } from './logs/bekleyen-kayitlar';
 
 /** O anda işlemi kimin, nereden yaptığı. İşlem kayıtları kullanıcıyı ve IP adresini buradan alır. */
 export interface IstekBaglami {
@@ -8,6 +9,8 @@ export interface IstekBaglami {
     ip?: string;
     istekId?: string;
     cihaz?: string | null;
+    /** İsteğin henüz yazılmamış işlem kayıtları */
+    kayitlar?: BekleyenKayitlar;
 }
 
 const depo = new AsyncLocalStorage<IstekBaglami>();

@@ -101,7 +101,6 @@ export interface Audit {
     unitId?: string;
     unit?: AuditableUnit;
     linkedEthicsReportId?: string;
-    workpapers?: any[];
 }
 
 export interface Finding {
@@ -164,37 +163,6 @@ export interface Finding {
     controlId?: string | null;
     history?: IslemKaydi[];
 }
-
-export interface Workpaper {
-    id: string;
-    auditId: string;
-    code: string;
-    title: string;
-    category: string;
-    status: 'Taslak' | 'İncelemede' | 'Onaylandı' | 'Revizyon' | string;
-    version: number;
-    filename?: string;
-    mimetype?: string;
-    fileType?: string;
-    size?: number;
-    url?: string;
-    notes?: string;
-    tags?: string[];
-    isLocked: boolean;
-    lockedById?: string;
-    lockedAt?: string;
-    preparerId?: string;
-    preparer?: User | any;
-    reviewerId?: string;
-    reviewer?: User | any;
-    approverId?: string;
-    approver?: User | any;
-    testRefs?: string[];
-    createdAt: string;
-    updatedAt: string;
-    history?: any[];
-}
-
 
 export interface CreateFindingDto {
     auditId: number | string;
@@ -494,102 +462,6 @@ export const auditApi = {
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, { method: 'PUT', body: JSON.stringify(data) })),
     deleteAuditMeeting: async (auditId: string, id: string) =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, { method: 'DELETE' })),
-
-    getWorkpapers: async (auditId: string): Promise<Workpaper[]> => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`);
-        return handleResponse(res);
-    },
-
-    getWorkpaperHistory: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/history`);
-        return handleResponse(res);
-    },
-
-    uploadWorkpaper: async (auditId: string, file: File, category: string = 'Genel') => {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('category', category);
-
-
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`, {
-            method: 'POST',
-            body: formData,
-        });
-
-        if (!res.ok) throw await parseApiError(res, 'Çalışma kağıdı yüklenemedi.');
-        return res.json();
-    },
-
-    createWorkpaper: async (auditId: string, data: Partial<Workpaper>) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    updateWorkpaperFile: async (id: string, file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-
-
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/file`, {
-            method: 'PUT',
-            body: formData,
-        });
-        if (!res.ok) throw await parseApiError(res, 'Dosya güncellenemedi.');
-        return res.json();
-    },
-
-    createWorkpaperFromTemplate: async (auditId: string, templateId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}/from-template/${templateId}`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-
-    lockWorkpaper: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/lock`, {
-            method: 'PUT',
-        });
-        return handleResponse(res);
-    },
-
-    unlockWorkpaper: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/unlock`, {
-            method: 'PUT',
-        });
-        return handleResponse(res);
-    },
-
-    signOffWorkpaper: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/sign-off`, {
-            method: 'PUT',
-        });
-        return handleResponse(res);
-    },
-
-    approveWorkpaperAsSupervisor: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/supervisor-approve`, {
-            method: 'PUT',
-        });
-        return handleResponse(res);
-    },
-
-    requestWorkpaperRevision: async (id: string, revisionNotes: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/revision`, {
-            method: 'PUT',
-            body: JSON.stringify({ revisionNotes })
-        });
-        return handleResponse(res);
-    },
-
-    deleteWorkpaper: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
 
     // ALL CONTROLS (for controls library page)
     getAllControls: async (params?: any) => {
@@ -1155,23 +1027,6 @@ export const auditApi = {
     },
     deleteSample: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/audit/sampling/${id}`, { method: 'DELETE' });
-        return handleResponse(res);
-    },
-
-    downloadWorkpaper: async (id: string, yedekAd = 'Çalışma Kâğıdı') => {
-        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/download`);
-        if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
-        await yanitiIndir(res, yedekAd);
-    },
-    // --- WORKPAPER TEMPLATES ---
-    getWorkpaperTemplates: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/workpaper-templates`);
-        return handleResponse(res);
-    },
-    seedWorkpaperTemplates: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/workpaper-templates/seed`, {
-            method: 'POST',
-        });
         return handleResponse(res);
     },
 

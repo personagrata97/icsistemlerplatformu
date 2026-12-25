@@ -46,7 +46,12 @@ export class GovernanceConfigService implements OnModuleInit {
         }
     }
 
-    yururlukte = () => ({ config: getActiveGovernanceConfig() });
+    /** Kurum bilgilerini ve birim adını her modül okur; denetim kurallarını yalnızca Teftiş Kurulu. */
+    yururlukte(user: any) {
+        const config = getActiveGovernanceConfig();
+        if (yetkiliMi(user, 'AUDIT:VIEW', 'AUDIT:GOVERNANCE_EDIT', YAYIMLAYAN)) return { config };
+        return { config: { identity: config.identity, workflow: { signatureMethod: config.workflow.signatureMethod } } };
+    }
 
     private yetkiAra(kapsam: Kapsam, user: any) {
         if (kapsam === 'KURUM' && !yetkiliMi(user, 'ADMIN:PARAM_EDIT')) throw new ForbiddenException('Kurum bilgilerini sistem yöneticisi değiştirir.');

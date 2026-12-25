@@ -5,9 +5,9 @@ import { istekBaglami } from './request-context';
 import { degisenAlanlar, degisiklikMetni, kayitAdi, kayitIcerigi, verilenDegisiklik } from './logs/change-diff';
 import { islemTuru, KAYDI_TUTULMAYANLAR, kayitTuruAdi } from './logs/log-catalog';
 import { kayitOzeti, ZINCIR_BASI } from './logs/log-chain';
+import type { KayitVerisi } from './logs/bekleyen-kayitlar';
 import { dosyayaYaz } from './logs/log-file';
 
-type KayitVerisi = Prisma.AuditLogUncheckedCreateInput;
 
 const SISTEM_ADLARI = new Set(['', 'system', 'sistem', 'system_cron']);
 const BILDIRIM_SAHIBI = new Set(['ANONYMOUS', 'SYSTEM_ANONYMOUS']);
@@ -20,6 +20,7 @@ const YAZMA_ISLEMLERI: Record<string, { islem: string; fiil: string }> = {
     updateMany: { islem: 'TOPLU GÜNCELLEME', fiil: 'toplu güncellendi' },
     deleteMany: { islem: 'TOPLU SİLME', fiil: 'toplu silindi' },
 };
+const GENEL_ADLAR = new Set(Object.values(YAZMA_ISLEMLERI).map(y => y.islem));
 const TOPLU_ORNEK = 20;
 
 @Injectable()
@@ -37,10 +38,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         const bekleyenler: KayitVerisi[] = [];
         // Prisma sorguları beklenene kadar başlamaz; bağlamın içinde beklenmezse işlem kaydı ayrı bağlantıdan yazılmaya kalkar.
         const sonuc = await super.$transaction((tx: any) => this.acikIslem.run({ tx, bekleyenler }, async () => await islem(tx)), secenekler);
-        for (const data of bekleyenler) {
-            await this.auditLog.create({ data }).catch(e => this.logger.error('İşlem kaydı yazılamadı:', e));
-        }
+        await this.kayitlariYaz(bekleyenler);
         return sonuc;
+    }
+
+    async kayitlariYaz(kayitlar: KayitVerisi[]): Promise<void> {
+        for (const data of kayitlar) await this.auditLog.create({ data }).catch(e => this.logger.error('İşlem kaydı yazılamadı:', e));
     }
 
     async onModuleInit() {
@@ -55,12 +58,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             }
             if (params.action !== 'create') return next(params);
 
-            const data = this.kaydiHazirla(params.args.data);
+            const ham = params.args.data as KayitVerisi, data = this.kaydiHazirla(ham);
             const acik = this.acikIslem.getStore();
             if (acik) {
-                acik.bekleyenler.push(data);
+                acik.bekleyenler.push({ ...data, bagli: ham.bagli });
                 return data;
             }
+            if (istekBaglami()?.kayitlar?.ekle(data, GENEL_ADLAR.has(data.action), ham.bagli)) return data;
             const yaz = () => this.zincireEkle(params, next, data);
             const is = this.kayitSirasi.then(yaz, yaz);
             this.kayitSirasi = is.catch(() => undefined);
@@ -163,7 +167,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         let kaynak = sonuc;
         let degisiklik: Record<string, any> = {};
 
-        if (params.action.endsWith('Many')) {
+        // Durumu denetleyerek yazmak için tek kayda updateMany ya da deleteMany uygulanır; kaydı da tek kayıt olarak yazılır.
+        const tek = ['updateMany', 'deleteMany'].includes(params.action) && typeof params.args?.where?.id === 'string' && once?.length === 1 ? once[0] : null;
+        if (tek) {
+            if (!sonuc?.count) return null;
+            ({ islem, fiil } = YAZMA_ISLEMLERI[params.action === 'updateMany' ? 'update' : 'delete']);
+            kaynak = tek;
+            degisiklik = params.action === 'updateMany' ? degisenAlanlar(model, tek, null, gonderilen) : kayitIcerigi(model, tek);
+            if (!Object.keys(degisiklik).length) return null;
+        } else if (params.action.endsWith('Many')) {
             const adet = sonuc?.count ?? 0;
             if (!adet) return null;
             const ornekler = (once || []).map((k: any) => kayitAdi(model, k)).filter(Boolean).slice(0, 5).join(', ');
@@ -192,6 +204,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             targetId: targetId ? String(targetId) : null,
             auditId: model === 'Audit' ? targetId : kaynak?.auditId ?? null,
             changeData: degisiklikMetni(degisiklik),
+            bagli: Object.entries(kaynak ?? {}).filter(([alan, v]) => alan.endsWith('Id') && typeof v === 'string').map(([, v]) => v as string),
         };
     }
 }

@@ -117,9 +117,6 @@ export class AuditService {
                     where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] },
                     include: { assignedUser: { select: { id: true, displayName: true, title: true, photoUrl: true } } },
                 },
-                workpaperFiles: {
-                    where: { isDeleted: false }
-                },
                 ...EKIBIYLE,
             }
         });
@@ -136,8 +133,6 @@ export class AuditService {
             ...kayit,
             ...ekipGorunumu(audit),
             findings: audit.findings.map(f => ({ ...f, riskLevel: f.risk, tags: f.tags?.split(', ') ?? [] })),
-            workpapers: (audit as any).workpaperFiles || [],
-            workpaperFiles: (audit as any).workpaperFiles || []
         };
     }
 

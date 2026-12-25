@@ -9,6 +9,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | DELETE /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
+| DELETE /audit/kagit-sablonlari/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | DELETE /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | DELETE /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/program-steps/:stepId | AUDIT:EDIT |  |
@@ -22,8 +23,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/trash/empty | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/findings/:id/permanent | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
-| DELETE /audit/workpaper-templates/:id | AUDIT:QUALITY_MANAGE |  |
-| DELETE /audit/workpapers/:id | AUDIT:EDIT |  |
 | DELETE /control/trash/:entityType/:id/permanent | CONTROL:DELETE |  |
 | DELETE /control/trash/empty | CONTROL:DELETE |  |
 | DELETE /documents/:id | DOCUMENT:DELETE |  |
@@ -90,6 +89,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/follow-up | AUDIT:VIEW |  |
 | GET /audit/independence | AUDIT:INDEPENDENCE_REVIEW |  |
 | GET /audit/independence/my/status | AUDIT:VIEW |  |
+| GET /audit/kagit-sablonlari | AUDIT:VIEW |  |
+| GET /audit/kagit-sablonlari/:id/dosya | AUDIT:VIEW |  |
 | GET /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/data-subject-requests/stats | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
@@ -125,11 +126,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/trash/findings | AUDIT:DELETE_APPROVE |  |
 | GET /audit/units | AUDIT:VIEW |  |
 | GET /audit/units/:unitId/processes | AUDIT:VIEW |  |
-| GET /audit/workpaper-templates | AUDIT:VIEW |  |
-| GET /audit/workpaper-templates/:id | AUDIT:VIEW |  |
 | GET /audit/workpapers/:auditId | AUDIT:VIEW |  |
-| GET /audit/workpapers/:id/download | AUDIT:VIEW |  |
-| GET /audit/workpapers/:id/history | AUDIT:VIEW |  |
+| GET /audit/workpapers/:id/dosya | AUDIT:VIEW |  |
 | GET /auth/me | Oturum yeterli | Evet |
 | GET /contracts | RISK:VIEW |  |
 | GET /contracts/:no | RISK:VIEW |  |
@@ -205,7 +203,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /secure-files/ethics/:filename | Herkese açık |  |
 | GET /secure-files/ethics/staff/:filename | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /secure-files/photos/:filename | Oturum yeterli |  |
-| GET /secure-files/workpapers/:auditId/:filename | AUDIT:VIEW |  |
 | GET /takvim/is-gunu | Oturum yeterli |  |
 | GET /takvim/tatiller | ADMIN:PARAM_EDIT |  |
 | GET /timesheets | AUDIT:VIEW veya CONTROL:VIEW |  |
@@ -263,6 +260,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/findings/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/findings/check-recurring | AUDIT:VIEW |  |
 | POST /audit/independence | AUDIT:EDIT |  |
+| POST /audit/kagit-sablonlari | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | POST /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
 | POST /audit/plans | AUDIT:PLAN_MANAGE |  |
@@ -294,10 +292,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/trash/audits/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/trash/findings/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/units | AUDIT:UNIVERSE_MANAGE |  |
-| POST /audit/workpaper-templates | AUDIT:QUALITY_MANAGE |  |
-| POST /audit/workpaper-templates/seed | AUDIT:QUALITY_MANAGE |  |
-| POST /audit/workpapers/:auditId | AUDIT:CREATE |  |
-| POST /audit/workpapers/:auditId/from-template/:templateId | AUDIT:CREATE |  |
+| POST /audit/workpapers/:auditId | AUDIT:EDIT |  |
+| POST /audit/workpapers/:auditId/sablon/:sablonId | AUDIT:EDIT |  |
+| POST /audit/workpapers/:id/islem | AUDIT:EDIT veya AUDIT:FINDING_SUPERVISE |  |
 | POST /auth/login | Herkese açık | Evet |
 | POST /auth/logout | Oturum yeterli | Evet |
 | POST /control/deficiencies/:id/action-plan | CONTROL:EDIT |  |
@@ -390,6 +387,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
+| PUT /audit/kagit-sablonlari/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | PUT /audit/plans/:id | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
@@ -403,13 +401,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/risks/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/sampling/:id/results | AUDIT:EDIT |  |
 | PUT /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
-| PUT /audit/workpaper-templates/:id | AUDIT:QUALITY_MANAGE |  |
-| PUT /audit/workpapers/:id/file | AUDIT:EDIT |  |
-| PUT /audit/workpapers/:id/lock | AUDIT:EDIT |  |
-| PUT /audit/workpapers/:id/revision | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
-| PUT /audit/workpapers/:id/sign-off | AUDIT:EDIT |  |
-| PUT /audit/workpapers/:id/supervisor-approve | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
-| PUT /audit/workpapers/:id/unlock | AUDIT:EDIT |  |
+| PUT /audit/workpapers/:id/dosya | AUDIT:EDIT |  |
 | PUT /control/deficiencies/:id/status | CONTROL:EDIT |  |
 | PUT /control/evidences/:id/approval | CONTROL:DEFICIENCY_DECIDE |  |
 | PUT /control/inventory/:id/coso-kci | CONTROL:EDIT |  |

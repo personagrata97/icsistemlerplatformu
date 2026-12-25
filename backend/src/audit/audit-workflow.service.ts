@@ -10,13 +10,11 @@ import { gorulebilirDenetim } from './audit-access.util';
 import { calisabilir, DENETIM_AKISI, DENETIM_ISLEMLERI, DenetimBaglami, DenetimIslemi, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIP_ROLU } from './denetim-ekibi';
 import { DENETIM } from './denetim-durumu';
+import { KAGIT, kagitKosulu } from './kagit/kagit-akisi';
 import { ADIM, PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { BULGU } from './finding-workflow';
 
 type EkipliAudit = Audit & { teamMembers: Array<{ userId: string; rol: string; user: { displayName: string | null } }> };
-
-/** Rapora ek olarak yüklenen belgeler; çalışma kâğıdı onayına girmez. */
-export const RAPOR_EKI_TURLERI = ['Rapor Eki', 'Açılış Tutanağı', 'Kapanış Tutanağı', 'Bulgu Kanıtı', 'Nihai Rapor'];
 
 /** Denetimin durumunu değiştiren tek yer. Kurallar denetim-akisi.ts içindedir. */
 @Injectable()
@@ -119,9 +117,7 @@ export class AuditWorkflowService {
             this.prisma.auditTest.count({ where: { program: { auditId: id }, status: { not: ADIM.ONAYLANDI } } }),
             onaysiz(hazirlikta),
             onaysiz([...hazirlikta, BULGU.MUDURDE]),
-            this.prisma.auditWorkpaper.count({
-                where: { auditId: id, isDeleted: false, status: { not: 'Onaylandı' }, OR: [{ category: null }, { category: { notIn: RAPOR_EKI_TURLERI } }] },
-            }),
+            this.prisma.auditWorkpaper.count({ where: { ...kagitKosulu, auditId: id, status: { not: KAGIT.ONAYLANDI } } }),
             bulgu({ notificationDate: { not: null } }),
             this.prisma.auditExtensionRequest.findFirst({
                 where: { auditId: id, status: 'Beklemede' },

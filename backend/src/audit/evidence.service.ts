@@ -38,7 +38,7 @@ export class EvidenceService implements OnModuleInit {
             gorevliKararVerir: async (id, user) => (await this.prisma.auditTest.count({ where: { id, program: { audit: gozetimindeki(user) } } })) > 0,
             kayit: async id => {
                 const adim = await this.adim(id);
-                return adim && { tur: 'Audit', id: adim.program.audit.id, ad: adim.title, module: 'audit', adres: () => `/audit/audits/${adim.program.audit.id}?tab=program&adim=${id}` };
+                return adim && { tur: 'Audit', id: adim.program.audit.id, ad: adim.title, module: 'audit', adres: () => `/audit/audits/${adim.program.audit.id}?tab=audit_program&adim=${id}` };
             },
             silinebilir: async id => {
                 const adim = await this.adim(id);

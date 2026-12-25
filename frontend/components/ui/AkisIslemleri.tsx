@@ -108,7 +108,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
 
     return (
         <>
-            <div className="flex flex-col items-end gap-1.5">
+            <div className="ml-auto flex flex-col items-end gap-1.5">
                 <div className="flex flex-wrap justify-end gap-2">
                     {onceki?.(akis)}
                     {islemler.map(i => {

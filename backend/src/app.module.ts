@@ -4,6 +4,7 @@ import { KontrolBelgeleriModule } from './control/kontrol-belgeleri';
 import { Module, MiddlewareConsumer, RequestMethod, Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
+import { LogBatchInterceptor } from './common/interceptors/log-batch.interceptor';
 import { DataMaskingInterceptor } from './common/data-masking.interceptor';
 import { SessionGuard } from './auth/guards/session.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
@@ -60,6 +61,10 @@ import { HealthController } from './health.controller';
         {
             provide: APP_GUARD,
             useClass: RateLimitGuard,
+        },
+        {
+            provide: APP_INTERCEPTOR,
+            useClass: LogBatchInterceptor,
         },
         {
             provide: APP_INTERCEPTOR,

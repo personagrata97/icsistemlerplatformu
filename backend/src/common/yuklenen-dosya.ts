@@ -41,6 +41,17 @@ export function saklananDosya(klasor: string, dosya: string | null | undefined):
     return fs.existsSync(yol) ? yol : null;
 }
 
+/** Saklanan dosyayı uploads/<hedef> altına yeni bir adla kopyalar; dosya yoksa null */
+export async function saklananDosyayiKopyala(klasor: string, dosya: string, hedef: string): Promise<string | null> {
+    const yol = saklananDosya(klasor, dosya);
+    if (!yol) return null;
+    const dizin = path.resolve(process.cwd(), 'uploads', hedef);
+    await fs.promises.mkdir(dizin, { recursive: true });
+    const yeni = `${randomUUID()}${path.extname(yol)}`;
+    await fs.promises.copyFile(yol, path.join(dizin, yeni));
+    return yeni;
+}
+
 export function saklananDosyayiSil(klasor: string, dosya: string | null | undefined): void {
     const yol = saklananDosya(klasor, dosya);
     if (yol) fs.unlinkSync(yol);

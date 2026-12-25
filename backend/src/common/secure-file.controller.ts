@@ -1,10 +1,9 @@
 import { takipKoduOzeti } from '../audit/ethics-code.util';
 import { Controller, Get, Headers, Param, Res, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
 import { yetkiliMi } from '../auth/permission.util';
-import { gorulebilirDenetim } from '../audit/audit-access.util';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { createReadStream, existsSync } from 'fs';
-import { join, basename, resolve, sep } from 'path';
+import { basename, resolve, sep } from 'path';
 import { Response } from 'express';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from './logs/audit-log.service';
@@ -13,12 +12,6 @@ import { Public } from '../auth/decorators/public.decorator';
 @Controller('secure-files')
 export class SecureFileController {
     constructor(private prisma: PrismaService, private readonly kayit: AuditLogService) { }
-
-    private async assertAuditFileAccess(auditId: string, user: any): Promise<void> {
-        if (!(await this.prisma.audit.count({ where: { AND: [{ id: auditId, isDeleted: false }, gorulebilirDenetim(user)] } }))) {
-            throw new ForbiddenException('Bu denetimin dosyalarına erişim yetkiniz yok.');
-        }
-    }
 
     /** Etik Kurulu bütün ekleri, inceleyici yalnızca kendisine atanan bildirimin eklerini açabilir. */
     private async assertEthicsFileAccess(filename: string, user: any): Promise<void> {
@@ -75,29 +68,24 @@ export class SecureFileController {
     }
 
     // Internal Method to serve file
-    private async serveFile(folder: string, filename: string, res: Response, subfolder?: string) {
+    private async serveFile(folder: string, filename: string, res: Response) {
         // Sanitize filename to prevent directory traversal
         const safeFilename = basename(filename.replace(/\\/g, '/'));
         if (!safeFilename || safeFilename === '.' || safeFilename === '..') {
             throw new ForbiddenException('Geçersiz dosya adı.');
         }
-        const safeSubfolder = subfolder ? basename(subfolder.replace(/\\/g, '/')) : undefined;
-        if (safeSubfolder === '.' || safeSubfolder === '..') {
-            throw new ForbiddenException('Geçersiz klasör adı.');
-        }
-        const targetDir = safeSubfolder ? join(folder, safeSubfolder) : folder;
         const privateBase = resolve(process.cwd(), 'private_uploads', folder);
         const publicBase = resolve(process.cwd(), 'uploads', folder);
 
         // Check both private_uploads and regular uploads for backward compatibility, but secure them
-        let filePath = resolve(process.cwd(), 'private_uploads', targetDir, safeFilename);
+        let filePath = resolve(process.cwd(), 'private_uploads', folder, safeFilename);
         if (!filePath.startsWith(privateBase + sep)) {
             throw new ForbiddenException('Geçersiz dosya yolu.');
         }
 
         if (!existsSync(filePath)) {
             // Fallback to standard uploads folder (which should no longer be statically served)
-            filePath = resolve(process.cwd(), 'uploads', targetDir, safeFilename);
+            filePath = resolve(process.cwd(), 'uploads', folder, safeFilename);
             if (!filePath.startsWith(publicBase + sep)) {
                 throw new ForbiddenException('Geçersiz dosya yolu.');
             }
@@ -121,21 +109,6 @@ export class SecureFileController {
         else res.set({ 'Content-Type': 'application/octet-stream' });
 
         return new StreamableFile(file);
-    }
-
-    // --- 11. İŞ KURALI: IDOR KORUMALI DOSYA ERİŞİMİ ---
-    @Get('workpapers/:auditId/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getWorkpaperFile(
-        @Param('auditId') auditId: string,
-        @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
-    ): Promise<StreamableFile> {
-        await this.assertAuditFileAccess(auditId, req.user);
-        const kagit = await this.prisma.auditWorkpaper.findFirst({ where: { auditId, fileUrl: { endsWith: `/${basename(filename)}` } }, select: { id: true, title: true } });
-        await this.kayit.createLog({ action: 'BELGE_GÖRÜNTÜLENDİ', details: kagit ? `Çalışma kâğıdı açıldı: ${kagit.title}.` : 'Çalışma kâğıdının önceki sürümü açıldı.', targetType: 'AuditWorkpaper', targetId: kagit?.id, auditId });
-        return this.serveFile('workpapers', filename, res, auditId);
     }
 
     // --- Personel Fotoğrafları (Staff Photos) ---

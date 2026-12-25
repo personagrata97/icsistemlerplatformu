@@ -22,6 +22,7 @@ export interface SiklikVeKalite {
     auditFrequencyYears: Record<string, { branch: number; hq: number }>; minSampleSizes: Record<string, number>;
     internalQualityReviewYears: number; externalQualityReviewYears: number; annualCpeTargetHours: number;
 }
+/** Denetim kuralları Teftiş Kurulu dışındaki kullanıcılara gelmez; onlarda yalnızca kurum bilgileri doludur. */
 export interface Parametreler { identity: KurumKimligi; workflow: DenetimAkisi; findingPolicy: BulguSureleri; samplingAndRisk: SiklikVeKalite }
 export type ParametreDegisikligi = { [B in keyof Parametreler]?: Partial<Parametreler[B]> };
 

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { BekleyenKayitlar } from './logs/bekleyen-kayitlar';
 import { LogCheckService } from './logs/log-check.service';
 import { PrismaService } from './prisma.service';
 import { baglamla, ZamanlanmisGorev } from './request-context';
@@ -134,6 +135,35 @@ describe('PrismaService', () => {
       await db.jobTitle.delete({ where: { id } });
       expect(await son()).toMatchObject({ kind: 'delete', user: 'Sistem', details: 'Ünvan silindi (Silinecek).' });
       expect(JSON.parse((await son()).changeData!)).toMatchObject({ name: 'Silinecek' });
+    });
+
+    it('tek kayda yazılan updateMany değişen alanlarıyla kaydedilir', async () => {
+      const { id } = await yaz(db, 'Uzman Yardımcısı');
+      await db.jobTitle.updateMany({ where: { id }, data: { name: 'Kıdemli Uzman' } });
+      const kayit = await son();
+      expect(kayit).toMatchObject({ action: 'GÜNCELLEME', details: 'Ünvan güncellendi (Uzman Yardımcısı).', targetId: id });
+      expect(JSON.parse(kayit.changeData!)).toEqual({ name: { old: 'Uzman Yardımcısı', new: 'Kıdemli Uzman' } });
+    });
+
+    it('istek içinde değişiklik ile işlemin adı tek kayıtta birleşir, ilgisiz kayıtlar sırasıyla kalır', async () => {
+      const once = await db.auditLog.count();
+      const kayitlar = new BekleyenKayitlar();
+      let id = '';
+      await baglamla({ ...ayse, kayitlar }, async () => {
+        ({ id } = await yaz(db, 'Şef'));
+        await db.$transaction(async (tx: any) => { await tx.jobTitle.updateMany({ where: { id }, data: { name: 'Müdür' } }); });
+        await db.auditLog.create({ data: { user: '', action: 'Ünvan onaylandı', details: 'Not: uygun', targetType: 'JobTitle', targetId: id } });
+        await db.auditLog.create({ data: { user: '', action: 'VIEW', details: 'Görüntülendi', targetType: 'JobTitle', targetId: 'baska' } });
+      });
+      expect(await db.auditLog.count()).toBe(once);
+      await baglamla(ayse, () => db.kayitlariYaz(kayitlar.kapat()));
+      const yeni = await db.auditLog.findMany({ orderBy: { sequence: 'desc' }, take: 3 });
+      expect(await db.auditLog.count()).toBe(once + 3);
+      expect(yeni.map(k => k.action)).toEqual(['VIEW', 'Ünvan onaylandı', 'YENİ KAYIT']);
+      expect(yeni[1]).toMatchObject({ user: 'Ayşe Yılmaz', details: 'Not: uygun' });
+      expect(JSON.parse(yeni[1].changeData!)).toEqual({ name: { old: 'Şef', new: 'Müdür' } });
+      await db.auditLog.create({ data: { user: 'x', action: 'x', details: '', targetType: 'JobTitle' } });
+      expect((await dogrula()).brokenCount).toBe(0);
     });
 
     it('kaydı yazan kod kullanıcıyı ve IP adresini belirleyemez', async () => {

@@ -1405,7 +1405,8 @@ model AuditWorkpaper {
   preparedAt DateTime?
   reviewerId String?
   reviewedAt DateTime?
-  // revisionNotes String? // REMOVED: Use ReviewNote relation
+  aciklama   String?
+  surumNotu  String? // yürürlükteki sürümde ne değiştiği
   notes      ReviewNote[]
 
   // Kilitleme Mekanizması
@@ -1452,7 +1453,7 @@ model AuditWorkpaperHistory {
   fileType       String?
   storedFileName String?
   changeReason   String?
-  createdBy      String? // Değişikliği yapan kullanıcı ID veya adı
+  createdBy      String? // sürümü yükleyen kullanıcı
   createdAt      DateTime       @default(now())
 
   @@index([workpaperId, version])

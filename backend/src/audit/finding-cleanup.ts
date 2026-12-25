@@ -29,6 +29,16 @@ async function kanitlariSil(tx: Prisma.TransactionClient, findingIds: string[], 
     return kanitlar.map(k => k.dosyaId).filter((ad): ad is string => Boolean(ad));
 }
 
+/** Kalıcı silinen çalışma kâğıtlarının bütün sürümlerini siler; silinecek dosyaların yolunu döndürür. */
+export async function kagitlariSil(tx: Prisma.TransactionClient, where: Prisma.AuditWorkpaperWhereInput): Promise<string[]> {
+    const kagitlar = await tx.auditWorkpaper.findMany({ where, select: { id: true, auditId: true, fileUrl: true, history: { select: { fileUrl: true } } } });
+    await tx.auditWorkpaper.deleteMany({ where: { id: { in: kagitlar.map(k => k.id) } } });
+    return kagitlar.flatMap(k => [k, ...k.history].map(({ fileUrl }) => path.join('workpapers', path.basename(k.auditId), path.basename(fileUrl))));
+}
+export async function kagitDosyalariniSil(yollar: string[]) {
+    await Promise.all(yollar.map(yol => fs.promises.unlink(path.join(process.cwd(), 'uploads', yol)).catch(() => undefined)));
+}
+
 /** Kayıt silme işlemi tamamlandıktan sonra çağrılır; geri alınan işlemde dosya kaybolmaz. */
 export async function kanitDosyalariniSil(adlar: string[]) {
     await Promise.all(adlar.map(ad => fs.promises.unlink(path.join(process.cwd(), 'uploads', 'evidence', path.basename(ad))).catch(() => undefined)));

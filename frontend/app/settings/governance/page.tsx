@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { BookOpen, ClipboardCheck, Clock, FileText, GraduationCap, History, Layers, ShieldCheck, Users } from 'lucide-react';
 import AyarSatiri from '@/components/settings/AyarSatiri';
 import BulguSureleriFormu from '@/components/settings/BulguSureleriFormu';
+import KagitSablonlari from '@/components/settings/KagitSablonlari';
 import ParametreKaydi from '@/components/settings/ParametreKaydi';
 import SayiAlani from '@/components/settings/SayiAlani';
 import Surumler from '@/components/settings/Surumler';
@@ -20,7 +21,7 @@ import useParametreFormu from '@/hooks/useParametreFormu';
 import useUrlTab from '@/hooks/useUrlTab';
 import type { DenetimAkisi, KurumKimligi, SiklikVeKalite } from '@/lib/parametre-api';
 
-const SEKMELER = ['akis', 'sureler', 'siklik', 'surumler'] as const;
+const SEKMELER = ['akis', 'sureler', 'siklik', 'sablonlar', 'surumler'] as const;
 const ONAYLAR: [keyof DenetimAkisi, string][] = [
     ['requireApprovedProgramForFieldwork', 'Saha çalışmasından önce denetim programı onaylansın'],
     ['requireWorkpaperSupervisorSignOff', 'Çalışma kâğıtlarını gözetim sorumlusu onaylasın'],
@@ -33,7 +34,7 @@ const ONAYLAR: [keyof DenetimAkisi, string][] = [
 function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: DenetimAkisi; onKimlik: (a: Partial<KurumKimligi>) => void; onAkis: (a: Partial<DenetimAkisi>) => void }) {
     return (
         <>
-            <SectionCard title="Teftiş Birimi" icon={<Users size={16} />} compact>
+            <SectionCard title="Birim Bilgileri" icon={<Users size={16} />} compact>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormInput label="Birimin Adı" required maxLength={150} helperText="Raporlarda ve resmî yazılarda yazar" value={kimlik.departmentName} onChange={e => onKimlik({ departmentName: e.target.value })} />
                     <FormInput label="Yöneticinin Ünvanı" required maxLength={150} helperText="Belgelerin imza bölümünde yazar" value={kimlik.headTitle} onChange={e => onKimlik({ headTitle: e.target.value })} />
@@ -113,13 +114,14 @@ function DenetimKurallari() {
             <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedTabs
                 activeTab={sekme} onChange={id => setSekme(id as typeof sekme)}
-                tabs={[{ id: 'akis', label: 'İş Akışı', icon: ShieldCheck }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'siklik', label: 'Sıklık ve Kalite', icon: Layers }, { id: 'surumler', label: 'Sürümler', icon: History }]}
+                tabs={[{ id: 'akis', label: 'İş Akışı', icon: ShieldCheck }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'siklik', label: 'Sıklık ve Kalite', icon: Layers }, { id: 'sablonlar', label: 'Şablonlar', icon: FileText }, { id: 'surumler', label: 'Sürümler', icon: History }]}
             />
             <Button variant="secondary" yetki="DOCUMENT:VIEW" leftIcon={<BookOpen size={16} />} onClick={() => router.push('/audit/regulations')}>İç Mevzuat Takibi</Button>
             </div>
             {sekme === 'akis' && <Akis kimlik={form.identity} akis={form.workflow} onKimlik={a => degis('identity', a)} onAkis={a => degis('workflow', a)} />}
             {sekme === 'sureler' && <BulguSureleriFormu deger={form.findingPolicy} onDegis={a => degis('findingPolicy', a)} />}
             {sekme === 'siklik' && <Siklik deger={form.samplingAndRisk} onDegis={a => degis('samplingAndRisk', a)} />}
+            {sekme === 'sablonlar' && <KagitSablonlari />}
             {sekme === 'surumler' && <Surumler kapsam="DENETIM" />}
             <ParametreKaydi degisiklik={degisiklik} onVazgec={vazgec} />
         </div>

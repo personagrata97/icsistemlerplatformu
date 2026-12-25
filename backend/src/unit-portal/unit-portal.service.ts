@@ -1,3 +1,4 @@
+import { etkinYetkili } from '../auth/permission.util';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ControlDeficiency, Evidence, Finding, Prisma } from '@prisma/client';
 import { AlertService, RISK_KANITI } from '../alert-system/alert.service';
@@ -211,7 +212,7 @@ export class UnitPortalService {
         if (!detay.islemler.sureUzat || !bulgu.dueDate) throw new ConflictException('Bu bulgu için şu anda süre uzatma istenemez.');
         const yeni = gelecekTermin(dto.yeniTarih);
         await this.findingService.createExtensionRequest(
-            { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, gmyOnayi: dto.gmyOnayi }, { id: b.id, displayName: b.ad },
+            { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, gmyOnayi: dto.gmyOnayi }, { id: b.id, displayName: b.ad }, true,
         );
         await this.denetcilereBildir(bulgu, 'Süre Uzatma Talebi', `${b.birim}, ${bulgu.code ?? bulgu.title} için süre uzatma istedi.`);
         return this.detail('TEFTIS', id, b);
@@ -320,8 +321,8 @@ export class UnitPortalService {
 
     private async denetcilereBildir(bulgu: Finding, title: string, description: string) {
         const denetim = await this.prisma.audit.findUnique({ where: { id: bulgu.auditId }, select: { creatorId: true, supervisorId: true } });
-        const adaylar = [bulgu.submittedById, bulgu.supervisorId, denetim?.creatorId, denetim?.supervisorId].filter((x): x is string => Boolean(x));
-        const alicilar = await this.prisma.user.findMany({ where: { id: { in: adaylar }, isActive: true }, select: { id: true } });
+        const adaylar = [bulgu.assignedUserId, bulgu.submittedById, bulgu.supervisorId, denetim?.creatorId, denetim?.supervisorId].filter((x): x is string => Boolean(x));
+        const alicilar = await this.prisma.user.findMany({ where: { AND: [{ id: { in: adaylar } }, etkinYetkili('AUDIT:VIEW')] }, select: { id: true } });
         await Promise.all(alicilar.map(a => this.notificationService.create({
             userId: a.id, title, description, type: 'info', category: 'BULGU', module: 'audit', link: `/audit/findings/${bulgu.id}`,
         })));

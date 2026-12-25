@@ -3,8 +3,8 @@ import { Module } from '@nestjs/common';
 import { AuditController } from './audit.controller';
 import { AuditService } from './audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { WorkpaperController } from './workpaper.controller';
-import { WorkpaperService } from './workpaper.service';
+import { KagitController, SablonController } from './kagit/kagit.controller';
+import { KagitService } from './kagit/kagit.service';
 import { QualityController } from './quality.controller';
 import { QualityService } from './quality.service';
 import { IndependenceController } from './independence.controller';
@@ -26,8 +26,7 @@ import { RaporlarService } from './rapor/raporlar.service';
 import { ImzaModule } from '../imza/imza.module';
 import { DenetimBelgeleriController } from './belge/belge.controller';
 import { DenetimBelgeleriService } from './belge/denetim-belgeleri.service';
-import { WorkpaperTemplateService } from './workpaper-template.service';
-import { WorkpaperTemplateController } from './workpaper-template.controller';
+import { SablonService } from './kagit/sablon.service';
 
 import { EthicsController } from './ethics.controller';
 import { EthicsService } from './ethics.service';
@@ -64,14 +63,14 @@ import { CompanyDocumentService } from './company-document.service';
         RaporlarController,
         PanelController,
         AuditController,
-        WorkpaperController,
+        KagitController,
         QualityController,
         IndependenceController,
         SamplingController,
         PlanController,
         BulguAdayiController,
         ProgramController,
-        WorkpaperTemplateController,
+        SablonController,
         EthicsController,
         CommunicationController,
         KvkkController,
@@ -82,7 +81,7 @@ import { CompanyDocumentService } from './company-document.service';
     ],
     providers: [
         AuditService,
-        WorkpaperService,
+        KagitService,
         QualityService,
         IndependenceService,
         SamplingService,
@@ -93,7 +92,7 @@ import { CompanyDocumentService } from './company-document.service';
         RaporlarService,
         PanelService,
         DenetimBelgeleriService,
-        WorkpaperTemplateService,
+        SablonService,
         EthicsService,
         CronService,
         DataRetentionService,

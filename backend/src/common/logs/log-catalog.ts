@@ -139,6 +139,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'DocumentChunk', 'GunlukRiskOzet',
     'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
     'KutlamaKaydi', 'NumaraSayaci',
+    'ReviewNote', // not, revizyon isteyen işlemin kendi kaydında yazılıdır
     'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar

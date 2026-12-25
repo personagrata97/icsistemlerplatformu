@@ -15,6 +15,7 @@ import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu } from './bulgu-suresi';
 import { etkinYetkili } from '../auth/permission.util';
+import { kagitKosulu } from './kagit/kagit-akisi';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { bitmemis } from '../common/aksiyon';
@@ -189,6 +190,7 @@ export class FindingService {
                 terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: subeMi(audit.type, audit.department, data.department) });
             }
 
+            await this.kagitDenetimeAit(data.workpaperId || data.workingPaperRef, audit.id);
             const effectiveDepartment = data.department || audit.department || user?.department || 'Genel';
             const categoryStr = Array.isArray(data.category) ? data.category.join(', ') : (data.category || null);
             let autoRecurring = Boolean(data.isRecurring || data.isRepeatFinding);
@@ -286,6 +288,7 @@ export class FindingService {
             isRecurring: data.isRecurring ?? data.isRepeatFinding,
             recurringFindingId: data.recurringFindingId ?? data.relatedFindingId,
         };
+        await this.kagitDenetimeAit(gelen.workpaperId, finding.auditId);
         const duzenlenebilir = icerikDuzenlenebilir(finding);
         const updateData: any = {};
         for (const alan of [...ICERIK_ALANLARI, ...HER_ZAMAN_ALANLARI]) {
@@ -323,6 +326,11 @@ export class FindingService {
         const kanit = await this.kanitServisi.ekle('BULGU', findingId, file, bilgi, user);
         await this.auditLogService.createLog({ action: 'Kanıt eklendi', details: `"${kanit.ad}" kanıtı eklendi.`, targetType: 'Finding', targetId: findingId });
         return kanit;
+    }
+
+    /** Bulgu yalnızca kendi denetiminin çalışma kâğıdına dayanabilir. */
+    private async kagitDenetimeAit(kagitId: string | null | undefined, denetimId: string) {
+        if (kagitId && !(await this.prisma.auditWorkpaper.count({ where: { id: kagitId, auditId: denetimId, ...kagitKosulu } }))) throw new BadRequestException('Seçilen çalışma kâğıdı bu denetimde yok.');
     }
 
     private async gorulebilirOlmali(id: string, user: any) {
@@ -563,15 +571,16 @@ export class FindingService {
         return message;
     }
 
-    async getExtensionRequests(findingId: string, user: any) {
+    async getExtensionRequests(findingId: string | undefined, user: any) {
+        if (!findingId) throw new BadRequestException('Bulgu seçin.');
         await this.gorulebilirOlmali(findingId, user);
         return this.prisma.extensionRequest.findMany({ where: { findingId }, orderBy: { createdAt: 'desc' } });
     }
 
-    /** Birim de müfettiş de aynı kurallarla süre uzatma ister. */
-    async createExtensionRequest(data: SureUzatmaTalebiDto, user: any) {
-        const finding = await this.prisma.finding.findUnique({ where: { id: data.findingId } });
-        if (!finding || finding.isDeleted) throw new NotFoundException('Bulgu bulunamadı.');
+    /** Birim de müfettiş de aynı kurallarla süre uzatma ister. Portaldan gelen istekte bulgunun birime ait olduğunu portal denetler. */
+    async createExtensionRequest(data: SureUzatmaTalebiDto, user: any, portaldan = false) {
+        const finding = portaldan ? await this.prisma.finding.findFirst({ where: { id: data.findingId, isDeleted: false } }) : await this.gorulebilirOlmali(data.findingId, user);
+        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
         if (!finding.dueDate) throw new BadRequestException('Termin tarihi olmayan bulgu için süre uzatma istenemez.');
         const yeni = new Date(data.requestedDeadline);
         if (isNaN(yeni.getTime()) || yeni <= new Date()) throw new BadRequestException('Bugünden sonraki bir tarih seçin.');
@@ -589,7 +598,7 @@ export class FindingService {
                 findingId: finding.id,
                 currentDeadline: finding.dueDate.toISOString(),
                 requestedDeadline: yeni.toISOString(),
-                reason: sira === 2 ? `${gerekce}\n(Genel Müdür Yardımcısı onayının alındığı beyan edildi.)` : gerekce,
+                reason: data.gmyOnayi && sira > 1 ? `${gerekce}\n(Genel Müdür Yardımcısı onayının alındığı beyan edildi.)` : gerekce,
                 requestorId: user.id,
                 requestorName: user.displayName || user.username,
             }
@@ -616,6 +625,7 @@ export class FindingService {
         if (status === 'Reddedildi' && !not) throw new BadRequestException('Ret gerekçesi zorunludur.');
         const request = await this.prisma.extensionRequest.findUnique({ where: { id: requestId }, include: { finding: true } });
         if (!request) throw new NotFoundException('Talep bulunamadı.');
+        await this.gorulebilirOlmali(request.findingId, user);
         farkliKisiOlmali([request.requestorId], user.id, 'Kendi süre uzatma talebinize karar veremezsiniz.');
 
         const { count } = await this.prisma.extensionRequest.updateMany({ where: { id: requestId, status: 'Beklemede' }, data: { status, notes: not } });

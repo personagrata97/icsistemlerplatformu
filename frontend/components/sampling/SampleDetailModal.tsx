@@ -1,3 +1,4 @@
+import { kagitApi } from '@/lib/kagit-api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Download, Eye, FileSpreadsheet, FileText, ShieldCheck } from 'lucide-react';
@@ -119,7 +120,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                             {secimKaynagi(o) === 'DOSYA' && (
                                 <Button variant="secondary" leftIcon={<ShieldCheck size={16} />} isLoading={islem === 'dogrula'} onClick={() => dogrulamaDosyasi.current?.click()}>Seçimi Doğrula</Button>
                             )}
-                            <Button variant="secondary" leftIcon={<Download size={16} />} onClick={() => calistir('evren', 'Evren dosyası indirilemedi.', () => auditApi.downloadWorkpaper(o.populationWorkpaperId as string, `Evren - ${o.title}.xlsx`))}>Evren Dosyası</Button>
+                            <Button variant="secondary" leftIcon={<Download size={16} />} onClick={() => calistir('evren', 'Evren dosyası indirilemedi.', () => kagitApi.indir(o.populationWorkpaperId as string, `Örneklem evreni: ${o.title}.xlsx`))}>Evren Dosyası</Button>
                         </>
                     )}
                     <Button variant="secondary" leftIcon={<FileSpreadsheet size={16} />} disabled={!o} isLoading={islem === 'excel'} onClick={() => calistir('excel', 'Excel oluşturulamadı.', () => orneklemExcel(o as Orneklem))}>Excel İndir</Button>

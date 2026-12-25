@@ -191,6 +191,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     fileType: 'Dosya türü',
     fileSize: 'Dosya boyutu',
     version: 'Sürüm',
+    surumNotu: 'Sürümde değişen',
     location: 'Yer',
     subject: 'Konu',
     recipient: 'Alıcı',

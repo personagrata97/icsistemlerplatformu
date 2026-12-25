@@ -3,7 +3,8 @@ import { BookOpen, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
-import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule, Workpaper } from '@/lib/audit-api';
+import { kagitApi, type Kagit } from '@/lib/kagit-api';
+import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -74,7 +75,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     const [audits, setAudits] = useState<Audit[]>([]);
     const [allFindings, setAllFindings] = useState<Finding[]>([]);
     const [inspectorFiles, setInspectorFiles] = useState<File[]>([]);
-    const [calismaKagitlari, setCalismaKagitlari] = useState<Workpaper[]>([]);
+    const [calismaKagitlari, setCalismaKagitlari] = useState<Kagit[]>([]);
 
     // RCM Entegrasyonu Eyaleti
     const [processes, setProcesses] = useState<Process[]>([]);
@@ -314,8 +315,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     useEffect(() => {
         if (!isOpen || !form.auditId) { setCalismaKagitlari([]); return; }
         let gecerli = true;
-        auditApi.getWorkpapers(form.auditId)
-            .then(k => { if (gecerli) setCalismaKagitlari(extractArray<Workpaper>(k)); })
+        kagitApi.liste(form.auditId)
+            .then(k => { if (gecerli) setCalismaKagitlari(k.kagitlar); })
             .catch(() => { if (gecerli) setCalismaKagitlari([]); });
         return () => { gecerli = false; };
     }, [isOpen, form.auditId]);
@@ -589,7 +590,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         )}
                         <CustomSelect
                             label="Çalışma Kâğıdı" showSearch disabled={!form.auditId} value={form.workingPaperRef} onChange={val => setForm({ ...form, workingPaperRef: val as string })}
-                            options={[{ value: '', label: 'Seçin' }, ...calismaKagitlari.map(k => ({ value: String(k.id), label: k.title || k.filename || 'Adsız çalışma kâğıdı' }))]}
+                            options={[{ value: '', label: 'Seçin' }, ...calismaKagitlari.map(k => ({ value: k.id, label: k.baslik }))]}
                         />
                         <FormInput label="Etiketler" placeholder="Yazıp Enter'a basın" onKeyDown={etiketEkle} />
                         {form.tags.length > 0 && (
