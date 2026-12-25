@@ -11,6 +11,7 @@ import { NotificationService } from '../common/notification/notification.service
 import { buildPaginatedResponse, PaginationParams, parsePaginationParams } from '../common/pagination.util';
 import { PrismaService } from '../common/prisma.service';
 import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
+import { ayarlariOku } from './tarama-ayarlari';
 import { adiSadelestir, kimligiSadelestir, tcknGecerli } from './ad-eslestirme';
 import { KurumIciKayitDto } from './sanction.dto';
 import { kayitOzeti, KaynakKaydi, kaynagiBul, listeyiOku, MASAK_YAPTIRIMLARI, OkunanListe, YAPTIRIM_KAYNAKLARI, YaptirimKaynagi } from './yaptirim-dosyalari';
@@ -66,7 +67,7 @@ export class YaptirimListesiService {
         const kayitli = new Set((await this.prisma.sanctionList.findMany({ select: { kod: true } })).map(l => l.kod));
         for (const l of LISTELER) if (!kayitli.has(l.kod)) await this.prisma.sanctionList.upsert({ where: { kod: l.kod }, create: l, update: {} });
         const satirlar = await this.prisma.sanctionList.findMany({ include: { _count: { select: { entities: { where: { cikarilmaTarihi: null } } } }, guncellemeler: { orderBy: { created_at: 'desc' }, take: 1 } } });
-        const eskimeGunu = Number((await this.prisma.sanctionParameter.findUnique({ where: { kod: 'listeEskimeUyariGun' } }))?.deger) || 7;
+        const eskimeGunu = (await ayarlariOku(this.prisma)).sayi('listeEskimeUyariGun');
         const sira = (kod: string) => LISTELER.findIndex(l => l.kod === kod);
         return satirlar.sort((a, b) => sira(a.kod) - sira(b.kod)).map(l => {
             const resmi = l.kod !== KURUM_ICI;
@@ -227,7 +228,7 @@ export class YaptirimListesiService {
         };
         const klasor = process.env.YAPTIRIM_KLASORU;
         if (klasor) for (const ad of await this.klasordekiler(klasor)) await dene(ad, async () => { const icerik = await readFile(join(klasor, ad)); return { kaynak: kaynagiBul(icerik), icerik, dosyaAdi: ad }; });
-        const izin = (await this.prisma.sanctionParameter.findUnique({ where: { kod: 'listeOtomatikAl' } }))?.deger === '1';
+        const izin = (await ayarlariOku(this.prisma)).sayi('listeOtomatikAl') === 1;
         if (izin) for (const kaynak of YAPTIRIM_KAYNAKLARI) await dene(LISTELER.find(l => l.kod === kaynak.kod)!.ad, () => this.indir(kaynak));
         if (sorunlar.length) {
             await this.bildirimler.notifyByPermission('SANCTION:LIST_UPDATE', { title: 'Yaptırım listesi alınamadı', type: 'error', module: 'sanction', link: '/sanction/lists', description: sorunlar.join(' ').slice(0, 900) });

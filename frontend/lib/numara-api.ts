@@ -3,7 +3,7 @@ import { cagir } from './cagir';
 /** backend/src/common/numara/numara.ts ile aynı tutulur. */
 export const NUMARA_BICIMLERI = ['{ÖNEK}-{YIL}-{SIRA}', '{ÖNEK}.{SIRA}.{YIL}', '{YIL}-{ÖNEK}-{SIRA}'] as const;
 export interface NumaraDuzeni {
-    anahtar: string; ad: string; modul: 'audit' | 'control' | 'ethics'; onekKaynagi: string | null;
+    anahtar: string; ad: string; modul: 'audit' | 'control' | 'sanction' | 'ethics'; onekKaynagi: string | null;
     onek: string; bicim: string; hane: number; ornek: string;
 }
 export const numaraYaz = ({ onek, bicim, hane }: Pick<NumaraDuzeni, 'onek' | 'bicim' | 'hane'>) =>

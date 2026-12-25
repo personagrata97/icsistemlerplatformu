@@ -7,7 +7,7 @@ import { BICIMLER, Bicim, NUMARA_TURLERI, NumaraDuzeni, NumaraTuru, numaraYaz, s
 import type { NumaraDuzeniDto } from './numara.dto';
 
 /** Her modülün numaralarını o modülün yöneticisi, hepsini sistem yöneticisi düzenler. */
-const DUZENLEYEN: Record<NumaraTuru['modul'], YetkiKodu> = { audit: 'AUDIT:GOVERNANCE_PUBLISH', control: 'CONTROL:STAFF_MANAGE', ethics: 'ETHICS:ASSIGN' };
+const DUZENLEYEN: Record<NumaraTuru['modul'], YetkiKodu> = { audit: 'AUDIT:GOVERNANCE_PUBLISH', control: 'CONTROL:STAFF_MANAGE', sanction: 'SANCTION:PARAM_EDIT', ethics: 'ETHICS:ASSIGN' };
 
 @Injectable()
 export class NumaraService {

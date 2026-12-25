@@ -16,6 +16,7 @@ const DENEME_KULLANICILARI = [
     { username: 'mufettis', ad: 'Müfettiş', hedef: '/audit' },
     { username: 'risk_user', ad: 'Risk Yönetimi', hedef: '/risk' },
     { username: 'compliance_user', ad: 'İç Kontrol ve Uyum', hedef: '/control' },
+    { username: 'uyum_uzmani', ad: 'MASAK Uyum Uzmanı', hedef: '/sanction/cases' },
     { username: 'birim', ad: 'Bulgu Tebliğ Edilen Birim', hedef: '/portal' },
 ];
 

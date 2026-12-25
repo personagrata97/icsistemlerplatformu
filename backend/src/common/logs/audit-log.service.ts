@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { buildPaginatedResponse, PaginationParams, parsePaginationParams } from '../pagination.util';
 import { kayitAdi } from './change-diff';
-import { icerigiGizli, ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler } from './log-catalog';
+import { GizliTur, icerigiGizli, ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler } from './log-catalog';
 import { DegisiklikSatiri, degisiklikSatirlari, kimlikleriTopla } from './log-view';
 import { aramaKosulu } from '../arama';
 
@@ -44,10 +44,10 @@ export class AuditLogService {
 
     constructor(private prisma: PrismaService) { }
 
-    /** Bir modülün işlem kayıtları. Etik kayıtları yalnızca `etikDahil` ise teftiş kayıtlarına eklenir. */
-    async getLogs(modul: KayitModulu, sorgu: KayitSorgusu = {}, etikDahil = false) {
+    /** Bir modülün işlem kayıtları. Etik ve şüpheli işlem kayıtları yalnızca `gizliler` içinde sayılırsa eklenir. */
+    async getLogs(modul: KayitModulu, sorgu: KayitSorgusu = {}, gizliler: GizliTur[] = []) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(sorgu);
-        const turler = moduldekiTurler(modul, etikDahil);
+        const turler = moduldekiTurler(modul, gizliler);
         // Sözlükte olmayan eski kayıtlar kaybolmasın diye Ayarlar kayıtlarında gösterilir.
         const modulKosulu: Prisma.AuditLogWhereInput = modul === 'settings'
             ? { OR: [{ targetType: { in: turler } }, { targetType: { notIn: Object.keys(KAYIT_TURLERI) } }] }
@@ -185,7 +185,7 @@ export class AuditLogService {
         }));
     }
 
-    /** İşlem yapılan kayıtların kodu ve adı. Etik bildirimlerinin adı hiçbir zaman verilmez. */
+    /** İşlem yapılan kayıtların kodu ve adı. Etik bildirimlerin ve şüpheli işlemlerin adı hiçbir zaman verilmez. */
     private async kayitAdlari(kayitlar: any[]) {
         const turler = new Map<string, Set<string>>();
         for (const { targetType, targetId } of kayitlar) {

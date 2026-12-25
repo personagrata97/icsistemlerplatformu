@@ -55,9 +55,7 @@ describe('SanctionService', () => {
                 findMany: jest.fn().mockResolvedValue([]),
                 create: jest.fn().mockResolvedValue({ id: 'sig-auto-1' }),
             };
-            (mockPrisma as any).suspiciousTransaction = {
-                findMany: jest.fn().mockResolvedValue([]),
-            };
+            (mockPrisma as any).sanctionParameter = { ...(mockPrisma as any).sanctionParameter, findMany: jest.fn().mockResolvedValue([]) };
 
             const res = await service.calculateCustomerKycRisks({ persistAutoEdd: true });
             expect(res.summary.yuksek).toBe(1);

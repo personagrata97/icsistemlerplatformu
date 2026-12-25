@@ -24,6 +24,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { EvidenceList } from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu, formatDateTime } from '@/lib/format-utils';
+import { panoyaKopyala } from '@/lib/pano';
 
 type PortalMode = 'landing' | 'submit' | 'query' | 'result';
 
@@ -110,7 +111,7 @@ export default function PublicEthicsPortalPage() {
     };
 
     const handleCopyCode = (code: string) => {
-        navigator.clipboard.writeText(code);
+        panoyaKopyala(code);
         setCopied(true);
         showToast('Takip kodu kopyalandı', 'success');
         setTimeout(() => setCopied(false), 2000);

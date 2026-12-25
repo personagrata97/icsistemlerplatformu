@@ -39,11 +39,11 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     };
 
     return (
-        <div className={`bg-white border border-slate-200 rounded-xl shadow-xs ${compact ? 'overflow-visible' : 'overflow-hidden'} ${className}`}>
+        <div className={`bg-white border border-slate-200 rounded-xl shadow-xs ${noPadding ? 'overflow-hidden' : ''} ${className}`}>
             <div className={collapsible ? 'cursor-pointer select-none' : undefined} onClick={toggleOpen}>
                 <SectionHeader
                     title={title} subtitle={subtitle} icon={React.isValidElement(icon) ? icon : undefined} hideIcon={!icon}
-                    className={compact ? '!bg-slate-50/60 rounded-t-xl' : collapsible ? 'hover:!bg-slate-50 transition-colors' : ''}
+                    className={`${compact ? '!bg-slate-50/60' : collapsible ? 'hover:!bg-slate-50 transition-colors' : ''} ${collapsible && !isOpen ? 'rounded-xl !border-b-0' : 'rounded-t-xl'}`}
                     rightContent={(actions || collapsible) && (
                         <div className="flex flex-wrap items-center gap-2" onClick={e => e.stopPropagation()}>
                             {actions}

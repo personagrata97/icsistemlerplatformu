@@ -14,6 +14,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useKayitBasligi } from '@/context/PageTitleContext';
 import { secenekler } from '@/lib/alanlar';
+import useAyrilmaUyarisi from '@/hooks/useAyrilmaUyarisi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { PUANLAR, riskSeviyesi, SONUC_ADI } from '@/lib/kontrol';
@@ -41,12 +42,7 @@ export default function PortalDegerlendirmeSayfasi() {
     }, [id]);
     useEffect(() => { yukle(); }, [yukle]);
     const degisti = !!d && JSON.stringify(satirlar) !== JSON.stringify(d.items);
-    useEffect(() => {
-        if (!degisti) return;
-        const uyar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-        window.addEventListener('beforeunload', uyar);
-        return () => window.removeEventListener('beforeunload', uyar);
-    }, [degisti]);
+    useAyrilmaUyarisi(degisti);
     useKayitBasligi(d?.donem, undefined);
 
     if (hata) return <ErrorState message={hata} onRetry={yukle} />;

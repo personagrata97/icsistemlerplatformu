@@ -330,3 +330,13 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Test adımı yapılan çalışmayı, sonucu, kanıtı, bulguyu ve onayı zaten tutar; müfettiş aynı bilgiyi ikinci kez yazmaz. Çalışma kâğıdının PDF ve Word hali adımdan üretilir. Program sekmesindeki "Çalışma Kâğıtları" sonucu girilmiş bütün adımları tek dosyada verir.
 - Dosya olarak yüklenen çalışma kâğıdına onay sayfası üretilir: künye, hazırlayan, gözden geçiren, onaylayan, revizyon notları ve sürümler. Onaylanmamış belge TASLAK filigranı taşır.
 - Durum renkleri belgede ve ekranda aynı listeden gelir (`common/belge/durumlar.ts`, `lib/anlam.ts`); ayrılırlarsa test durur.
+
+## M-03, M-04, M-05: Şüpheli işlem vakası ve bildirim dosyası (25.12.2026)
+
+- **Kod:** `backend/src/sanction/vaka/` (akış `vaka-akisi.ts`, form tanımı ve denetimi `bildirim-formu.ts`, MASAK kodları `masak-kodlari.ts`, senaryolar `senaryolar.ts`); ekranlar `frontend/app/sanction/cases`, `frontend/components/sanction/vaka`.
+- **Yetki:** Vakayı yalnızca "inceleme" (`SANCTION:CASE_WORK`) ya da "karar" (`SANCTION:CASE_DECIDE`) yetkisi olan görür. Yaptırım ekranlarını görme yetkisi, müdürlük ya da sistem yöneticiliği yetmez. İşlem kayıtlarında da vakalar bu iki yetkiye açıktır, değerler gizli yazılır.
+- **Karar ayrılığı:** Öneren kişi karar veremez; kurumda başka karar yetkilisi yoksa verebilir ve kayda geçer.
+- **Form:** Bölümler ve alanlar sunucudaki tanımdan çizilir. MASAK formu değişirse yalnızca `bildirim-formu.ts` ve `masak-kodlari.ts` değişir.
+- **Gönderim:** Bildirim MASAK.Online'dan elle yapılır; Pharos dosyayı hazırlar, denetler, tarih, kayıt numarası ve alındıyı saklar. Bildirim kaydedilince PDF nüshası dondurulur.
+- **Numara:** Vaka numarası VKA ile başlar; vaka bildirilmeden de kapanabildiği için ŞİB kısaltması kullanılmadı.
+- **Deneme hesabı:** `npm run demo:roller`, uyum uzmanı rolündeki `uyum_uzmani` hesabını ekler.

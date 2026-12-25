@@ -32,6 +32,9 @@ const SENSITIVE_PII_FIELDS = new Set([
     'adres',
     'salary',
     'iban',
+    'alacakliIban',
+    'vergiNo',
+    'pasaportNo',
     'secret',
 ]);
 
@@ -72,6 +75,8 @@ export class DataMaskingInterceptor implements NestInterceptor {
         if (!gereken?.length) return Boolean(user);
         // Etik bildirimlerde kimlik bilgisini servis kendisi yönetir; rol atama ekranı e-postayı göstermek zorundadır.
         if (gereken.some(k => k.startsWith('ETHICS:') && yetkiliMi(user, k)) || gereken.some(k => k.startsWith('ADMIN:'))) return true;
+        // Şüpheli işlemi inceleyen, bildirime yazacağı kimlik bilgisini görür; maskeli değer bildirim dosyasına kaydedilmesin.
+        if (gereken.some(k => (k === 'SANCTION:CASE_WORK' || k === 'SANCTION:CASE_DECIDE') && yetkiliMi(user, k))) return true;
         const moduller = gereken.map(k => k.split(':')[0]);
         return (['AUDIT:PII_VIEW', 'CONTROL:PII_VIEW', 'RISK:PII_VIEW', 'SANCTION:PII_VIEW'] as YetkiKodu[])
             .some(k => moduller.includes(k.split(':')[0]) && yetkiliMi(user, k));

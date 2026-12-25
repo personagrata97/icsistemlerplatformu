@@ -6,7 +6,10 @@ import { YetkiKodu } from '../../auth/permission-catalog';
  */
 export const KAYIT_MODULLERI = ['audit', 'control', 'risk', 'sanction', 'settings'] as const;
 export type KayitModulu = (typeof KAYIT_MODULLERI)[number];
-type Sahip = KayitModulu | 'ethics';
+/** Modülün işlem kayıtlarında, yalnızca o kaydı görebilen kullanıcıya gösterilen türler */
+export type GizliTur = 'ethics' | 'masak';
+const GIZLININ_MODULU: Record<GizliTur, KayitModulu> = { ethics: 'audit', masak: 'sanction' };
+type Sahip = KayitModulu | GizliTur;
 
 export const MODUL_YETKISI: Record<KayitModulu, YetkiKodu> = {
     audit: 'AUDIT:LOG_VIEW',
@@ -100,7 +103,11 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     SanctionMatch: h('Yaptırım eşleşmesi', 'sanction'),
     SanctionScan: h('Yaptırım taraması', 'sanction'),
     SanctionParameter: h('Tarama parametresi', 'sanction'),
-    SuspiciousTransaction: h('Şüpheli işlem', 'sanction'),
+    // Şüpheli işlem kayıtları yalnızca vakaları görebilen kullanıcıya gösterilir
+    MasakVaka: h('Şüpheli işlem', 'masak'),
+    MasakUyari: h('Şüpheli işlem uyarısı', 'masak'),
+    MasakNot: h('Şüpheli işlem notu', 'masak'),
+    SuspiciousTransaction: h('Şüpheli işlem', 'masak'), // eski kayıtlar için
     EnhancedDueDiligence: h('Müşteri incelemesi', 'sanction'),
     ReputationSignal: h('İtibar bildirimi', 'sanction'),
     // Etik hat: yalnızca bütün etik bildirimlerini görebilen kullanıcıya gösterilir
@@ -151,15 +158,15 @@ export const KAYDI_TUTULMAYANLAR = new Set([
 ]);
 
 /** İçeriği işlem kaydına yazılmayan tablolar; yalnızca hangi alanların değiştiği yazılır. */
-export const icerigiGizli = (model: string) => model.startsWith('Ethics');
+export const icerigiGizli = (model: string) => model.startsWith('Ethics') || model.startsWith('Masak');
 
 export const kayitTuruAdi = (tur?: string | null) => KAYIT_TURLERI[tur || '']?.ad || 'Sistem';
 
 /** Verilen modülün ekranında gösterilecek kayıt türleri. */
-export const moduldekiTurler = (modul: KayitModulu, etikDahil = false) =>
+export const moduldekiTurler = (modul: KayitModulu, gizliler: GizliTur[] = []) =>
     Object.keys(KAYIT_TURLERI).filter(t => {
         const sahipler = KAYIT_TURLERI[t].moduller;
-        return sahipler.includes(modul) || (modul === 'audit' && etikDahil && sahipler.includes('ethics'));
+        return sahipler.includes(modul) || gizliler.some(g => GIZLININ_MODULU[g] === modul && sahipler.includes(g));
     });
 
 export const ISLEM_TURLERI = {

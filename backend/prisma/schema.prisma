@@ -1133,23 +1133,74 @@ model SanctionScanResult {
   @@map("sanction_scan_result")
 }
 
-model SuspiciousTransaction {
-  id              String   @id @default(cuid())
-  type            String
-  customerName    String
-  customerId      String?
-  transactionType String
-  amount          Decimal?
-  description     String
-  status          String   @default("Beklemede")
-  user            String
-  trackingCode    String   @unique
-  sourceKey       String? // Vakayı açan işlemin anahtarı; aynı işlem ikinci kez vaka açmaz
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
+/// Şüpheli işlem vakası. Bir vaka en çok bir bildirime dönüşür; vaka numarası bildirimin kurum referans numarasıdır.
+model MasakVaka {
+  id              String      @id @default(cuid())
+  no              String      @unique
+  konu            String      // Hakkında inceleme yapılan kişinin adı ya da ünvanı
+  musteriId       String?
+  durum           String      @default("INCELEMEDE") // INCELEMEDE | KARARDA | HAZIRLIK | HAZIR | BILDIRILDI | KAPANDI
+  supheTarihi     DateTime?   // Bildirim süresi bu günden sayılır
+  sorumluId       String?
+  tipler          String?     // Uyan şüpheli işlem tiplerinin kodları (JSON)
+  oneri           String?     // BILDIRILSIN | BILDIRILMESIN
+  onerenId        String?
+  oneriTarihi     DateTime?
+  karar           String?     // BILDIRILSIN | BILDIRILMESIN
+  kararVerenId    String?
+  kararTarihi     DateTime?
+  ilkVakaId       String?     // Ek bildirimde ilk bildirimin vakası; zincir kurulmaz
+  dosya           String?     // Bildirim formunun alanları (şifreli JSON)
+  erteleme        Boolean     @default(false)
+  hazirlayanId    String?
+  hazirTarihi     DateTime?
+  bildirimTarihi  DateTime?
+  bildirimNo      String?     // MASAK.Online kayıt numarası
+  bildirenId      String?
+  alindi          String?     // Alındı belgesinin saklandığı dosya
+  alindiAdi       String?
+  belge           String?     // Bildirildiği andaki dosyanın PDF'i
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  uyarilar        MasakUyari[]
+  notlar          MasakNot[]
 
-  @@index([sourceKey])
-  @@map("suspicious_transaction")
+  @@index([musteriId])
+  @@index([durum])
+  @@index([ilkVakaId])
+  @@map("masak_vaka")
+}
+
+/// Vakayı açan ya da vakaya sonradan eklenen işaret: senaryo, yaptırım eşleşmesi, müşteri incelemesi, çalışan bildirimi
+model MasakUyari {
+  id             String    @id @default(cuid())
+  vakaId         String
+  vaka           MasakVaka @relation(fields: [vakaId], references: [id], onDelete: Cascade)
+  kaynak         String    // SENARYO | YAPTIRIM | INCELEME | IC_BILDIRIM | ELLE
+  senaryo        String?
+  kaynakAnahtari String    @unique // Aynı işlem ikinci kez uyarı üretmez
+  aciklama       String    // Şifreli
+  tutar          Decimal?
+  islemTarihi    DateTime?
+  olusturanId    String?
+  created_at     DateTime  @default(now())
+
+  @@index([vakaId])
+  @@map("masak_uyari")
+}
+
+/// İnceleme notları ile öneri, karar, iade ve yeniden açma gerekçeleri
+model MasakNot {
+  id         String    @id @default(cuid())
+  vakaId     String
+  vaka       MasakVaka @relation(fields: [vakaId], references: [id], onDelete: Cascade)
+  islem      String?   // Gerekçenin ait olduğu işlem; inceleme notunda boş
+  metin      String    // Şifreli
+  yazanId    String?
+  created_at DateTime  @default(now())
+
+  @@index([vakaId])
+  @@map("masak_not")
 }
 
 model User {

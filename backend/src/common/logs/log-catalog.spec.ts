@@ -56,13 +56,19 @@ describe('İşlem kaydı sözlüğü', () => {
 
     it('etik kayıtları yalnızca istenirse teftiş kayıtlarına girer, başka modüle hiç girmez', () => {
         expect(moduldekiTurler('audit')).not.toContain('ETHICS');
-        expect(moduldekiTurler('audit', true)).toEqual(expect.arrayContaining(['ETHICS', 'EthicsMessage']));
-        expect(moduldekiTurler('settings', true)).not.toContain('ETHICS');
+        expect(moduldekiTurler('audit', ['ethics'])).toEqual(expect.arrayContaining(['ETHICS', 'EthicsMessage']));
+        expect(moduldekiTurler('settings', ['ethics', 'masak'])).not.toContain('ETHICS');
+    });
+
+    it('Şüpheli işlem kayıtları yalnızca vakaları görebilene gösterilir', () => {
+        expect(moduldekiTurler('sanction')).not.toContain('MasakVaka');
+        expect(moduldekiTurler('sanction', ['masak'])).toEqual(expect.arrayContaining(['MasakVaka', 'MasakNot', 'SuspiciousTransaction']));
+        expect(moduldekiTurler('audit', ['masak'])).not.toContain('MasakVaka');
     });
 
     it('MASAK kayıtları teftiş, risk ve iç kontrol kayıtlarında görünmez', () => {
         for (const m of ['audit', 'risk', 'control', 'settings'] as const) {
-            expect(moduldekiTurler(m)).not.toContain('SuspiciousTransaction');
+            expect(moduldekiTurler(m)).not.toContain('MasakVaka');
             expect(moduldekiTurler(m)).not.toContain('SanctionMatch');
         }
     });

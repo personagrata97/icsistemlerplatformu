@@ -20,7 +20,7 @@ export class SanctionCronService {
         try {
             await this.dene('Listeler yenilenemedi', () => this.listeler.otomatikAl());
             await this.dene('Liste durumu bildirilemedi', () => this.listeDurumunuBildir());
-            if (!await this.dene('Şüpheli işlem taraması tamamlanamadı', () => this.masak.scanForSuspiciousTransactions({ persist: true }))) await this.masak.taramaHatasiniBildir();
+            if (!await this.dene('Şüpheli işlem taraması tamamlanamadı', () => this.masak.tara())) await this.masak.taramaHatasiniBildir();
             if (!await this.dene('Yaptırım taraması tamamlanamadı', () => this.tarama.tara('Zamanlanmış görev', 'PERIYODIK'))) {
                 await this.bildirimler.notifyByPermission('SANCTION:SCREEN', {
                     title: 'Günlük yaptırım taraması yapılamadı', type: 'error', module: 'sanction', link: '/sanction/scan', description: 'Müşteriler bugün yaptırım listelerinde taranmadı. Taramayı ekrandan başlatın.',
@@ -29,6 +29,11 @@ export class SanctionCronService {
         } finally {
             this.suruyor = false;
         }
+    }
+
+    @ZamanlanmisGorev('5 8 * * 1-5', 'Şüpheli işlem süre takibi')
+    async sureTakibi(): Promise<void> {
+        await this.dene('Şüpheli işlem süreleri hatırlatılamadı', () => this.masak.sureleriHatirlat());
     }
 
     private async dene(sorun: string, is: () => Promise<unknown>): Promise<boolean> {

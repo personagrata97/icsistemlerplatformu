@@ -118,8 +118,8 @@ describe('GET /logs', () => {
 
     it('etik kayıtları yalnızca bütün bildirimleri görebilen kullanıcıya eklenir', () => {
         uc.getLogs('audit', {}, kullanici('AUDIT:LOG_VIEW'));
-        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, false);
+        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, []);
         uc.getLogs('audit', {}, kullanici('AUDIT:LOG_VIEW', 'ETHICS:VIEW_ALL'));
-        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, true);
+        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, ['ethics']);
     });
 });

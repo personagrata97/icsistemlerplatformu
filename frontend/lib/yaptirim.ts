@@ -22,7 +22,7 @@ export interface Eslesme {
     kayit: { ad: string; digerAdlar: string[]; dogumTarihleri: string[]; uyruk: string | null; kararNo: string | null; aciklama: string | null; tur: string; liste: string; listedenCikti: boolean };
 }
 export interface TaramaKaydi { id: string; tetikleyici: string; tarananKayitSayisi: number; eslesmeSayisi: number; baslangic: string; bitis: string | null; calistiran: string }
-export interface TaramaAyari { id: string; kod: string; ad: string; aciklama: string; deger: string; varsayilan: string; birim: string; minVal: number; maxVal: number; updated_at: string; guncelleyen: string }
+export interface TaramaAyari { id: string; kod: string; ad: string; aciklama: string; deger: string; varsayilan: string; birim: string; grup: 'YAPTIRIM' | 'SENARYO' | 'BILDIRIM'; minVal: number | null; maxVal: number | null; updated_at: string; guncelleyen: string }
 
 export const KURUM_ICI_LISTE = 'INTERNAL_BLACK_LIST';
 export const LISTE_DURUMU: Record<YaptirimListesi['durum'], string> = { YUKLENMEDI: 'Yüklenmedi', ESKI: 'Yenilenmeli', GUNCEL: 'Güncel' };

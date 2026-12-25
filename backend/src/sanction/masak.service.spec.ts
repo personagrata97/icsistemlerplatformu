@@ -1,179 +1,63 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { MasakService } from './masak.service';
-import { NotificationService } from '../common/notification/notification.service';
-import { AuditLogService } from '../common/logs/audit-log.service';
-import { PrismaService } from '../common/prisma.service';
+import { AyarDegerleri, TARAMA_AYARLARI } from './tarama-ayarlari';
+import { cokluSozlesmeTara, hareketleriTara, sozlesmeleriTara, TarananHareket, TarananSozlesme, uyruklariTara } from './vaka/senaryolar';
 
-describe('MasakService Suspicious Transactions', () => {
-    let service: MasakService;
+const ayar = (degisen: Record<string, string> = {}): AyarDegerleri => {
+    const metin = (kod: string) => degisen[kod] ?? TARAMA_AYARLARI.find(a => a.kod === kod)!.varsayilan;
+    return { metin, sayi: kod => Number(metin(kod)) };
+};
+const gun = (g: string) => new Date(`${g}T09:00:00Z`);
+const odeme = (id: string, tarih: string, tutar: number, ek: Partial<TarananHareket> = {}): TarananHareket => ({
+    hareket_id: id, tarih: gun(tarih), tutar, tip: 'TAKSIT_ODEMESI', alacakliTuru: 'MUSTERI', alacakliAdSoyad: null, alacakliIban: null, ibanSahipligiDogrulandi: true, sozlesme: { musteri_id: 'M-1', musteri: { musteriTuru: 'GERCEK' } }, ...ek,
+});
+const BAS = gun('2026-12-01');
 
-    const mockPrisma: any = {
-        odemeHareketi: {
-            findMany: jest.fn(),
-        },
-    };
-
-    const bildirimler = { notifyByPermission: jest.fn() };
-
-    beforeEach(async () => {
-        delete mockPrisma.sozlesme;
-        delete mockPrisma.musteri;
-        delete mockPrisma.suspiciousTransaction;
-        delete mockPrisma.sanctionParameter;
-
-        const module: TestingModule = await Test.createTestingModule({
-            providers: [
-                MasakService,
-                { provide: PrismaService, useValue: mockPrisma },
-                { provide: NotificationService, useValue: bildirimler },
-                { provide: AuditLogService, useValue: { createLog: jest.fn() } },
-            ],
-        }).compile();
-
-        service = module.get<MasakService>(MasakService);
-        jest.clearAllMocks();
+describe('Tarama senaryoları', () => {
+    it('Eşiğe ulaşan tek ödeme uyarı üretir, altındaki üretmez', () => {
+        const u = hareketleriTara([odeme('H1', '2026-12-05', 500000), odeme('H2', '2026-12-20', 499999.99)], ayar(), BAS);
+        expect(u.map(x => [x.senaryo, x.anahtar])).toEqual([['YUKSEK_TUTAR', 'H1']]);
+        expect(hareketleriTara([odeme('H2', '2026-12-20', 499999.99)], ayar({ yuksekTutarEsigi: '400000' }), BAS)).toHaveLength(1);
     });
 
-    it('should be defined', () => {
-        expect(service).toBeDefined();
+    it('Parçalı ödemede uyarıyı eşiği aşan ödeme üretir; dizinin sonraki ödemesi ikinci uyarı doğurmaz', () => {
+        const dizi = [odeme('A', '2026-12-05', 200000), odeme('B', '2026-12-07', 200000), odeme('C', '2026-12-09', 200000), odeme('D', '2026-12-10', 200000)];
+        const u = hareketleriTara(dizi, ayar(), BAS);
+        expect(u).toMatchObject([{ senaryo: 'PARCALI_ODEME', anahtar: 'PARCALI-C', tutar: 600000 }]);
+        expect(hareketleriTara([dizi[0], dizi[1], odeme('C', '2026-12-13', 200000)], ayar(), BAS)).toHaveLength(0);
     });
 
-    it('should detect suspicious transactions exceeding 500k TL threshold', async () => {
-        mockPrisma.odemeHareketi.findMany.mockResolvedValue([
-            {
-                hareket_id: 'mov-1',
-                tarih: new Date(),
-                tutar: 600000,
-                tip: 'PESINAT',
-                sozlesme: {
-                    musteri: { ad_soyad: 'Şüpheli Müşteri' }
-                }
-            }
-        ]);
-
-        const result = await service.scanForSuspiciousTransactions();
-
-        expect(result.tespit_edilen_supheli_islem_sayisi).toBe(1);
-        expect(result.islemler[0].musteri).toBe('Şüpheli Müşteri');
-        expect(result.islemler[0].risk_skoru).toBe('YUKSEK');
+    it('Taranan dönemden önceki ödemeler toplama girer ama kendisi uyarı üretmez', () => {
+        const u = hareketleriTara([odeme('A', '2026-11-26', 300000), odeme('B', '2026-11-28', 100000), odeme('C', '2026-12-02', 150000), odeme('E', '2026-11-20', 900000)], ayar(), BAS);
+        expect(u.map(x => x.anahtar)).toEqual(['PARCALI-C']);
     });
 
-    it('should detect Smurfing (3x 200k TL within 7 days), 3rd-party/unverified IBAN, rapid devir, and FATF high-risk nationality', async () => {
-        const now = new Date();
-        const d1 = new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000);
-        const d2 = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
-        const d3 = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
-
-        mockPrisma.odemeHareketi.findMany.mockResolvedValue([
-            {
-                hareket_id: 'sm-1',
-                tarih: d1,
-                tutar: 200000,
-                tip: 'TAKSIT',
-                sozlesme: { musteri_id: 'c-smurf', musteri: { musteri_id: 'c-smurf', ad_soyad: 'Parçalı Ödeyen', musteriTuru: 'GERCEK' } },
-            },
-            {
-                hareket_id: 'sm-2',
-                tarih: d2,
-                tutar: 200000,
-                tip: 'TAKSIT',
-                sozlesme: { musteri_id: 'c-smurf', musteri: { musteri_id: 'c-smurf', ad_soyad: 'Parçalı Ödeyen', musteriTuru: 'GERCEK' } },
-            },
-            {
-                hareket_id: 'sm-3',
-                tarih: d3,
-                tutar: 200000,
-                tip: 'TAKSIT',
-                alacakliTuru: 'UCUNCU_TARAF',
-                alacakliIban: 'TR330006100519786457841326',
-                ibanSahipligiDogrulandi: false,
-                alacakliAdSoyad: 'Üçüncü Şahıs',
-                sozlesme: { musteri_id: 'c-smurf', musteri: { musteri_id: 'c-smurf', ad_soyad: 'Parçalı Ödeyen', musteriTuru: 'GERCEK' } },
-            },
-        ]);
-
-        mockPrisma.sozlesme = {
-            findMany: jest.fn().mockResolvedValue([
-                {
-                    sozlesme_id: 'SZ-DEV-1',
-                    musteri_id: 'c-devir',
-                    toplam_tutar: 900000,
-                    baslangic_tarihi: new Date(now.getTime() - 20 * 24 * 60 * 60 * 1000),
-                    devirVarMi: true,
-                    devirTarihi: now,
-                    devralanAdSoyad: 'Yakın Akraba',
-                    musteri: { ad_soyad: 'Hızlı Devreden' },
-                },
-            ]),
-        };
-
-        mockPrisma.musteri = {
-            findMany: jest.fn().mockResolvedValue([
-                {
-                    musteri_id: 'c-fatf',
-                    ad_soyad: 'Yabancı Uyruklu',
-                    uyruk: 'IR',
-                    sozlesmeler: [{ toplam_tutar: 400000 }],
-                },
-            ]),
-        };
-
-        const result = await service.scanForSuspiciousTransactions();
-        const codes = result.islemler.map((i: any) => i.senaryo_kodu);
-
-        expect(codes).toContain('SMURFING_PARCALAMA');
-        expect(codes).toContain('UCUNCU_SAHIS_IBAN');
-        expect(codes).toContain('ERKEN_CAYMA_DEVIR');
-        expect(codes).toContain('YUKSEK_RISK_UYRUK_PEP');
+    it('Üçüncü kişiye ve sahibi doğrulanmamış IBAN’a ödeme', () => {
+        const u = hareketleriTara([odeme('X', '2026-12-05', 1000, { alacakliTuru: 'UCUNCU_TARAF', alacakliAdSoyad: 'Ali Can', alacakliIban: 'TR', ibanSahipligiDogrulandi: false })], ayar(), BAS);
+        expect(u).toMatchObject([{ senaryo: 'UCUNCU_KISI', anahtar: 'IBAN-X' }]);
+        expect(u[0].aciklama).toBe('Ali Can için 1.000 TL: alacaklı sözleşmenin tarafı değil, IBAN’ın alacaklıya ait olduğu doğrulanmamış.');
     });
 
-    describe('Vaka kaydı', () => {
-        const hareket = (id: string) => ({
-            hareket_id: id, tarih: new Date(), tutar: 600000, tip: 'PESINAT',
-            sozlesme: { musteri_id: 'm1', musteri: { musteri_id: 'm1', ad_soyad: 'Gizli Kişi' } },
-        });
-        const kur = (vakalar: any[]) => {
-            mockPrisma.suspiciousTransaction = { findMany: jest.fn().mockResolvedValue(vakalar), create: jest.fn(), findUnique: jest.fn(), update: jest.fn() };
-        };
+    it('Hem devir hem fesih olan sözleşme iki ayrı uyarı üretir; süresi geçen üretmez', () => {
+        const s: TarananSozlesme = { sozlesme_id: 'S-1', musteri_id: 'M-1', toplam_tutar: 900000, baslangic_tarihi: gun('2026-10-01'), devirVarMi: true, devirTarihi: gun('2026-11-30'), devralanAdSoyad: 'Veli Er', fesihTalepTarihi: gun('2026-12-30') };
+        expect(sozlesmeleriTara([s], ayar()).map(x => x.anahtar)).toEqual(['DEVIR-S-1', 'FESIH-S-1']);
+        expect(sozlesmeleriTara([{ ...s, devirTarihi: gun('2026-12-01'), fesihTalepTarihi: gun('2026-12-31') }], ayar())).toHaveLength(0);
+        expect(sozlesmeleriTara([{ ...s, devirVarMi: false, toplam_tutar: 400000 }], ayar())).toHaveLength(0);
+    });
 
-        it('karara bağlanmış işlem yeniden vaka açmaz, aynı müşterinin yeni işlemi açar', async () => {
-            kur([{ customerId: 'm1', customerName: 'Gizli Kişi', transactionType: 'YUKSEK_TUTAR', status: 'Kapatildi_Suphesiz', sourceKey: 'h1' }]);
-            mockPrisma.odemeHareketi.findMany.mockResolvedValue([hareket('h1'), hareket('h2')]);
-            await service.scanForSuspiciousTransactions({ persist: true });
-            expect(mockPrisma.suspiciousTransaction.create).toHaveBeenCalledTimes(1);
-            expect(mockPrisma.suspiciousTransaction.create.mock.calls[0][0].data.sourceKey).toBe('h2');
-        });
+    it('Çok sayıda sözleşme ve riskli ülke', () => {
+        expect(cokluSozlesmeTara([{ musteri_id: 'M-1', adet: 3, tutar: 1500000 }, { musteri_id: 'M-2', adet: 3, tutar: 1499999 }, { musteri_id: 'M-3', adet: 2, tutar: 9e6 }], ayar(), BAS).map(x => x.musteriId)).toEqual(['M-1']);
+        const m = [{ musteri_id: 'M-1', uyruk: ' ir ' }, { musteri_id: 'M-2', uyruk: 'DE' }, { musteri_id: 'M-3', uyruk: null }];
+        expect(uyruklariTara(m, ayar(), BAS).map(x => x.anahtar)).toEqual(['UYRUK-M-1-IR']);
+        expect(uyruklariTara(m, ayar({ ulkeUyarisi: '0' }), BAS)).toEqual([]);
+    });
+});
 
-        it('müşterinin aynı türde açık vakası varken ikincisi açılmaz', async () => {
-            kur([{ customerId: 'm1', customerName: 'Gizli Kişi', transactionType: 'YUKSEK_TUTAR', status: 'İncelemede', sourceKey: 'h1' }]);
-            mockPrisma.odemeHareketi.findMany.mockResolvedValue([hareket('h2')]);
-            await service.scanForSuspiciousTransactions({ persist: true });
-            expect(mockPrisma.suspiciousTransaction.create).not.toHaveBeenCalled();
-        });
-
-        it('müşteri adı sunucu günlüğüne yazılmaz ve hareketler sayıyla sınırlanmaz', async () => {
-            kur([]);
-            mockPrisma.odemeHareketi.findMany.mockResolvedValue([hareket('h1')]);
-            const yazilan: string[] = [];
-            for (const y of ['log', 'warn', 'error'] as const) jest.spyOn((service as any).logger, y).mockImplementation((m: any) => { yazilan.push(String(m)); });
-            await service.scanForSuspiciousTransactions({ persist: true });
-            expect(yazilan.join(' ')).not.toContain('Gizli Kişi');
-            expect(mockPrisma.odemeHareketi.findMany.mock.calls[0][0].take).toBeUndefined();
-            expect(bildirimler.notifyByPermission).toHaveBeenCalledTimes(1);
-            expect(JSON.stringify(bildirimler.notifyByPermission.mock.calls)).not.toMatch(/Gizli Kişi|üpheli|600/);
-        });
-
-        it('geç gelen dosyada tarama önceki son ödemeden başlar', async () => {
-            kur([]);
-            mockPrisma.odemeHareketi.findMany.mockResolvedValue([]);
-            await service.scanForSuspiciousTransactions({ persist: true, oncekiHareket: new Date('2026-01-10') });
-            expect(mockPrisma.odemeHareketi.findMany.mock.calls[0][0].where.tarih.gte).toEqual(new Date('2026-01-03'));
-        });
-
-        it('karara bağlanmış vaka değiştirilemez', async () => {
-            kur([]);
-            mockPrisma.suspiciousTransaction.findUnique.mockResolvedValue({ id: 'v1', status: 'MASAK_Bildirildi', description: '' });
-            await expect(service.updateCaseStatus('v1', 'Kapatildi_Suphesiz', 'gerekçe')).rejects.toThrow('karara bağlanmış');
-        });
+describe('Süre hatırlatması', () => {
+    it.each([[6, 0], [5, 1], [4, 0], [2, 1], [0, 1], [-3, 1]])('%i iş günü kala', async (kalan, sayi) => {
+        const vakalar = { suresiIsleyenler: jest.fn().mockResolvedValue([{ id: 'v', sure: { kalan } }]), isBildir: jest.fn() };
+        await new MasakService({} as any, vakalar as any).sureleriHatirlat();
+        expect(vakalar.isBildir).toHaveBeenCalledTimes(sayi);
+        // Bildirimde vakanın ne olduğu yazmaz.
+        if (sayi) expect(vakalar.isBildir.mock.calls[0][3]).not.toMatch(/şüpheli|bildirim|vaka|müşteri/i);
     });
 });

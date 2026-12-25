@@ -72,8 +72,10 @@ export const YETKI_KATALOGU = {
         yetkiler: {
             VIEW: 'Tarama ve uyum kayıtlarını görüntüleme',
             SCREEN: 'Tarama ve müşteri risk değerlendirmesi başlatma',
-            MATCH_DECIDE: 'Eşleşme ve şüpheli işlem kaydını sonuçlandırma',
+            MATCH_DECIDE: 'Yaptırım eşleşmesini sonuçlandırma',
             MATCH_APPROVE: 'Sıkılaştırılmış tedbir ve güvenli liste kararını onaylama',
+            CASE_WORK: 'Şüpheli işlemi inceleme, karar önerme ve bildirim dosyasını hazırlama',
+            CASE_DECIDE: 'Şüpheli işlem hakkında karar verme ve bildirimi kaydetme',
             LIST_UPDATE: 'Yaptırım listelerini güncelleme',
             PARAM_EDIT: 'Tarama kurallarını değiştirme',
             LOG_VIEW: 'Uyum işlem kayıtlarını görüntüleme',
@@ -215,8 +217,8 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.UYUM_UZMANI, ad: 'Uyum Uzmanı', kapsam: 'ALL', eskiKodlar: ['SANCTION_OFFICER', 'SANCTION_ANALYST', 'COMPLIANCE_OFFICER'],
-        aciklama: 'Tarama yapar, eşleşmeleri değerlendirir ve listeleri günceller.',
-        yetkiler: ['SANCTION:VIEW', 'SANCTION:SCREEN', 'SANCTION:MATCH_DECIDE', 'SANCTION:LIST_UPDATE', 'SANCTION:PII_VIEW', 'DOCUMENT:VIEW', 'DOCUMENT:MANAGE'],
+        aciklama: 'Tarama yapar, eşleşmeleri ve şüpheli işlemleri inceler, listeleri günceller.',
+        yetkiler: ['SANCTION:VIEW', 'SANCTION:SCREEN', 'SANCTION:MATCH_DECIDE', 'SANCTION:CASE_WORK', 'SANCTION:LIST_UPDATE', 'SANCTION:PII_VIEW', 'DOCUMENT:VIEW', 'DOCUMENT:MANAGE'],
     },
     {
         kod: ROL.ETIK_KURULU, ad: 'Etik Kurulu Üyesi', kapsam: 'ALL', eskiKodlar: ['ETIK_DANISMANI', 'ETHICS_ADMIN', 'ETHICS_OFFICER', 'ETHICS_ADVISOR'],

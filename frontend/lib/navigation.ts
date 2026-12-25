@@ -2,7 +2,7 @@ import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2, Hash,
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
-    ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
+    ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
     Trash2, UserCircle, Users, LucideIcon,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
@@ -207,6 +207,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/sanction/logs': islemKayitlari('SANCTION:LOG_VIEW'),
             '/sanction/notifications': bildirimler(),
             ...ekipSayfalari('/sanction/staff', { matris: false }),
+            '/sanction/cases/[id]': { ad: 'Şüpheli İşlem', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
             '/sanction/lists/masak': { ad: 'MASAK Listesi', simge: ShieldAlert, aciklama: 'Malvarlığı dondurulan kişi ve kuruluşlar' },
             '/sanction/lists/un': { ad: 'BM Güvenlik Konseyi Listesi', simge: Globe, aciklama: 'Birleşmiş Milletler Güvenlik Konseyi yaptırım listesi' },
             '/sanction/lists/eu': { ad: 'Avrupa Birliği Listesi', simge: Globe, aciklama: 'Avrupa Birliği yaptırım listesi' },
@@ -221,7 +222,8 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Tarama İşlemleri',
                 ogeler: [
                     { href: '/sanction/scan', ad: 'Müşteri Tarama', simge: Search, aciklama: 'Kişi ve kuruluşların listelerde sorgulanması' },
-                    { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Yaptırım eşleşmeleri ve şüpheli işlemler' },
+                    { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Müşterilerin yaptırım listeleriyle eşleşmeleri' },
+                    { href: '/sanction/cases', ad: 'Şüpheli İşlemler', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
                     { href: '/sanction/edd', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Yüksek riskli müşterilerin incelemeleri' },
                     { href: '/sanction/lists', ad: 'Yaptırım Listeleri', simge: ListChecks, aciklama: 'Taramada kullanılan listeler ve kayıt sayıları' },
                     { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock, aciklama: 'Yapılan taramalar ve sorgular' },
@@ -230,7 +232,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Ayarlar',
                 ogeler: [
-                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Benzerlik eşikleri, liste yenileme ve tutar sınırı', yetki: ['SANCTION:PARAM_EDIT'] },
+                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Benzerlik eşikleri, tarama senaryoları ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },
         ],
@@ -255,7 +257,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Modüller',
                 ogeler: [
                     { href: '/settings/governance', ad: 'Denetim Kuralları', simge: ClipboardCheck, aciklama: 'Teftiş Kurulu iş akışı, bulgu süreleri ve denetim sıklığı', yetki: ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
-                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'ETHICS:ASSIGN'] },
+                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'SANCTION:PARAM_EDIT', 'ETHICS:ASSIGN'] },
                 ],
             },
             {

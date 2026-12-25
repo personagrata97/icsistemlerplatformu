@@ -16,16 +16,20 @@ export default function HistoryTimeline({ logs, emptyMessage, kayitTuruGoster = 
             emptyStateMessage={emptyMessage}
             events={(logs || []).map((k) => {
                 // Yeni kaydın içeriği kendi ekranında görünür; geçmişte yalnızca değişen alanlar listelenir.
-                const degisen = (k.changes || []).filter((d) => d.once !== undefined);
+                const guncellenen = (k.changes || []).filter((d) => d.once !== undefined);
+                const degisen = guncellenen.filter((d) => d.sonra !== 'Gizli');
+                const gizliler = guncellenen.filter((d) => d.sonra === 'Gizli').map((d) => d.alan);
+                const ayrinti = k.details?.endsWith('görüntülendi.') ? '' : k.details;
                 return {
                     id: k.id,
                     timestamp: formatDateTime(k.date),
                     user: k.user,
                     title: kayitTuruGoster && !k.actionLabel.toLocaleLowerCase('tr-TR').includes(k.targetLabel.toLocaleLowerCase('tr-TR')) ? `${k.targetLabel}: ${k.actionLabel.toLocaleLowerCase('tr-TR')}` : k.actionLabel,
                     actionType: ZAMAN_CIZELGESI_TURU[k.kind] || 'default',
-                    description: (k.details || degisen.length > 0) && (
+                    description: (ayrinti || guncellenen.length > 0) && (
                         <div className="space-y-2">
-                            {k.details && <div className="leading-relaxed">{renderSmartText(k.details)}</div>}
+                            {ayrinti && <div className="leading-relaxed">{renderSmartText(ayrinti)}</div>}
+                            {gizliler.length > 0 && <p className="text-xs text-slate-500"><span className="font-semibold text-slate-600">Değişen: </span>{gizliler.join(', ')}</p>}
                             {degisen.length > 0 && (
                                 <ul className="space-y-1.5">
                                     {degisen.slice(0, GOSTERILEN_DEGISIKLIK).map((d) => (

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { useToast } from '@/components/Toast';
 import ChangeTable from '@/components/shared/ChangeTable';
 import Alert from '@/components/ui/Alert';
-import Button from '@/components/ui/Button';
 import FormTextarea from '@/components/ui/FormTextarea';
+import KaydetCubugu from '@/components/ui/KaydetCubugu';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -65,13 +65,7 @@ export default function ParametreKaydi({ degisiklik, onVazgec }: { degisiklik: P
 
     return (
         <>
-            <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
-                <span className="text-sm font-semibold text-slate-700">Kaydedilmemiş değişiklik var</span>
-                <div className="ml-auto flex items-center gap-2.5">
-                    <Button variant="secondary" onClick={onVazgec}>Vazgeç</Button>
-                    <Button onClick={ac} isLoading={okunuyor}>Kaydet</Button>
-                </div>
-            </div>
+            <KaydetCubugu bekliyor={okunuyor} onVazgec={onVazgec} onKaydet={ac} />
             {onizleme && <ParametreKaydiPenceresi degisiklik={degisiklik} onizleme={onizleme} onKapat={() => setOnizleme(null)} />}
         </>
     );

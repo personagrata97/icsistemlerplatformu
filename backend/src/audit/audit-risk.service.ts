@@ -1,3 +1,4 @@
+import { VAKA_ACIK } from '../sanction/vaka/vaka-akisi';
 import { ACIK_SAYILMAYAN, BULGU } from './finding-workflow';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
@@ -194,9 +195,7 @@ export class AuditRiskService {
                     typeof (this.prisma as any).sanctionMatch?.count === 'function'
                         ? (this.prisma as any).sanctionMatch.count({ where: { durum: { in: ['ACIK', 'DOGRULANDI'] } } }).catch(() => 0)
                         : Promise.resolve(0),
-                    typeof (this.prisma as any).suspiciousTransaction?.count === 'function'
-                        ? (this.prisma as any).suspiciousTransaction.count({ where: { status: 'İncelemede' } }).catch(() => 0)
-                        : Promise.resolve(0),
+                    this.prisma.masakVaka.count({ where: { durum: { in: VAKA_ACIK } } }).catch(() => 0),
                 ]);
                 if (openSanctions > 0 || openMasak > 0) {
                     riskAlertPenalty += Math.min(20, openSanctions * 3 + openMasak * 5);

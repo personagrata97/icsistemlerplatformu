@@ -25,7 +25,9 @@ export class LogsController {
     getLogs(@Query('module') modul: string, @Query() sorgu: KayitSorgusu, @Req() req: any) {
         if (!KAYIT_MODULLERI.includes(modul as KayitModulu)) throw new BadRequestException('Geçersiz modül.');
         if (!yetkiliMi(req.user, MODUL_YETKISI[modul as KayitModulu])) throw new ForbiddenException('Bu modülün işlem kayıtlarını görme yetkiniz yok.');
-        return this.auditLogService.getLogs(modul as KayitModulu, sorgu, yetkiliMi(req.user, 'ETHICS:VIEW_ALL'));
+        return this.auditLogService.getLogs(modul as KayitModulu, sorgu, [
+            ...(yetkiliMi(req.user, 'ETHICS:VIEW_ALL') ? ['ethics' as const] : []), ...(yetkiliMi(req.user, 'SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE') ? ['masak' as const] : []),
+        ]);
     }
 
     /** Son bütünlük kontrolü; kontrol her gece kendiliğinden yapılır. */

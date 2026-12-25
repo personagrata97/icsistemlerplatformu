@@ -6,20 +6,11 @@ import { NotificationService } from '../common/notification/notification.service
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { maskele } from './yaptirim-tarama.service';
 import { aramaKosulu } from '../common/arama';
-
-/** Tarama ayarlarının adı, sınırları ve ilk değeri. Birimi EVET_HAYIR olan ayar 1 ya da 0 tutar. */
-const TARAMA_AYARLARI = [
-    { kod: 'eslesmeKesinEsigi', ad: 'Yüksek benzerlik eşiği', varsayilan: '95', birim: 'PUAN', minVal: 50, maxVal: 100, aciklama: 'Bu puan ve üstündeki eşleşmeler listenin başında, kırmızı gösterilir.' },
-    { kod: 'eslesmeSupheliEsigi', ad: 'İnceleme eşiği', varsayilan: '85', birim: 'PUAN', minVal: 50, maxVal: 100, aciklama: 'Bu puanın altındaki benzerlikler eşleşme sayılmaz.' },
-    { kod: 'listeEskimeUyariGun', ad: 'Liste yenileme süresi', varsayilan: '7', birim: 'GUN', minVal: 1, maxVal: 30, aciklama: 'Liste bu süre içinde yenilenmezse uyum ekibine bildirim gider.' },
-    { kod: 'listeOtomatikAl', ad: 'Listeleri kaynağından al', varsayilan: '0', birim: 'EVET_HAYIR', minVal: 0, maxVal: 1, aciklama: 'Açıkken sunucu listeleri her gece yayımlandığı adresten indirir. Sunucunun bu adreslere erişimi gerekir.' },
-    { kod: 'yuksekTutarEsigi', ad: 'Yüksek tutar eşiği', varsayilan: '500000', birim: 'TL', minVal: 10000, maxVal: 100000000, aciklama: 'Şüpheli işlem taramasında yüksek tutarlı sayılan işlemlerin alt sınırı.' },
-];
+import { TARAMA_AYARLARI, ulkeKodlari, ayarlariOku } from './tarama-ayarlari';
 
 const ALLOWED_MATCH_SORT_FIELDS = ['created_at', 'skor', 'durum', 'eslesmeTuru'];
 const ALLOWED_HISTORY_SORT_FIELDS = ['baslangic', 'bitis', 'tarananKayitSayisi', 'eslesmeSayisi', 'tetikleyici'];
 const ALLOWED_MATCH_DECISIONS = ['YANLIS_ESLESME', 'DOGRULANDI'] as const;
-const HIGH_RISK_COUNTRIES = new Set(['IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', 'SO', 'SS', 'VE', 'RU', 'BY', 'LB', 'IQ', 'SD']);
 
 @Injectable()
 export class SanctionService {
@@ -82,32 +73,22 @@ export class SanctionService {
         });
 
         const musteriIds = musteriler.map((m) => m.musteri_id);
-        const [openSignals, openMasakCases] = await Promise.all([
+        const [openSignals, ayar] = await Promise.all([
             typeof this.prisma.reputationSignal?.findMany === 'function' && musteriIds.length > 0
                 ? this.prisma.reputationSignal.findMany({
                     where: { musteriId: { in: musteriIds }, durum: { in: ['ACIK', 'UST_ONAY_BEKLIYOR'] } },
                     select: { musteriId: true, kuralKodu: true },
                 })
                 : Promise.resolve([]),
-            typeof this.prisma.suspiciousTransaction?.findMany === 'function' && musteriIds.length > 0
-                ? this.prisma.suspiciousTransaction.findMany({
-                    where: { customerId: { in: musteriIds }, status: { not: 'Kapatildi_Suphesiz' } },
-                    select: { customerId: true },
-                })
-                : Promise.resolve([]),
+            ayarlariOku(this.prisma),
         ]);
 
+        const riskliUlkeler = ulkeKodlari(ayar.metin('riskliUlkeler'));
         const signalsByCustomer = new Map<string, Array<{ kuralKodu: string }>>();
         for (const s of openSignals) {
             const arr = signalsByCustomer.get(s.musteriId) || [];
             arr.push({ kuralKodu: s.kuralKodu });
             signalsByCustomer.set(s.musteriId, arr);
-        }
-
-        const masakCountByCustomer = new Map<string, number>();
-        for (const c of openMasakCases) {
-            if (!c.customerId) continue;
-            masakCountByCustomer.set(c.customerId, (masakCountByCustomer.get(c.customerId) || 0) + 1);
         }
 
         let autoEddCreated = 0;
@@ -127,12 +108,6 @@ export class SanctionService {
                 factors.push('Açık/İncelemede Yaptırım Uyarısı (+35)');
             }
 
-            const masakCount = masakCountByCustomer.get(m.musteri_id) || 0;
-            if (masakCount > 0) {
-                score += 30;
-                factors.push(`Aktif MASAK ŞİB Vakası (${masakCount} adet, +30)`);
-            }
-
             const custSignals = signalsByCustomer.get(m.musteri_id) || [];
             if (custSignals.length > 0) {
                 const sigPoints = Math.min(30, custSignals.length * 15);
@@ -141,7 +116,7 @@ export class SanctionService {
             }
 
             const uyruk = (m.uyruk || 'TR').trim().toUpperCase();
-            if (HIGH_RISK_COUNTRIES.has(uyruk)) {
+            if (riskliUlkeler.has(uyruk)) {
                 score += 25;
                 factors.push(`Yüksek Riskli Ülke/FATF Uyruk (${uyruk}, +25)`);
             }
@@ -303,28 +278,27 @@ export class SanctionService {
 
     async getParameters() {
         const kayitli = new Map((await this.prisma.sanctionParameter.findMany()).map(p => [p.kod, p]));
-        for (const p of TARAMA_AYARLARI) {
+        for (const { grup: _, ...p } of TARAMA_AYARLARI) {
             if (!kayitli.has(p.kod)) kayitli.set(p.kod, await this.prisma.sanctionParameter.upsert({ where: { kod: p.kod }, create: { ...p, deger: p.varsayilan, guncelleyen: '' }, update: {} }));
         }
-        // Ad ve açıklama tek yerden, koddan gelir; veritabanındaki değer korunur.
+        // Ad, sınır ve açıklama koddan gelir; veritabanındaki değer korunur.
         return TARAMA_AYARLARI.map(p => ({ ...kayitli.get(p.kod)!, ...p }));
     }
 
     async updateParameter(id: string, newDeger: string, username: string = 'Sistem Yöneticisi') {
-        const param = await this.prisma.sanctionParameter.findFirst({
-            where: { OR: [{ id }, { kod: id }] }
-        });
-        if (!param) throw new NotFoundException('Parametre bulunamadı');
-
-        const numVal = Number(String(newDeger).trim().replace(',', '.'));
-        if (isNaN(numVal)) {
-            throw new BadRequestException('Parametre için sayı girin.');
-        }
-        if (param.minVal !== null && numVal < param.minVal) {
-            throw new BadRequestException(`En az ${param.minVal} girin.`);
-        }
-        if (param.maxVal !== null && numVal > param.maxVal) {
-            throw new BadRequestException(`En çok ${param.maxVal} girin.`);
+        const param = await this.prisma.sanctionParameter.findFirst({ where: { OR: [{ id }, { kod: id }] } });
+        const tanim = TARAMA_AYARLARI.find(a => a.kod === param?.kod);
+        if (!param || !tanim) throw new NotFoundException('Ayar bulunamadı.');
+        const metin = String(newDeger ?? '').trim();
+        const numVal = tanim.birim === 'METIN' ? NaN : Number(metin.replace(',', '.'));
+        if (tanim.birim !== 'METIN') {
+            if (!metin || !Number.isFinite(numVal)) throw new BadRequestException(`${tanim.ad} için sayı girin.`);
+            if (tanim.birim !== 'TL' && !Number.isInteger(numVal)) throw new BadRequestException(`${tanim.ad} için tam sayı girin.`);
+            if (tanim.minVal !== null && numVal < tanim.minVal) throw new BadRequestException(`En az ${tanim.minVal.toLocaleString('tr-TR')} girin.`);
+            if (tanim.maxVal !== null && numVal > tanim.maxVal) throw new BadRequestException(`En çok ${tanim.maxVal.toLocaleString('tr-TR')} girin.`);
+        } else if (tanim.kod === 'riskliUlkeler') {
+            const yanlis = [...ulkeKodlari(metin)].filter(k => !/^[A-Z]{2}$/.test(k));
+            if (yanlis.length) throw new BadRequestException(`Ülke kodu iki harften oluşur: ${yanlis.join(', ')}`);
         }
 
         if (param.kod === 'eslesmeKesinEsigi' || param.kod === 'eslesmeSupheliEsigi') {
@@ -333,10 +307,11 @@ export class SanctionService {
             if (diger && (param.kod === 'eslesmeKesinEsigi' ? numVal < diger : numVal > diger)) throw new BadRequestException('İnceleme eşiği, yüksek benzerlik eşiğinden büyük olamaz.');
         }
 
+        const deger = tanim.birim === 'METIN' ? metin : String(numVal);
         const updated = await this.prisma.sanctionParameter.update({
             where: { id: param.id },
             data: {
-                deger: String(numVal),
+                deger,
                 guncelleyen: username,
             }
         });
@@ -346,7 +321,7 @@ export class SanctionService {
             action: 'Tarama parametresi güncellendi',
             targetType: 'SanctionParameter',
             targetId: param.id,
-            details: `${param.ad}: ${param.deger} yerine ${numVal}`
+            details: `${tanim.ad}: ${param.deger || 'boş'} yerine ${deger || 'boş'}`
         });
 
         return updated;

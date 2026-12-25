@@ -70,33 +70,6 @@ export const sanctionApi = {
         return handleResponse(res, 'İtibar sinyalleri alınamadı.');
     },
 
-    async runMasakScan() {
-        const res = await istek(`${API_BASE_URL}/sanction/masak/scan`, {
-            timeout: UZUN_ISLEM,
-            method: 'POST',
-        });
-        return handleResponse(res, 'MASAK ŞİB taraması çalıştırılamadı.');
-    },
-
-    async getMasakCases(params?: { status?: string; sure?: string; search?: string; page?: number; pageSize?: number }) {
-        const query = new URLSearchParams();
-        if (params?.status) query.append('status', params.status);
-        if (params?.sure) query.append('sure', params.sure);
-        if (params?.search) query.append('search', params.search);
-        if (params?.page) query.append('page', String(params.page));
-        if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await istek(`${API_BASE_URL}/sanction/masak/cases?${query.toString()}`);
-        return handleResponse(res, 'MASAK ŞİB vakaları alınamadı.');
-    },
-
-    async updateMasakCaseStatus(id: string, status: 'İncelemede' | 'MASAK_Bildirildi' | 'Kapatildi_Suphesiz', reason: string) {
-        const res = await istek(`${API_BASE_URL}/sanction/masak/cases/${encodeURIComponent(id)}/status`, {
-            method: 'POST',
-            body: JSON.stringify({ status, reason }),
-        });
-        return handleResponse(res, 'MASAK ŞİB durumu güncellenemedi.');
-    },
-
     async getKycRiskScores() {
         const res = await istek(`${API_BASE_URL}/sanction/kyc/risk-scores`);
         return handleResponse(res, 'Müşteri KYC risk skorları alınamadı.');

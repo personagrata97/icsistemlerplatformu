@@ -2,7 +2,6 @@ import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor'
 import { Controller, Get, Post, Body, Query, Param, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { SanctionService } from './sanction.service';
-import { MasakService } from './masak.service';
 import { GerekceDto } from '../common/gerekce.dto';
 import { EslesmeKarariDto, KurumIciKayitDto, ParametreDto, YaptirimSorgusuDto } from './sanction.dto';
 import { LISTE_BOYUTU, YaptirimListesiService } from './yaptirim-listesi.service';
@@ -16,7 +15,6 @@ const LISTE_DOSYASI = () => UseInterceptors(FileInterceptor('file', { limits: { 
 export class SanctionController {
     constructor(
         private readonly sanctionService: SanctionService,
-        private readonly masakService: MasakService,
         private readonly tarama: YaptirimTaramaService,
         private readonly liste: YaptirimListesiService,
         private readonly signalService: ReputationSignalService
@@ -128,46 +126,7 @@ export class SanctionController {
     @RequirePermissions('SANCTION:PARAM_EDIT')
     async updateParameter(@Param('id') id: string, @Body() body: ParametreDto, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem Yöneticisi';
-        return this.sanctionService.updateParameter(id, body.deger, username);
-    }
-
-    @Get('masak/scan')
-    @GoruntulemeKaydi('SuspiciousTransaction')
-    @RequirePermissions('SANCTION:VIEW')
-    async scanMasak() {
-        return this.masakService.scanForSuspiciousTransactions();
-    }
-
-    @Post('masak/scan')
-    @RequirePermissions('SANCTION:SCREEN')
-    async runPersistentMasakScan(@Req() req: any) {
-        const actor = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
-        return this.masakService.scanForSuspiciousTransactions({ persist: true, actor });
-    }
-
-    @Get('masak/cases')
-    @GoruntulemeKaydi('SuspiciousTransaction')
-    @RequirePermissions('SANCTION:VIEW')
-    async getMasakCases(
-        @Query('status') status?: string,
-        @Query('sure') sure?: string,
-        @Query('search') search?: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-    ) {
-        return this.masakService.getCases(
-            { status, search, sure },
-            { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir }
-        );
-    }
-
-    @Post('masak/cases/:id/status')
-    @RequirePermissions('SANCTION:MATCH_DECIDE')
-    async updateMasakCaseStatus(@Param('id') id: string, @Body() body: any, @Req() req: any) {
-        const actor = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
-        return this.masakService.updateCaseStatus(id, body?.status, body?.reason, actor);
+        return this.sanctionService.updateParameter(id, body.deger ?? '', username);
     }
 
     @Get('kyc/risk-scores')

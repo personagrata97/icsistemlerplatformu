@@ -25,7 +25,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /documents/:id | DOCUMENT:DELETE |  |
 | DELETE /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
-| DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT |  |
+| DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT veya SANCTION:CASE_WORK |  |
 | DELETE /leaves/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | DELETE /organization/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /organization/titles/:id | ADMIN:ORG_MANAGE |  |
@@ -163,14 +163,14 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /health | Herkese açık |  |
 | GET /health/ready | Herkese açık |  |
 | GET /jobs/:jobId | Oturum yeterli |  |
-| GET /kanit/:id/file | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW |  |
+| GET /kanit/:id/file | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
 | GET /leaves/team | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /logs | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /notifications | Oturum yeterli | Evet |
 | GET /notifications/unread-count | Oturum yeterli | Evet |
-| GET /numaralar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| GET /numaralar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
 | GET /organization/titles | Oturum yeterli |  |
 | GET /organization/tree | Oturum yeterli |  |
 | GET /organization/units | Oturum yeterli |  |
@@ -193,6 +193,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /risk/reports/lyo | RISK:EXPORT |  |
 | GET /risk/reports/npl | RISK:EXPORT |  |
 | GET /risk/scenarios | RISK:VIEW |  |
+| GET /sanction/cases | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /sanction/cases/:id | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /sanction/cases/:id/pdf | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /sanction/cases/:id/receipt | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /sanction/cases/form | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
 | GET /sanction/dashboard | SANCTION:VIEW |  |
 | GET /sanction/edd | SANCTION:VIEW |  |
 | GET /sanction/history | SANCTION:VIEW |  |
@@ -200,8 +205,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /sanction/lists | SANCTION:VIEW |  |
 | GET /sanction/lists/:kod/entities | SANCTION:VIEW |  |
 | GET /sanction/lists/:kod/updates | SANCTION:VIEW |  |
-| GET /sanction/masak/cases | SANCTION:VIEW |  |
-| GET /sanction/masak/scan | SANCTION:VIEW |  |
 | GET /sanction/matches | SANCTION:VIEW |  |
 | GET /sanction/parameters | SANCTION:VIEW |  |
 | GET /sanction/reputation/signals | SANCTION:VIEW |  |
@@ -365,15 +368,22 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /risk/indicators/calculate | RISK:CALCULATE |  |
 | POST /risk/liquidity | RISK:DATA_UPLOAD |  |
 | POST /risk/scenarios | RISK:LIMIT_EDIT |  |
+| POST /sanction/cases | SANCTION:CASE_WORK |  |
+| POST /sanction/cases/:id/decision | SANCTION:CASE_DECIDE |  |
+| POST /sanction/cases/:id/evidence | SANCTION:CASE_WORK |  |
+| POST /sanction/cases/:id/notes | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| POST /sanction/cases/:id/proposal | SANCTION:CASE_WORK |  |
+| POST /sanction/cases/:id/report | SANCTION:CASE_DECIDE |  |
+| POST /sanction/cases/:id/workflow | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| POST /sanction/cases/scan | SANCTION:CASE_WORK |  |
 | POST /sanction/edd | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/edd/:id/approve | SANCTION:MATCH_APPROVE |  |
+| POST /sanction/ic-bildirim | Oturum yeterli | Evet |
 | POST /sanction/kyc/evaluate-all | SANCTION:SCREEN |  |
 | POST /sanction/lists/check | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/custom/entities | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/custom/entities/:id/remove | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/import | SANCTION:LIST_UPDATE |  |
-| POST /sanction/masak/cases/:id/status | SANCTION:MATCH_DECIDE |  |
-| POST /sanction/masak/scan | SANCTION:SCREEN |  |
 | POST /sanction/matches/:id/decide | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/matches/:id/reopen | SANCTION:MATCH_APPROVE |  |
 | POST /sanction/parameters/:id | SANCTION:PARAM_EDIT |  |
@@ -426,7 +436,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /leaves/team/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /leaves/team/:id/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
-| PUT /numaralar/:anahtar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| PUT /numaralar/:anahtar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
 | PUT /organization/:id | ADMIN:ORG_MANAGE |  |
 | PUT /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | PUT /ozluk/:kisi/deneyimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
@@ -437,6 +447,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
 | PUT /risk/indicators/:kod/limits | RISK:LIMIT_EDIT |  |
 | PUT /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
+| PUT /sanction/cases/:id | SANCTION:CASE_WORK |  |
+| PUT /sanction/cases/:id/dossier | SANCTION:CASE_WORK |  |
+| PUT /sanction/cases/:id/report | SANCTION:CASE_DECIDE |  |
 | PUT /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
 | PUT /timesheets/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
 | PUT /timesheets/team/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE |  |

@@ -14,7 +14,7 @@ export class KurumIciKayitDto {
 }
 
 export class ParametreDto {
-    @Metin('Değer', { zorunlu: true, enFazla: 20 }) deger: string;
+    @Metin('Değer', { enFazla: 500 }) deger?: string;
 }
 
 export class EslesmeKarariDto {

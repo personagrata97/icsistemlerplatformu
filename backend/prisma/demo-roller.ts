@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { ROL } from '../src/auth/permission-catalog';
 import { yetkileriEsitle } from '../src/auth/permission-sync';
 
@@ -22,6 +23,17 @@ export async function demoRolleri(prisma: PrismaClient) {
             prisma.userRole.create({ data: { userId: kisi.id, roleId: rol.id } }),
         ]);
         console.log(`Deneme kullanıcısı "${username}" artık ${rol.name}.`);
+    }
+    // Şüpheli işlemde öneren ile karar veren ayrı kişidir; akış iki kullanıcıyla denenir.
+    if (!(await prisma.user.findUnique({ where: { username: 'uyum_uzmani' } }))) {
+        const rol = await prisma.role.findUniqueOrThrow({ where: { code: ROL.UYUM_UZMANI }, select: { id: true } });
+        await prisma.user.create({
+            data: {
+                username: 'uyum_uzmani', email: 'uyum.uzmani@emlakkatilimtfs.com.tr', passwordHash: await bcrypt.hash('Test1234!', 10), displayName: 'Derya Polat', department: 'Uyum',
+                title: 'Uyum Uzmanı', isActive: true, isAdUser: false, roles: { create: { roleId: rol.id } },
+            },
+        });
+        console.log('Deneme kullanıcısı "uyum_uzmani" eklendi.');
     }
     // Örnek denetimin eski adı raporun başlığında anlaşılmıyordu.
     await prisma.audit.updateMany({ where: { auditCode: 'DEN-2024-001', title: 'Bilgi Teknolojileri Genel Kontrolleri' }, data: { title: 'Bilgi Sistemleri Denetimi' } });

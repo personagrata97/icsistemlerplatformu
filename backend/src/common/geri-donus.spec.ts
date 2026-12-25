@@ -9,6 +9,7 @@ import { UYARI, UYARI_ISLEMLERI } from '../alert-system/uyari-akisi';
 import { DEGERLENDIRME, DEGERLENDIRME_ISLEMLERI } from '../control/degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ISLEMLERI } from '../control/eksiklik-akisi';
 import { TEST, TEST_ISLEMLERI } from '../control/test-akisi';
+import { VAKA, VAKA_ISLEMLERI } from '../sanction/vaka/vaka-akisi';
 
 /**
  * Her iş akışında geri dönüş kuralı: onaya ya da birime giden kayıt geri çekilir veya iade edilir, sonuçlanan kayıt gerekçeyle yeniden açılır.
@@ -42,6 +43,8 @@ const AKISLAR: { ad: string; tablo: Tablo; durumlar: Record<string, string>; bek
     },
     { ad: 'Öz değerlendirme', tablo: DEGERLENDIRME_ISLEMLERI, durumlar: DEGERLENDIRME, bekleyen: { [DEGERLENDIRME.BIRIMDE]: ['IPTAL_ET'], [DEGERLENDIRME.YANITLANDI]: ['IADE_ET'] }, sonuclanan: { [DEGERLENDIRME.ONAYLANDI]: 'YENIDEN_AC' } },
     { ad: 'Risk uyarısı', tablo: UYARI_ISLEMLERI, durumlar: UYARI, bekleyen: { [UYARI.ATANDI]: ['BIRIMDEN_GERI_AL'], [UYARI.YANITLANDI]: ['YANITI_IADE_ET'] }, sonuclanan: { [UYARI.KAPANDI]: 'YENIDEN_AC' } },
+    // Gönderilmiş bildirim geri alınamaz; yeni bilgi, gerekçesiyle açılan ek bildirimle gider.
+    { ad: 'Şüpheli işlem', tablo: VAKA_ISLEMLERI, durumlar: VAKA, bekleyen: { [VAKA.KARARDA]: ['ONERIYI_GERI_CEK', 'IADE_ET'], [VAKA.HAZIR]: ['DUZELTMEYE_AL', 'KARARI_GERI_AL'], [VAKA.HAZIRLIK]: ['KARARI_GERI_AL'] }, sonuclanan: { [VAKA.KAPANDI]: 'YENIDEN_AC', [VAKA.BILDIRILDI]: 'EK_BILDIRIM' } },
 ];
 
 // KALKTI: yerine yeni sürümü geçen plan. PLANLANDI: sonucu girilince ilerleyen test adımı.

@@ -11,7 +11,7 @@ export class KanitController {
     constructor(private readonly kanitlar: KanitService) { }
 
     @Get(':id/file')
-    @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW', 'RISK:VIEW')
+    @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW', 'RISK:VIEW', 'SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE')
     async file(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
         const { yol, ad } = await this.kanitlar.dosya(id, req.user);
         res.setHeader('Content-Disposition', buildContentDisposition(ad, 'attachment'));
@@ -31,7 +31,7 @@ export class KanitController {
     }
 
     @Delete(':id')
-    @RequirePermissions('AUDIT:EDIT', 'CONTROL:EDIT', 'RISK:EDIT')
+    @RequirePermissions('AUDIT:EDIT', 'CONTROL:EDIT', 'RISK:EDIT', 'SANCTION:CASE_WORK')
     remove(@Param('id') id: string, @Request() req: any) {
         return this.kanitlar.sil(id, req.user);
     }

@@ -31,7 +31,7 @@
 
 ## M-03 — ŞİB akışı
 - **Öncelik:** KRİTİK
-- **Adımlar:** Uyarı → İnceleme → Karar önerisi → Uyum görevlisinin kararı → Bildirime hazır → Bildirildi → İzleme.
+- **Adımlar:** Uyarı → İnceleme → Karar önerisi → Uyum görevlisinin kararı → Bildirim dosyasının hazırlanması → Bildirime hazır → Bildirildi. Sonradan çıkan bilgi, ilk vakaya bağlı yeni bir vakayla ek bildirim olarak gönderilir.
 
 | Adım | Kim yapar | Ne olur |
 |---|---|---|
@@ -41,11 +41,11 @@
 | Karar | Uyum görevlisi | Öneriyi yapan kişi karar veremez. Bildirmeme kararı da gerekçesiyle saklanır |
 | Bildirime hazır | Uyum uzmanı | M-04'teki dosya eksiksizse açılır |
 | Bildirildi | Uyum görevlisi | MASAK.Online'daki tarih, kayıt numarası ve alındı belgesi girilmeden bu duruma geçilmez |
-| İzleme | Uyum uzmanı | Müşterinin sonraki hareketleri izlenir. Ek bildirim her zaman ilk bildirimin numarasına bağlanır |
+| Ek bildirim | Uyum uzmanı | Müşteri taranmayı sürer; yeni uyarı yeni vaka açar. Ek bildirim her zaman ilk bildirimin numarasına bağlanır |
 
 - **Aciliyet:** Normal, İvedi, Çok İvedi, İşlemin Ertelenmesi Talepli. Erteleme talebinde destekleyen belge ve gerekçe zorunludur; işlem yedi iş günü boyunca "bekletiliyor" görünür ve sürenin sonu izlenir.
 - **Süre:** Şüphenin oluştuğu tarihten iş günüyle sayılır; yaklaşınca ve aşılınca yalnızca vakanın yetkililerine haber verilir.
-- **İç bildirim:** Her çalışan şüphesini Birim Portalı'ndan iletir; sonucunu göremez, yalnızca alındığını görür.
+- **İç bildirim:** Her çalışan şüphesini sağ üstteki kullanıcı menüsünden, Şüpheli İşlem Bildir ile iletir; sonucunu göremez, yalnızca alındığını görür.
 - **Kabul ölçütü:** Tarama, iç bildirim ve sıkılaştırılmış inceleme kaynaklı üç vaka, üç ayrı kullanıcıyla baştan sona yürütülür. Tek kişi vakayı "Bildirildi" yapamaz.
 
 ## M-04 — Bildirim dosyası

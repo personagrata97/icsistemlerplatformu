@@ -151,7 +151,7 @@ export class VeriYuklemeService implements OnModuleInit {
             if (rapor.tur === 'SOZLESME' || rapor.tur === 'ODEME') {
                 adim(80, 'Uyum kontrolleri yapılıyor');
                 try {
-                    await this.masak.scanForSuspiciousTransactions({ persist: true, actor: kullanici.displayName, oncekiHareket });
+                    await this.masak.tara({ baslatanId: kullanici.id, oncekiHareket });
                 } catch (e) {
                     this.logger.error('Yükleme sonrası şüpheli işlem taraması tamamlanamadı', e as Error);
                     await this.masak.taramaHatasiniBildir();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParametreler, type ParametreDegisikligi, type Parametreler } from '@/lib/parametre-api';
+import useAyrilmaUyarisi from './useAyrilmaUyarisi';
 
 const ayni = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -24,13 +25,7 @@ export default function useParametreFormu() {
         return Object.keys(fark).length ? fark as ParametreDegisikligi : null;
     }, [form, yururlukteki]);
 
-    // Kaydedilmemiş değişiklik varken sekme kapatılırsa tarayıcı sorar.
-    useEffect(() => {
-        if (!degisiklik) return;
-        const sor = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-        window.addEventListener('beforeunload', sor);
-        return () => window.removeEventListener('beforeunload', sor);
-    }, [degisiklik]);
+    useAyrilmaUyarisi(!!degisiklik);
 
     return { form, degis, degisiklik, vazgec: () => setForm(yururlukteki) };
 }

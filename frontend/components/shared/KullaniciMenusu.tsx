@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronDown, History, LogOut, LucideIcon, Moon, Sun, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, History, LogOut, LucideIcon, Moon, Siren, Sun, Trash2 } from 'lucide-react';
+import SuphePenceresi from '@/components/shared/SuphePenceresi';
 import { Avatar } from '@/components/ui/PersonCell';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -17,6 +18,7 @@ export default function KullaniciMenusu() {
     const { user, logout, yetkili } = useAuth();
     const { isDark, toggleTheme } = useTheme();
     const [acik, setAcik] = useState(false);
+    const [bildiriyor, setBildiriyor] = useState(false);
     const kutu = useRef<HTMLDivElement>(null);
     useOnClickOutside(kutu, () => setAcik(false));
     if (!user) return null;
@@ -29,6 +31,7 @@ export default function KullaniciMenusu() {
     const roller = user.roleNames?.join(', ') || 'Rol verilmemiş';
 
     const dugmeler: { ad: string; simge: LucideIcon; yap: () => void; ek?: string }[] = [
+        { ad: 'Şüpheli İşlem Bildir', simge: Siren, yap: () => { setAcik(false); setBildiriyor(true); } },
         { ad: isDark ? 'Açık Görünüm' : 'Koyu Görünüm', simge: isDark ? Sun : Moon, yap: toggleTheme },
         { ad: 'Çıkış Yap', simge: LogOut, yap: logout, ek: 'hover:!bg-red-50 hover:!text-red-700' },
     ];
@@ -64,6 +67,7 @@ export default function KullaniciMenusu() {
                     </div>
                 </div>
             )}
+            {bildiriyor && <SuphePenceresi onClose={() => setBildiriyor(false)} />}
         </div>
     );
 }

@@ -44,7 +44,7 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
         >
             <div className={`absolute right-0 top-0 h-24 w-24 -mr-4 -mt-4 rounded-bl-full ${renk.zemin}`} />
             <div className="relative z-10 flex h-full min-h-[72px] flex-col justify-between">
-                <div>
+                <div className="flex flex-1 flex-col">
                     <div className="mb-2 flex items-start gap-2 sm:gap-2.5">
                         {icon && (
                             <div className={`shrink-0 rounded-lg p-1.5 sm:p-2 ${renk.simge}`}>
@@ -60,7 +60,7 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
                             )}
                         </div>
                     </div>
-                    <div className={`${uzunMetin ? 'text-lg' : 'text-2xl'} font-bold tracking-tight tabular-nums text-slate-800`}>{value ?? '-'}</div>
+                    <div className={`${uzunMetin ? 'text-lg' : 'text-2xl'} mt-auto font-bold tracking-tight tabular-nums text-slate-800`}>{value ?? '-'}</div>
                 </div>
                 {subtext && <p className="mt-2 text-xs font-medium text-slate-500">{subtext}</p>}
                 {children && <div className="mt-3">{children}</div>}

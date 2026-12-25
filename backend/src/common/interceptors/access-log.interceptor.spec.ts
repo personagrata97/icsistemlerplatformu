@@ -4,7 +4,7 @@ import { AccessLogInterceptor, GoruntulemeKaydi } from './access-log.interceptor
 
 class Uc {
     @GoruntulemeKaydi('Finding') tek() { /* örnek uç */ }
-    @GoruntulemeKaydi('SuspiciousTransaction') liste() { /* örnek uç */ }
+    @GoruntulemeKaydi('MasakVaka') liste() { /* örnek uç */ }
     isaretsiz() { /* örnek uç */ }
 }
 

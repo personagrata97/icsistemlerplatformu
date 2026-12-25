@@ -5,7 +5,7 @@ describe('Günlük yaptırım taraması', () => {
         const listeler = { otomatikAl: jest.fn().mockRejectedValue(new Error('x')), listeler: jest.fn().mockResolvedValue([{ ad: 'BM Listesi', durum, aktif: true, resmi: true }, { ad: 'Kurum İçi Liste', durum: 'GUNCEL', aktif: true, resmi: false }]) };
         const tarama = { tara: jest.fn().mockResolvedValue({}) };
         const bildirim = { notifyByPermission: jest.fn() };
-        const masak = { scanForSuspiciousTransactions: jest.fn().mockRejectedValue(new Error('x')), taramaHatasiniBildir: jest.fn() };
+        const masak = { tara: jest.fn().mockRejectedValue(new Error('x')), taramaHatasiniBildir: jest.fn() };
         return { tarama, bildirim, masak, gorev: new SanctionCronService(listeler as any, tarama as any, bildirim as any, masak as any) };
     };
 

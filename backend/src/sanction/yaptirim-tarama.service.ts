@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ayarlariOku } from './tarama-ayarlari';
 import { setImmediate as sirayiVer } from 'timers/promises';
 import { sifreCoz, SIFRE_COZULEMEDI } from '../common/field-crypto';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -22,9 +23,8 @@ export class YaptirimTaramaService {
     constructor(private readonly prisma: PrismaService, private readonly bildirimler: NotificationService, private readonly kayitlar: AuditLogService) { }
 
     async esikler() {
-        const satirlar = await this.prisma.sanctionParameter.findMany({ where: { kod: { in: ['eslesmeKesinEsigi', 'eslesmeSupheliEsigi'] } } });
-        const deger = (kod: string, varsayilan: number) => Number(satirlar.find(s => s.kod === kod)?.deger) || varsayilan;
-        return { kesin: deger('eslesmeKesinEsigi', 95), supheli: deger('eslesmeSupheliEsigi', 85) };
+        const ayar = await ayarlariOku(this.prisma);
+        return { kesin: ayar.sayi('eslesmeKesinEsigi'), supheli: ayar.sayi('eslesmeSupheliEsigi') };
     }
 
     private async listeKayitlari(kosul: object = {}): Promise<ListeKaydi[]> {

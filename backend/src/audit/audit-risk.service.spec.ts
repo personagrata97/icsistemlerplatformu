@@ -46,7 +46,7 @@ describe('AuditRiskService - 3 Hatlı Model Birim Risk Skorlama', () => {
             sanctionMatch: {
                 count: jest.fn().mockResolvedValue(0),
             },
-            suspiciousTransaction: {
+            masakVaka: {
                 count: jest.fn().mockResolvedValue(0),
             },
         };
