@@ -23,6 +23,8 @@ export async function demoRolleri(prisma: PrismaClient) {
         ]);
         console.log(`Deneme kullanıcısı "${username}" artık ${rol.name}.`);
     }
+    // Örnek denetimin eski adı raporun başlığında anlaşılmıyordu.
+    await prisma.audit.updateMany({ where: { auditCode: 'DEN-2024-001', title: 'Bilgi Teknolojileri Genel Kontrolleri' }, data: { title: 'Bilgi Sistemleri Denetimi' } });
 }
 
 if (require.main === module) {

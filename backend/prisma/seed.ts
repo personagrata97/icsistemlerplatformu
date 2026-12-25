@@ -294,7 +294,7 @@ async function main() {
     const audit_1 = await prisma.audit.create({
         data: {
             auditCode: 'DEN-2024-001',
-            title: 'Bilgi Teknolojileri Genel Kontrolleri',
+            title: 'Bilgi Sistemleri Denetimi',
             type: 'Bilgi Teknolojileri Denetimi',
             status: 'Devam Ediyor',
             startDate: '2024-01-15',
