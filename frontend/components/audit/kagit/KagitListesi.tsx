@@ -44,7 +44,7 @@ export default function KagitListesi({ denetimId, ek = false, surum = 0, onDegis
         },
         ...(ek ? [{ key: 'ekTuru', header: 'Türü', render: (k: Kagit) => ekTuruAdi(k.ekTuru) }] : []),
         { key: 'hazirlayan', header: ek ? 'Yükleyen' : 'Hazırlayan', align: 'left', type: 'user' },
-        { key: 'hazirlanma', header: 'Tarih', type: 'date' },
+        { key: 'hazirlanma', header: ek ? 'Yüklenme' : 'Hazırlanma', type: 'datetime' },
         ...(ek ? [] : [
             { key: 'gozdenGeciren', header: 'Gözden Geçiren', align: 'left' as const, type: 'user' as const },
             { key: 'onaylayan', header: 'Onaylayan', align: 'left' as const, type: 'user' as const },

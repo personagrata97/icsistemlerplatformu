@@ -13,12 +13,16 @@ import { EKIBIYLE, ekipGorunumu } from '../denetim-ekibi';
 import { DENETIM } from '../denetim-durumu';
 import { birimeAcikKosulu } from '../finding-visibility';
 import { BULGU } from '../finding-workflow';
+import { KAGIT, RAPOR_EKI_TURLERI } from '../kagit/kagit-akisi';
+import { ADIM } from '../program/program-akisi';
 import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
 import { PlanService } from '../plan/plan.service';
 import { SamplingService } from '../sampling.service';
+import { CALISMA_KAGIDI, KISI, onaylariYaz, testAdiminiYaz, testAdimiIliskileri, type YazilacakAdim } from './calisma-kagidi';
 import type { BelgeBicimi, YaziBelgesiDto } from './belge.dto';
 import { orneklemBelgesi, orneklemListesi } from './orneklem-belgesi';
 import { baslikYazimi, yaziParcalari } from './yazi-metni';
+import { donemYaz, tarihSaatYaz, tarihYaz } from '../../common/tarih';
 
 export interface HazirBelge { icerik: Buffer; ad: string; bicim: BelgeBicimi }
 
@@ -27,8 +31,6 @@ const RISK: Kolon = { ad: 'Risk', etiket: riskRengi };
 const DURUM: Kolon = { ad: 'Durum', etiket: durumRengi };
 const SORUSTURMALAR = ['Soruşturma', 'İnceleme'];
 const SORUSTURMA_KISILERI = ['İncelenen', 'Bilgisine Başvurulan'];
-const tarih = (d?: Date | string | null) => { const t = d ? new Date(d) : null; return t && !isNaN(t.getTime()) ? t.toLocaleDateString('tr-TR') : null; };
-const donem = (a?: Date | null, b?: Date | null) => [tarih(a), tarih(b)].filter(Boolean).join(' - ') || null;
 const tutar = (n: unknown, birim = 'TRY') => (n === null || n === undefined ? null : `${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${birim === 'TRY' ? 'TL' : birim}`);
 
 /** Denetim sayfasından indirilen belgenin adı denetimin aşamasına göre değişir; frontend/lib/belgeler.ts ile aynı tutulur. */
@@ -122,7 +124,7 @@ export class DenetimBelgeleriService {
         yaz(b);
         if (ad === 'Denetim Bildirimi') b.imza([{ unvan: ORG.headTitle }]);
         const imzalayanlar = birim ? imzali?.imzalar.filter(i => i.imzaTarihi) ?? [] : [];
-        if (imzalayanlar.length) b.bilgi([['Raporun Aslını İmzalayanlar', imzalayanlar.map(i => `${i.ad} (${tarih(i.imzaTarihi)})`).join(', ')]], { sutun: 1 });
+        if (imzalayanlar.length) b.bilgi([['Raporun Aslını İmzalayanlar', imzalayanlar.map(i => `${i.ad} (${tarihSaatYaz(i.imzaTarihi)})`).join(', ')]], { sutun: 1 });
         return this.ver(b, [d.auditCode, birim, ad].filter(Boolean).join(' - '), ['Audit', id], bicim);
     }
 
@@ -145,7 +147,7 @@ export class DenetimBelgeleriService {
             ad: birim ? `${ad} (Birim Nüshası)` : ad, kayit: [d.auditCode, birim ?? d.birim].filter(Boolean).join(' · '), filigran: raporMu && d.status !== DENETIM.TAMAMLANDI && 'TASLAK',
             kapak: {
                 konu: birim ?? d.birim, baslik: ad, altBaslik: d.title, no: d.auditCode, ...(!raporMu && { noAdi: 'Denetim No' }),
-                bilgiler: [[raporMu ? 'Rapor Tarihi' : 'Tarih', tarih(new Date())], ['Denetim Türü', d.type], ['İncelenen Dönem', d.period], ['Denetim Tarihi', donem(d.actualStartDate ?? d.plannedStartDate, d.actualEndDate ?? d.plannedEndDate)],
+                bilgiler: [[raporMu ? 'Rapor Tarihi' : 'Tarih', tarihYaz(new Date())], ['Denetim Türü', d.type], ['İncelenen Dönem', d.period], ['Denetim Tarihi', donemYaz(d.actualStartDate ?? d.plannedStartDate, d.actualEndDate ?? d.plannedEndDate)],
                     ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]],
             },
         };
@@ -169,15 +171,15 @@ export class DenetimBelgeleriService {
             // Bütün bulgular aynı birimdeyse birim kapakta yazar, her satırda yinelenmez.
             const cokBirimli = new Set(bulgular.map(f => f.department).filter(Boolean)).size > 1;
             b.baslik('Bulgular');
-            b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, [f.title, cokBirimli ? f.department : null], f.risk, f.status, tarih(f.dueDate)]), baglar: bulgular.map(f => f.id) });
+            b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, [f.title, cokBirimli ? f.department : null], f.risk, f.status, tarihYaz(f.dueDate)]), baglar: bulgular.map(f => f.id) });
             b.baslik('Bulguların Ayrıntısı');
             for (const f of bulgular) {
                 b.bulgu({
                     anahtar: f.id,
                     baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
-                    kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarih(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
+                    kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarihYaz(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
                     alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', f.conciliation?.response || f.departmentResponse],
-                        ['Aksiyon Planı', f.findingActions.map(a => `${a.aksiyonTanimi} (${[a.sorumlu, tarih(a.terminTarihi)].filter(Boolean).join(', ')})`).join('\n')]],
+                        ['Aksiyon Planı', f.findingActions.map(a => `${a.aksiyonTanimi} (${[a.sorumlu, tarihYaz(a.terminTarihi)].filter(Boolean).join(', ')})`).join('\n')]],
                 });
             }
         } else if (raporMu) { b.baslik('Bulgular'); b.paragraf('Denetim sonucunda bulgu yazılmadı.'); }
@@ -191,7 +193,7 @@ export class DenetimBelgeleriService {
         b.belgeBasligi(d.title, 'Denetim Özeti');
         b.bilgi([['Denetim No', d.auditCode], ['Durum', d.status, durumRengi(d.status)], ['Birim', d.birim], ['İncelenen Dönem', d.period]]);
         b.baslik('Birime Tebliğ Edilen Bulgular');
-        b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, f.title, f.risk, f.status, tarih(f.dueDate)]), bos: 'Birime tebliğ edilen bulgu yok.' });
+        b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, f.title, f.risk, f.status, tarihYaz(f.dueDate)]), bos: 'Birime tebliğ edilen bulgu yok.' });
         return this.ver(b, `${d.auditCode || 'Denetim'} - Denetim Özeti`, ['Audit', id]);
     }
 
@@ -204,16 +206,16 @@ export class DenetimBelgeleriService {
         const ad = 'Bulgu Mutabakat Formu', c = f.conciliation;
         const b = this.kur({ ad, kayit: [f.code, f.department].filter(Boolean).join(' · ') });
         b.belgeBasligi(f.title, ad);
-        b.bilgi([['Bulgu No', f.code], ['Birim', f.department], ['Termin', tarih(f.dueDate)], ['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Denetim', [f.audit?.auditCode, f.audit?.title].filter(Boolean).join(' · ')]], { sutun: 3 });
+        b.bilgi([['Bulgu No', f.code], ['Birim', f.department], ['Termin', tarihYaz(f.dueDate)], ['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Denetim', [f.audit?.auditCode, f.audit?.title].filter(Boolean).join(' · ')]], { sutun: 3 });
         b.baslik('Bulgu');
         b.alanlar([['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Öneri', f.recommendation]]);
         b.baslik('Birim Yanıtı');
         const katildi = c?.isAgreed ?? f.isAgreed;
-        b.bilgi([['Birimin Görüşü', katildi === null || katildi === undefined ? null : katildi ? 'Mutabık' : 'Mutabık Değil', katildi ? 'yesil' : 'kirmizi'], ['Yanıt Tarihi', tarih(f.responseDate)]]);
+        b.bilgi([['Birimin Görüşü', katildi === null || katildi === undefined ? null : katildi ? 'Mutabık' : 'Mutabık Değil', katildi ? 'yesil' : 'kirmizi'], ['Yanıt Tarihi', tarihYaz(f.responseDate)]]);
         b.paragraf(c?.response || f.departmentResponse || 'Birim henüz yanıt vermedi.');
         if (f.findingActions.length) {
             b.baslik('Aksiyon Planı');
-            b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: f.findingActions.map(a => [a.aksiyonTanimi, a.sorumlu, tarih(a.terminTarihi)]) });
+            b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: f.findingActions.map(a => [a.aksiyonTanimi, a.sorumlu, tarihYaz(a.terminTarihi)]) });
         }
         if (c?.signedAt) b.imza([{ ad: c.signedBy, unvan: 'Birim Yetkilisi', imza: c.signedAt }]);
         return this.ver(b, `${f.code || 'Bulgu'} - ${ad}`, ['Finding', id]);
@@ -232,7 +234,7 @@ export class DenetimBelgeleriService {
         const ad = `${d.type.replace(/ Raporu$/, '')} Raporu`;
         const ayar: BelgeAyari = {
             ad, kayit: d.auditCode ?? undefined, filigran: d.status !== DENETIM.TAMAMLANDI && 'TASLAK',
-            kapak: { konu: d.title, baslik: ad, no: d.auditCode, bilgiler: [['Rapor Tarihi', tarih(new Date())], ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]] },
+            kapak: { konu: d.title, baslik: ad, no: d.auditCode, bilgiler: [['Rapor Tarihi', tarihYaz(new Date())], ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]] },
         };
         return { ad, ayar, yaz: b => this.sorusturmayiYaz(b, d) };
     }
@@ -253,7 +255,7 @@ export class DenetimBelgeleriService {
 
     async yazi(id: string, dto: YaziBelgesiDto, user: any): Promise<HazirBelge> {
         const d = await this.denetim(id, user);
-        const b = belgeKur({ ad: dto.ad, kayit: `Tarih: ${tarih(dto.tarih || new Date())}` });
+        const b = belgeKur({ ad: dto.ad, kayit: `Tarih: ${tarihYaz(dto.tarih || new Date())}` });
         const parcalar = yaziParcalari(dto.metin);
         parcalar.forEach((p, i) => {
             if (p.tur === 'kunye') b.bilgi(p.satirlar);
@@ -265,26 +267,99 @@ export class DenetimBelgeleriService {
         return this.ver(b, `${d.auditCode || 'Denetim'} - ${dto.ad}`, ['Audit', id]);
     }
 
+    /** Tek test adımının çalışma kâğıdı */
+    async testAdimi(id: string, user: any, bicim: BelgeBicimi = 'pdf'): Promise<HazirBelge> {
+        const [adim] = await this.testAdimlari({ id }, user);
+        if (!adim) throw new NotFoundException('Test adımı bulunamadı.');
+        const d = await this.denetim(adim.program.auditId, user), { no } = adim, onayli = adim.status === ADIM.ONAYLANDI;
+        const b = this.kur({ ad: CALISMA_KAGIDI, kayit: [d.auditCode, no].filter(Boolean).join(' · '), filigran: !onayli && 'TASLAK' }, bicim);
+        b.belgeBasligi(adim.title, CALISMA_KAGIDI);
+        b.bilgi([['Denetim', [d.auditCode, d.title].filter(Boolean).join(' · ')], ['Denetlenen Birim', d.birim], ['İncelenen Dönem', d.period], ['Çalışma Programı', `${no} ${adim.program.baslik}`]]);
+        testAdiminiYaz(b, adim);
+        return this.ver(b, [d.auditCode, CALISMA_KAGIDI, no].filter(Boolean).join(' - '), ['Audit', d.id], bicim);
+    }
+
+    /** Sonucu girilmiş bütün test adımları, program sırasıyla tek dosyada */
+    async calismaKagitlari(id: string, user: any, bicim: BelgeBicimi = 'pdf'): Promise<HazirBelge> {
+        const d = await this.denetim(id, user);
+        const adimlar = (await this.testAdimlari({ program: { auditId: id } }, user)).filter(a => a.status !== ADIM.PLANLANDI);
+        if (!adimlar.length) throw new BadRequestException('Bu denetimde sonucu girilmiş test adımı yok.');
+        const ad = 'Çalışma Kâğıtları', onayli = adimlar.every(a => a.status === ADIM.ONAYLANDI);
+        const b = this.kur({
+            ad, kayit: [d.auditCode, d.birim].filter(Boolean).join(' · '), filigran: !onayli && 'TASLAK',
+            kapak: {
+                konu: d.birim, baslik: ad, altBaslik: d.title, no: d.auditCode, noAdi: 'Denetim No',
+                bilgiler: [['Denetim Türü', d.type], ['İncelenen Dönem', d.period], ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]],
+            },
+        }, bicim);
+        b.baslik('Test Adımları');
+        b.tablo({
+            kolonlar: ['No', { ad: 'Test Adımı', hiza: 'left' }, { ad: 'Çalışmayı Yapan', hiza: 'left' }, { ad: 'Sonuç', etiket: durumRengi }, DURUM],
+            satirlar: adimlar.map(a => [a.no, [a.title, a.program.baslik], a.testedBy?.displayName, a.testResult, a.status]),
+        });
+        adimlar.forEach(a => { b.baslik(`${a.no} ${a.title}`, { numara: false }); testAdiminiYaz(b, a, true); });
+        return this.ver(b, [d.auditCode, ad].filter(Boolean).join(' - '), ['Audit', id], bicim);
+    }
+
+    /** Dosya olarak yüklenen çalışma kâğıdının künyesi, sürümleri ve onayları; dosyanın önüne konur. */
+    async onaySayfasi(id: string, user: any): Promise<HazirBelge> {
+        const k = await this.prisma.auditWorkpaper.findFirst({
+            where: { id, isDeleted: false, category: { notIn: RAPOR_EKI_TURLERI } },
+            include: { preparer: KISI, reviewer: KISI, supervisor: KISI, notes: { orderBy: { created_at: 'asc' } }, history: { orderBy: { version: 'desc' } } },
+        });
+        if (!k) throw new NotFoundException('Çalışma kâğıdı bulunamadı.');
+        const d = await this.denetim(k.auditId, user), onayli = k.status === KAGIT.ONAYLANDI;
+        const yukleyenler = new Map((await this.prisma.user.findMany({ where: { id: { in: k.history.flatMap(h => h.createdBy ?? []) } }, select: { id: true, displayName: true } })).map(u => [u.id, u.displayName]));
+        const ad = 'Çalışma Kâğıdı Onay Sayfası', b = this.kur({ ad, kayit: d.auditCode ?? undefined, filigran: !onayli && 'TASLAK' });
+        b.belgeBasligi(k.title, ad);
+        b.bilgi([['Denetim', [d.auditCode, d.title].filter(Boolean).join(' · ')], ['Denetlenen Birim', d.birim], ['İncelenen Dönem', d.period], ['Dosya Türü', k.fileType], ['Sürüm', k.version], ['Durum', k.status, durumRengi(k.status)]]);
+        if (k.aciklama) { b.baslik('Açıklama'); b.paragraf(k.aciklama); }
+        onaylariYaz(b, [['Hazırlayan', k.preparer, k.preparedAt ?? k.created_at], ['Gözden Geçiren', k.reviewedAt ? k.reviewer : null, k.reviewedAt], ['Onaylayan', onayli ? k.supervisor : null, k.supervisorApprovedAt]]);
+        if (k.notes.length) { b.baslik('Revizyon Notları'); b.tablo({ kolonlar: ['Tarih', { ad: 'Yazan', hiza: 'left' }, { ad: 'Not', hiza: 'left' }], satirlar: k.notes.map(n => [tarihSaatYaz(n.created_at), n.authorName, n.text]) }); }
+        if (k.history.length) {
+            b.baslik('Sürümler');
+            b.tablo({
+                kolonlar: ['Sürüm', 'Tarih', { ad: 'Yükleyen', hiza: 'left' }, { ad: 'Değişiklik', hiza: 'left' }],
+                satirlar: [[k.version, tarihSaatYaz(k.preparedAt ?? k.created_at), k.preparer?.displayName, k.surumNotu], ...k.history.map(h => [h.version, tarihSaatYaz(h.createdAt), yukleyenler.get(h.createdBy ?? ''), h.changeReason])],
+            });
+        }
+        return this.ver(b, [d.auditCode, k.title, 'Onay Sayfası'].filter(Boolean).join(' - '), ['AuditWorkpaper', id]);
+    }
+
+    private async testAdimlari(kosul: Prisma.AuditTestWhereInput, user: any): Promise<YazilacakAdim[]> {
+        const adimlar = await this.prisma.auditTest.findMany({
+            where: { AND: [kosul, { program: { audit: gorulebilirDenetim(user) } }] }, include: testAdimiIliskileri(user), orderBy: [{ program: { sira: 'asc' } }, { sira: 'asc' }, { created_at: 'asc' }],
+        });
+        const kanitlar = await this.prisma.evidence.findMany({
+            where: { kaynakTuru: 'PROGRAM_ADIMI', gecersizMi: false, kaynakId: { in: adimlar.map(a => a.id) } }, include: { yukleyen: { select: { displayName: true } } }, orderBy: { createdAt: 'asc' },
+        });
+        const siralar = await this.prisma.auditTest.findMany({ where: { programId: { in: adimlar.map(a => a.programId) } }, orderBy: [{ sira: 'asc' }, { created_at: 'asc' }], select: { id: true, programId: true } });
+        return adimlar.map(a => ({
+            ...a, kanitlar: kanitlar.filter(k => k.kaynakId === a.id),
+            no: `${a.program.sira}.${siralar.filter(x => x.programId === a.programId).findIndex(x => x.id === a.id) + 1}`,
+        }));
+    }
+
     /** Yönetim Kurulu onayına sunulan denetim planı */
     async plan(id: string, user: any): Promise<HazirBelge> {
         const [plan, fark] = [await this.planlar.getir(id, user), await this.planlar.karsilastir(id, user)];
         const cokYillik = plan.kind === PLAN_TURU.COK_YILLIK, gun = plan.satirlar.reduce((t, s) => t + s.plannedDays, 0);
         const onayli = plan.status === PLAN.ONAYLANDI || plan.status === PLAN.KALKTI, revizyon = plan.versionNo > 1;
         type Satir = (typeof plan.satirlar)[number];
-        const satirDonemi = (s: Pick<Satir, 'year' | 'startDate' | 'endDate'>) => (cokYillik ? String(s.year) : donem(s.startDate, s.endDate));
+        const satirDonemi = (s: Pick<Satir, 'year' | 'startDate' | 'endDate'>) => (cokYillik ? String(s.year) : donemYaz(s.startDate, s.endDate));
         const b = this.kur({
             ad: plan.title, kayit: revizyon ? `Sürüm ${plan.versionNo}` : undefined, filigran: !onayli && 'TASLAK',
             kapak: {
                 konu: cokYillik ? `${plan.startYear} - ${plan.endYear}` : `${plan.startYear} Yılı`, baslik: cokYillik ? 'Çok Yıllık Denetim Planı' : 'Denetim Planı', altBaslik: revizyon ? `Sürüm ${plan.versionNo}` : null,
-                bilgiler: [['Hazırlayan', plan.hazirlayan], ['Durum', plan.status], ['Denetim Sayısı', plan.satirlar.length], ['Planlanan Süre', `${gun.toLocaleString('tr-TR')} iş günü`],
-                    ...(onayli ? [['Yönetim Kurulu Kararı', [tarih(plan.decisionDate), plan.decisionNo].filter(Boolean).join(' / ')] as [string, Hucre]] : [])],
+                bilgiler: [['Hazırlayan', plan.hazirlayan], ...(plan.gonderen ? [['Onaya Gönderen', `${plan.gonderen}, ${tarihSaatYaz(plan.submittedAt)}`] as [string, Hucre]] : []), ['Durum', plan.status], ['Denetim Sayısı', plan.satirlar.length], ['Planlanan Süre', `${gun.toLocaleString('tr-TR')} iş günü`],
+                    ...(onayli ? [['Yönetim Kurulu Kararı', [tarihYaz(plan.decisionDate), plan.decisionNo].filter(Boolean).join(' / ')] as [string, Hucre]] : [])],
             },
         });
         if (plan.description) { b.baslik('Açıklama'); b.paragraf(plan.description); }
         if (plan.revisionReason) { b.baslik('Revizyon Gerekçesi'); b.paragraf(plan.revisionReason); }
         if (revizyon && fark) {
             const ALAN: Record<string, string> = { title: 'Başlık', unitName: 'Birim', auditType: 'Tür', year: 'Yıl', startDate: 'Başlangıç', endDate: 'Bitiş', plannedDays: 'Planlanan gün' };
-            const deger = (s: any, a: string) => (/Date$/.test(a) ? tarih(s[a]) : s[a]) ?? '-';
+            const deger = (s: any, a: string) => (/Date$/.test(a) ? tarihYaz(s[a]) : s[a]) ?? '-';
             const ozet = (s: any) => `${satirDonemi(s) ?? '-'}, ${s.plannedDays} iş günü`;
             const satirlar: Hucre[][] = [
                 ...fark.eklenen.map(s => ['Eklendi', s.title, ozet(s)]), ...fark.cikarilan.map(s => ['Çıkarıldı', s.title, ozet(s)]),

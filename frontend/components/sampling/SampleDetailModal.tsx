@@ -13,7 +13,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import {
     adet, hucre, kanaatAdi, KANAATLER, Orneklem, ORNEKLEME_ACIK_DURUMLAR, sapmaBelli, secilenKayitlar, secimKaynagi, yontemBul, yuzde,

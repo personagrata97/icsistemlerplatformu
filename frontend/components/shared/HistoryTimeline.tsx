@@ -1,5 +1,6 @@
 import Timeline, { TimelineActionType } from '@/components/ui/Timeline';
-import { formatDateTime, renderSmartText } from '@/lib/audit-utils';
+import { renderSmartText } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import type { IslemKaydi, IslemTuru } from '@/lib/logs-api';
 
 const ZAMAN_CIZELGESI_TURU: Record<IslemTuru, TimelineActionType> = {

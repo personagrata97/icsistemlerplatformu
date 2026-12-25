@@ -18,7 +18,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
 import { hesapIletisi, type Bilanco, type BilancoGirisi } from '@/lib/risk-gosterge';
 
@@ -83,7 +83,7 @@ export default function BilancoSekmesi() {
                     { key: 'disMaliYukumluluk', header: 'Dış Mali Yükümlülük', align: 'right', render: b => <MoneyText value={b.disMaliYukumluluk} /> },
                     {
                         key: 'kaydeden', header: 'Son Kaydeden', width: '180px', align: 'left', render: b => (
-                            <div className="text-sm text-slate-700">{b.kaydeden ?? '-'}<div className="text-xs text-slate-500">{formatDate(b.updated_at)}</div></div>
+                            <div className="text-sm text-slate-700">{b.kaydeden ?? '-'}<div className="text-xs text-slate-500">{formatDateTime(b.updated_at)}</div></div>
                         ),
                     },
                     {

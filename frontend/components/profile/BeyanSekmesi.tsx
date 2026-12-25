@@ -61,7 +61,7 @@ export default function BeyanSekmesi({ beyanlar, yenile }: { beyanlar: Beyanim[]
                     { key: 'audit', header: 'Kapsam', align: 'left', render: b => (b.audit ? <div className="min-w-[250px]"><KayitBaglantisi href={`/audit/audits/${b.audit.id}`} kod={b.audit.auditCode ?? undefined} ad={b.audit.title} /></div> : 'Bütün denetimler') },
                     { key: 'hasConflict', header: 'Çıkar Çatışması', sortable: true, render: b => (b.hasConflict ? 'Var' : 'Yok') },
                     ...(beyanlar.some(b => b.conflictDetails) ? [{ key: 'conflictDetails', header: 'Açıklama', align: 'left' as const, render: (b: Beyanim) => <TruncatedText text={b.conflictDetails || '-'} /> }] : []),
-                    { key: 'declaredAt', header: 'Beyan Tarihi', sortable: true, render: b => <DateDisplay value={b.declaredAt} /> },
+                    { key: 'declaredAt', header: 'Beyan Tarihi', sortable: true, render: b => <DateDisplay value={b.declaredAt} format="datetime" /> },
                     { key: 'status', header: 'Durum', sortable: true, render: b => <StatusBadge value={b.status} size="sm" /> },
                     ...(beyanlar.some(b => b.reviewNotes) ? [{ key: 'reviewNotes', header: 'Yönetici Notu', align: 'left' as const, render: (b: Beyanim) => <TruncatedText text={b.reviewNotes || '-'} /> }] : []),
                 ]}

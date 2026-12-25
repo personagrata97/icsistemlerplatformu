@@ -22,7 +22,7 @@ import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import { useToast } from '@/components/Toast';
 import useUrlTab from '@/hooks/useUrlTab';
 import { auditApi } from '@/lib/audit-api';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { bulguAdimlari, bulguDuzenlenebilir } from '@/lib/finding-status';
 
@@ -101,7 +101,7 @@ export default function FindingDetailPage() {
                                 { label: 'Kategori', value: bulgu.category },
                                 { label: 'Çözüm Kategorisi', value: bulgu.solutionCategory },
                                 { label: 'Termin Tarihi', value: bulgu.dueDate && formatDate(bulgu.dueDate) },
-                                { label: 'Tebliğ Tarihi', value: bulgu.notificationDate && formatDate(bulgu.notificationDate) },
+                                { label: 'Tebliğ Tarihi', value: bulgu.notificationDate && formatDateTime(bulgu.notificationDate) },
                                 ...(bulgu.auditTest ? [{
                                     label: 'Test Adımı',
                                     colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${bulgu.auditTest.id}`} ad={bulgu.auditTest.title} />,

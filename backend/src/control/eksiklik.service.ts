@@ -18,6 +18,7 @@ import { EKSIKLIK, EKSIKLIK_BITTI, EKSIKLIK_ISLEMLERI, eksiklikAkisi, EksiklikBa
 import { bol, kisi, kontrolOzeti, SONUC } from './kontrol';
 import { EksiklikDto, EksiklikGonderDto, EksiklikIslemDto, EksiklikListesiDto, KontrolAksiyonuDto, SureDto, UstYonetimKarariDto, YeniEksiklikDto } from './kontrol.dto';
 import { TEST } from './test-akisi';
+import { tarihYaz } from '../common/tarih';
 
 export const AKSIYON_KANITI = 'KONTROL_AKSIYONU';
 const ALANLAR = {
@@ -189,7 +190,7 @@ export class EksiklikService implements OnModuleInit {
         eksiklikAkisi.denetle('BIRIME_GONDER', await this.baglam(e), user, null, undefined, 'Eksiklik');
         await yanitBirimiDenetle(this.prisma, 'CONTROL:UNIT_RESPOND', birim, kisiId);
         const replyDeadline = gelecekTermin(sonYanit);
-        await this.yaz(e, 'BIRIME_GONDER', { status: EKSIKLIK.BIRIMDE, responsibleUnit: birim, responsibleUserId: kisiId || null, sentToUnitAt: new Date(), replyDeadline }, `Birim: ${birim}, son yanıt: ${replyDeadline.toLocaleDateString('tr-TR')}.`);
+        await this.yaz(e, 'BIRIME_GONDER', { status: EKSIKLIK.BIRIMDE, responsibleUnit: birim, responsibleUserId: kisiId || null, sentToUnitAt: new Date(), replyDeadline }, `Birim: ${birim}, son yanıt: ${tarihYaz(replyDeadline)}.`);
         await this.birime({ ...e, responsibleUnit: birim, responsibleUserId: kisiId || null }, { title: 'Yanıtınız bekleniyor: kontrol eksikliği', description: `${e.code} ${e.title}`, type: 'warning' });
         return this.getir(id, user);
     }
@@ -213,8 +214,8 @@ export class EksiklikService implements OnModuleInit {
         const e = await this.bul(id);
         eksiklikAkisi.denetle('SURE_DEGISTIR', await this.baglam(e), user, null, undefined, 'Eksiklik');
         const replyDeadline = gelecekTermin(tarih);
-        await this.yaz(e, 'SURE_DEGISTIR', { replyDeadline }, `Yeni tarih: ${replyDeadline.toLocaleDateString('tr-TR')}. Gerekçe: ${gerekce}`);
-        await this.birime(e, { title: 'Son yanıt tarihi değişti', description: `${e.code} ${e.title}: ${replyDeadline.toLocaleDateString('tr-TR')}`, type: 'info' });
+        await this.yaz(e, 'SURE_DEGISTIR', { replyDeadline }, `Yeni tarih: ${tarihYaz(replyDeadline)}. Gerekçe: ${gerekce}`);
+        await this.birime(e, { title: 'Son yanıt tarihi değişti', description: `${e.code} ${e.title}: ${tarihYaz(replyDeadline)}`, type: 'info' });
         return this.getir(id, user);
     }
 
@@ -291,7 +292,7 @@ export class EksiklikService implements OnModuleInit {
     private async aksiyonYaz(e: Eksiklik, dto: KontrolAksiyonuDto, olusturanId: string) {
         const terminTarihi = gelecekTermin(dto.termin);
         await this.prisma.controlAction.create({ data: { deficiencyId: e.id, aksiyonTanimi: dto.tanim, terminTarihi, sorumlu: dto.sorumlu?.trim() || null, olusturanId } });
-        await this.kayitlar.createLog({ action: EKSIKLIK_ISLEMLERI.AKSIYON_EKLE.kayit, details: `${e.code}: "${dto.tanim}", termin: ${terminTarihi.toLocaleDateString('tr-TR')}.`, targetType: 'ControlDeficiency', targetId: e.id });
+        await this.kayitlar.createLog({ action: EKSIKLIK_ISLEMLERI.AKSIYON_EKLE.kayit, details: `${e.code}: "${dto.tanim}", termin: ${tarihYaz(terminTarihi)}.`, targetType: 'ControlDeficiency', targetId: e.id });
     }
 
     private async acikAksiyon(id: string) {

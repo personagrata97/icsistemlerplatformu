@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Download, Plus } from 'lucide-react';
 import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
 import KanitListesi from '@/components/shared/kanit/KanitListesi';
 import AkisIslemleri from '@/components/ui/AkisIslemleri';
@@ -17,10 +17,11 @@ import Modal from '@/components/ui/Modal';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
+import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import type { Kanit } from '@/lib/kanit-api';
 import { ADIM, ETKINLIK, programApi, TEST_SONUCU, type AdimIslemi, type AdimSonucu, type ProgramAdimi } from '@/lib/calisma-programi';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { kimNeZaman } from '@/lib/format-utils';
 
 const BASARILI: Record<AdimIslemi, string> = {
     GERI_CEK: 'Test adımı geri çekildi.',
@@ -88,6 +89,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
         }
     };
 
+    const indir = (bicim: BelgeBicimi) => belgeIndir.testAdimi(adim.id, bicim).catch(e => showToast(getUserErrorMessage(e, 'Çalışma kâğıdı indirilemedi.'), 'error'));
     const sorunlu = adim.testResult === TEST_SONUCU.BASARISIZ || adim.testResult === TEST_SONUCU.KISMEN;
     const { control: kontrol } = adim;
     const salt = (etiket: string, deger: string | null) => ({ label: etiket, value: deger });
@@ -127,8 +129,8 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                         columns={3}
                         items={[
                             salt('Sorumlu', adim.assignee?.displayName ?? null),
-                            ...(adim.testedBy ? [salt('Çalışmayı Yapan', [adim.testedBy.displayName, adim.testDate && formatDate(adim.testDate)].filter(Boolean).join(', '))] : []),
-                            ...(adim.reviewer ? [salt('Onaylayan', [adim.reviewer.displayName, adim.reviewedAt && formatDate(adim.reviewedAt)].filter(Boolean).join(', '))] : []),
+                            ...(adim.testedBy ? [salt('Çalışmayı Yapan', kimNeZaman(adim.testedBy.displayName, adim.testDate))] : []),
+                            ...(adim.reviewer ? [salt('Onaylayan', kimNeZaman(adim.reviewer.displayName, adim.reviewedAt))] : []),
                             ...(adim.expectedEvidence ? [salt('Beklenen Kanıt', adim.expectedEvidence)] : []),
                             ...(kontrol ? [
                                 { label: 'Kontrol', value: <span>{kontrol.code && <CodeBadge code={kontrol.code} size="sm" className="mr-1.5" />}{kontrol.name}</span> },
@@ -142,7 +144,15 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                     {kontrol?.description && <div><p className="text-xs font-semibold text-slate-500 mb-1">Kontrol Açıklaması</p><p className="text-sm text-slate-700 whitespace-pre-line">{kontrol.description}</p></div>}
                     {adim.procedure && <div><p className="text-xs font-semibold text-slate-500 mb-1">Yapılacak Çalışma</p><p className="text-sm text-slate-700 whitespace-pre-line">{adim.procedure}</p></div>}
 
-                    <Bolum baslik="Sonuç">
+                    <Bolum
+                        baslik="Sonuç"
+                        sag={adim.status !== ADIM.PLANLANDI && (
+                            <span className="flex gap-2">
+                                <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir('pdf')}>PDF İndir</Button>
+                                <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir('docx')}>Word İndir</Button>
+                            </span>
+                        )}
+                    >
                         {acik ? (
                             <div className="space-y-4">
                                 <div className={`grid grid-cols-1 gap-4 ${kontrolTesti ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
@@ -180,7 +190,10 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                                             columns={kontrolTesti ? 4 : 2}
                                             items={[
                                                 { label: 'Test Sonucu', value: adim.testResult && <StatusBadge value={adim.testResult} size="sm" /> },
-                                                ...(kontrolTesti ? [salt('Tasarım Etkinliği', adim.designEffectiveness), salt('İşleyiş Etkinliği', adim.operatingEffectiveness)] : []),
+                                                ...(kontrolTesti ? [
+                                                    { label: 'Tasarım Etkinliği', value: adim.designEffectiveness && <StatusBadge value={adim.designEffectiveness} size="sm" /> },
+                                                    { label: 'İşleyiş Etkinliği', value: adim.operatingEffectiveness && <StatusBadge value={adim.operatingEffectiveness} size="sm" /> },
+                                                ] : []),
                                                 salt('Örneklem', adim.sample ? `${adim.sample.title} (${adim.sample.sampleSize} kayıt)` : adim.sampleSize ? `${adim.sampleSize} kayıt` : null),
                                             ]}
                                         />

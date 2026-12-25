@@ -14,7 +14,7 @@ import StructuredText from '@/components/ui/StructuredText';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding } from '@/lib/audit-api';
-import { formatDate, formatDateTime } from '@/lib/audit-utils';
+import { formatDate, formatDateTime, kimNeZaman } from '@/lib/format-utils';
 import { belgeIndir } from '@/lib/belgeler';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { ITIRAZ_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
@@ -112,7 +112,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                         {itirazlar.map(i => (
                             <li key={i.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                    <p className="text-xs text-slate-500">{formatDate(i.itirazTarihi)}</p>
+                                    <p className="text-xs text-slate-500">{formatDateTime(i.itirazTarihi)}</p>
                                     <p className="text-sm text-slate-800 whitespace-pre-line">{i.itirazGerekce}</p>
                                     {i.kararGerekce && <p className="text-xs text-slate-600 mt-1"><b>Karar gerekçesi:</b> {i.kararGerekce}</p>}
                                 </div>
@@ -146,7 +146,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                             <li key={t.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="text-sm font-semibold text-slate-800">{formatDate(t.currentDeadline)} yerine {formatDate(t.requestedDeadline)}</p>
-                                    <p className="text-xs text-slate-500">{t.requestorName} · {formatDate(t.createdAt)}</p>
+                                    <p className="text-xs text-slate-500">{kimNeZaman(t.requestorName, t.createdAt)}</p>
                                     <p className="text-sm text-slate-700 whitespace-pre-line mt-1">{t.reason}</p>
                                     {t.notes && <p className="text-xs text-slate-600 mt-1"><b>Karar notu:</b> {t.notes}</p>}
                                 </div>

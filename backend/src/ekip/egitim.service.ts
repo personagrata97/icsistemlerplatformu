@@ -7,6 +7,7 @@ import type { EgitimAtamasiDto } from './ekip.dto';
 import { type EkipModulu, EkipService } from './ekip.service';
 import { IZIN_YONETICISI } from './izin.dto';
 import { egitimTarihleri } from './ozluk.service';
+import { tarihYaz } from '../common/tarih';
 
 const IPTAL = 'İptal Edildi';
 const KISI = { select: { id: true, displayName: true, title: true } } as const;
@@ -89,7 +90,7 @@ export class EgitimService {
     }
 
     private async bildir(modul: EkipModulu, kisiler: string[], title: string, ad: string, { startDate, endDate }: { startDate: Date; endDate: Date }) {
-        const gun = (t: Date) => t.toLocaleDateString('tr-TR', { timeZone: 'UTC' }), m = modul.toLowerCase();
+        const gun = (t: Date) => tarihYaz(t), m = modul.toLowerCase();
         const tarih = +startDate === +endDate ? gun(startDate) : `${gun(startDate)} - ${gun(endDate)}`;
         await Promise.all(kisiler.map(userId => this.bildirimler.create({ userId, title, description: `${ad}, ${tarih}.`, type: 'info', category: 'Eğitim', link: `/${m}/profile?tab=training`, module: m })));
     }

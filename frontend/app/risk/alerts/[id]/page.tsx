@@ -99,7 +99,7 @@ export default function RiskAlertDetailPage() {
                                 { label: 'Oluşma Tarihi', value: formatDate(uyari.tarih) },
                                 { label: 'Birim', value: uyari.birimId ?? 'Atanmadı' },
                                 { label: 'Sorumlu', value: uyari.atanan?.displayName ?? '-' },
-                                { label: 'Atanma Tarihi', value: uyari.atanmaTarihi ? formatDate(uyari.atanmaTarihi) : '-' },
+                                { label: 'Atanma Tarihi', value: uyari.atanmaTarihi ? formatDateTime(uyari.atanmaTarihi) : '-' },
                             ]}
                         />
                         {uyari.iadeGerekcesi && <MetinBolumu baslik="Yanıtın İade Gerekçesi">{uyari.iadeGerekcesi}</MetinBolumu>}

@@ -64,7 +64,7 @@ export default function BagimsizlikBeyanlari() {
                     { key: 'kisi', header: 'Personel', align: 'left', render: s => <PersonCell name={s.kisi.displayName} title={s.kisi.title ?? undefined} avatarUrl={getPhotoUrl(s.kisi.photoUrl ?? undefined)} size="sm" /> },
                     { key: 'kapsam', header: 'Kapsam', align: 'left', grow: true, render: s => (s.beyan?.audit ? <KayitBaglantisi href={`/audit/audits/${s.beyan.audit.id}`} kod={s.beyan.audit.auditCode ?? undefined} ad={s.beyan.audit.title} /> : `${yil} yılı, bütün denetimler`) },
                     { key: 'catisma', header: 'Çıkar Çatışması', render: s => (s.beyan ? (s.beyan.hasConflict ? 'Var' : 'Yok') : '-') },
-                    { key: 'tarih', header: 'Beyan Tarihi', render: s => <DateDisplay value={s.beyan?.createdAt} /> },
+                    { key: 'tarih', header: 'Beyan Tarihi', render: s => <DateDisplay value={s.beyan?.createdAt} format="datetime" /> },
                     { key: 'durum', header: 'Durum', render: s => <StatusBadge value={s.durum} size="sm" /> },
                     { key: 'not', header: 'Yönetici Notu', align: 'left', render: s => <TruncatedText text={s.beyan?.reviewNotes || '-'} /> },
                     { key: 'actions', render: s => <TableActions items={[{ islem: BEKLEYEN.includes(s.durum) ? 'degerlendir' : 'incele', hidden: !s.beyan, onClick: () => s.beyan && setSecili(s.beyan) }]} /> },

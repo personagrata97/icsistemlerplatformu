@@ -1,9 +1,10 @@
 import { ORG } from '../org-config';
 import { belgeKur, durumRengi, riskRengi, type Bicim } from './belge';
+import { tarihYaz } from '../tarih';
 
 /** Kurum bilgileri ekranında, seçilen yazı tipinin kaydedilmeden önce görülebilmesi için */
 export async function ornekBelge(bicim: Bicim): Promise<Buffer> {
-    const bugun = new Date().toLocaleDateString('tr-TR');
+    const bugun = tarihYaz(new Date());
     const b = belgeKur({
         ad: 'Örnek Rapor', kayit: 'ŞUB-2026-01 · Örnek Şube', filigran: 'ÖRNEK', bicim,
         kapak: { konu: 'Örnek Şube', baslik: 'Şube Denetim Raporu', no: 'ŞUB-2026-01', bilgiler: [['Rapor Tarihi', bugun], ['Yazı Tipi', `${bicim.yazi}, ${bicim.punto} punto`]] },

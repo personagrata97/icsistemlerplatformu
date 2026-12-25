@@ -51,7 +51,7 @@ export default function BeyanInceleme({ beyan, kisi, onKapat, onDegisti }: { bey
                 <DetailMetaGrid items={[
                     { label: 'Kapsam', value: beyan.audit ? [beyan.audit.auditCode, beyan.audit.title].filter(Boolean).join(' - ') : `${beyan.year} yılı`, colSpan: 2 },
                     { label: 'Beyan Türü', value: beyan.declarationType },
-                    { label: 'Beyan Tarihi', value: <DateDisplay value={beyan.createdAt} /> },
+                    { label: 'Beyan Tarihi', value: <DateDisplay value={beyan.createdAt} format="datetime" /> },
                     { label: 'Mali çıkar ilişkisi', value: cevap(beyan.hasFinancialLink) },
                     { label: 'Birimde yakını', value: cevap(beyan.hasFamilyLink) },
                     { label: 'Birimde son iki yılda görevi', value: cevap(beyan.hasPreviousRole) },

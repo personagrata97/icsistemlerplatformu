@@ -7,13 +7,13 @@ import { NotificationService } from '../common/notification/notification.service
 import { PrismaService } from '../common/prisma.service';
 import { EkipService } from './ekip.service';
 import { BEKLEYEN_IZIN, GECERLI_IZIN, IZIN, IZIN_MODULLERI, IZIN_YONETICISI, IzinDto, IzinKarariDto, IzinModulu, IzinTalebiDto } from './izin.dto';
+import { tarihYaz } from '../common/tarih';
 
 const KISI = { select: { id: true, displayName: true, title: true } } as const;
 const IZIN_ALANLARI = {
     id: true, type: true, startDate: true, endDate: true, status: true, description: true, managerNote: true, created_at: true, user: KISI, proxyUser: KISI,
 } satisfies Prisma.UserLeaveSelect;
-const gun = (t: Date) => t.toLocaleDateString('tr-TR', { timeZone: 'UTC' });
-const aralik = (i: { startDate: Date; endDate: Date }) => (+i.startDate === +i.endDate ? gun(i.startDate) : `${gun(i.startDate)} - ${gun(i.endDate)}`);
+const aralik = (i: { startDate: Date; endDate: Date }) => (+i.startDate === +i.endDate ? tarihYaz(i.startDate) : `${tarihYaz(i.startDate)} - ${tarihYaz(i.endDate)}`);
 const profil = (modul: IzinModulu) => `/${modul.toLowerCase()}/profile?tab=leaves`;
 
 const gorunum = <T extends { status: string; startDate: Date; endDate: Date }>(i: T) => ({ ...i, status: BEKLEYEN_IZIN.includes(i.status) ? IZIN.BEKLEMEDE : i.status, workdays: isGunuSayisi(i.startDate, i.endDate) });

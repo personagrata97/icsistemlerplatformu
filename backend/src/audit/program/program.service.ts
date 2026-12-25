@@ -5,7 +5,7 @@ import { etkinYetkili } from '../../auth/permission.util';
 import { getActiveGovernanceConfig } from '../../common/governance-config.types';
 import { AuditLogService } from '../../common/logs/audit-log.service';
 import { PrismaService } from '../../common/prisma.service';
-import { gorulebilirDenetim } from '../audit-access.util';
+import { gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
 import { AuditWorkflowService } from '../audit-workflow.service';
 import { icerikDegisebilir } from '../denetim-akisi';
 import { EKIP_ROLU } from '../denetim-ekibi';
@@ -30,6 +30,8 @@ const ADIM_ILISKILERI = {
     sample: { select: { id: true, title: true, sampleSize: true, populationSize: true, deviationsFound: true, status: true } },
     findings: { where: { isDeleted: false }, select: { id: true, code: true, title: true, status: true, risk: true } },
 } satisfies Prisma.AuditTestInclude;
+/** Test adımına bağlı bulgulardan yalnızca kişinin görebildikleri listelenir. */
+const gorulenBulgularla = (user: any) => ({ ...ADIM_ILISKILERI, findings: { ...ADIM_ILISKILERI.findings, where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } }) satisfies Prisma.AuditTestInclude;
 type Adim = Prisma.AuditTestGetPayload<{ include: typeof ADIM_ILISKILERI }>;
 
 /** Onay yetkisi bulunan etkin kullanıcılar */
@@ -53,7 +55,7 @@ export class ProgramService {
             this.yetkililer(),
             this.prisma.auditProgram.findMany({
                 where: { auditId }, orderBy: { sira: 'asc' },
-                include: { ...PROGRAM_ILISKILERI, steps: { include: ADIM_ILISKILERI, orderBy: [{ sira: 'asc' }, { created_at: 'asc' }] } },
+                include: { ...PROGRAM_ILISKILERI, steps: { include: gorulenBulgularla(user), orderBy: [{ sira: 'asc' }, { created_at: 'asc' }] } },
             }),
         ]);
         const kanitlar = await this.prisma.evidence.groupBy({

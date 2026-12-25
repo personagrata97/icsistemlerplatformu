@@ -1,5 +1,6 @@
 import type { Belge, Hucre } from '../../common/belge/belge';
 import { durumRengi } from '../../common/belge/belge';
+import { tarihYaz } from '../../common/tarih';
 
 /** Örneklem ekranındaki adlar; frontend/lib/sampling.ts ile aynı tutulur. */
 const YONTEM: Record<string, [ad: string, istatistiksel: boolean]> = {
@@ -10,10 +11,12 @@ const adet = (d: unknown) => (d === null || d === undefined ? null : Number(d).t
 const yuzde = (d: unknown) => (d === null || d === undefined ? null : `%${Number(d).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`);
 const oku = <T>(m: string | null | undefined, yok: T): T => { try { return m ? JSON.parse(m) : yok; } catch { return yok; } };
 /** Dosyadan seçilen örneklemde sonuç girilene kadar sapma sayısı bilinmez. */
-const sapma = (o: any) => (o.status !== 'Seçildi' || oku<any>(o.secimParametreleri, {}).kaynak === 'VERITABANI' ? adet(o.deviationsFound ?? 0) : 'Girilmedi');
+export const sapma = (o: any) => (o.status !== 'Seçildi' || oku<any>(o.secimParametreleri, {}).kaynak === 'VERITABANI' ? adet(o.deviationsFound ?? 0) : 'Girilmedi');
 const hucre = (d: unknown, kolon: string): Hucre => (typeof d === 'number'
     ? d.toLocaleString('tr-TR', /tutar|bedel|ücret|bakiye|\(tl\)/i.test(kolon.toLocaleLowerCase('tr-TR')) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 4, useGrouping: false })
     : (d === null || d === undefined ? null : String(d)));
+
+export const yontemAdi = (yontem: string) => YONTEM[yontem]?.[0] ?? yontem;
 
 export function orneklemBelgesi(b: Belge, o: any, kolonlar: string[]) {
     const [yontem, istatistiksel] = YONTEM[o.method] ?? [o.method, false];
@@ -22,7 +25,7 @@ export function orneklemBelgesi(b: Belge, o: any, kolonlar: string[]) {
     b.baslik('Örneklem Seçimi');
     b.bilgi([
         ['Seçim Yöntemi', yontem], ...(istatistiksel ? [['Güven Düzeyi', yuzde(o.confidenceLevel)], ['Tolere Edilebilir Sapma', yuzde(o.errorRate)], ['Beklenen Sapma', yuzde(o.expectedErrorRate)]] as [string, Hucre][] : []),
-        ['Seçim Açıklaması', o.notes], ['Oluşturan', o.creatorName], ['Oluşturma Tarihi', new Date(o.created_at).toLocaleDateString('tr-TR')],
+        ['Seçim Açıklaması', o.notes], ['Oluşturan', o.creatorName], ['Oluşturma Tarihi', tarihYaz(new Date(o.created_at))],
     ], { sutun: 3 });
     b.baslik('Test Sonucu');
     b.bilgi([
@@ -38,7 +41,7 @@ export function orneklemBelgesi(b: Belge, o: any, kolonlar: string[]) {
 }
 
 export function orneklemListesi(b: Belge, liste: any[]) {
-    b.belgeBasligi('Örneklem Listesi', `${new Date().toLocaleDateString('tr-TR')} · ${adet(liste.length)} örneklem`);
+    b.belgeBasligi('Örneklem Listesi', `${tarihYaz(new Date())} · ${adet(liste.length)} örneklem`);
     b.tablo({
         kolonlar: ['Denetim No', { ad: 'Evren', hiza: 'left' }, 'Yöntem', 'Kayıt', 'Örneklem', { ad: 'Durum', etiket: durumRengi }, 'Sapma', 'Kanaat'],
         satirlar: liste.map(o => [o.audit?.auditCode, [o.title, o.audit?.title], YONTEM[o.method]?.[0] ?? o.method, adet(o.populationSize), adet(o.sampleSize), o.status, sapma(o), KANAAT[o.conclusions] ?? null]), bos: 'Örneklem yok.',

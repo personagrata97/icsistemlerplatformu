@@ -9,6 +9,10 @@ export class DenetimBelgesiDto {
     @Metin('Birim', { enFazla: 200 }) birim?: string;
 }
 
+export class CalismaKagidiBelgesiDto {
+    @Secenek('Dosya biçimi', BICIMLER) bicim?: BelgeBicimi;
+}
+
 export class OrneklemBelgesiDto {
     @Metinler('Kolonlar', { zorunlu: true, enCok: 100 }) kolonlar: string[];
 }

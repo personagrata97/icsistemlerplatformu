@@ -159,7 +159,7 @@ export default function KontrolDetaySayfasi() {
                             { key: 'code', header: 'Eksiklik No', type: 'code', width: '150px' },
                             { key: 'title', header: 'Eksiklik', grow: true, align: 'left' },
                             { key: 'severity', header: 'Risk Seviyesi', type: 'risk', width: '130px' },
-                            { key: 'created_at', header: 'Açılış Tarihi', type: 'date', width: '130px' },
+                            { key: 'created_at', header: 'Açılış Tarihi', type: 'datetime', width: '160px' },
                             { key: 'status', header: 'Durum', width: '190px', render: e => <StatusBadge value={EKSIKLIK_ADI[e.status]} /> },
                             { key: 'actions', render: e => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/control/deficiencies/${e.id}`) }]} /> },
                         ]}

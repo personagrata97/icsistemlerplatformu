@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ClipboardCheck, Edit2, ListPlus, Plus } from 'lucide-react';
+import { ClipboardCheck, Download, Edit2, ListPlus, Plus } from 'lucide-react';
 import ControlPickerModal from '@/components/audit/ControlPickerModal';
 import AdimPenceresi from '@/components/audit/program/AdimPenceresi';
 import { AdimModal, ProgramModal, type Gorevli } from '@/components/audit/program/ProgramModal';
@@ -21,8 +21,9 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { useToast } from '@/components/Toast';
 import { ADIM, programApi, type CalismaProgrami, type ProgramAdimi, type ProgramIslemi, type ProgramListesi } from '@/lib/calisma-programi';
+import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { kimNeZaman } from '@/lib/format-utils';
 
 const BASARILI: Record<ProgramIslemi, string> = {
     SIL: 'Program silindi.',
@@ -108,6 +109,8 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
         }
     };
 
+    const indir = (is: () => Promise<void>) => is().catch(e => showToast(getUserErrorMessage(e, 'Çalışma kâğıdı indirilemedi.'), 'error'));
+
     if (hata) return <Alert variant="error" title="Çalışma programı açılamadı" description={hata} action={<Button size="sm" variant="secondary" onClick={yukle}>Yeniden Dene</Button>} />;
     if (!liste) return <LoadingState message="Çalışma programı yükleniyor..." />;
 
@@ -137,6 +140,8 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
             key: 'actions', header: '', render: a => (
                 <TableActions items={[
                     { islem: 'incele', onClick: () => setAcikAdim(a.id) },
+                    { islem: 'pdfIndir', hidden: a.status === ADIM.PLANLANDI, yetki: 'AUDIT:EXPORT', onClick: () => indir(() => belgeIndir.testAdimi(a.id, 'pdf')) },
+                    { islem: 'wordIndir', hidden: a.status === ADIM.PLANLANDI, yetki: 'AUDIT:EXPORT', onClick: () => indir(() => belgeIndir.testAdimi(a.id, 'docx')) },
                     { islem: 'duzenle', hidden: !p.duzenlenebilir, yetki: 'AUDIT:EDIT', onClick: () => setPencere({ tur: 'adim', program: p, adim: a }) },
                     { islem: 'sil', hidden: !p.duzenlenebilir || a.status !== ADIM.PLANLANDI, yetki: 'AUDIT:EDIT', onClick: () => setSilinecek(a) },
                 ]} />
@@ -150,7 +155,12 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                 title="Çalışma Programı"
                 subtitle="Test adımları burada planlanır, sahada sonucu ve kanıtı girilir, gözetim onayıyla tamamlanır."
                 icon={<ClipboardCheck />}
-                actions={liste.eklenebilir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ tur: 'program', program: null })}>Yeni Program</Button>}
+                actions={
+                    <div className="flex flex-wrap gap-2">
+                        {adimlar.some(a => a.status !== ADIM.PLANLANDI) && <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} onClick={() => indir(() => belgeIndir.calismaKagitlari(auditId, 'pdf'))}>Çalışma Kâğıtları</Button>}
+                        {liste.eklenebilir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ tur: 'program', program: null })}>Yeni Program</Button>}
+                    </div>
+                }
             >
                 {adimlar.length > 0 ? (
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
@@ -188,8 +198,8 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                         <StatusBadge type="status" value={p.onayDurumu} size="sm" />
                         {p.sorumlu && <span>Sorumlu: <b>{p.sorumlu.displayName}</b></span>}
                         {p.planlananGun ? <span>Planlanan: <b>{p.planlananGun} gün</b></span> : null}
-                        {p.kontrolEden && <span>Gözetim onayı: <b>{p.kontrolEden.displayName}</b>, {formatDate(p.kontrolTarihi)}</span>}
-                        {p.onaylayan && <span>Müdür onayı: <b>{p.onaylayan.displayName}</b>, {formatDate(p.onayTarihi)}</span>}
+                        {p.kontrolEden && <span>Gözetim onayı: <b>{kimNeZaman(p.kontrolEden.displayName, p.kontrolTarihi)}</b></span>}
+                        {p.onaylayan && <span>Müdür onayı: <b>{kimNeZaman(p.onaylayan.displayName, p.onayTarihi)}</b></span>}
                         {p.duzenlenebilir && (
                             <span className="ml-auto flex flex-wrap gap-2">
                                 {unitId && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<ListPlus size={14} />} onClick={() => setPencere({ tur: 'kontrol', program: p })}>Kontrol Ekle</Button>}

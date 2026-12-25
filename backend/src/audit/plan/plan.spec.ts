@@ -78,7 +78,7 @@ describe('Plan hesapları', () => {
         const b = { riskLevel: 'Düşük', mandatoryAudit: false, lastAuditDate: '2025-06-01', nextAuditDate: null, auditCycle: 3 };
         expect(planaAlmaNedenleri(b, 2027, veri)).toEqual([]);
         expect(planaAlmaNedenleri(b, 2028, veri)).toEqual(['Denetim sırası 2028 yılında']);
-        expect(planaAlmaNedenleri({ ...b, riskLevel: 'Yüksek', mandatoryAudit: true }, 2027, { ...veri, acikBulgu: 2 })).toEqual(['Zorunlu denetim', 'Risk düzeyi yüksek', '2 açık bulgu']);
+        expect(planaAlmaNedenleri({ ...b, riskLevel: 'Yüksek', mandatoryAudit: true }, 2027, { ...veri, acikBulgu: 2 })).toEqual(['Zorunlu denetim', 'Risk seviyesi yüksek', '2 açık bulgu']);
         expect(planaAlmaNedenleri({ ...b, lastAuditDate: null }, 2027, veri)).toEqual(['Sistemde denetim kaydı yok']);
     });
 });
@@ -106,7 +106,7 @@ describe('Plan kaydı', () => {
         expect(prisma.auditPlanItem.delete).not.toHaveBeenCalled();
     });
 
-    it('birim adı ve risk düzeyi evrenden, tür ve süre birimden gelir', async () => {
+    it('birim adı ve risk seviyesi evrenden, tür ve süre birimden gelir', async () => {
         const { servis, prisma } = kur(plan());
         await servis.satirEkle('p', [{ auditableUnitId: 'b' }], gozetmen);
         expect(prisma.auditPlanItem.createMany.mock.calls[0][0].data[0]).toMatchObject({

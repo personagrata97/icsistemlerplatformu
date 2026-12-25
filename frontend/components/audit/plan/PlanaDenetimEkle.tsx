@@ -89,7 +89,7 @@ export default function PlanaDenetimEkle({ plan, onClose, onEklendi }: { plan: P
                                         </div>
                                     ),
                                 },
-                                { key: 'riskLevel', header: 'Risk Düzeyi', type: 'risk', width: '120px' },
+                                { key: 'riskLevel', header: 'Risk Seviyesi', type: 'risk', width: '120px' },
                                 { key: 'lastAuditDate', header: 'Son Denetim', type: 'date', width: '140px' },
                                 { key: 'onerilenGun', header: 'Tahmini Gün', type: 'number', width: '120px' },
                             ]} loading={birimler === null} rowKey="id" paginated itemsPerPage={8} itemUnit="birim"

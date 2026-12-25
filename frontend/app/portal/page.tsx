@@ -52,7 +52,7 @@ export default function BirimPortaliPage() {
             ),
         },
         { key: 'seviye', header: 'Risk Seviyesi', type: 'risk', sortable: true, width: '140px' },
-        { key: 'tebligTarihi', header: 'Tebliğ Tarihi', type: 'date', sortable: true, width: '120px' },
+        { key: 'tebligTarihi', header: 'Tebliğ Tarihi', type: 'datetime', sortable: true, width: '160px' },
         {
             key: 'sonTarih', header: 'Son Tarih', type: 'date', sortable: true, width: '150px',
             render: k => k.sonTarih ? <span className={k.gecikti ? 'font-bold text-red-700' : ''}>{formatDate(k.sonTarih)}{k.gecikti && <span className="block text-xs">Gecikti</span>}</span> : '-',

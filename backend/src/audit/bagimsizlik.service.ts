@@ -5,10 +5,10 @@ import { PrismaService } from '../common/prisma.service';
 import { ENGELLI_BEYAN_DURUMLARI } from './audit-access.util';
 import { calismaDonemleri, engelleyenDonem, ilgiliBirimler, sade, yilEkle } from './bagimsizlik';
 import { DENETIM } from './denetim-durumu';
+import { tarihYaz } from '../common/tarih';
 
 export interface BagimsizlikHedefi { auditId?: string; tur: string; birim: string | null; birimId: string | null; baslangic: Date | null; bitis: Date | null }
 
-const gun = (t: Date) => t.toLocaleDateString('tr-TR', { timeZone: 'UTC' });
 
 /** Kişinin bir denetimde görev almasını engelleyen bağımsızlık nedenleri. Atama, ekip ekranı ve kişi seçimi aynı sonucu kullanır. */
 @Injectable()
@@ -51,8 +51,8 @@ export class BagimsizlikService {
             if (nedenler.has(k.id)) continue;
             const donem = engelleyenDonem(calismaDonemleri(k.promotions, k.experiences, [ORG.companyFullName.replace(/\s*A\.?Ş\.?$/i, '')], k.department), ilgili, { bas, son: h.bitis }, gorevYili);
             if (donem) nedenler.set(k.id, donem.son && donem.son <= new Date()
-                ? `${donem.birim} biriminde ${gun(donem.son)} tarihine kadar çalıştı, ${gun(yilEkle(donem.son, gorevYili))} tarihine kadar bu birimi denetleyemez`
-                : donem.son ? `${donem.birim} biriminde ${gun(donem.son)} tarihine kadar görevli` : `${donem.birim} biriminde görevli`);
+                ? `${donem.birim} biriminde ${tarihYaz(donem.son)} tarihine kadar çalıştı, ${tarihYaz(yilEkle(donem.son, gorevYili))} tarihine kadar bu birimi denetleyemez`
+                : donem.son ? `${donem.birim} biriminde ${tarihYaz(donem.son)} tarihine kadar görevli` : `${donem.birim} biriminde görevli`);
         }
         for (const d of danismanliklar) {
             if (!(d.auditableUnitId && d.auditableUnitId === h.birimId) && !(d.department && ilgili.has(sade(d.department)))) continue;
@@ -60,7 +60,7 @@ export class BagimsizlikService {
             const bitis = d.status === DENETIM.TAMAMLANDI ? d.actualEndDate ?? d.plannedEndDate : null;
             if (bitis && yilEkle(bitis, danismanlikYili) <= bas) continue;
             for (const { userId } of d.teamMembers) if (!nedenler.has(userId)) {
-                nedenler.set(userId, `bu birime danışmanlık ${bitis ? `verdi (${d.auditCode ?? d.title}), ${gun(yilEkle(bitis, danismanlikYili))} tarihine kadar denetleyemez` : `veriyor (${d.auditCode ?? d.title})`}`);
+                nedenler.set(userId, `bu birime danışmanlık ${bitis ? `verdi (${d.auditCode ?? d.title}), ${tarihYaz(yilEkle(bitis, danismanlikYili))} tarihine kadar denetleyemez` : `veriyor (${d.auditCode ?? d.title})`}`);
             }
         }
         return nedenler;

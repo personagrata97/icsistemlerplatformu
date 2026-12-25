@@ -13,6 +13,7 @@ import { DENETIM } from './denetim-durumu';
 import { KAGIT, kagitKosulu } from './kagit/kagit-akisi';
 import { ADIM, PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { BULGU } from './finding-workflow';
+import { tarihYaz } from '../common/tarih';
 
 type EkipliAudit = Audit & { teamMembers: Array<{ userId: string; rol: string; user: { displayName: string | null } }> };
 
@@ -78,7 +79,7 @@ export class AuditWorkflowService {
         const talep = await this.prisma.auditExtensionRequest.create({
             data: { auditId: id, currentEndDate: denetim.plannedEndDate, requestedEndDate: yeni, reason: data.gerekce.trim(), requestedById: user.id },
         });
-        await this.kaydet(denetim, DENETIM_ISLEMLERI.SURE_UZAT.kayit, `Bitiş tarihinin ${yeni.toLocaleDateString('tr-TR')} olması istendi. Gerekçe: ${talep.reason}`);
+        await this.kaydet(denetim, DENETIM_ISLEMLERI.SURE_UZAT.kayit, `Bitiş tarihinin ${tarihYaz(yeni)} olması istendi. Gerekçe: ${talep.reason}`);
         await this.bildir(await this.yetkililer('AUDIT:PLAN_APPROVE'), denetim, 'Süre uzatma talebi', talep.reason, 'warning', user);
         return talep;
     }

@@ -61,7 +61,7 @@ export function planaAlmaNedenleri(
     const nedenler: Array<string | false> = [
         !!b.mandatoryAudit && 'Zorunlu denetim',
         veri.cokYillikPlanda && 'Çok yıllık planda bu yıla alınmış',
-        ['Yüksek', 'Kritik'].includes(b.riskLevel ?? '') && `Risk düzeyi ${b.riskLevel!.toLocaleLowerCase('tr-TR')}`,
+        ['Yüksek', 'Kritik'].includes(b.riskLevel ?? '') && `Risk seviyesi ${b.riskLevel!.toLocaleLowerCase('tr-TR')}`,
         !son && 'Sistemde denetim kaydı yok',
         !!sonraki && sonraki <= yil && `Denetim sırası ${sonraki} yılında`,
         veri.acikBulgu > 0 && `${veri.acikBulgu} açık bulgu`,

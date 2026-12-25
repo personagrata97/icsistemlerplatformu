@@ -10,21 +10,11 @@ export function buildContentDisposition(
         .replace(/\s+/g, ' ')
         .trim() || 'Rapor';
 
+    // Eski istemciler için yalın harfli ad: aksanlar atılır, karşılığı olmayan karakter kısa çizgi olur
     const asciiFallback = safeTurkishName
-        .replace(/ç/g, 'c')
-        .replace(/Ç/g, 'C')
-        .replace(/ğ/g, 'g')
-        .replace(/Ğ/g, 'G')
         .replace(/ı/g, 'i')
-        .replace(/İ/g, 'I')
-        .replace(/ö/g, 'o')
-        .replace(/Ö/g, 'O')
-        .replace(/ş/g, 's')
-        .replace(/Ş/g, 'S')
-        .replace(/ü/g, 'u')
-        .replace(/Ü/g, 'U')
-        .replace(/[^\x20-\x7E]/g, '_')
-        .replace(/"/g, "'");
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\x20-\x7E]/g, '-');
 
     return `${dispositionType}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(safeTurkishName)}`;
 }

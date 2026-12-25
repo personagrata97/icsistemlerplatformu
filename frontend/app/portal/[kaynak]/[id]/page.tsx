@@ -94,7 +94,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                 <DetailMetaGrid
                     columns={3}
                     items={[
-                        { label: 'Tebliğ Tarihi', value: kayit.tebligTarihi && formatDate(kayit.tebligTarihi) },
+                        { label: 'Tebliğ Tarihi', value: kayit.tebligTarihi && formatDateTime(kayit.tebligTarihi) },
                         {
                             label: kaynak === 'KONTROL' && kayit.asama === 'YANIT_BEKLIYOR' ? 'Son Yanıt Tarihi' : 'Termin Tarihi',
                             value: kayit.sonTarih && <span className={kayit.gecikti ? 'text-red-700 font-bold' : ''}>{formatDate(kayit.sonTarih)}{kayit.gecikti && ' (gecikti)'}</span>,

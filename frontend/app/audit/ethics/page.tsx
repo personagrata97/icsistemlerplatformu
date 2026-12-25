@@ -6,7 +6,7 @@ import { Search, MessageSquare, LayoutDashboard, List, AlertTriangle, CheckCircl
 import DataTable from '@/components/ui/DataTable';
 import { useToast } from '@/components/Toast';
 import { useSearchParams } from 'next/navigation';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 import { auditApi } from '@/lib/audit-api';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';

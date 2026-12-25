@@ -16,6 +16,7 @@ import { GERCEKLESEN } from '../risk-engine/senaryo';
 import { RiskAksiyonuDto, UyariAtaDto, UyariIslemDto, UyariListesiDto } from './alert.dto';
 import { UYARI, UYARI_BITTI, UYARI_ISLEMLERI, uyariAkisi, UyariBaglami, UyariIslemi } from './uyari-akisi';
 import { aramaKosulu } from '../common/arama';
+import { tarihYaz } from '../common/tarih';
 
 export const RISK_KANITI = 'RISK_AKSIYONU';
 const kisi = { select: { id: true, displayName: true, title: true } };
@@ -265,7 +266,7 @@ export class AlertService implements OnModuleInit {
 
     private async aksiyonYaz(uyari: Uyari, dto: RiskAksiyonuDto, olusturanId: string) {
         const terminTarihi = gelecekTermin(dto.termin);
-        await this.yaz(uyari, 'AKSIYON_EKLE', { durum: UYARI.AKSIYONDA }, `"${dto.tanim}", termin: ${terminTarihi.toLocaleDateString('tr-TR')}.`);
+        await this.yaz(uyari, 'AKSIYON_EKLE', { durum: UYARI.AKSIYONDA }, `"${dto.tanim}", termin: ${tarihYaz(terminTarihi)}.`);
         await this.prisma.riskAction.create({ data: { alertId: uyari.uyari_id, aksiyonTanimi: dto.tanim, terminTarihi, sorumlu: dto.sorumlu || null, olusturanId } });
     }
 

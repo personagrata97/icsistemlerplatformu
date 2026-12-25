@@ -57,7 +57,7 @@ export default function TaramaAyarlari() {
                 columns={[
                     { key: 'ad', header: 'Ayar', sortable: false, grow: true, align: 'left', render: a => <div className="text-sm"><span className="font-semibold text-slate-900">{a.ad}</span><span className="block text-slate-600">{a.aciklama}</span></div> },
                     { key: 'deger', header: 'Değer', sortable: false, width: '150px', align: 'right', render: a => <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-slate-800">{degerYaz(a)}</span> },
-                    { key: 'updated_at', header: 'Son Değişiklik', sortable: false, width: '190px', align: 'left', render: a => (a.guncelleyen ? <div className="text-sm text-slate-600"><DateDisplay date={a.updated_at} /><span className="block whitespace-nowrap text-xs text-slate-500">{a.guncelleyen}</span></div> : <span className="text-sm text-slate-400">-</span>) },
+                    { key: 'updated_at', header: 'Son Değişiklik', sortable: false, width: '190px', align: 'left', render: a => (a.guncelleyen ? <div className="text-sm text-slate-600"><DateDisplay date={a.updated_at} format="datetime" /><span className="block whitespace-nowrap text-xs text-slate-500">{a.guncelleyen}</span></div> : <span className="text-sm text-slate-400">-</span>) },
                     { key: 'actions', render: a => <TableActions items={[{ islem: 'duzenle', yetki: 'SANCTION:PARAM_EDIT', onClick: () => duzenle(a) }]} /> },
                 ]}
             />

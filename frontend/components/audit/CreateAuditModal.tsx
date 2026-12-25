@@ -17,7 +17,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import KisiSecimi from '@/components/shared/KisiSecimi';
 import useEkipEngelleri from '@/hooks/useEkipEngelleri';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
 import type { PlanSatiri } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -198,7 +198,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                                 placeholder={birimler === null ? 'Birimler okunuyor...' : denetim?.department || 'Birim seçin'}
                             />
                             <CustomSelect
-                                label="Risk Düzeyi" value={form.riskLevel} disabled={!ekipAcik} onChange={v => yaz({ riskLevel: v as string })}
+                                label="Risk Seviyesi" value={form.riskLevel} disabled={!ekipAcik} onChange={v => yaz({ riskLevel: v as string })}
                                 options={RISKLER.map(r => ({ value: r, label: r }))}
                             />
                             {surecDenetimi && form.auditableUnitId && (

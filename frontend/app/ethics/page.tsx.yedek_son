@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ETHICS_CATEGORIES, formatDate, formatDateTime } from '@/lib/audit-utils';
+import { ETHICS_CATEGORIES } from '@/lib/audit-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import {
     Send, AlertTriangle, Shield, CheckCircle,
     Search, MessageSquare, History, Lock, Copy, Check, ArrowLeft, Info, X,

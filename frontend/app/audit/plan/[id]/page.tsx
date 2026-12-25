@@ -36,7 +36,7 @@ import { DENETIM } from '@/lib/denetim-durumu';
 import { PLAN, PLAN_TURU, planApi, type PlanDetayi, type PlanDisiDenetim, type PlanSatiri, satirDonemi } from '@/lib/denetim-plani';
 import { dosyaIndir } from '@/lib/dosya-indir';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { belgeIndir } from '@/lib/belgeler';
 
 const SEKMELER = ['denetimler', 'takvim', 'plan-disi', 'surumler'] as const;
@@ -115,7 +115,7 @@ export default function PlanSayfasi() {
     };
 
     const excel = () => auditApi.exportToExcel(plan.satirlar.map((s, i) => ({
-        No: i + 1, Denetim: s.title, Birim: s.unitName, Tür: s.auditType, 'Risk Düzeyi': s.riskLevel ?? '-', Yıl: s.year, Başlangıç: formatDate(s.startDate), Bitiş: formatDate(s.endDate),
+        No: i + 1, Denetim: s.title, Birim: s.unitName, Tür: s.auditType, 'Risk Seviyesi': s.riskLevel ?? '-', Yıl: s.year, Başlangıç: formatDate(s.startDate), Bitiş: formatDate(s.endDate),
         'Planlanan Gün': s.plannedDays, Gerekçe: s.rationale ?? '-', 'Denetim No': s.audit?.auditCode ?? '-', Durum: satirDurumu(s),
     })), plan.title);
     const pdf = async () => {
@@ -145,12 +145,12 @@ export default function PlanSayfasi() {
                 items={[
                     { label: 'Denetim Sayısı', value: String(plan.satirlar.length) },
                     { label: 'Planlanan Süre', value: gunSayisi(toplamGun) },
-                    ...(plan.kapasite ? [{ label: 'Kullanılabilir Süre', value: `${gunSayisi(plan.kapasite.gun)} (${plan.kapasite.kisi} denetçi, ${plan.kapasite.izin} gün izin düşüldü)` }] : []),
+                    ...(plan.kapasite ? [{ label: 'Kullanılabilir Süre', value: `${gunSayisi(plan.kapasite.gun)} (${plan.kapasite.kisi} denetçi${plan.kapasite.izin ? `, ${plan.kapasite.izin} gün izin düşüldü` : ''})` }] : []),
                     ...(onayli && yillik ? [{ label: 'Gerçekleşme', value: plan.gerceklesme.oran === null ? 'Hesaplanacak denetim yok' : <ProgressBar value={plan.gerceklesme.oran} /> }] : []),
                     { label: 'Hazırlayan', value: plan.hazirlayan },
-                    ...(plan.gonderen ? [{ label: 'Onaya Gönderen', value: `${plan.gonderen} (${formatDate(plan.submittedAt)})` }] : []),
+                    ...(plan.gonderen ? [{ label: 'Onaya Gönderen', value: kimNeZaman(plan.gonderen, plan.submittedAt) }] : []),
                     ...(onayli ? [
-                        { label: 'Onaylayan', value: plan.onaylayan && `${plan.onaylayan} (${formatDate(plan.approvedAt)})` },
+                        { label: 'Onaylayan', value: plan.onaylayan && kimNeZaman(plan.onaylayan, plan.approvedAt) },
                         { label: 'Yönetim Kurulu Kararı', value: plan.decisionNo && `${formatDate(plan.decisionDate)} / ${plan.decisionNo}` },
                     ] : []),
                     ...(plan.dayanak ? [{ label: 'Dayandığı Çok Yıllık Plan', value: <Button variant="ghost" size="sm" onClick={() => router.push(`/audit/plan/${plan.dayanak!.id}`)}>{plan.dayanak.title}</Button> }] : []),
@@ -193,7 +193,7 @@ export default function PlanSayfasi() {
                             key: 'title', header: 'Denetim', grow: true, align: 'left',
                             render: s => <div className="text-left min-w-0"><div className="cell-title">{s.title}</div><div className="cell-subtitle">{[s.unitName, s.auditType].join(' · ')}</div></div>,
                         },
-                        { key: 'riskLevel', header: 'Risk Düzeyi', type: 'risk', width: '120px' },
+                        { key: 'riskLevel', header: 'Risk Seviyesi', type: 'risk', width: '120px' },
                         {
                             key: 'startDate', header: yillik ? 'Planlanan Tarih' : 'Denetim Yılı', width: yillik ? '200px' : '130px', sortValue: s => (yillik ? s.startDate : s.year),
                             render: s => satirDonemi(plan.kind, s) === '-' ? <span className="text-amber-700 text-xs font-medium">Tarih girilmedi</span> : <span className="cell-date">{satirDonemi(plan.kind, s)}</span>,

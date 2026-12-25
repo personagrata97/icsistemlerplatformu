@@ -12,7 +12,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
-import { getAuditCode, formatDate } from '@/lib/audit-utils';
+import { getAuditCode } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 
 interface QualityFileReviewsTabProps {
     onRefreshNeeded?: () => void;

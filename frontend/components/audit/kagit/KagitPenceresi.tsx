@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, Eye } from 'lucide-react';
+import { Download, Eye, FileCheck2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import BelgeGoruntule, { goruntulenebilir } from '@/components/shared/BelgeGoruntule';
 import AkisIslemleri from '@/components/ui/AkisIslemleri';
@@ -13,15 +13,15 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { dosyaBoyutu, formatDate } from '@/lib/format-utils';
+import { dosyaBoyutu, kimNeZaman } from '@/lib/format-utils';
 import { KAGIT_DOSYALARI, ekTuruAdi, kagitApi, type Kagit, type KagitIslemi } from '@/lib/kagit-api';
 
 const BASARILI: Record<KagitIslemi, string> = {
     YENI_SURUM: 'Yeni sürüm yüklendi.', DUZENLEMEYE_AL: 'Çalışma kâğıdı düzenlemenize ayrıldı.', DUZENLEMEYI_BIRAK: 'Düzenleme bırakıldı.', GOZDEN_GECIR: 'Çalışma kâğıdı gözden geçirildi.',
     ONAYLA: 'Çalışma kâğıdı onaylandı.', REVIZYON_ISTE: 'Revizyon istendi.', SIL: 'Dosya silindi.',
 };
-const kim = (ad: string | null, tarih: string | null) => (ad ? `${ad}, ${formatDate(tarih)}` : '-');
 
 function SurumPenceresi({ kagit, bekliyor, onClose, onYukle }: { kagit: Kagit; bekliyor: boolean; onClose: () => void; onYukle: (dosya: File, not: string) => void }) {
     const [dosya, setDosya] = useState<File | null>(null);
@@ -61,12 +61,13 @@ export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit
                     <div className="flex gap-2">
                         {goruntulenebilir(k.uzanti) && <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setAcik(true)}>Görüntüle</Button>}
                         <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => dosya(() => kagitApi.indir(k.id, k.baslik))}>İndir</Button>
+                        {!k.ekTuru && <Button variant="secondary" size="sm" yetki="AUDIT:EXPORT" leftIcon={<FileCheck2 size={14} />} onClick={() => dosya(() => belgeIndir.onaySayfasi(k.id))}>Onay Sayfası</Button>}
                     </div>
                 </div>
                 <DetailMetaGrid items={[
                     ...(k.ekTuru ? [{ label: 'Türü', value: ekTuruAdi(k.ekTuru) }] : [{ label: 'Durum', value: <StatusBadge value={k.durum ?? ''} /> }]),
-                    { label: k.ekTuru ? 'Yükleyen' : 'Hazırlayan', value: kim(k.hazirlayan, k.hazirlanma) },
-                    ...(k.ekTuru ? [] : [{ label: 'Gözden Geçiren', value: kim(k.gozdenGeciren, k.gozdenGecirme) }, { label: 'Onaylayan', value: kim(k.onaylayan, k.onay) }]),
+                    { label: k.ekTuru ? 'Yükleyen' : 'Hazırlayan', value: kimNeZaman(k.hazirlayan, k.hazirlanma) },
+                    ...(k.ekTuru ? [] : [{ label: 'Gözden Geçiren', value: kimNeZaman(k.gozdenGeciren, k.gozdenGecirme) }, { label: 'Onaylayan', value: kimNeZaman(k.onaylayan, k.onay) }]),
                     ...(k.orneklem ? [{ label: 'Seçilen Örneklem', value: k.orneklem }] : []),
                     ...(k.aciklama ? [{ label: 'Açıklama', value: k.aciklama, colSpan: 2 as const }] : []),
                 ]} />
@@ -77,7 +78,7 @@ export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit
                             {k.notlar.map(n => (
                                 <li key={n.id} className="py-3 first:pt-0">
                                     <p className="text-sm text-slate-800 whitespace-pre-line">{n.metin}</p>
-                                    <p className="text-xs text-slate-500 mt-1">{kim(n.yazan, n.tarih)}</p>
+                                    <p className="text-xs text-slate-500 mt-1">{kimNeZaman(n.yazan, n.tarih)}</p>
                                 </li>
                             ))}
                         </ul>
@@ -91,7 +92,7 @@ export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit
                                 <li key={s.surum} className="flex items-start justify-between gap-3 py-3 first:pt-0">
                                     <div className="min-w-0">
                                         <p className="text-sm text-slate-800">{s.surum}. sürüm{s.not && `: ${s.not}`}</p>
-                                        <p className="text-xs text-slate-500 mt-1">{kim(s.yukleyen, s.tarih)}</p>
+                                        <p className="text-xs text-slate-500 mt-1">{kimNeZaman(s.yukleyen, s.tarih)}</p>
                                     </div>
                                     <Button variant="ghost" size="sm" leftIcon={<Download size={14} />} onClick={() => dosya(() => kagitApi.indir(k.id, k.baslik, s.surum))}>İndir</Button>
                                 </li>

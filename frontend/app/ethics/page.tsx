@@ -4,7 +4,7 @@ import FormInput from '@/components/ui/FormInput';
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ETHICS_CATEGORIES, formatDateTime } from '@/lib/audit-utils';
+import { ETHICS_CATEGORIES } from '@/lib/audit-utils';
 import { getRiskDotColor, normalizeRiskLevel } from '@/lib/risk-colors';
 import { Send, AlertTriangle, Shield, CheckCircle, Search, MessageSquare, History, Lock, UserCheck, Copy, Check, Info, X, Paperclip } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -23,7 +23,7 @@ import Button from '@/components/ui/Button';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { EvidenceList } from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { dosyaBoyutu } from '@/lib/format-utils';
+import { dosyaBoyutu, formatDateTime } from '@/lib/format-utils';
 
 type PortalMode = 'landing' | 'submit' | 'query' | 'result';
 

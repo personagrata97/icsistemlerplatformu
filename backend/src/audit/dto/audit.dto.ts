@@ -34,7 +34,7 @@ class DenetimAlanlari {
     @IsOptional() @Matches(/^(\d{2}\.\d{2}\.\d{4} - \d{2}\.\d{2}\.\d{4})?$/, { message: 'Denetim dönemi geçersiz.' })
     period?: string;
 
-    @IsOptional() @IsIn(['Düşük', 'Orta', 'Yüksek', 'Kritik'], { message: 'Risk düzeyi geçersiz.' })
+    @IsOptional() @IsIn(['Düşük', 'Orta', 'Yüksek', 'Kritik'], { message: 'Risk seviyesi geçersiz.' })
     riskLevel?: string;
 
     @IsOptional() @ValidateIf((_o, d) => d !== '') @IsISO8601({}, TARIH)

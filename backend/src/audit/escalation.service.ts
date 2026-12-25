@@ -6,6 +6,7 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { gecikmis } from '../common/aksiyon';
 import { SONUCLANMIS } from './finding-workflow';
 import { etkinYetkili } from '../auth/permission.util';
+import { tarihYaz } from '../common/tarih';
 
 @Injectable()
 export class EscalationService {
@@ -88,7 +89,7 @@ export class EscalationService {
                         newEscalationLevel,
                         bulguKodu,
                         bulguBaslik,
-                        action.terminTarihi.toLocaleDateString('tr-TR'),
+                        tarihYaz(action.terminTarihi),
                         diffDays,
                         action.finding.department ?? undefined
                     );

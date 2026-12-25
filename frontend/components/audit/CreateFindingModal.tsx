@@ -19,7 +19,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { enGecTermin, terminHatasi } from '@/lib/bulgu-suresi';
 import { useParametreler } from '@/lib/parametre-api';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { denetimKapali } from '@/lib/denetim-durumu';
 

@@ -10,7 +10,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StructuredText from '@/components/ui/StructuredText';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import { useAuth } from '@/context/AuthContext';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';

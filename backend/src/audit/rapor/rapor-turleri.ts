@@ -14,7 +14,7 @@ export const DONEM_RAPORLARI = {
     BILGI_SISTEMLERI_DONEM: { icerik: 'DENETIM', donem: 'DONEM', ad: 'Bilgi Sistemleri Denetimleri Raporu', aciklama: 'Dönemde yürütülen bilgi sistemleri denetimleri ve bulguları' },
     PLAN_ILERLEME: { icerik: 'PLAN', donem: 'YIL', ad: 'Denetim Planı Gerçekleşme Raporu', aciklama: 'Onaylı yıllık plandaki denetimlerin gerçekleşmesi' },
     BULGU_YASLANDIRMA: { icerik: 'YASLANDIRMA', donem: 'GUN', ad: 'Bulgu Yaşlandırma Raporu', aciklama: 'Bugün açık olan bulguların yaşı ve termin gecikmesi' },
-    RISK_DEGERLENDIRME: { icerik: 'RISK', donem: 'GUN', ad: 'Risk Değerlendirme Raporu', aciklama: 'Denetim evrenindeki birim ve süreçlerin bugünkü risk düzeyi' },
+    RISK_DEGERLENDIRME: { icerik: 'RISK', donem: 'GUN', ad: 'Risk Değerlendirme Raporu', aciklama: 'Denetim evrenindeki birim ve süreçlerin bugünkü risk seviyesi' },
 } as const satisfies Record<string, RaporTuru>;
 export type RaporKodu = keyof typeof DONEM_RAPORLARI;
 export const RAPOR_KODLARI = Object.keys(DONEM_RAPORLARI) as RaporKodu[];

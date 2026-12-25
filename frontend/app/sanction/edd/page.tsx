@@ -392,7 +392,7 @@ function EnhancedDueDiligencePageContent() {
                             key: 'created_at',
                             header: 'Tarih',
                             width: '120px',
-                            render: (item: any) => <DateDisplay date={item.created_at} />
+                            render: (item: any) => <DateDisplay date={item.created_at} format="datetime" />
                         },
                         {
                             key: 'actions',

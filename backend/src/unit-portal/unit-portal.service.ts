@@ -19,6 +19,7 @@ import { EKSIKLIK, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
 import { AKSIYON_KANITI, EksiklikService } from '../control/eksiklik.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
 import { Asama, Kaynak, PortalDetayi, PortalKaydi } from './unit-portal.types';
+import { tarihYaz } from '../common/tarih';
 
 const GUN_MS = 86400000;
 const GORUS_ETIKETI = { KATILIYOR: 'Katılıyor', KISMEN_KATILIYOR: 'Kısmen katılıyor', KATILMIYOR: 'Katılmıyor' } as const;
@@ -126,7 +127,7 @@ export class UnitPortalService {
             const bulgu = await this.bulgu(id, b);
             const terminTarihi = this.terminiDenetle(bulgu, dto.termin);
             if (bulgu.dueDate && terminTarihi > bulgu.dueDate) {
-                throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${bulgu.dueDate.toLocaleDateString('tr-TR')}) sonra olamaz. Daha geç bir tarih için süre uzatma isteyin.`);
+                throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${tarihYaz(bulgu.dueDate)}) sonra olamaz. Daha geç bir tarih için süre uzatma isteyin.`);
             }
             await this.prisma.findingAction.create({
                 data: { findingId: id, aksiyonTanimi: dto.tanim, terminTarihi, sorumlu: dto.sorumlu || null, olusturanId: b.id },
@@ -377,7 +378,7 @@ export class UnitPortalService {
             denetim: null,
             bolumler: this.bolumler([
                 ['Yanıtınızın İade Gerekçesi', x.durum === UYARI.ATANDI ? x.iadeGerekcesi : null], ['Uyarı', x.mesaj],
-                ['Son Ölçüm', `${deger(x.gerceklesen_deger)} (limit ${deger(x.esik_deger)}), ${x.sonOlcumTarihi.toLocaleDateString('tr-TR')}`], ['Kapatma Gerekçesi', x.kapanisGerekcesi],
+                ['Son Ölçüm', `${deger(x.gerceklesen_deger)} (limit ${deger(x.esik_deger)}), ${tarihYaz(x.sonOlcumTarihi)}`], ['Kapatma Gerekçesi', x.kapanisGerekcesi],
             ]),
             yanit: x.birimYaniti ? { gorus: GORUS_ETIKETI[x.birimYaniti as keyof typeof GORUS_ETIKETI] ?? x.birimYaniti, aciklama: x.yanitGerekcesi ?? '', tarih: x.yanitTarihi } : null,
             aksiyonlar: x.aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),

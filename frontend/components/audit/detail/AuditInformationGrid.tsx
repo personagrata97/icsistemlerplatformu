@@ -4,7 +4,7 @@ import React from 'react';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import ProgressBar from '@/components/ui/ProgressBar';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 
 interface AuditInformationGridProps {
     denetim: any;
@@ -29,7 +29,7 @@ export default function AuditInformationGrid({ denetim, sure, gerceklesenSure }:
                 { label: 'Gözetim Sorumlusu', value: denetim.supervisor && unvanli(denetim.supervisor, denetim.supervisorUser?.title) },
                 { label: 'Denetim Ekibi', value: ekip },
                 { label: 'İncelenen Dönem', value: denetim.period },
-                { label: 'Risk Düzeyi', value: denetim.riskLevel && <StatusBadge value={denetim.riskLevel} type="risk" size="sm" /> },
+                { label: 'Risk Seviyesi', value: denetim.riskLevel && <StatusBadge value={denetim.riskLevel} type="risk" size="sm" /> },
             ]}
         />
     );

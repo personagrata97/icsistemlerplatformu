@@ -19,7 +19,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
@@ -613,7 +613,7 @@ function SettingsPageContent() {
                                     <div className="space-y-0.5">
                                         <div className="flex items-center gap-1 text-xs text-slate-700 tabular-nums font-medium">
                                             <Clock size={12} className="text-slate-400" />
-                                            {formatDate(r.deletedAt)}
+                                            {formatDateTime(r.deletedAt)}
                                         </div>
                                         <div className="text-2xs text-slate-500">
                                             Silen: <span className="font-semibold text-slate-700">{r.deletedBy || 'Bilinmiyor'}</span>

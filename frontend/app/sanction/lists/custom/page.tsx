@@ -69,7 +69,7 @@ export default function KurumIciListe() {
                     { key: 'kimlikler', header: 'Kimlik No', sortable: false, width: '130px', render: k => <span className="text-sm tabular-nums text-slate-600">{k.kimlikler.join(', ') || '-'}</span> },
                     { key: 'aciklama', header: 'Gerekçe', sortable: false, grow: true, align: 'left', render: k => <span className="line-clamp-2 text-sm text-slate-600">{k.aciklama || '-'}</span> },
                     { key: 'ekleyen', header: 'Ekleyen', sortable: false, width: '160px', align: 'left', render: k => <span className="whitespace-nowrap text-sm text-slate-600">{k.ekleyen || '-'}</span> },
-                    { key: 'created_at', header: 'Tarih', sortable: true, width: '120px', render: k => <DateDisplay date={k.created_at} className="text-sm text-slate-600" /> },
+                    { key: 'created_at', header: 'Tarih', sortable: true, width: '160px', render: k => <DateDisplay date={k.created_at} format="datetime" className="text-sm text-slate-600" /> },
                     { key: 'actions', render: k => <TableActions items={[{ islem: 'cikar', yetki: 'SANCTION:LIST_UPDATE', onClick: () => { setGerekce(''); setCikarilan(k); } }]} /> },
                 ]}
                 emptyIcon={Shield} emptyTitle="Listede kayıt yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kayıt"

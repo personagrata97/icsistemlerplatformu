@@ -4,7 +4,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import DatePicker from '@/components/ui/DatePicker';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Checkbox from '@/components/ui/Checkbox';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 
 export interface SureUzatmaTalebi {
     yeniTarih: string;

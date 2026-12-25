@@ -28,6 +28,7 @@ import { FindingWorkflowService } from './finding-workflow.service';
 import { SureUzatmaTalebiDto } from './dto/finding.dto';
 import { denetimKapali } from './denetim-durumu';
 import { aramaKosulu } from '../common/arama';
+import { tarihSaatYaz, tarihYaz } from '../common/tarih';
 
 /** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
 const ICERIK_ALANLARI = [
@@ -41,7 +42,6 @@ const HER_ZAMAN_ALANLARI = [
     'isConfidential', 'confidentialityNote', 'tags',
 ] as const;
 
-const tarih = (d: Date) => d.toLocaleDateString('tr-TR');
 
 function ayniDeger(eski: any, yeni: any): boolean {
     if (eski instanceof Date || yeni instanceof Date) {
@@ -608,14 +608,14 @@ export class FindingService {
         });
         await this.auditLogService.createLog({
             action: 'Süre uzatma talep edildi',
-            details: `Yeni termin tarihi olarak ${tarih(yeni)} istendi. Gerekçe: ${gerekce}`,
+            details: `Yeni termin tarihi olarak ${tarihYaz(yeni)} istendi. Gerekçe: ${gerekce}`,
             targetType: 'Finding',
             targetId: finding.id,
         });
         const yetkililer = await this.prisma.user.findMany({ where: { ...etkinYetkili('AUDIT:FINDING_APPROVE'), id: { not: user.id } }, select: { id: true } });
         await this.prisma.notification.createMany({
             data: yetkililer.map(y => ({
-                userId: y.id, title: 'Karar bekleyen süre uzatma talebi', description: `${finding.code || finding.title}: ${tarih(yeni)}`,
+                userId: y.id, title: 'Karar bekleyen süre uzatma talebi', description: `${finding.code || finding.title}: ${tarihYaz(yeni)}`,
                 type: 'warning', category: 'Bulgu', module: 'audit', link: `/audit/findings/${finding.id}?tab=conciliation`,
             })),
         });
@@ -640,11 +640,11 @@ export class FindingService {
             await this.prisma.findingAction.updateMany({
                 where: { findingId: request.findingId, ...bitmemis(), terminTarihi: { lt: yeni } }, data: { terminTarihi: yeni, escalationLevel: 0 },
             });
-            await this.workflow.kendiliginden(request.findingId, [BULGU.TARIHI_GECMIS], BULGU.TAKIPTE, `Termin tarihi ${tarih(yeni)} gününe uzatıldığı için takibe alındı.`);
+            await this.workflow.kendiliginden(request.findingId, [BULGU.TARIHI_GECMIS], BULGU.TAKIPTE, `Termin tarihi ${tarihYaz(yeni)} gününe uzatıldığı için takibe alındı.`);
         }
         await this.auditLogService.createLog({
             action: `Süre uzatma ${status === 'Onaylandı' ? 'onaylandı' : 'reddedildi'}`,
-            details: `${tarih(new Date(request.requestedDeadline))} tarihli süre uzatma talebi ${status === 'Onaylandı' ? 'onaylandı' : 'reddedildi'}.${not ? ` ${not}` : ''}`,
+            details: `${tarihYaz(new Date(request.requestedDeadline))} tarihli süre uzatma talebi ${status === 'Onaylandı' ? 'onaylandı' : 'reddedildi'}.${not ? ` ${not}` : ''}`,
             targetType: 'Finding',
             targetId: request.findingId,
         });
@@ -821,7 +821,7 @@ export class FindingService {
 
         // 5. Generate secure "Mutabakat Zaptı" PDF receipt!
         const actionPlanString = isAgreed && actions
-            ? actions.map((a, i) => `${i + 1}. ${a.action} (Vade: ${new Date(a.dueDate).toLocaleDateString('tr-TR')}, Sorumlu: ${a.responsible})`).join('\n')
+            ? actions.map((a, i) => `${i + 1}. ${a.action} (Vade: ${tarihYaz(new Date(a.dueDate))}, Sorumlu: ${a.responsible})`).join('\n')
             : (isAgreed ? 'Hızlı aksiyon planı onaylandı.' : 'Bulguya katılınmadı.');
 
         const evidenceFilename = `MUTABAKAT_ZAPTI_${finding.code}_${signedAt.getTime()}.pdf`;
@@ -896,15 +896,15 @@ export class FindingService {
         const { finding, managerName, username, clientIp, digitalSeal, signedAt, isAgreed, response, rootCause, actions } = data;
         const b = belgeKur({ ad: 'Mutabakat Zaptı', kayit: [finding.code, finding.department].filter(Boolean).join(' · ') });
         b.belgeBasligi(finding.title, 'Mutabakat Zaptı');
-        b.bilgi([['Bulgu No', finding.code], ['Birim', finding.department], ['Risk', finding.risk, riskRengi(finding.risk || '')], ['Tebliğ Tarihi', (finding.notificationDate ? new Date(finding.notificationDate) : signedAt).toLocaleDateString('tr-TR')]]);
+        b.bilgi([['Bulgu No', finding.code], ['Birim', finding.department], ['Risk', finding.risk, riskRengi(finding.risk || '')], ['Tebliğ Tarihi', tarihYaz(finding.notificationDate ?? signedAt)]]);
         b.baslik('Birimin Yanıtı');
         b.alanlar([['Birimin Görüşü', isAgreed ? 'Mutabık' : 'Mutabık Değil', isAgreed ? 'yesil' : 'kirmizi'], ['Yanıt', response], ['Kök Neden', rootCause]]);
         if (isAgreed && actions?.length) {
             b.baslik('Aksiyon Planı');
-            b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: actions.map((a: any) => [a.action, a.responsible || finding.department, a.dueDate ? new Date(a.dueDate).toLocaleDateString('tr-TR') : null]) });
+            b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: actions.map((a: any) => [a.action, a.responsible || finding.department, a.dueDate ? tarihYaz(new Date(a.dueDate)) : null]) });
         }
         b.baslik('Onay Bilgileri');
-        b.bilgi([['Onaylayan', managerName], ['Kullanıcı Adı', username], ['Onay Zamanı', signedAt.toLocaleString('tr-TR')], ['IP Adresi', clientIp], ['Doğrulama Özeti (SHA-256)', digitalSeal]]);
+        b.bilgi([['Onaylayan', managerName], ['Kullanıcı Adı', username], ['Onay Zamanı', tarihSaatYaz(signedAt)], ['IP Adresi', clientIp], ['Doğrulama Özeti (SHA-256)', digitalSeal]]);
         const klasor = path.join(process.cwd(), 'uploads', 'evidence');
         await fs.promises.mkdir(klasor, { recursive: true });
         await fs.promises.writeFile(path.join(klasor, filename), await b.bitir());

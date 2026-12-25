@@ -12,7 +12,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
-import { formatDate, formatDateTime } from '@/lib/audit-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { EKSIKLIK_ADI, SONUC_ADI } from '@/lib/kontrol';
 import { oran, panelApi, type KontrolPaneli } from '@/lib/panel';

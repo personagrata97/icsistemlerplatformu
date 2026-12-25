@@ -79,8 +79,8 @@ function SurumPenceresi({ surum, onKapat, onDegisti }: { surum: Surum; onKapat: 
                         columns={2}
                         items={[
                             { label: 'Durum', value: <StatusBadge value={DURUMLAR[surum.status]} /> },
-                            { label: 'Hazırlayan', value: <>{surum.createdByName ?? '-'}, <DateDisplay date={surum.createdAt} /></> },
-                            ...(surum.publishedAt ? [{ label: 'Yürürlüğe Alan', value: <>{surum.publishedByName ?? '-'}, <DateDisplay date={surum.publishedAt} /></> }] : []),
+                            { label: 'Hazırlayan', value: <>{surum.createdByName ?? '-'}, <DateDisplay date={surum.createdAt} format="datetime" /></> },
+                            ...(surum.publishedAt ? [{ label: 'Yürürlüğe Alan', value: <>{surum.publishedByName ?? '-'}, <DateDisplay date={surum.publishedAt} format="datetime" /></> }] : []),
                             { label: 'Gerekçe', value: surum.changeSummary || '-' },
                             ...(surum.decisionNote ? [{ label: 'Geri Çevirme Gerekçesi', value: surum.decisionNote }] : []),
                         ]}
@@ -125,7 +125,7 @@ export default function Surumler({ kapsam }: { kapsam: Kapsam }) {
                     { key: 'versionNumber', header: 'Sürüm', sortable: true, width: '90px', render: s => <span className="font-semibold tabular-nums">{s.versionNumber}</span> },
                     { key: 'changeSummary', header: 'Gerekçe', align: 'left', grow: true, render: s => <span className="cell-title">{s.changeSummary || '-'}</span> },
                     { key: 'createdByName', header: 'Hazırlayan', sortable: true, align: 'left', render: s => s.createdByName ?? '-' },
-                    { key: 'publishedAt', header: 'Yürürlük Tarihi', sortable: true, render: s => (s.publishedAt ? <DateDisplay date={s.publishedAt} /> : '-') },
+                    { key: 'publishedAt', header: 'Yürürlük Tarihi', sortable: true, render: s => (s.publishedAt ? <DateDisplay date={s.publishedAt} format="datetime" /> : '-') },
                     { key: 'status', header: 'Durum', sortable: true, sortValue: s => DURUMLAR[s.status], render: s => <StatusBadge value={DURUMLAR[s.status]} /> },
                     { key: 'actions', render: s => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(s) }]} /> },
                 ]}

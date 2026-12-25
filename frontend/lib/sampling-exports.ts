@@ -1,6 +1,6 @@
 import { dosyaAdi } from '@/lib/dosya-indir';
 import { kitabiIndir } from '@/lib/export-utils';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import { adet, kanaatAdi, Orneklem, sapmaBelli, secilenKayitlar, yontemBul, yuzde } from '@/lib/sampling';
 
 const denetimAdi = (o: Orneklem) => [o.audit?.auditCode, o.audit?.title].filter(Boolean).join(' - ') || '-';

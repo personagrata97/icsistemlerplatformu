@@ -4,6 +4,8 @@ import { BRAND_COLORS } from '../brand-colors';
 import { ORG } from '../org-config';
 import { getActiveGovernanceConfig } from '../governance-config.types';
 import { YAZI_TIPLERI, yaziTipi, type Kalinlik, type YaziTipi } from './yazi-tipleri';
+import { tarihSaatYaz } from '../tarih';
+import { DURUMLAR } from './durumlar';
 
 const PDFDocument = require('pdfkit');
 
@@ -83,13 +85,8 @@ export const ETIKET: Record<Renk, { zemin: string; yazi: string; dolu: string }>
 };
 const kucuk = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 export const riskRengi = (d: string): Renk => ({ kritik: 'kritik', 'yüksek': 'yuksek', orta: 'orta', 'düşük': 'dusuk' } as Record<string, Renk>)[kucuk(d)] ?? 'gri';
-const DURUMLAR: [Renk, string[]][] = [
-    ['yesil', ['tamamlandı', 'kapalı', 'kapandı', 'kapatıldı', 'denetim esnasında giderildi', 'onaylandı', 'mutabık', 'uygun', 'başarılı', 'aktif', 'etkin', 'doğrulandı', 'güncel', 'limit içinde']],
-    ['turuncu', ['beklemede', 'bekliyor', 'onay bekliyor', 'revizyon', 'revizyon gerekli', 'gözetim onayında', 'müdür onayında', 'doğrulama bekliyor', 'kısmen mutabık', 'kısmen etkin', 'risk kabul edildi', 'erken uyarı', 'kapalı (mutabık değil)']],
-    ['kirmizi', ['reddedildi', 'gecikmiş', 'başarısız', 'limit aşımı', 'ihlal', 'etkin değil', 'mutabık değil', 'olumsuz', 'zayıf']],
-    ['mavi', ['yeni', 'açık', 'devam ediyor', 'inceleniyor', 'gözden geçirme', 'tebliğe hazır', 'tebliğ edildi', 'takip ediliyor', 'birim yanıtladı']],
-];
-const DURUM = new Map(DURUMLAR.flatMap(([r, l]) => l.map(d => [d, r] as const)));
+const DURUM_RENGI = { success: 'yesil', warning: 'turuncu', danger: 'kirmizi', info: 'mavi' } as const;
+const DURUM = new Map(Object.entries(DURUMLAR).flatMap(([anlam, adlar]) => adlar.map(d => [kucuk(d), DURUM_RENGI[anlam as keyof typeof DURUM_RENGI]] as const)));
 export const durumRengi = (d: string): Renk => DURUM.get(kucuk(d)) ?? 'gri';
 
 const KENAR = 48;
@@ -124,7 +121,7 @@ export const logoYolu = (): string => {
  * tarih verilirse elektronik ortamda imzalanmıştır, null ise imzası bekleniyordur.
  */
 export interface Imzaci { ad?: string | null; unvan: string; imza?: Date | null }
-export const imzaMetni = (i: Date | null) => (i ? `Elektronik ortamda imzalandı\n${i.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })}` : 'İmza bekleniyor');
+export const imzaMetni = (i: Date | null) => (i ? `Elektronik ortamda imzalandı\n${tarihSaatYaz(i)}` : 'İmza bekleniyor');
 
 export interface BulguYazimi { anahtar?: string; baslik: string; etiketler: [string, Renk][]; kunye: [string, string | null | undefined][]; alanlar: [string, Hucre][] }
 

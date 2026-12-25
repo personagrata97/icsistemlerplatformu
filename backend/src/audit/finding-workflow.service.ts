@@ -109,7 +109,7 @@ export class FindingWorkflowService {
         ]);
         const zorunlu: Array<[string, unknown]> = [
             ['bulgu içeriği', bulgu.description], ['kök neden', bulgu.rootCause], ['müfettiş önerisi', bulgu.recommendation],
-            ['risk düzeyi', bulgu.risk], ['sorumlu birim', bulgu.department],
+            ['risk seviyesi', bulgu.risk], ['sorumlu birim', bulgu.department],
             ['önceki bulgu', !bulgu.isRecurring || bulgu.recurringFindingId || bulgu.recurringNote],
         ];
         return {

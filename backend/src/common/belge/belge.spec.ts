@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join, relative } from 'path';
 import { belgeKur } from './belge';
+import { DURUMLAR } from './durumlar';
+import { DURUMLAR as EKRANDAKI } from '../../../../frontend/lib/anlam';
 import { ornekBelge } from './ornek-belge';
 import { YAZI_TIPLERI, type YaziTipi } from './yazi-tipleri';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -64,5 +66,8 @@ describe('Belge motoru', () => {
         const izinli = [join('src', 'common', 'belge', 'belge.ts'), join('src', 'common', 'belge', 'word.ts')];
         expect(dosyalar(join(KOK, 'src')).filter(y => /(from |import\(|require\()['"](pdfkit|docx|docxtemplater|pizzip)['"]/.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y)).filter(y => !izinli.includes(y))).toEqual([]);
         expect(existsSync(join(KOK, 'assets', 'logo.png'))).toBe(true);
+    });
+    it('durum renkleri ekrandakiyle aynıdır', () => {
+        expect(DURUMLAR).toEqual(EKRANDAKI);
     });
 });

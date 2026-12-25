@@ -5,7 +5,7 @@ import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import Alert from '@/components/ui/Alert';
 import { DENETIM } from '@/lib/denetim-durumu';
 import type { DenetimAkisi } from '@/lib/audit-api';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 
 const ASAMALAR: string[] = [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
 

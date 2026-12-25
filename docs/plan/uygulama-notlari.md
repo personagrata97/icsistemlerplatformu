@@ -323,3 +323,10 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Kayıt Numaraları'nda kişi yalnızca kendi modülünün satırlarını görür.
 - Denetim sıklığı, en az örneklem ve kalite aralıkları ekranda tanımlanır; hesaplara bağlanması T-07, T-11 ve T-15 maddelerindedir.
 - `platform-shell.css` kaldırıldı; stiller `globals.css` ve `dark-mode.css` içindedir. Kart kendi altına boşluk koymaz, aralığı bulunduğu yer verir.
+
+## Tarih, saat ve çalışma kâğıdı
+
+- Kişinin sistemde yaptığı iş (hazırlama, onay, karar, yükleme, tebliğ) tarih ve saatle; termin, dönem, karar ve test tarihi yalnızca tarihle yazılır. Sunucuda tek yazım `common/tarih.ts` içindedir ve Türkiye saatini kullanır; başka yerde tarih yazılmadığını test denetler.
+- Test adımı yapılan çalışmayı, sonucu, kanıtı, bulguyu ve onayı zaten tutar; müfettiş aynı bilgiyi ikinci kez yazmaz. Çalışma kâğıdının PDF ve Word hali adımdan üretilir. Program sekmesindeki "Çalışma Kâğıtları" sonucu girilmiş bütün adımları tek dosyada verir.
+- Dosya olarak yüklenen çalışma kâğıdına onay sayfası üretilir: künye, hazırlayan, gözden geçiren, onaylayan, revizyon notları ve sürümler. Onaylanmamış belge TASLAK filigranı taşır.
+- Durum renkleri belgede ve ekranda aynı listeden gelir (`common/belge/durumlar.ts`, `lib/anlam.ts`); ayrılırlarsa test durur.

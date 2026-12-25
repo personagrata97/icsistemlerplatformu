@@ -76,7 +76,7 @@ export default function AdayPenceresi({ aday, onClose, onSaved }: { aday: BulguA
                         { label: 'Tarih', value: <DateDisplay date={aday.tarih} /> },
                         { label: 'Durum', value: <StatusBadge value={ADAY_DURUMU[aday.durum]} size="sm" /> },
                         ...(aday.bulgu ? [{ label: 'Açılan Bulgu', value: <ActionLink href={`/audit/findings/${aday.bulgu.id}`}>{aday.bulgu.code ?? 'Bulgu'}</ActionLink> }] : []),
-                        ...(aday.kararVeren ? [{ label: 'Değerlendiren', value: <>{aday.kararVeren}, <DateDisplay date={aday.kararTarihi} /></> }] : []),
+                        ...(aday.kararVeren ? [{ label: 'Değerlendiren', value: <>{aday.kararVeren}, <DateDisplay date={aday.kararTarihi} format="datetime" /></> }] : []),
                     ]}
                 />
                 <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{aday.aciklama}</p>

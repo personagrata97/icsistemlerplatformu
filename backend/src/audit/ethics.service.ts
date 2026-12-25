@@ -14,6 +14,7 @@ import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { yetkiliMi } from '../auth/permission.util';
 import { aramaKosulu } from '../common/arama';
+import { tarihYaz } from '../common/tarih';
 
 /** Veritabanında şifreli duran bildirim alanları. */
 const SIFRELI_ALANLAR = ['name', 'email', 'phone', 'description', 'closingSummary', 'disciplinaryActionDetails', 'internalNotes'] as const;
@@ -241,7 +242,7 @@ export class EthicsService implements OnModuleInit {
                 recordNo: r.recordNo,
                 type: r.type,
                 title: r.type,
-                date: r.created_at.toLocaleDateString('tr-TR'),
+                date: tarihYaz(r.created_at),
                 status: r.status,
                 priority: r.priority,
                 source: r.source || 'Etik Hat',

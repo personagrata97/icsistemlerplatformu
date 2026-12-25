@@ -7,7 +7,7 @@ class Satir { @Metin('Ad', { zorunlu: true }) ad: string; }
 class Govde {
     @Metin('Başlık', { zorunlu: true, enFazla: 10 }) baslik: string;
     @Metin('Not') not?: string;
-    @Secenek('Risk düzeyi', ['Orta', 'Yüksek']) risk?: string;
+    @Secenek('Risk seviyesi', ['Orta', 'Yüksek']) risk?: string;
     @Sayi('Gün', { tam: true, enCok: 100 }) gun?: number;
     @Tarih('Başlangıç') ilk?: string;
     @Kimlik('Birim') birimId?: string;
@@ -27,7 +27,7 @@ describe('İstek gövdesi kuralları', () => {
 
     it.each([
         [{}, 'Başlık'], [{ baslik: '  ' }, 'Başlık zorunludur.'], [{ baslik: 'x'.repeat(11) }, 'Başlık en fazla 10 karakter'], [{ baslik: { contains: '' } }, 'Başlık'],
-        [{ baslik: 'a', risk: 'Çok' }, 'Risk düzeyi geçersiz.'], [{ baslik: 'a', gun: 'on' }, 'Gün'], [{ baslik: 'a', gun: -1 }, 'Gün sıfırdan küçük olamaz.'],
+        [{ baslik: 'a', risk: 'Çok' }, 'Risk seviyesi geçersiz.'], [{ baslik: 'a', gun: 'on' }, 'Gün'], [{ baslik: 'a', gun: -1 }, 'Gün sıfırdan küçük olamaz.'],
         [{ baslik: 'a', ilk: '2027-02-31' }, 'Başlangıç geçersiz.'], [{ baslik: 'a', ilk: '0207-02-01' }, 'Başlangıç geçersiz.'],
         [{ baslik: 'a', birimId: '../x' }, 'Birim geçersiz.'], [{ baslik: 'a', satirlar: [{ ad: 'a' }, {}] }, '2. satır: Ad'],
     ])('%j reddedilir', async (govde, ileti) => {

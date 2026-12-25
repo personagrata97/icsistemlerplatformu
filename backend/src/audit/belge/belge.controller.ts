@@ -4,7 +4,7 @@ import { RequirePermissions } from '../../auth/decorators/permissions.decorator'
 import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
 import { IndependenceGuard } from '../../auth/guards/independence.guard';
 import { belgeyiGonder } from '../../common/belge/gonder';
-import { DenetimBelgesiDto, OrneklemBelgesiDto, YaziBelgesiDto } from './belge.dto';
+import { CalismaKagidiBelgesiDto, DenetimBelgesiDto, OrneklemBelgesiDto, YaziBelgesiDto } from './belge.dto';
 import { DenetimBelgeleriService } from './denetim-belgeleri.service';
 
 @Controller('audit/belgeler')
@@ -45,6 +45,18 @@ export class DenetimBelgeleriController {
     @Get('bulgu/:id/mutabakat')
     @RequirePermissions('AUDIT:VIEW', 'AUDIT:UNIT_RESPOND')
     async mutabakat(@Param('id') id: string, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.mutabakatFormu(id, req.user)); }
+
+    @Get('denetim/:id/calisma-kagitlari')
+    @RequirePermissions('AUDIT:EXPORT')
+    async calismaKagitlari(@Param('id') id: string, @Query() secim: CalismaKagidiBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.calismaKagitlari(id, req.user, secim.bicim)); }
+
+    @Get('test-adimi/:id')
+    @RequirePermissions('AUDIT:EXPORT')
+    async testAdimi(@Param('id') id: string, @Query() secim: CalismaKagidiBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.testAdimi(id, req.user, secim.bicim)); }
+
+    @Get('calisma-kagidi/:id/onay-sayfasi')
+    @RequirePermissions('AUDIT:EXPORT')
+    async onaySayfasi(@Param('id') id: string, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.onaySayfasi(id, req.user)); }
 
     @Get('plan/:id')
     @RequirePermissions('AUDIT:VIEW')

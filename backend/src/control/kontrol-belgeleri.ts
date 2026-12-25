@@ -20,6 +20,7 @@ import { DEGERLENDIRME } from './degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ACIK, EKSIKLIK_ADI } from './eksiklik-akisi';
 import { AKTIF, RISKLER, SONUC_ADI, TEST_TURU_ADI } from './kontrol';
 import { TEST } from './test-akisi';
+import { tarihYaz } from '../common/tarih';
 
 type Bicim = 'pdf' | 'docx';
 export class KontrolBelgesiDto {
@@ -43,7 +44,6 @@ const SONUC_RENGI: Record<string, Renk> = { ETKIN: 'yesil', KISMEN_ETKIN: 'turun
 const sonucRengi = (ad: string) => SONUC_RENGI[Object.keys(SONUC_ADI).find(k => SONUC_ADI[k] === ad) ?? ''] ?? 'gri';
 const sonucSayilari = (degerler: (string | null)[]) => Object.entries(SONUC_ADI).map(([kod, ad]) => ({ ad, renk: SONUC_RENGI[kod], sayi: degerler.filter(d => d === kod).length }));
 const DURUM: Kolon = { ad: 'Durum', etiket: durumRengi };
-const tarih = (d?: Date | string | null) => { const t = d ? new Date(d) : null; return t && !isNaN(t.getTime()) ? t.toLocaleDateString('tr-TR') : null; };
 
 /** İç kontrol raporları; sayılar ve listeler raporun alındığı andaki kayıtlardan yazılır. */
 @Injectable()
@@ -134,10 +134,10 @@ export class KontrolBelgeleriService implements OnApplicationBootstrap {
 
     private async taslak({ baslik, no, bas, son, ozet, hazirlayan, taslak }: { baslik: string; no?: string; bas?: string; son?: string; ozet?: string; hazirlayan?: string; taslak: boolean }) {
         const birim = (await this.prisma.orgUnit.findUnique({ where: { code: 'IC_KONTROL' }, select: { name: true } }))?.name ?? 'İç Kontrol';
-        const donem = [tarih(bas), tarih(son)].filter(Boolean).join(' - ') || null;
+        const donem = [tarihYaz(bas), tarihYaz(son)].filter(Boolean).join(' - ') || null;
         const ayar = {
             ad: baslik, kayit: [no, donem].filter(Boolean).join(' · ') || undefined, birim, hazirlayan, filigran: taslak && 'TASLAK' as const,
-            kapak: { konu: baslik, baslik: donem ?? 'İç Kontrol Raporu', no, bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', tarih(new Date())]] as [string, string | null | undefined][] },
+            kapak: { konu: baslik, baslik: donem ?? 'İç Kontrol Raporu', no, bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', tarihYaz(new Date())]] as [string, string | null | undefined][] },
         };
         const yaz = async (b: BelgeYazici) => {
             if (ozet) { b.baslik('Yönetici Özeti'); b.paragraf(ozet); }
@@ -171,17 +171,17 @@ export class KontrolBelgeleriService implements OnApplicationBootstrap {
         b.baslik('Kontrol Testleri');
         b.tablo({
             kolonlar: ['Kontrol No', { ad: 'Kontrol', hiza: 'left' }, 'Test', 'Test Tarihi', 'Örnek', 'Sapma', { ad: 'Sonuç', etiket: sonucRengi }],
-            satirlar: testler.map(t => [t.control.code, [t.control.title, t.control.department], TEST_TURU_ADI[t.testType], tarih(t.testDate), t.sampleSize, t.deviationCount, SONUC_ADI[t.result!]]), bos: 'Bu dönemde kontrol testi yapılmadı.',
+            satirlar: testler.map(t => [t.control.code, [t.control.title, t.control.department], TEST_TURU_ADI[t.testType], tarihYaz(t.testDate), t.sampleSize, t.deviationCount, SONUC_ADI[t.result!]]), bos: 'Bu dönemde kontrol testi yapılmadı.',
         });
         b.baslik('Kontrol Eksiklikleri');
         b.tablo({
             kolonlar: ['Eksiklik No', { ad: 'Eksiklik', hiza: 'left' }, { ad: 'Risk', etiket: riskRengi }, DURUM, 'Termin'],
-            satirlar: [...eksikler].sort((x, y) => RISKLER.indexOf(x.severity) - RISKLER.indexOf(y.severity)).map(e => [e.code, [e.title, e.responsibleUnit], e.severity, EKSIKLIK_ADI[e.status], tarih(e.aksiyonlar[0]?.terminTarihi)]),
+            satirlar: [...eksikler].sort((x, y) => RISKLER.indexOf(x.severity) - RISKLER.indexOf(y.severity)).map(e => [e.code, [e.title, e.responsibleUnit], e.severity, EKSIKLIK_ADI[e.status], tarihYaz(e.aksiyonlar[0]?.terminTarihi)]),
             bos: 'Bu dönemde kontrol eksikliği yok.',
         });
         if (aksiyonlar.length) {
             b.baslik('Termini Geçen Aksiyonlar');
-            b.tablo({ kolonlar: ['Eksiklik No', { ad: 'Aksiyon', hiza: 'left' }, 'Birim', 'Termin'], satirlar: aksiyonlar.map(a => [a.eksiklik.code, a.aksiyonTanimi, a.eksiklik.responsibleUnit, tarih(a.terminTarihi)]) });
+            b.tablo({ kolonlar: ['Eksiklik No', { ad: 'Aksiyon', hiza: 'left' }, 'Birim', 'Termin'], satirlar: aksiyonlar.map(a => [a.eksiklik.code, a.aksiyonTanimi, a.eksiklik.responsibleUnit, tarihYaz(a.terminTarihi)]) });
         }
         if (degerlendirmeler.length) {
             b.baslik('Birim Öz Değerlendirmeleri');

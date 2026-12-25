@@ -8,9 +8,9 @@ import { SablonDto } from './kagit.dto';
 
 const KLASOR = 'sablonlar';
 const UZANTILAR = ['.docx', '.xlsx', '.doc', '.xls'];
-/** Dosyası olmayan, denetimin bilgileriyle sistemin hazırladığı şablon */
 /** Elle doldurulacak bölümde bırakılan boşluk; sıfır genişlikli karakter satırı boş metin saydırmaz. */
 const BOS_SATIRLAR = '\u200b\n\n\u200b\n\n\u200b';
+/** Dosyası olmayan, denetimin bilgileriyle sistemin hazırladığı şablon */
 const STANDART = { id: 'standart', ad: 'Çalışma Kâğıdı', aciklama: 'Denetim bilgileri dolu gelir. Amaç, yapılan çalışma, tespit ve sonuç bölümleri vardır.', tur: 'Word' };
 
 /** Yeni çalışma kâğıdına başlarken kullanılan hazır dosyalar */

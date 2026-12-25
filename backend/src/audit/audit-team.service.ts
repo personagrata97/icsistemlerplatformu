@@ -11,6 +11,7 @@ import { BagimsizlikService, type BagimsizlikHedefi } from './bagimsizlik.servic
 import { icerikDegisebilir, planlayabilir } from './denetim-akisi';
 import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
 import { EKIP_ROLU, EKIP_ROLU_ADI, EkipRolu } from './denetim-ekibi';
+import { tarihYaz } from '../common/tarih';
 
 const KISI = { id: true, displayName: true, title: true, department: true, email: true } as const;
 
@@ -157,7 +158,7 @@ export class AuditTeamService {
                 select: { userId: true, startDate: true, endDate: true },
             }),
         ]);
-        const gun = (t: Date) => t.toLocaleDateString('tr-TR', { timeZone: 'UTC' });
+        const gun = (t: Date) => tarihYaz(t);
         const satirlar = kisiler.map(k => {
             const isler = [...new Set(gorevler.filter(g => g.userId === k.id).map(g => g.audit.auditCode || g.audit.title))];
             return { ad: k.displayName, nedenler: [...isler.map(i => `${i} denetiminde görevli`), ...izinler.filter(i => i.userId === k.id).map(i => `${gun(i.startDate)} - ${gun(i.endDate)} izinli`)] };

@@ -11,6 +11,7 @@ import { BULGU, SONUCLANMIS } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { aramaKosulu } from '../common/arama';
+import { tarihYaz } from '../common/tarih';
 
 const KANIT_ALANLARI = {
     yukleyen: { select: { id: true, displayName: true, title: true } },
@@ -74,7 +75,7 @@ export class FollowUpService {
         const data = aksiyonDuzeltmesi(aksiyon, dto);
         const { dueDate } = aksiyon.finding;
         if (dueDate && data.terminTarihi > dueDate && data.terminTarihi > aksiyon.terminTarihi) {
-            throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${dueDate.toLocaleDateString('tr-TR')}) sonra olamaz. Önce bulgunun süresi uzatılır.`);
+            throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${tarihYaz(dueDate)}) sonra olamaz. Önce bulgunun süresi uzatılır.`);
         }
         const { count } = await this.prisma.findingAction.updateMany({ where: { id, durum: { notIn: AKSIYON_BITTI } }, data });
         if (!count) throw new ConflictException('Sonuçlanan aksiyon düzeltilemez. Önce yeniden açın.');

@@ -21,7 +21,7 @@ import PersonCell from '@/components/ui/PersonCell';
 import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
-import { formatDate, formatDateTime } from '@/lib/audit-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { panelApi, type BekleyenBeyan, type EkipKisisi, type YoneticiPaneli } from '@/lib/panel';
 

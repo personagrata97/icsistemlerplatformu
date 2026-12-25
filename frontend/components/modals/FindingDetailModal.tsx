@@ -14,7 +14,7 @@ import SectionHeader from '@/components/ui/SectionHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Finding } from '@/lib/audit-api';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 
 interface FindingDetailModalProps {
     isOpen: boolean;

@@ -18,7 +18,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import { auditApi, type AuditableUnit } from '@/lib/audit-api';
-import { formatDate, formatDateTime } from '@/lib/audit-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { acikDurumlar, bulguListesi, SONUCLANMIS } from '@/lib/finding-status';
 import { useGrafik } from '@/lib/grafik';

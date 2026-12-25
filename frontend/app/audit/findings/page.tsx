@@ -14,7 +14,7 @@ import { useAuth } from '@/context/AuthContext';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 import { auditApi, Finding } from '@/lib/audit-api';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { FilterOption } from '@/lib/filter-utils';
 import { BULGU, BULGU_DURUM_SECENEKLERI, ONAY_BEKLEYEN, SONUCLANMIS, TAKIPTEKI } from '@/lib/finding-status';

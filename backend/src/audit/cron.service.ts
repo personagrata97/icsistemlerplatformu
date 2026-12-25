@@ -6,6 +6,7 @@ import { getActiveGovernanceConfig } from '../common/governance-config.types';
 
 import { BULGU, TERMIN_IZLENEN } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
+import { tarihYaz } from '../common/tarih';
 
 @Injectable()
 export class CronService {
@@ -99,7 +100,7 @@ export class CronService {
             const gecikmeGunu = Math.floor((today.getTime() - f.dueDate!.getTime()) / 86400000);
             await this.findingWorkflow.kendiliginden(
                 f.id, TERMIN_IZLENEN, BULGU.TARIHI_GECMIS,
-                `Termin tarihi (${f.dueDate!.toLocaleDateString('tr-TR')}) geçtiği için bulgu "${BULGU.TARIHI_GECMIS}" durumuna alındı.`,
+                `Termin tarihi (${tarihYaz(f.dueDate!)}) geçtiği için bulgu "${BULGU.TARIHI_GECMIS}" durumuna alındı.`,
                 { escalationLevel: gecikmeGunu >= 30 ? 2 : 1 },
             );
         }
@@ -177,7 +178,7 @@ export class CronService {
                 await this.emailService.sendQualityReminderEmail(
                     'teftiskurulumudurlugu@emlakkatilimtfs.com.tr',
                     assessment.type,
-                    assessment.nextDueDate?.toLocaleDateString('tr-TR') || 'Belirtilmedi',
+                    tarihYaz(assessment.nextDueDate) || 'Belirtilmedi',
                     daysLeft
                 );
                 this.logger.log(`[KALİTE CRON] Değerlendirme hatırlatması gönderildi: ${assessment.type} (${daysLeft} gün kala)`);
@@ -211,7 +212,7 @@ export class CronService {
                 await this.emailService.sendGeneralEmail(
                     'teftiskurulumudurlugu@emlakkatilimtfs.com.tr',
                     `[KALİTE AKSİYON] Vade Hatırlatması: ${action.title}`,
-                    `Kalite güvence programındaki "${action.title}" aksiyonunun vadesine ${daysLeft} gün kaldı.\n\nVade: ${action.dueDate.toLocaleDateString('tr-TR')}`
+                    `Kalite güvence programındaki "${action.title}" aksiyonunun vadesine ${daysLeft} gün kaldı.\n\nVade: ${tarihYaz(action.dueDate)}`
                 );
                 this.logger.log(`[KALİTE CRON] Aksiyon hatırlatması gönderildi: ${action.title} (${daysLeft} gün kala)`);
             }

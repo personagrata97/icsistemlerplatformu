@@ -44,7 +44,7 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
                     { key: 'eslesmeTuru', header: 'Eşleşen Bilgi', sortable: true, width: '160px', render: e => <span className="whitespace-nowrap text-sm text-slate-600">{ESLESME_TURU[e.eslesmeTuru] ?? e.eslesmeTuru}</span> },
                     { key: 'skor', header: 'Benzerlik', sortable: true, width: '110px', align: 'right', render: e => <span className="text-sm tabular-nums text-slate-700">{e.skor}</span> },
                     { key: 'durum', header: 'Durum', sortable: true, width: '170px', render: e => <StatusBadge value={ESLESME_DURUMU[e.durum]} /> },
-                    { key: 'created_at', header: 'Tarih', sortable: true, width: '110px', render: e => <DateDisplay date={e.created_at} className="text-sm text-slate-600" /> },
+                    { key: 'created_at', header: 'Tarih', sortable: true, width: '160px', render: e => <DateDisplay date={e.created_at} format="datetime" className="text-sm text-slate-600" /> },
                     {
                         key: 'actions', render: e => (
                             <TableActions items={[

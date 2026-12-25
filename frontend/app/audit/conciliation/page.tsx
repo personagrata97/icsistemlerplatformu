@@ -15,7 +15,7 @@ import PageTabs from '@/components/shared/PageTabs';
 import LoadingState from '@/components/ui/LoadingState';
 import { Scale, Clock, CheckCircle2, AlertOctagon, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import { auditApi } from '@/lib/audit-api';
 
 function ConciliationPageContent() {
@@ -149,7 +149,7 @@ function ConciliationPageContent() {
                                 <div>
                                     <div className="font-bold text-slate-900 text-sm">{item.finding?.title || 'Bulgu Başlığı'}</div>
                                     <div className="text-xs text-slate-500 mt-1">
-                                        İtiraz Eden: {item.itirazEden?.displayName || 'Belirtilmemiş'} • İtiraz Tarihi: {formatDate(item.itirazTarihi)}
+                                        İtiraz Eden: {item.itirazEden?.displayName || 'Belirtilmemiş'} • İtiraz Tarihi: {formatDateTime(item.itirazTarihi)}
                                     </div>
                                 </div>
                             )
@@ -200,7 +200,7 @@ function ConciliationPageContent() {
                             <div className="space-y-1">
                                 <div className="font-bold text-slate-900 text-sm">{selectedObjection.finding?.title}</div>
                                 <div><strong>İtiraz Eden:</strong> {selectedObjection.itirazEden?.displayName || 'Belirtilmemiş'} ({selectedObjection.itirazEden?.department || 'Birim'})</div>
-                                <div><strong>İtiraz Tarihi:</strong> {formatDate(selectedObjection.itirazTarihi)}</div>
+                                <div><strong>İtiraz Tarihi:</strong> {formatDateTime(selectedObjection.itirazTarihi)}</div>
                             </div>
                             {selectedObjection.findingId && (
                                 <Button

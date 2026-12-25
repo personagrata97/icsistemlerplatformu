@@ -12,7 +12,7 @@ import PersonCell from '@/components/ui/PersonCell';
 import ProgressBar from '@/components/ui/ProgressBar';
 import UnitBadge from '@/components/ui/UnitBadge';
 import { useAuth } from '@/context/AuthContext';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { panelApi, type KontrolYoneticiPaneli } from '@/lib/panel';
 

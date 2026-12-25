@@ -11,7 +11,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import { dogumYaz, ESLESME_DURUMU, ESLESME_TURU, KAYIT_TURU, type Eslesme } from '@/lib/yaptirim';
 
@@ -85,7 +85,7 @@ export default function EslesmeKarariPenceresi({ eslesme, onClose, onKaydedildi 
                 </div>
                 {eslesme.gerekce && (
                     <div className="text-sm">
-                        <p className="font-semibold text-slate-800">{eslesme.karariVeren ? `${eslesme.karariVeren}, ${formatDate(eslesme.kararTarihi)}` : 'Önceki kararlar'}</p>
+                        <p className="font-semibold text-slate-800">{eslesme.karariVeren ? kimNeZaman(eslesme.karariVeren, eslesme.kararTarihi) : 'Önceki kararlar'}</p>
                         <p className="mt-1 whitespace-pre-line text-slate-600">{eslesme.gerekce}</p>
                     </div>
                 )}

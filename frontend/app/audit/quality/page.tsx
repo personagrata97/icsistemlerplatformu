@@ -20,7 +20,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import DatePicker from '@/components/ui/DatePicker';
 import { clsx } from 'clsx';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 import { NoResultsState } from '@/components/ui/EmptyState';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import FormInput from "@/components/ui/FormInput";

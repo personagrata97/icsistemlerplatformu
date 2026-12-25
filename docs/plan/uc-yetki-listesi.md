@@ -53,13 +53,16 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/audits/:id/history | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | GET /audit/belgeler/bulgu/:id/mutabakat | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
+| GET /audit/belgeler/calisma-kagidi/:id/onay-sayfasi | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/birimler | AUDIT:EXPORT |  |
+| GET /audit/belgeler/denetim/:id/calisma-kagitlari | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/imza | AUDIT:VIEW |  |
 | GET /audit/belgeler/denetim/:id/ozet | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/belgeler/denetim/:id/sorusturma | AUDIT:EXPORT |  |
 | GET /audit/belgeler/orneklem | AUDIT:EXPORT |  |
 | GET /audit/belgeler/plan/:id | AUDIT:VIEW |  |
+| GET /audit/belgeler/test-adimi/:id | AUDIT:EXPORT |  |
 | GET /audit/company-documents | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/:id | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/:id/download | DOCUMENT:VIEW |  |

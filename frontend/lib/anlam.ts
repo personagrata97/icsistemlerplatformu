@@ -30,7 +30,8 @@ export const ANLAM: Record<Anlam, AnlamRenkleri> = {
     neutral: { etiket: 'bg-slate-100 text-slate-600 border-slate-200', zemin: 'bg-slate-50', kenar: 'border-slate-200', simge: 'bg-slate-100 text-slate-600', yazi: 'text-slate-600', dolu: 'bg-slate-400', halka: 'hover:ring-2 hover:ring-slate-400', secili: 'ring-2 ring-slate-400' },
 };
 
-const DURUMLAR: Record<Exclude<Anlam, 'neutral'>, string[]> = {
+/** Belgelerdeki kopyası: backend/src/common/belge/durumlar.ts */
+export const DURUMLAR: Record<Exclude<Anlam, 'neutral'>, string[]> = {
     success: ['Tamamlandı', 'Kapalı', 'Kapandı', 'Kapatıldı', 'Denetim Esnasında Giderildi', 'Onaylandı', 'Mutabık', 'Uzlaşıldı', 'Uygun', 'Başarılı', 'Aktif', 'Limit İçinde', 'Olumlu', 'Güçlü', 'Etkin', 'Doğrulandı', 'Güncel', 'Komiteye Sunuldu', 'İmzalandı', 'Yürürlükte'],
     warning: ['İmza Bekliyor', 'Mutabakata Gönderildi', 'Uyuşmazlık', 'Beklemede', 'Bekliyor', 'Onay Bekliyor', 'Kontrol Bekliyor', 'İnceleme Bekliyor', 'Doğrulama Bekliyor', 'Revizyon Bekliyor', 'Revizyon', 'Revizyon Gerekli', 'Revizyon İstendi', 'Revize İste', 'Birim Yanıtı Bekleniyor', 'Gözetim Onayında', 'Müdür Onayında', 'Yönetici Onayında', 'Gözetim Kontrolünde', 'Kanıt İncelemede', 'Risk Kabul Edildi', 'Kısmen Mutabık', 'Kısmen Başarılı', 'Kısmen Etkin', 'Koşullu', 'Erken Uyarı', 'Uyarı', 'Takip', 'Kapalı (Mutabık Değil)', 'Değerlendirme Bekliyor', 'Yenilenmeli', 'İade Edildi', 'Birimde', 'Üst Yönetim Kararında'],
     danger: ['Tarihi Çakışıyor', 'Çıkar Çatışması', 'Red', 'Reddedildi', 'Reddedilen', 'Geri Çevrildi', 'Başarısız', 'Bulgu Oluştu', 'Takipte', 'Takip / NPL', 'Silinme Onayı Bekliyor', 'Gecikmiş', 'Tarihi Geçmiş', 'İhlal', 'Limit Aşımı', 'Limit Aşıldı', 'Olumsuz', 'Zayıf', 'Etkin Değil', 'Hata', 'Yüksek Benzerlik', 'Eşleşme Doğrulandı', 'Yüklenmedi'],

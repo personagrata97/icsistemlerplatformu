@@ -11,6 +11,7 @@ import { DEGERLENDIRME, DEGERLENDIRME_ISLEMLERI, degerlendirmeAkisi, Degerlendir
 import { EKSIKLIK } from './eksiklik-akisi';
 import { AKTIF, bol, kisi, SONUC } from './kontrol';
 import { DegerlendirmeBaslatDto, DegerlendirmeIslemDto, DegerlendirmeListesiDto, DegerlendirmeYanitiDto, SureDto } from './kontrol.dto';
+import { tarihYaz } from '../common/tarih';
 
 const ALANLAR = {
     requestedBy: kisi, respondedBy: kisi, reviewer: kisi,
@@ -83,7 +84,7 @@ export class DegerlendirmeService {
                 data: { donem, department, sonTarih: termin, requestedById: user.id, items: { create: kontroller.filter(k => k.department === department).map(k => ({ controlId: k.id })) } },
             });
             await this.kayitlar.createLog({ action: 'Öz değerlendirme başlatıldı', details: `${department}, ${donem}`, targetType: 'ControlAssessment', targetId: d.id });
-            await this.birime(d, { title: 'Öz değerlendirme bekleniyor', description: `${donem}. Son tarih: ${termin.toLocaleDateString('tr-TR')}`, type: 'warning' });
+            await this.birime(d, { title: 'Öz değerlendirme bekleniyor', description: `${donem}. Son tarih: ${tarihYaz(termin)}`, type: 'warning' });
         }
         return { baslatilan: adlar.length };
     }
@@ -109,7 +110,7 @@ export class DegerlendirmeService {
     async sureDegistir(id: string, { tarih, gerekce }: SureDto, user: any) {
         const d = await this.bul(id);
         degerlendirmeAkisi.denetle('SURE_DEGISTIR', baglam(d), user, null, undefined, 'Öz değerlendirme');
-        const sonTarih = gelecekTermin(tarih), gun = sonTarih.toLocaleDateString('tr-TR');
+        const sonTarih = gelecekTermin(tarih), gun = tarihYaz(sonTarih);
         await this.yaz(d, DEGERLENDIRME_ISLEMLERI.SURE_DEGISTIR.kayit, { sonTarih }, `Yeni tarih: ${gun}. Gerekçe: ${gerekce}`);
         await this.birime(d, { title: 'Öz değerlendirmenin son tarihi değişti', description: `${d.donem}: ${gun}`, type: 'info' });
         return this.getir(id, user);

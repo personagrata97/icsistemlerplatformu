@@ -19,7 +19,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import EslesmeListesi from '@/components/sanction/EslesmeListesi';
 import { sanctionApi } from '@/lib/sanction-api';
-import { formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/format-utils';
 import { useAuth } from '@/context/AuthContext';
 import useUrlTab from '@/hooks/useUrlTab';
 import TableActions from '@/components/ui/TableActions';

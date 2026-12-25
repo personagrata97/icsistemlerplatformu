@@ -14,9 +14,10 @@ import { saklananDosya } from '../../common/yuklenen-dosya';
 import { donemRaporu } from './donem-raporu';
 import type { BilgiNotuDto, DonemRaporuDto } from './rapor.dto';
 import { DONEM_RAPORLARI, donemAdi, donemAraligi, RAPOR_KODLARI, raporAdi } from './rapor-turleri';
+import { tarihYaz } from '../../common/tarih';
 
 const KLASOR = 'reports';
-const bugun = () => new Date().toLocaleDateString('tr-TR');
+const bugun = () => tarihYaz(new Date());
 
 /** Dönem raporları ve bilgi notları. Rapor bir kez hazırlanır; sonradan indirildiğinde içeriği değişmez. */
 @Injectable()
@@ -90,7 +91,7 @@ export class RaporlarService {
     }
 
     private dosyaAdi = (r: { reportNo: string | null; title: string; period: string | null; type: string; generatedAt: Date }) =>
-        [r.reportNo, r.title, r.type === 'BILGI_NOTU' ? null : r.period ? donemAdi(r.period) : r.generatedAt.toLocaleDateString('tr-TR')].filter(Boolean).join(' - ');
+        [r.reportNo, r.title, r.type === 'BILGI_NOTU' ? null : r.period ? donemAdi(r.period) : tarihYaz(r.generatedAt)].filter(Boolean).join(' - ');
 
     private async bul(id: string, user: any) {
         const r = await this.prisma.generatedReport.findFirst({ where: { AND: [{ id }, this.gorulebilir(user)] } });
