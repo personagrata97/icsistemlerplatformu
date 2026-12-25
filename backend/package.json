@@ -25,7 +25,8 @@
         "prisma:migrate": "prisma migrate dev",
         "prisma:reset": "prisma migrate reset",
         "prisma:seed": "ts-node prisma/seed.ts",
-        "demo:birim": "ts-node prisma/demo-birim.ts"
+        "demo:birim": "ts-node prisma/demo-birim.ts",
+        "demo:roller": "ts-node prisma/demo-roller.ts"
     },
     "dependencies": {
         "@langchain/community": "^1.1.17",

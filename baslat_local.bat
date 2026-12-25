@@ -11,6 +11,7 @@ cd backend
 call npx prisma generate
 call node scripts/anahtar-uret.js --yerel
 call node scripts/veritabani-guncelle.js
+call npm run demo:roller --silent
 cd ..
 
 echo [2/4] Backend Baslatiliyor (Port: 3001)...
@@ -28,7 +29,7 @@ start chrome http://localhost:3010/login
 echo.
 echo ===================================================
 echo ISLEM TAMAM!
-echo Giris Bilgileri: admin / password
+echo Giris Bilgileri: admin / Test1234!
 echo Eger hatali bir durum varsa sayfada Cikis Yap butonunu kullanin.
 echo ===================================================
 echo.
