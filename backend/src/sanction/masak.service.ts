@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { ayarlariOku } from './tarama-ayarlari';
-import { cokluSozlesmeTara, hareketleriTara, SenaryoUyarisi, sozlesmeleriTara, uyruklariTara } from './vaka/senaryolar';
+import { AyarDegerleri, ayarlariOku } from './tarama-ayarlari';
+import { acikSenaryolar, cokluSozlesmeTara, hareketleriTara, SenaryoUyarisi, sozlesmeleriTara, uyruklariTara } from './vaka/senaryolar';
 import { VakaService } from './vaka/vaka.service';
 
 const GUN = 86400000;
@@ -19,7 +19,8 @@ export class MasakService {
 
     /** oncekiHareket: yeni yüklemeden önceki son ödemenin tarihi. Arada boşluk kalmasın diye tarama en geç o günden başlar. */
     async tara({ baslatanId, oncekiHareket }: { baslatanId?: string; oncekiHareket?: Date | null } = {}) {
-        const uyarilar = await this.uyarilariBul(new Date(), oncekiHareket);
+        const bugun = new Date(), baslangic = new Date(Math.min(bugun.getTime() - 30 * GUN, oncekiHareket ? oncekiHareket.getTime() : Infinity));
+        const uyarilar = await this.uyarilariBul(await ayarlariOku(this.prisma), bugun, baslangic);
         const adlar = new Map((await this.musteriAdlari([...new Set(uyarilar.map(u => u.musteriId))])).map(m => [m.musteri_id, m.ad_soyad]));
         const sonuc = await this.vakalar.uyariEkle(uyarilar.map(u => ({ ...u, kaynak: 'SENARYO', konu: adlar.get(u.musteriId) ?? u.musteriId })));
         if (sonuc.yeniUyari) await this.vakalar.isBildir(sonuc.vakaIds.length === 1 ? sonuc.vakaIds[0] : null, baslatanId, ['SANCTION:CASE_WORK']);
@@ -33,9 +34,14 @@ export class MasakService {
         return adlar;
     }
 
-    private async uyarilariBul(bugun: Date, oncekiHareket?: Date | null): Promise<SenaryoUyarisi[]> {
-        const ayar = await ayarlariOku(this.prisma);
-        const baslangic = new Date(Math.min(bugun.getTime() - 30 * GUN, oncekiHareket ? oncekiHareket.getTime() : Infinity));
+    /** Yazmadan, verilen ayarlarla son 90 günde hangi senaryonun kaç uyarı üreteceği */
+    async uyariSayilari(ayar: AyarDegerleri): Promise<Record<string, number>> {
+        const bugun = new Date(), sayi: Record<string, number> = {};
+        for (const { senaryo } of await this.uyarilariBul(ayar, bugun, new Date(bugun.getTime() - 90 * GUN))) sayi[senaryo] = (sayi[senaryo] ?? 0) + 1;
+        return sayi;
+    }
+
+    private async uyarilariBul(ayar: AyarDegerleri, bugun: Date, baslangic: Date): Promise<SenaryoUyarisi[]> {
         const [hareketler, sozlesmeler, toplamlar, musteriler] = await Promise.all([
             // Parçalı ödeme geriye baktığı için hareketler o kadar gün önceden okunur.
             this.prisma.odemeHareketi.findMany({
@@ -52,10 +58,10 @@ export class MasakService {
             this.prisma.sozlesme.groupBy({ by: ['musteri_id'], where: { durum: 'AKTIF' }, _count: true, _sum: { toplam_tutar: true } }),
             this.prisma.musteri.findMany({ where: { uyruk: { not: 'TR' } }, select: { musteri_id: true, uyruk: true } }),
         ]);
-        return [
+        return acikSenaryolar([
             ...hareketleriTara(hareketler as any, ayar, baslangic), ...sozlesmeleriTara(sozlesmeler, ayar),
             ...cokluSozlesmeTara(toplamlar.map(t => ({ musteri_id: t.musteri_id, adet: t._count, tutar: Number(t._sum.toplam_tutar) || 0 })), ayar, bugun), ...uyruklariTara(musteriler, ayar, bugun),
-        ];
+        ], ayar);
     }
 
     /** Süresi yaklaşan ve geçen vakalar; beş iş günü kala, son iki iş gününde ve geçtikten sonra her iş günü hatırlatılır. */

@@ -6,7 +6,7 @@ describe('Günlük yaptırım taraması', () => {
         const tarama = { tara: jest.fn().mockResolvedValue({}) };
         const bildirim = { notifyByPermission: jest.fn() };
         const masak = { tara: jest.fn().mockRejectedValue(new Error('x')), taramaHatasiniBildir: jest.fn() };
-        return { tarama, bildirim, masak, gorev: new SanctionCronService(listeler as any, tarama as any, bildirim as any, masak as any) };
+        return { tarama, bildirim, masak, gorev: new SanctionCronService(listeler as any, tarama as any, bildirim as any, masak as any, { puanlariYenile: jest.fn() } as any) };
     };
 
     it.each([['YUKLENMEDI', 'Yüklenmemiş yaptırım listesi var'], ['ESKI', 'Yaptırım listesi yenilenmedi']])('%s liste adıyla bildirilir', async (durum, title) => {

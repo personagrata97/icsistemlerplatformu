@@ -208,6 +208,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/sanction/notifications': bildirimler(),
             ...ekipSayfalari('/sanction/staff', { matris: false }),
             '/sanction/cases/[id]': { ad: 'Şüpheli İşlem', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
+            '/sanction/reviews/[id]': { ad: 'Müşteri İncelemesi', simge: FileSearch, aciklama: 'Müşterinin bilgileri, bakılan kaynaklar ve sonuç' },
             '/sanction/lists/masak': { ad: 'MASAK Listesi', simge: ShieldAlert, aciklama: 'Malvarlığı dondurulan kişi ve kuruluşlar' },
             '/sanction/lists/un': { ad: 'BM Güvenlik Konseyi Listesi', simge: Globe, aciklama: 'Birleşmiş Milletler Güvenlik Konseyi yaptırım listesi' },
             '/sanction/lists/eu': { ad: 'Avrupa Birliği Listesi', simge: Globe, aciklama: 'Avrupa Birliği yaptırım listesi' },
@@ -224,7 +225,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/sanction/scan', ad: 'Müşteri Tarama', simge: Search, aciklama: 'Kişi ve kuruluşların listelerde sorgulanması' },
                     { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Müşterilerin yaptırım listeleriyle eşleşmeleri' },
                     { href: '/sanction/cases', ad: 'Şüpheli İşlemler', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
-                    { href: '/sanction/edd', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Yüksek riskli müşterilerin incelemeleri' },
+                    { href: '/sanction/reviews', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Müşterilerin risk puanı ve yüksek risklilerin incelenmesi' },
                     { href: '/sanction/lists', ad: 'Yaptırım Listeleri', simge: ListChecks, aciklama: 'Taramada kullanılan listeler ve kayıt sayıları' },
                     { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock, aciklama: 'Yapılan taramalar ve sorgular' },
                 ],
@@ -232,7 +233,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Ayarlar',
                 ogeler: [
-                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Benzerlik eşikleri, tarama senaryoları ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
+                    { href: '/sanction/settings', ad: 'Uyum Kuralları', simge: SlidersHorizontal, aciklama: 'Tarama eşikleri, senaryolar, risk puanı ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },
         ],

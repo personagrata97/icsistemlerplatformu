@@ -6,6 +6,7 @@ import { parseApiError } from './error-utils';
 import { istek, sorguMetni, UZUN_ISLEM } from './http';
 import type { Kanit, KanitBilgisi } from './kanit-api';
 import type { IslemKaydi } from './logs-api';
+import type { MusteriKaydi } from './yaptirim';
 
 export type VakaDurumu = 'INCELEMEDE' | 'KARARDA' | 'HAZIRLIK' | 'HAZIR' | 'BILDIRILDI' | 'KAPANDI';
 /** backend/src/sanction/vaka/vaka-akisi.ts ile aynı tutulur. */
@@ -38,22 +39,17 @@ export interface BildirimDosyasi { genel: Satir; kisiler: Satir[]; kuruluslar: S
 export interface FormTanimi { bolumler: FormBolumu[]; kategoriler: { kod: string; ad: string }[]; tipler: { kod: string; ad: string; grup: string }[]; enCokKategori: number; aciklama: { enAz: number; enCok: number } }
 export interface FormSorunu { bolum: string; ileti: string; engel: boolean }
 
-export interface VakaMusterisi {
-    musteri_id: string; ad_soyad: string; musteriTuru: string; sube: string | null; segment: string | null; uyruk: string | null; dogumTarihi: string | null; pasaportNo: string | null; tckn: string | null; vergiNo: string | null;
-    sozlesmeler: { sozlesme_id: string; toplam_tutar: number; baslangic_tarihi: string; durum: string; devirVarMi: boolean; devirTarihi: string | null; devralanAdSoyad: string | null; fesihTalepTarihi: string | null }[];
-    hareketler: { hareket_id: string; sozlesme_id: string; tarih: string; tutar: number; tip: string; odemeYonu: string | null; alacakliAdSoyad: string | null; alacakliIban: string | null }[];
-    eslesmeler: { id: string; durum: string; skor: number; eslesenAd: string | null; entity: { adSoyad: string; list: { ad: string } } }[];
-}
 export interface VakaDetayi {
     id: string; no: string; konu: string; musteriId: string | null; durum: VakaDurumu; supheTarihi: string | null; sorumluId: string | null; tipler: string[]; oneri: VakaKarari | null; onerenId: string | null; oneriTarihi: string | null;
     karar: VakaKarari | null; kararTarihi: string | null; ilkVakaId: string | null; hazirTarihi: string | null; bildirimTarihi: string | null; bildirimNo: string | null; alindiAdi: string | null; alindiVar: boolean; created_at: string; updated_at: string;
     sorumlu: VakaKisisi | null; oneren: VakaKisisi | null; kararVeren: VakaKisisi | null; hazirlayan: VakaKisisi | null; bildiren: VakaKisisi | null;
     sure: VakaSuresi | null; bildirimSuresi: number; ertelemeSonu: string | null; kurulusKodu: string | null;
-    digerleri: { id: string; no: string; durum: VakaDurumu; created_at: string }[]; ilkVaka: { id: string; no: string } | null; musteri: VakaMusterisi | null; belgeler: Kanit[]; history: IslemKaydi[]; sorunlar: FormSorunu[];
+    digerleri: { id: string; no: string; durum: VakaDurumu; created_at: string }[]; ilkVaka: { id: string; no: string } | null; musteri: MusteriKaydi | null; belgeler: Kanit[]; history: IslemKaydi[]; sorunlar: FormSorunu[];
     uyarilar: { id: string; ad: string; kaynak: string; aciklama: string | null; tutar: number | null; islemTarihi: string | null; olusturan: VakaKisisi | null; created_at: string }[];
     notlar: { id: string; islem: string | null; metin: string | null; yazan: VakaKisisi | null; created_at: string }[];
     dosya: BildirimDosyasi | null; olgular: string | null; calisabilir: boolean; acik: boolean; sorumlular: VakaKisisi[]; islemler: AkisIslemi<VakaIslemi>[];
 }
+export interface SenaryoSonucu { kod: string; ad: string; vaka: number; suren: number; bildirilen: number; bildirilmeyen: number }
 export interface SupheBilgisi { konu: string; musteriNo?: string; islemTarihi?: string; tutar?: number; aciklama: string }
 
 const VAKA = 'sanction/cases', KAYDEDILMEDI = 'Vaka kaydedilemedi.';
@@ -74,6 +70,7 @@ export const vakaApi = {
     /** Her çalışan kullanır; vaka ekranını görmesi gerekmez. */
     icBildirim: (b: SupheBilgisi) => cagir('sanction/ic-bildirim', 'Bildirim gönderilemedi.', 'POST', b),
     liste: (suzgec: object) => cagir<VakaListesi>(`${VAKA}?${sorguMetni({ ...suzgec })}`, 'Şüpheli işlemler okunamadı.'),
+    senaryolar: () => cagir<SenaryoSonucu[]>(`${VAKA}/scenarios`, 'Senaryo sonuçları okunamadı.'),
     ac: (b: SupheBilgisi) => cagir<{ id: string }>(VAKA, 'Vaka açılamadı.', 'POST', b),
     tara: () => cagir<{ yeniUyari: number; yeniVaka: number }>(`${VAKA}/scan`, 'Tarama yapılamadı.', 'POST', undefined, UZUN_ISLEM),
     /** Formun tanımı oturum boyunca değişmez, bir kez okunur. */

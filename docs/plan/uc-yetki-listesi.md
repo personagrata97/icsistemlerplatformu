@@ -198,16 +198,18 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /sanction/cases/:id/pdf | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
 | GET /sanction/cases/:id/receipt | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
 | GET /sanction/cases/form | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /sanction/cases/scenarios | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /sanction/customer-risks | SANCTION:VIEW |  |
 | GET /sanction/dashboard | SANCTION:VIEW |  |
-| GET /sanction/edd | SANCTION:VIEW |  |
 | GET /sanction/history | SANCTION:VIEW |  |
-| GET /sanction/kyc/risk-scores | SANCTION:VIEW |  |
 | GET /sanction/lists | SANCTION:VIEW |  |
 | GET /sanction/lists/:kod/entities | SANCTION:VIEW |  |
 | GET /sanction/lists/:kod/updates | SANCTION:VIEW |  |
 | GET /sanction/matches | SANCTION:VIEW |  |
-| GET /sanction/parameters | SANCTION:VIEW |  |
-| GET /sanction/reputation/signals | SANCTION:VIEW |  |
+| GET /sanction/matches/:id | SANCTION:VIEW |  |
+| GET /sanction/parameters | SANCTION:PARAM_EDIT |  |
+| GET /sanction/reviews | SANCTION:VIEW |  |
+| GET /sanction/reviews/:id | SANCTION:VIEW |  |
 | GET /secure-files/ethics/:filename | Herkese açık |  |
 | GET /secure-files/ethics/staff/:filename | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /secure-files/photos/:filename | Oturum yeterli |  |
@@ -376,19 +378,24 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/cases/:id/report | SANCTION:CASE_DECIDE |  |
 | POST /sanction/cases/:id/workflow | SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
 | POST /sanction/cases/scan | SANCTION:CASE_WORK |  |
-| POST /sanction/edd | SANCTION:MATCH_DECIDE |  |
-| POST /sanction/edd/:id/approve | SANCTION:MATCH_APPROVE |  |
+| POST /sanction/customer-risks/refresh | SANCTION:SCREEN |  |
 | POST /sanction/ic-bildirim | Oturum yeterli | Evet |
-| POST /sanction/kyc/evaluate-all | SANCTION:SCREEN |  |
 | POST /sanction/lists/check | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/custom/entities | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/custom/entities/:id/remove | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/import | SANCTION:LIST_UPDATE |  |
-| POST /sanction/matches/:id/decide | SANCTION:MATCH_DECIDE |  |
-| POST /sanction/matches/:id/reopen | SANCTION:MATCH_APPROVE |  |
-| POST /sanction/parameters/:id | SANCTION:PARAM_EDIT |  |
+| POST /sanction/matches/:id/decision | SANCTION:MATCH_DECIDE |  |
+| POST /sanction/matches/:id/workflow | SANCTION:MATCH_DECIDE veya SANCTION:MATCH_APPROVE |  |
+| POST /sanction/parameters/:kod | SANCTION:PARAM_EDIT |  |
+| POST /sanction/parameters/:kod/approve | SANCTION:PARAM_EDIT |  |
+| POST /sanction/parameters/:kod/preview | SANCTION:PARAM_EDIT |  |
+| POST /sanction/parameters/:kod/reject | SANCTION:PARAM_EDIT |  |
+| POST /sanction/parameters/:kod/withdraw | SANCTION:PARAM_EDIT |  |
 | POST /sanction/query | SANCTION:SCREEN |  |
-| POST /sanction/reputation/evaluate/:id | SANCTION:SCREEN |  |
+| POST /sanction/reviews | SANCTION:MATCH_DECIDE |  |
+| POST /sanction/reviews/:id/evidence | SANCTION:MATCH_DECIDE |  |
+| POST /sanction/reviews/:id/result | SANCTION:MATCH_DECIDE |  |
+| POST /sanction/reviews/:id/workflow | SANCTION:MATCH_DECIDE veya SANCTION:MATCH_APPROVE |  |
 | POST /sanction/screening/customer/:id | SANCTION:SCREEN |  |
 | POST /sanction/screening/portfolio | SANCTION:SCREEN |  |
 | POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |
@@ -450,6 +457,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /sanction/cases/:id | SANCTION:CASE_WORK |  |
 | PUT /sanction/cases/:id/dossier | SANCTION:CASE_WORK |  |
 | PUT /sanction/cases/:id/report | SANCTION:CASE_DECIDE |  |
+| PUT /sanction/reviews/:id | SANCTION:MATCH_DECIDE |  |
 | PUT /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
 | PUT /timesheets/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
 | PUT /timesheets/team/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE |  |

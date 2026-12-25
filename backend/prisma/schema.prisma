@@ -25,6 +25,8 @@ model Musteri {
   created_at  DateTime        @default(now())
   sozlesmeler Sozlesme[]
   matches     SanctionMatch[]
+  risk        MusteriRiski?
+  incelemeler MusteriIncelemesi[]
 
   @@index([kimlikOzeti])
   @@map("musteri")
@@ -111,11 +113,13 @@ model SanctionMatch {
   skor        Int
   eslesmeTuru String             // KIMLIK | TAM | TAKMA_AD | FONETIK | BULANIK
   eslesenAd   String?            // Listede eşleşen ad ya da diğer ad
-  durum       String             @default("ACIK") // ACIK | INCELEMEDE | YANLIS_ESLESME | DOGRULANDI
-  karar       String?
-  karariVeren String?
+  durum       String             @default("ACIK") // ACIK (yüksek benzerlik) | INCELEMEDE | ONAYDA | YANLIS_ESLESME | DOGRULANDI
+  ilkDurum    String             @default("ACIK") // Taramanın verdiği durum; iade edilince buna döner
+  oneri       String?            // YANLIS_ESLESME | DOGRULANDI
+  onerenId    String?
+  oneriTarihi DateTime?
+  kararVerenId String?
   kararTarihi DateTime?
-  gerekce     String?
   created_at  DateTime           @default(now())
   screening   SanctionScreening? @relation(fields: [screeningId], references: [id])
   entity      SanctionEntity     @relation(fields: [entityId], references: [id])
@@ -126,6 +130,20 @@ model SanctionMatch {
   @@index([durum])
   @@index([created_at])
   @@map("sanction_match")
+}
+
+/// Yaptırım eşleşmesi ve müşteri incelemesinin gerekçeleri. Eklenir, değişmez.
+model UyumNotu {
+  id         String   @id @default(cuid())
+  kaynak     String   // ESLESME | INCELEME
+  kayitId    String
+  islem      String?
+  metin      String
+  yazanId    String?
+  created_at DateTime @default(now())
+
+  @@index([kaynak, kayitId])
+  @@map("uyum_notu")
 }
 
 model Sozlesme {
@@ -2152,47 +2170,45 @@ model DataSubjectRequest {
 // İTİBAR RİSKİ VE EDD (GENİŞLETİLMİŞ DURUM TESPİTİ) MODÜLLERİ
 // ============================================================
 
-model ReputationSignal {
-  id                String   @id @default(cuid())
-  musteriId         String
-  sozlesmeId        String?
-  kuralKodu         String
-  kuralAd           String
-  riskPuani         Int
-  onemDuzeyi        String
-  tetiklenmeSebebi  String
-  durum             String   @default("ACIK")
-  created_at        DateTime @default(now())
+/// Müşterinin hesaplanan risk puanı. Kurallar: sanction/inceleme/risk-puani.ts
+model MusteriRiski {
+  musteriId    String   @id
+  puan         Int
+  seviye       String   // YUKSEK | ORTA | DUSUK
+  nedenler     String   // JSON: [{ ad, puan }]
+  hesapTarihi  DateTime @default(now())
+  musteri      Musteri  @relation(fields: [musteriId], references: [musteri_id], onDelete: Cascade)
 
-  @@map("reputation_signal")
+  @@index([seviye])
+  @@map("musteri_riski")
 }
 
-model EnhancedDueDiligence {
-  id                  String    @id @default(cuid())
-  musteriId           String
-  signalId            String?
-  iddiaTuru           String
-  iddiaAsamasi        String
-  kaynakAd            String
-  kaynakTarih         DateTime?
-  guvenilirlikSkoru   String
-  ticaretSicilKontrol Boolean   @default(false)
-  resmiGazeteKontrol  Boolean   @default(false)
-  tmsfKontrol         Boolean   @default(false)
-  acikKaynakKontrol   Boolean   @default(false)
-  kurumIciKontrol     Boolean   @default(false)
-  kanitDosyaUrl       String?
-  kaynakBaglantisi    String?
-  karar               String    @default("ISLEME_DEVAM")
-  kararGerekcesi      String
-  ustOnayGerekli      Boolean   @default(false)
-  ustOnayDurumu       String?
-  inceleyenUser       String
-  onaylayanUser       String?
-  created_at          DateTime  @default(now())
-  updated_at          DateTime  @updatedAt
+/// Müşteri hakkında ek araştırma ve ilişkinin nasıl süreceği kararı. Durumlar: sanction/inceleme/inceleme-akisi.ts
+model MusteriIncelemesi {
+  id           String    @id @default(cuid())
+  no           String    @unique
+  musteriId    String
+  neden        String    // YUKSEK_RISK | KAMU_GOREVI | OLUMSUZ_HABER | BELGE | DONEMLIK | DIGER
+  aciklama     String
+  durum        String    @default("INCELEMEDE") // INCELEMEDE | ONAYDA | SONUCLANDI
+  sorumluId    String?
+  baslatanId   String?   // Boşsa sistem açmıştır
+  bilgiler     String?   // JSON: iş ilişkisinin amacı, faaliyet, fonun kaynağı
+  kaynaklar    String?   // JSON: bakılan kaynaklar ve sonuçları
+  sonuc        String?   // DEVAM | TEDBIRLI | SONLANDIR
+  sonrakiTarih DateTime? // Sıkılaştırılmış tedbirde yeniden inceleme günü
+  riskPuani    Int?      // Sonuçlandığı gündeki puan; puan bunu aşarsa yeni inceleme açılır
+  onerenId     String?
+  oneriTarihi  DateTime?
+  kararVerenId String?
+  kararTarihi  DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+  musteri      Musteri   @relation(fields: [musteriId], references: [musteri_id], onDelete: Cascade)
 
-  @@map("enhanced_due_diligence")
+  @@index([musteriId])
+  @@index([durum])
+  @@map("musteri_incelemesi")
 }
 
 model SanctionParameter {
@@ -2206,6 +2222,10 @@ model SanctionParameter {
   varsayilan  String
   aciklama    String?
   guncelleyen String   @default("Sistem Yöneticisi")
+  oneri        String?   // İkinci yetkilinin onayını bekleyen değer
+  oneriGerekce String?
+  onerenId     String?
+  oneriTarihi  DateTime?
   updated_at  DateTime @updatedAt
   created_at  DateTime @default(now())
 

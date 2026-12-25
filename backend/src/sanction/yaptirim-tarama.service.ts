@@ -5,6 +5,7 @@ import { sifreCoz, SIFRE_COZULEMEDI } from '../common/field-crypto';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
+import { ESLESME } from './eslesme/eslesme-akisi';
 import { Aday, ListeDizini, ListeKaydi } from './ad-eslestirme';
 
 const PARCA = 500;
@@ -15,6 +16,9 @@ export interface TaramaSonucu { screeningId: string; tarananKayitSayisi: number;
 const oku = <T>(json: string | null): T[] => { try { return json ? JSON.parse(json) : []; } catch { return []; } };
 export const acik = (deger: string | null | undefined) => { const v = sifreCoz(deger); return v && v !== SIFRE_COZULEMEDI ? v.trim() : null; };
 export const maskele = (deger: string | null | undefined) => { const v = acik(deger); return v ? `***${v.length < 5 ? '' : v.slice(-4)}` : '-'; };
+
+/** Taramanın eşleşmeye verdiği ilk durum */
+const baslangic = (yuksek: boolean) => { const durum = yuksek ? ESLESME.ACIK : ESLESME.INCELEMEDE; return { durum, ilkDurum: durum }; };
 
 @Injectable()
 export class YaptirimTaramaService {
@@ -72,7 +76,7 @@ export class YaptirimTaramaService {
             if (yeni.length) {
                 await this.prisma.sanctionMatch.createMany({
                     data: yeni.map(({ musteriId, aday }) => ({
-                        screeningId: tarama.id, musteriId, entityId: aday.id, skor: aday.skor, eslesmeTuru: aday.tur, eslesenAd: aday.eslesenAd, durum: aday.skor >= kesinEsigi ? 'ACIK' : 'INCELEMEDE',
+                        screeningId: tarama.id, musteriId, entityId: aday.id, skor: aday.skor, eslesmeTuru: aday.tur, eslesenAd: aday.eslesenAd, ...baslangic(aday.skor >= kesinEsigi),
                     })),
                 });
                 eslesen += yeni.length;

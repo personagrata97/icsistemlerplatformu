@@ -101,6 +101,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     SanctionList: h('Yaptırım listesi', 'sanction'),
     SanctionEntity: h('Yaptırım listesi kaydı', 'sanction'),
     SanctionMatch: h('Yaptırım eşleşmesi', 'sanction'),
+    UyumNotu: h('Uyum notu', 'sanction'),
     SanctionScan: h('Yaptırım taraması', 'sanction'),
     SanctionParameter: h('Tarama parametresi', 'sanction'),
     // Şüpheli işlem kayıtları yalnızca vakaları görebilen kullanıcıya gösterilir
@@ -108,8 +109,9 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     MasakUyari: h('Şüpheli işlem uyarısı', 'masak'),
     MasakNot: h('Şüpheli işlem notu', 'masak'),
     SuspiciousTransaction: h('Şüpheli işlem', 'masak'), // eski kayıtlar için
-    EnhancedDueDiligence: h('Müşteri incelemesi', 'sanction'),
-    ReputationSignal: h('İtibar bildirimi', 'sanction'),
+    MusteriIncelemesi: h('Müşteri incelemesi', 'sanction'),
+    EnhancedDueDiligence: h('Müşteri incelemesi', 'sanction'), // eski kayıtlar için
+    ReputationSignal: h('Müşteri incelemesi', 'sanction'), // eski kayıtlar için
     // Etik hat: yalnızca bütün etik bildirimlerini görebilen kullanıcıya gösterilir
     ETHICS: h('Etik bildirim', 'ethics'),
     EthicsReport: h('Etik bildirim', 'ethics'),
@@ -148,7 +150,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet',
     'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
-    'KutlamaKaydi', 'NumaraSayaci',
+    'KutlamaKaydi', 'NumaraSayaci', 'MusteriRiski',
     'ReviewNote', // not, revizyon isteyen işlemin kendi kaydında yazılıdır
     'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)

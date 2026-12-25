@@ -1,23 +1,17 @@
 import { cagir, dosyaFormu } from './cagir';
-import { API_BASE_URL } from './config';
-import { istek, sorguMetni, UZUN_ISLEM } from './http';
-import { parseApiError } from './error-utils';
-import type { Eslesme, ListeGuncellemesi, ListeKaydi, ListeRaporu, ListeYuklemeSonucu, SorguKaydi, TaramaAyari, TaramaKaydi, TaramaSonucu, YaptirimListesi } from './yaptirim';
+import { sorguMetni, UZUN_ISLEM } from './http';
+import type { AyarEtkisi, Eslesme, EslesmeDetayi, EslesmeIslemi, EslesmeSonucu, ListeGuncellemesi, ListeKaydi, ListeRaporu, ListeYuklemeSonucu, SorguKaydi, TaramaAyari, TaramaKaydi, TaramaSonucu, YaptirimListesi } from './yaptirim';
 
-async function handleResponse(res: Response, fallbackMessage: string) {
-    if (!res.ok) {
-        throw await parseApiError(res, fallbackMessage);
-    }
-    return res.json();
-}
+const AYAR = 'sanction/parameters';
 
 export const sanctionApi = {
-    getDashboardStats: () => cagir<{ musteri: number; yuksek: number; bekleyen: number; dogrulanan: number }>('sanction/dashboard', 'Ana panel okunamadı.'),
+    getDashboardStats: () => cagir<{ yuksek: number; bekleyen: number; onayda: number; dogrulanan: number }>('sanction/dashboard', 'Ana panel okunamadı.'),
 
     // Eşleşmeler
     getMatches: (suzgec: { page: number; pageSize: number; ara?: string; durum?: string; liste?: string; sortBy?: string; sortDir?: string }) => cagir<{ items: Eslesme[]; total: number }>(`sanction/matches?${sorguMetni(suzgec)}`, 'Eşleşmeler okunamadı.'),
-    decideMatch: (id: string, decision: 'YANLIS_ESLESME' | 'DOGRULANDI', reason: string) => cagir(`sanction/matches/${id}/decide`, 'Karar kaydedilemedi.', 'POST', { decision, reason }),
-    reopenMatch: (id: string, gerekce: string) => cagir(`sanction/matches/${id}/reopen`, 'Eşleşme yeniden incelemeye alınamadı.', 'POST', { gerekce }),
+    getMatch: (id: string) => cagir<EslesmeDetayi>(`sanction/matches/${id}`, 'Eşleşme okunamadı.'),
+    decideMatch: (id: string, sonuc: EslesmeSonucu, gerekce: string) => cagir<EslesmeDetayi>(`sanction/matches/${id}/decision`, 'Sonuç kaydedilemedi.', 'POST', { sonuc, gerekce }),
+    matchWorkflow: (id: string, islem: EslesmeIslemi, not?: string) => cagir<EslesmeDetayi>(`sanction/matches/${id}/workflow`, 'İşlem yapılamadı.', 'POST', { islem, not }),
 
     // Tarama
     query: (aranan: string, dogumTarihi?: string) => cagir<{ kayitSayisi: number; sonuclar: SorguKaydi[] }>('sanction/query', 'Sorgu yapılamadı.', 'POST', { aranan, dogumTarihi: dogumTarihi || undefined }),
@@ -33,53 +27,11 @@ export const sanctionApi = {
     addCustomEntity: (veri: { tur: string; adSoyad: string; kimlikNo?: string; dogumTarihi?: string; gerekce: string }) => cagir<{ id: string; tarama: TaramaSonucu }>('sanction/lists/custom/entities', 'Kayıt eklenemedi.', 'POST', veri, UZUN_ISLEM),
     removeCustomEntity: (id: string, gerekce: string) => cagir(`sanction/lists/custom/entities/${id}/remove`, 'Kayıt çıkarılamadı.', 'POST', { gerekce }),
 
-    // Ayarlar
-    getParameters: () => cagir<TaramaAyari[]>('sanction/parameters', 'Tarama ayarları okunamadı.'),
-    updateParameter: (kod: string, deger: string) => cagir(`sanction/parameters/${kod}`, 'Ayar kaydedilemedi.', 'POST', { deger }),
-
-    async getEDDRecords(params?: { page?: number; pageSize?: number }) {
-        const query = new URLSearchParams();
-        if (params?.page) query.append('page', String(params.page));
-        if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await istek(`${API_BASE_URL}/sanction/edd?${query.toString()}`);
-        return handleResponse(res, 'EDD kayıtları alınamadı.');
-    },
-
-    async createEDDRecord(data: any) {
-        const res = await istek(`${API_BASE_URL}/sanction/edd`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res, 'EDD kaydı oluşturulamadı.');
-    },
-
-    async approveEDDRecord(id: string, decision: 'ONAYLANDI' | 'REDDEDILDI', note?: string) {
-        const res = await istek(`${API_BASE_URL}/sanction/edd/${encodeURIComponent(id)}/approve`, {
-            method: 'POST',
-            body: JSON.stringify({ decision, note }),
-        });
-        return handleResponse(res, 'EDD üst onay kararı kaydedilemedi.');
-    },
-
-    async getSignals(musteriId?: string, params?: { page?: number; pageSize?: number }) {
-        const query = new URLSearchParams();
-        if (musteriId) query.append('musteriId', musteriId);
-        if (params?.page) query.append('page', String(params.page));
-        if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await istek(`${API_BASE_URL}/sanction/reputation/signals?${query.toString()}`);
-        return handleResponse(res, 'İtibar sinyalleri alınamadı.');
-    },
-
-    async getKycRiskScores() {
-        const res = await istek(`${API_BASE_URL}/sanction/kyc/risk-scores`);
-        return handleResponse(res, 'Müşteri KYC risk skorları alınamadı.');
-    },
-
-    async evaluateAllKyc() {
-        const res = await istek(`${API_BASE_URL}/sanction/kyc/evaluate-all`, {
-            method: 'POST',
-        });
-        return handleResponse(res, 'KYC risk skorlaması ve otomatik EDD tetiklemesi çalıştırılamadı.');
-    }
+    // Kurallar
+    getParameters: () => cagir<TaramaAyari[]>(AYAR, 'Uyum kuralları okunamadı.'),
+    previewParameter: (kod: string, deger: string) => cagir<AyarEtkisi | null>(`${AYAR}/${kod}/preview`, 'Etkisi hesaplanamadı.', 'POST', { deger }, UZUN_ISLEM),
+    proposeParameter: (kod: string, deger: string, gerekce: string) => cagir<{ onayda: boolean }>(`${AYAR}/${kod}`, 'Kural kaydedilemedi.', 'POST', { deger, gerekce }, UZUN_ISLEM),
+    approveParameter: (kod: string) => cagir(`${AYAR}/${kod}/approve`, 'Değişiklik onaylanamadı.', 'POST', undefined, UZUN_ISLEM),
+    rejectParameter: (kod: string, gerekce: string) => cagir(`${AYAR}/${kod}/reject`, 'Değişiklik geri çevrilemedi.', 'POST', { gerekce }),
+    withdrawParameter: (kod: string) => cagir(`${AYAR}/${kod}/withdraw`, 'Değişiklik geri çekilemedi.', 'POST'),
 };
-

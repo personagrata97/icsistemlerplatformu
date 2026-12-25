@@ -41,7 +41,7 @@
 | Karar | Uyum görevlisi | Öneriyi yapan kişi karar veremez. Bildirmeme kararı da gerekçesiyle saklanır |
 | Bildirime hazır | Uyum uzmanı | M-04'teki dosya eksiksizse açılır |
 | Bildirildi | Uyum görevlisi | MASAK.Online'daki tarih, kayıt numarası ve alındı belgesi girilmeden bu duruma geçilmez |
-| Ek bildirim | Uyum uzmanı | Müşteri taranmayı sürer; yeni uyarı yeni vaka açar. Ek bildirim her zaman ilk bildirimin numarasına bağlanır |
+| Ek bildirim | Uyum uzmanı | Müşterinin taranması sürer; yeni uyarı yeni vaka açar. Ek bildirim her zaman ilk bildirimin numarasına bağlanır |
 
 - **Aciliyet:** Normal, İvedi, Çok İvedi, İşlemin Ertelenmesi Talepli. Erteleme talebinde destekleyen belge ve gerekçe zorunludur; işlem yedi iş günü boyunca "bekletiliyor" görünür ve sürenin sonu izlenir.
 - **Süre:** Şüphenin oluştuğu tarihten iş günüyle sayılır; yaklaşınca ve aşılınca yalnızca vakanın yetkililerine haber verilir.
@@ -76,5 +76,19 @@
 - Her senaryonun açılan vaka ve bildirime dönüşen vaka sayısı izlenir; sonuç vermeyen senaryo böyle görülür.
 - Bildirilmeyen vakalardan dönemsel örnek seçilip başka bir kişi tarafından yeniden incelenir.
 
+- Her senaryo ayrı ayrı açılıp kapatılır; kurum kendi ürününe uymayan senaryoyu kapatır.
+- Yaptırım eşleşmesi, müşteri incelemesi ve uyum kuralları ikinci yetkilinin onayıyla sonuçlanır. Modülde tek yetkili varsa kararı kendisi verir.
+- Müşteri risk puanı bütün müşteriler için her gece ve her veri yüklemesinden sonra hesaplanır; yüksek riskliye inceleme kendiliğinden açılır.
+
+## M-07 — Bankada kullanım
+- **Öncelik:** ORTA. Ağırlık tasarruf finansman şirketindedir; aşağıdakiler onun akışını değiştirmez.
+
+| Konu | Tasarruf finansman şirketi | Banka |
+|---|---|---|
+| Yaptırım taraması, müşteri incelemesi, vaka akışı, gizlilik, süreler | Var | Aynısı kullanılır |
+| Senaryolar | Peşinat, taksit, tahsisat, devir, fesih, çok sayıda sözleşme | Sözleşme senaryoları kapatılabilir; hesap hareketi senaryoları (nakit yatırma ve çekme, gelen paranın hemen çıkması, uyuyan hesabın hareketlenmesi, yurt dışı transfer) yapılacak |
+| Veri | Sözleşme ve ödeme hareketi | Hesap ve hesap hareketi veri seti yapılacak (D-01) |
+| Bildirim rehberi | Finansal Kiralama, Faktoring ve Finansman Şirketleri rehberi | Banka rehberinin işlem tipleri ve form alanları yapılacak; kurum türü Uyum Kuralları'ndan seçilir |
+
 ## Kullanıcının onayı beklenen noktalar
-Ülke listesi, 500.000 TL eşiği, parçalı işlem için 7 gün ve 3 işlem, erken devir için 60 gün, erken fesih için 90 gün.
+Senaryoların açık ya da kapalı olması, müşteri risk etkenlerinin puanları, inceleme aralığı (12 ay). Ülke listesi, 500.000 TL eşiği, parçalı işlem için 7 gün ve 3 işlem, erken devir için 60 gün, erken fesih için 90 gün.

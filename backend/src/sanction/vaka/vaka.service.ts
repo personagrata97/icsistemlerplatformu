@@ -14,6 +14,7 @@ import { PrismaService } from '../../common/prisma.service';
 import { tarihYaz } from '../../common/tarih';
 import { belgeyiSakla, dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../../common/yuklenen-dosya';
 import { ayarlariOku } from '../tarama-ayarlari';
+import { musteriKunyesi } from '../musteri-kunyesi';
 import { acik } from '../yaptirim-tarama.service';
 import { bildirimBelgesi } from './bildirim-belgesi';
 import { BildirimDosyasi, BOS_DOSYA, COKLU_ISLEM, dosyaSorunlari, dosyayiTemizle, ERTELEME, Satir, TEK_ISLEM } from './bildirim-formu';
@@ -211,12 +212,21 @@ export class VakaService implements OnModuleInit {
         };
     }
 
+    /** Senaryo başına açılan vaka ve bildirime dönüşen vaka sayısı; hangi senaryonun işe yaradığı buradan görülür. */
+    async senaryoSonuclari() {
+        const uyarilar = await this.prisma.masakUyari.findMany({ where: { senaryo: { not: null } }, select: { senaryo: true, vakaId: true, vaka: { select: { durum: true } } }, distinct: ['senaryo', 'vakaId'] });
+        return Object.entries(SENARYOLAR).map(([kod, { ad }]) => {
+            const v = uyarilar.filter(u => u.senaryo === kod), sayi = (...d: string[]) => v.filter(u => d.includes(u.vaka.durum)).length;
+            return { kod, ad, vaka: v.length, suren: sayi(...VAKA_ACIK), bildirilen: sayi(VAKA.BILDIRILDI), bildirilmeyen: sayi(VAKA.KAPANDI) };
+        });
+    }
+
     async getir(id: string, user: any) {
         const v = await this.bul(id);
         const [uyarilar, notlar, belgeler, history, ayar, sorunlar, musteri, digerleri] = await Promise.all([
             this.prisma.masakUyari.findMany({ where: { vakaId: id }, orderBy: { created_at: 'desc' } }), this.prisma.masakNot.findMany({ where: { vakaId: id }, orderBy: { created_at: 'desc' } }),
             this.kanitlar.kaynaginKanitlari(VAKA_KANITI, [id]), this.kayitlar.getHistory({ targetType: 'MasakVaka', targetId: id }, true), ayarlariOku(this.prisma), this.sorunlar(v),
-            this.musteri(v.musteriId),
+            musteriKunyesi(this.prisma, v.musteriId),
             this.prisma.masakVaka.findMany({
                 where: { id: { not: id }, OR: [...(v.musteriId ? [{ musteriId: v.musteriId }] : []), { ilkVakaId: v.ilkVakaId ?? id }, { id: v.ilkVakaId ?? '' }] },
                 select: { id: true, no: true, durum: true, karar: true, bildirimTarihi: true, kararTarihi: true, created_at: true, ilkVakaId: true }, orderBy: { created_at: 'desc' },
@@ -238,29 +248,8 @@ export class VakaService implements OnModuleInit {
         };
     }
 
-    /** Müşterinin künyesi, sözleşmeleri ve son ödemeleri */
-    private async musteri(id: string | null) {
-        if (!id) return null;
-        const m = await this.prisma.musteri.findUnique({
-            where: { musteri_id: id }, include: {
-                sozlesmeler: { select: { sozlesme_id: true, toplam_tutar: true, baslangic_tarihi: true, durum: true, devirVarMi: true, devirTarihi: true, devralanAdSoyad: true, fesihTalepTarihi: true }, orderBy: { baslangic_tarihi: 'desc' }, take: 100 },
-                matches: { select: { id: true, durum: true, skor: true, eslesenAd: true, entity: { select: { adSoyad: true, list: { select: { ad: true } } } } }, orderBy: { skor: 'desc' } },
-            },
-        });
-        if (!m) return null;
-        const hareketler = await this.prisma.odemeHareketi.findMany({
-            where: { sozlesme: { musteri_id: id } }, orderBy: { tarih: 'desc' }, take: 200,
-            select: { hareket_id: true, sozlesme_id: true, tarih: true, tutar: true, tip: true, odemeYonu: true, alacakliAdSoyad: true, alacakliIban: true },
-        });
-        return {
-            musteri_id: m.musteri_id, ad_soyad: m.ad_soyad, musteriTuru: m.musteriTuru, sube: m.sube, segment: m.segment, uyruk: m.uyruk, dogumTarihi: m.dogumTarihi, pasaportNo: m.pasaportNo,
-            tckn: acik(m.tckn), vergiNo: acik(m.vergiNo), sozlesmeler: m.sozlesmeler.map(s => ({ ...s, toplam_tutar: Number(s.toplam_tutar) })),
-            hareketler: hareketler.map(h => ({ ...h, tutar: Number(h.tutar), alacakliIban: acik(h.alacakliIban) })), eslesmeler: m.matches,
-        };
-    }
-
     /** Açıklamaya eklenebilecek, yalnızca kayıtlardaki olguları sıralayan metin. Yorum ve sonuç içermez; onu inceleyen yazar. */
-    private olgular(v: MasakVaka, uyarilar: MasakUyari[], m: Awaited<ReturnType<VakaService['musteri']>>): string {
+    private olgular(v: MasakVaka, uyarilar: MasakUyari[], m: Awaited<ReturnType<typeof musteriKunyesi>>): string {
         const satirlar = [...uyarilar].reverse().map(u => `- ${[tarihYaz(u.islemTarihi), sifreCoz(u.aciklama)].filter(Boolean).join(': ')}`);
         const sozlesmeler = (m?.sozlesmeler ?? []).map(s => `- ${s.sozlesme_id}: ${tarihYaz(s.baslangic_tarihi)} tarihinde ${tutarYaz(s.toplam_tutar)}${s.fesihTalepTarihi ? `, fesih talebi ${tarihYaz(s.fesihTalepTarihi)}` : ''}${s.devirTarihi ? `, devir ${tarihYaz(s.devirTarihi)}` : ''}`);
         return [`Hakkında bildirimde bulunulan: ${v.konu}`, sozlesmeler.length ? `Sözleşmeleri:\n${sozlesmeler.join('\n')}` : null, satirlar.length ? `Tespitler:\n${satirlar.join('\n')}` : null].filter(Boolean).join('\n\n');
@@ -268,7 +257,7 @@ export class VakaService implements OnModuleInit {
 
     /** Karar verildiğinde dosyanın bilinen alanları doldurulur; bilinmeyen alan boş kalır, tahmin yazılmaz. */
     private async ilkDosya(v: MasakVaka): Promise<BildirimDosyasi> {
-        const [m, uyarilar, ilk] = await Promise.all([this.musteri(v.musteriId), this.prisma.masakUyari.findMany({ where: { vakaId: v.id }, orderBy: { islemTarihi: 'asc' } }), v.ilkVakaId ? this.prisma.masakVaka.findUnique({ where: { id: v.ilkVakaId } }) : null]);
+        const [m, uyarilar, ilk] = await Promise.all([musteriKunyesi(this.prisma, v.musteriId), this.prisma.masakUyari.findMany({ where: { vakaId: v.id }, orderBy: { islemTarihi: 'asc' } }), v.ilkVakaId ? this.prisma.masakVaka.findUnique({ where: { id: v.ilkVakaId } }) : null]);
         const eski = ilk?.dosya ? this.dosyasi(ilk) : BOS_DOSYA;
         const adParcalari = v.konu.trim().split(/\s+/), gun = (d: Date | null | undefined) => (d ? gunAnahtari(d) : null), turk = m?.uyruk?.toUpperCase() === 'TR';
         const kisiler: Satir[] = eski.kisiler.length || m?.musteriTuru !== 'GERCEK' ? eski.kisiler : [{

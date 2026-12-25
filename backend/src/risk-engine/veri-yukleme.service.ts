@@ -7,6 +7,7 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 import { sablonYaz, tabloSatirlariniOku } from '../common/spreadsheet.util';
 import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
+import { IncelemeService } from '../sanction/inceleme/inceleme.service';
 import { MasakService } from '../sanction/masak.service';
 import { YaptirimTaramaService } from '../sanction/yaptirim-tarama.service';
 import { kesinAlan, sade } from '../common/sutun-tanima';
@@ -55,7 +56,7 @@ export class VeriYuklemeService implements OnModuleInit {
 
     constructor(
         private prisma: PrismaService, private finansal: FinansalVeriService, private gostergeler: GostergeService, private kayitlar: AuditLogService,
-        private isler: JobProgressService, private yaptirim: YaptirimTaramaService, private masak: MasakService,
+        private isler: JobProgressService, private yaptirim: YaptirimTaramaService, private masak: MasakService, private incelemeler: IncelemeService,
     ) { }
 
     /** Eskiden açık yazılmış kimlik numaraları şifrelenir. */
@@ -155,6 +156,14 @@ export class VeriYuklemeService implements OnModuleInit {
                 } catch (e) {
                     this.logger.error('Yükleme sonrası şüpheli işlem taraması tamamlanamadı', e as Error);
                     await this.masak.taramaHatasiniBildir();
+                }
+            }
+            if (['MUSTERI', 'SOZLESME', 'ODEME'].includes(rapor.tur)) {
+                try {
+                    await this.incelemeler.puanlariYenile();
+                } catch (e) {
+                    this.logger.error('Yükleme sonrası müşteri risk puanları hesaplanamadı', e as Error);
+                    uyarilar.push('Müşteri risk puanları hesaplanamadı; gece yeniden hesaplanır.');
                 }
             }
             adim(90, 'Göstergeler hesaplanıyor');

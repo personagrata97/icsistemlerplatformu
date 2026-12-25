@@ -13,6 +13,8 @@ import { DEGERLENDIRME } from '../control/degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ADI, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
 import { AKSIYON_KANITI } from '../control/eksiklik.service';
 import { TEST, TEST_ADI } from '../control/test-akisi';
+import { ESLESME, ESLESME_ADI, ESLESME_BEKLEYEN } from '../sanction/eslesme/eslesme-akisi';
+import { INCELEME, INCELEME_ADI, NEDEN } from '../sanction/inceleme/inceleme-akisi';
 import { VAKA, VAKA_ADI, VAKA_BITTI } from '../sanction/vaka/vaka-akisi';
 import { uyariAdi } from '../sanction/vaka/vaka.service';
 import { ImzaService } from '../imza/imza.service';
@@ -26,8 +28,6 @@ type Tarihli = Is & { t: Date };
 
 /** Listede bir kez okunan kayıt sayısı; sınır aşılırsa ekranda söylenir. */
 const EN_COK = 500, SEKMEDE = 8;
-/** frontend/lib/yaptirim.ts ile aynı tutulur. */
-const ESLESME: Record<string, string> = { ACIK: 'Yüksek Benzerlik', INCELEMEDE: 'İnceleme Bekliyor', DOGRULANDI: 'Eşleşme Doğrulandı', YANLIS_ESLESME: 'Yanlış Eşleşme' };
 
 const sekme = (...gruplar: Tarihli[][]) => {
     const hepsi = gruplar.flat().sort((a, b) => a.t.getTime() - b.t.getTime());
@@ -142,31 +142,33 @@ export class IslerimService {
 
     /** Müşteri adı yazılmaz; adı görme yetkisi eşleşmenin kendi ekranında denetlenir. */
     private async masak(user: any) {
-        const adlar = [user.displayName, user.username].filter(Boolean) as string[], karar = yetkiliMi(user, 'SANCTION:MATCH_DECIDE'), onay = yetkiliMi(user, 'SANCTION:MATCH_APPROVE');
+        const karar = yetkiliMi(user, 'SANCTION:MATCH_DECIDE'), onay = yetkiliMi(user, 'SANCTION:MATCH_APPROVE');
         const kisi = { entity: { select: { adSoyad: true } } } as const;
         const [inceler, kararVerir] = [yetkiliMi(user, 'SANCTION:CASE_WORK'), yetkiliMi(user, 'SANCTION:CASE_DECIDE')];
         const vakaBenim = { OR: [{ sorumluId: user.id }, { onerenId: user.id }, { kararVerenId: user.id }] };
-        const [vakalar, acik, kararlarim, onaylar, dosyalarim] = await Promise.all([
+        const [vakalar, acik, onaydakiler, kararlarim, onaylar, dosyalarim] = await Promise.all([
             inceler || kararVerir ? this.prisma.masakVaka.findMany({ where: { OR: [{ durum: { notIn: VAKA_BITTI } }, vakaBenim] }, select: { id: true, no: true, konu: true, durum: true, sorumluId: true, onerenId: true, kararVerenId: true, created_at: true, uyarilar: { select: { kaynak: true, senaryo: true }, orderBy: { created_at: 'desc' }, take: 1 } }, orderBy: { created_at: 'desc' }, take: EN_COK }) : [],
-            karar ? this.prisma.sanctionMatch.findMany({ where: { durum: { in: ['ACIK', 'INCELEMEDE'] } }, include: kisi }) : [],
-            this.prisma.sanctionMatch.findMany({ where: { karariVeren: { in: adlar } }, include: kisi, orderBy: { kararTarihi: 'desc' }, take: EN_COK }),
-            onay ? this.prisma.enhancedDueDiligence.findMany({ where: { ustOnayGerekli: true, ustOnayDurumu: 'BEKLIYOR', inceleyenUser: { notIn: adlar } } }) : [],
-            this.prisma.enhancedDueDiligence.findMany({ where: { inceleyenUser: { in: adlar } }, orderBy: { created_at: 'desc' }, take: EN_COK }),
+            karar ? this.prisma.sanctionMatch.findMany({ where: { durum: { in: ESLESME_BEKLEYEN } }, include: kisi }) : [],
+            onay ? this.prisma.sanctionMatch.findMany({ where: { durum: ESLESME.ONAYDA, onerenId: { not: user.id } }, include: kisi }) : [],
+            this.prisma.sanctionMatch.findMany({ where: { OR: [{ kararVerenId: user.id }, { onerenId: user.id }] }, include: kisi, orderBy: { created_at: 'desc' }, take: EN_COK }),
+            onay ? this.prisma.musteriIncelemesi.findMany({ where: { durum: INCELEME.ONAYDA, onerenId: { not: user.id } } }) : [],
+            this.prisma.musteriIncelemesi.findMany({ where: { OR: [{ sorumluId: user.id }, { onerenId: user.id }, { kararVerenId: user.id }, ...(karar ? [{ sorumluId: null, durum: INCELEME.INCELEMEDE }] : [])] }, orderBy: { created_at: 'desc' }, take: EN_COK }),
         ]);
-        const dosyaDurumu = (d: typeof dosyalarim[number]) => (d.ustOnayGerekli && d.ustOnayDurumu === 'BEKLIYOR' ? 'Onay Bekliyor' : 'Tamamlandı');
-        const dosya = (d: typeof dosyalarim[number]): Tarihli => ({ id: d.id, tur: 'Müşteri İncelemesi', kod: null, baslik: d.iddiaTuru, aciklama: d.kaynakAd, durum: 'Onay Bekliyor', yol: '/sanction/edd', t: d.created_at });
+        const dosya = (d: typeof dosyalarim[number]): Tarihli => ({ id: d.id, tur: 'Müşteri İncelemesi', kod: d.no, baslik: NEDEN[d.neden as keyof typeof NEDEN], aciklama: null, durum: INCELEME_ADI[d.durum], yol: `/sanction/reviews/${d.id}`, t: d.created_at });
+        const bekleyenDosya = dosyalarim.filter(d => d.durum === INCELEME.INCELEMEDE && (!d.sorumluId || d.sorumluId === user.id));
         const vaka = (v: typeof vakalar[number]): Tarihli => ({ id: v.id, tur: 'Şüpheli İşlem', kod: v.no, baslik: v.konu, aciklama: v.uyarilar[0] ? uyariAdi(v.uyarilar[0]) : null, durum: VAKA_ADI[v.durum], yol: `/sanction/cases/${v.id}`, t: v.created_at });
         const vakaIs = (...durumlar: string[]) => vakalar.filter(v => durumlar.includes(v.durum));
+        const eslesme = (m: typeof acik[number]): Tarihli => ({ id: m.id, tur: 'Liste Eşleşmesi', kod: null, baslik: m.entity.adSoyad, aciklama: `Benzerlik ${m.skor}`, durum: ESLESME_ADI[m.durum] ?? m.durum, yol: `/sanction/results?kayit=${m.id}`, t: m.created_at });
         const kayitlar: Kaydim[] = [
             ...vakalar.filter(v => [v.sorumluId, v.onerenId, v.kararVerenId].includes(user.id)).map(v => ({ id: v.id, tur: 'Şüpheli İşlem', kod: v.no, baslik: v.konu, birim: null, risk: null, durum: VAKA_ADI[v.durum], termin: null, bitti: VAKA_BITTI.includes(v.durum), yol: `/sanction/cases/${v.id}` })),
-            ...kararlarim.map(m => ({ id: m.id, tur: 'Liste Eşleşmesi', kod: null, baslik: m.entity.adSoyad, birim: null, risk: null, durum: ESLESME[m.durum] ?? m.durum, termin: null, bitti: true, yol: '/sanction/results' })),
-            ...dosyalarim.map(d => ({ id: d.id, tur: 'Müşteri İncelemesi', kod: null, baslik: d.iddiaTuru, birim: null, risk: null, durum: dosyaDurumu(d), termin: null, bitti: dosyaDurumu(d) !== 'Onay Bekliyor', yol: '/sanction/edd' })),
+            ...kararlarim.map(m => ({ id: m.id, tur: 'Liste Eşleşmesi', kod: null, baslik: m.entity.adSoyad, birim: null, risk: null, durum: ESLESME_ADI[m.durum] ?? m.durum, termin: null, bitti: m.durum !== ESLESME.ONAYDA, yol: `/sanction/results?kayit=${m.id}` })),
+            ...dosyalarim.filter(d => [d.sorumluId, d.onerenId, d.kararVerenId].includes(user.id)).map(d => ({ id: d.id, tur: 'Müşteri İncelemesi', kod: d.no, baslik: NEDEN[d.neden as keyof typeof NEDEN], birim: null, risk: null, durum: INCELEME_ADI[d.durum], termin: null, bitti: d.durum === INCELEME.SONUCLANDI, yol: `/sanction/reviews/${d.id}` })),
         ];
         return {
             isler: {
-                onay: sekme(onaylar.map(dosya), kararVerir ? [...vakaIs(VAKA.KARARDA).filter(v => v.onerenId !== user.id), ...vakaIs(VAKA.HAZIR)].map(vaka) : []),
-                calisma: sekme(inceler ? vakaIs(VAKA.INCELEMEDE, VAKA.HAZIRLIK).filter(v => !v.sorumluId || v.sorumluId === user.id).map(vaka) : [], acik.map(m => ({ id: m.id, tur: 'Liste Eşleşmesi', kod: null, baslik: m.entity.adSoyad, aciklama: `Benzerlik %${m.skor}`, durum: ESLESME[m.durum] ?? m.durum, yol: '/sanction/results', t: m.created_at }))),
-                gorev: sekme(dosyalarim.filter(d => dosyaDurumu(d) === 'Onay Bekliyor').map(dosya)),
+                onay: sekme(onaylar.map(dosya), onaydakiler.map(eslesme), kararVerir ? [...vakaIs(VAKA.KARARDA).filter(v => v.onerenId !== user.id), ...vakaIs(VAKA.HAZIR)].map(vaka) : []),
+                calisma: sekme(inceler ? vakaIs(VAKA.INCELEMEDE, VAKA.HAZIRLIK).filter(v => !v.sorumluId || v.sorumluId === user.id).map(vaka) : [], acik.map(eslesme), karar ? bekleyenDosya.map(dosya) : []),
+                gorev: sekme(dosyalarim.filter(d => d.durum === INCELEME.ONAYDA && d.onerenId === user.id).map(dosya)),
             }, kayitlar,
         };
     }

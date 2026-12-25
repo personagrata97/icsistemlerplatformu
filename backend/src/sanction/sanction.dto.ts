@@ -12,12 +12,3 @@ export class KurumIciKayitDto {
     @Tarih('Doğum tarihi') dogumTarihi?: string;
     @Metin('Gerekçe', { zorunlu: true, enAz: 10, enFazla: 1000 }) gerekce: string;
 }
-
-export class ParametreDto {
-    @Metin('Değer', { enFazla: 500 }) deger?: string;
-}
-
-export class EslesmeKarariDto {
-    @Secenek('Karar', ['YANLIS_ESLESME', 'DOGRULANDI'], { zorunlu: true }) decision: 'YANLIS_ESLESME' | 'DOGRULANDI';
-    @Metin('Gerekçe', { zorunlu: true, enAz: 10, enFazla: 2000 }) reason: string;
-}

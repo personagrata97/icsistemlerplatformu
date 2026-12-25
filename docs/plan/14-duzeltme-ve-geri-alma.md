@@ -30,6 +30,9 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | Risk uyarısı | Birime Ata | Yanıtı İade Et, Birimden Geri Al | Yeniden Aç (yeni açık uyarı yoksa) |
 | Bilanço, likidite pozisyonu | Düzenle | - | Sil (gerekçe) |
 | Şüpheli işlem vakası | Bilgileri Düzenle; not silinmez | Öneriyi Geri Çek, İncelemeye İade Et, Dosyayı Düzeltmeye Al, Kararı Geri Al | Bildirilmeyen vaka Yeniden Aç; gönderilen bildirim değişmez, Ek Bildirim Başlat |
+| Yaptırım eşleşmesi | Not silinmez | Geri Çek, İade Et | Yeniden İncele (gerekçe) |
+| Müşteri incelemesi | Düzenle | Geri Çek, İade Et | Yeniden Aç (gerekçe) |
+| Uyum kuralı | Gerekçeli öneri | Öneren geri çeker, ikinci yetkili geri çevirir | Yeni öneri |
 | Etik bildirimi | Not eklenir | Başkasına atanır | Yeniden Aç (gerekçe) |
 | İzin, efor, eğitim, özlük | Kişi düzenler | Yetkili karar verir | Gerekçeyle iptal ya da düzeltme |
 | Personel | Düzenle | - | Gerekçeyle pasife alınır, silinmez |
@@ -40,7 +43,6 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 
 | Kayıt | Madde |
 |---|---|
-| Müşteri incelemesi (sıkılaştırılmış tedbir), yaptırım eşleşmesi | M-03 |
 | İmzalanmış raporun gerekçeli revizyonu | T-25 |
 | Kalite değerlendirmesi | T-15 |
 | Kurum içi mevzuat | T-17 |

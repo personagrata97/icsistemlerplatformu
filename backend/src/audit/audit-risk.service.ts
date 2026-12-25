@@ -193,7 +193,7 @@ export class AuditRiskService {
             if (/uyum|masak|sube|şube|operasyon|musteri|müşteri|tahsisat/.test(unitNorm)) {
                 const [openSanctions, openMasak] = await Promise.all([
                     typeof (this.prisma as any).sanctionMatch?.count === 'function'
-                        ? (this.prisma as any).sanctionMatch.count({ where: { durum: { in: ['ACIK', 'DOGRULANDI'] } } }).catch(() => 0)
+                        ? (this.prisma as any).sanctionMatch.count({ where: { durum: { in: ['ACIK', 'ONAYDA', 'DOGRULANDI'] } } }).catch(() => 0)
                         : Promise.resolve(0),
                     this.prisma.masakVaka.count({ where: { durum: { in: VAKA_ACIK } } }).catch(() => 0),
                 ]);

@@ -24,6 +24,7 @@ export const NUMARA_TURLERI: NumaraTuru[] = [
     // Rapor numarası, dosya adında durur ("İKR-2026-001.json").
     { anahtar: 'IC_KONTROL_RAPORU', ad: 'İç Kontrol Raporu', modul: 'control', onek: 'İKR', hane: 3, mevcut: async (p, onek) => (await p.aiDocument.findMany({ where: { category: 'IC_KONTROL_RAPOR', fileName: { contains: onek } }, select: { fileName: true } })).map(k => k.fileName.replace(/\.json$/, '')) },
     { anahtar: 'SUPHELI_ISLEM', ad: 'Şüpheli İşlem', modul: 'sanction', onek: 'VKA', hane: 3, mevcut: async (p, onek) => (await p.masakVaka.findMany({ where: { no: { contains: onek } }, select: { no: true } })).map(k => k.no) },
+    { anahtar: 'MUSTERI_INCELEMESI', ad: 'Müşteri İncelemesi', modul: 'sanction', onek: 'MİN', hane: 3, mevcut: async (p, onek) => (await p.musteriIncelemesi.findMany({ where: { no: { contains: onek } }, select: { no: true } })).map(k => k.no) },
     { anahtar: 'ETIK_BILDIRIM', ad: 'Etik Bildirim', modul: 'ethics', onek: 'ETK', hane: 4, mevcut: async (p, onek) => (await p.ethicsReport.findMany({ where: { recordNo: { contains: onek } }, select: { recordNo: true } })).map(k => k.recordNo) },
 ];
 

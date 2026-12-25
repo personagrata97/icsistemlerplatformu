@@ -72,8 +72,8 @@ export const YETKI_KATALOGU = {
         yetkiler: {
             VIEW: 'Tarama ve uyum kayıtlarını görüntüleme',
             SCREEN: 'Tarama ve müşteri risk değerlendirmesi başlatma',
-            MATCH_DECIDE: 'Yaptırım eşleşmesini sonuçlandırma',
-            MATCH_APPROVE: 'Sıkılaştırılmış tedbir ve güvenli liste kararını onaylama',
+            MATCH_DECIDE: 'Yaptırım eşleşmesini ve müşteriyi inceleme',
+            MATCH_APPROVE: 'Eşleşme ve müşteri incelemesi sonucunu onaylama',
             CASE_WORK: 'Şüpheli işlemi inceleme, karar önerme ve bildirim dosyasını hazırlama',
             CASE_DECIDE: 'Şüpheli işlem hakkında karar verme ve bildirimi kaydetme',
             LIST_UPDATE: 'Yaptırım listelerini güncelleme',

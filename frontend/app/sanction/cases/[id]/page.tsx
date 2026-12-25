@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { AlertOctagon, Download, FileCheck, FileText, History, MessageSquarePlus, Paperclip, Plus, ShieldAlert, UserRound } from 'lucide-react';
 import BildirimDosyasi from '@/components/sanction/vaka/BildirimDosyasi';
 import VakaIslemleri from '@/components/sanction/vaka/VakaIslemleri';
-import VakaMusterisi from '@/components/sanction/vaka/VakaMusterisi';
+import MusteriKunyesi from '@/components/sanction/MusteriKunyesi';
 import VakaSuresi from '@/components/sanction/vaka/VakaSuresi';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
 import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
@@ -180,7 +180,7 @@ export default function VakaSayfasi() {
                         )}
                     </div>
                 )}
-                {sekme === 'customer' && v.musteri && <VakaMusterisi musteri={v.musteri} />}
+                {sekme === 'customer' && v.musteri && <MusteriKunyesi musteri={v.musteri} />}
                 {sekme === 'dossier' && dosya && (
                     <div className="space-y-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -191,7 +191,7 @@ export default function VakaSayfasi() {
                             </p>
                             {['HAZIRLIK', 'HAZIR', 'BILDIRILDI'].includes(v.durum) && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir(() => vakaApi.pdf(v.id))}>PDF İndir</Button>}
                         </div>
-                        {!v.kurulusKodu && ['HAZIRLIK', 'HAZIR'].includes(v.durum) && <Alert title="Kuruluş kodu girilmemiş." description="MASAK’ın kuruma verdiği kodu Tarama Ayarları’ndan girin; bildirim dosyasına yazılır." />}
+                        {!v.kurulusKodu && ['HAZIRLIK', 'HAZIR'].includes(v.durum) && <Alert title="Kuruluş kodu girilmemiş." description="MASAK’ın kuruma verdiği kodu Uyum Kuralları’ndan girin; bildirim dosyasına yazılır." />}
                         <BildirimDosyasi tanim={tanim} dosya={dosya} sorunlar={v.sorunlar} olgular={v.olgular} degistir={duzenlenir ? setDosya : undefined} />
                         {degisti && <KaydetCubugu bekliyor={bekliyor} onVazgec={() => setDosya(v.dosya)} onKaydet={kaydet} />}
                     </div>

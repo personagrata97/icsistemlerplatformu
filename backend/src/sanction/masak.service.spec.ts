@@ -1,6 +1,6 @@
 import { MasakService } from './masak.service';
 import { AyarDegerleri, TARAMA_AYARLARI } from './tarama-ayarlari';
-import { cokluSozlesmeTara, hareketleriTara, sozlesmeleriTara, TarananHareket, TarananSozlesme, uyruklariTara } from './vaka/senaryolar';
+import { acikSenaryolar, cokluSozlesmeTara, hareketleriTara, SENARYOLAR, sozlesmeleriTara, TarananHareket, TarananSozlesme, uyruklariTara } from './vaka/senaryolar';
 
 const ayar = (degisen: Record<string, string> = {}): AyarDegerleri => {
     const metin = (kod: string) => degisen[kod] ?? TARAMA_AYARLARI.find(a => a.kod === kod)!.varsayilan;
@@ -48,7 +48,14 @@ describe('Tarama senaryoları', () => {
         expect(cokluSozlesmeTara([{ musteri_id: 'M-1', adet: 3, tutar: 1500000 }, { musteri_id: 'M-2', adet: 3, tutar: 1499999 }, { musteri_id: 'M-3', adet: 2, tutar: 9e6 }], ayar(), BAS).map(x => x.musteriId)).toEqual(['M-1']);
         const m = [{ musteri_id: 'M-1', uyruk: ' ir ' }, { musteri_id: 'M-2', uyruk: 'DE' }, { musteri_id: 'M-3', uyruk: null }];
         expect(uyruklariTara(m, ayar(), BAS).map(x => x.anahtar)).toEqual(['UYRUK-M-1-IR']);
-        expect(uyruklariTara(m, ayar({ ulkeUyarisi: '0' }), BAS)).toEqual([]);
+    });
+
+    it('Kapatılan senaryo uyarı üretmez, ötekiler sürer', () => {
+        const u = [...hareketleriTara([odeme('H1', '2026-12-05', 500000)], ayar(), BAS), ...uyruklariTara([{ musteri_id: 'M-1', uyruk: 'IR' }], ayar(), BAS)];
+        expect(acikSenaryolar(u, ayar())).toHaveLength(2);
+        expect(acikSenaryolar(u, ayar({ ulkeUyarisi: '0' })).map(x => x.senaryo)).toEqual(['YUKSEK_TUTAR']);
+        expect(acikSenaryolar(u, ayar({ yuksekTutarUyarisi: '0' })).map(x => x.senaryo)).toEqual(['RISKLI_ULKE']);
+        for (const s of Object.values(SENARYOLAR)) expect(TARAMA_AYARLARI.find(a => a.kod === s.ayar)).toMatchObject({ birim: 'EVET_HAYIR', grup: 'SENARYO' });
     });
 });
 

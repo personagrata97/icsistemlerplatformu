@@ -35,6 +35,9 @@ export class VakaController {
     @Get('cases/form') @Vaka()
     form() { return FORM_TANIMI; }
 
+    @Get('cases/scenarios') @Vaka()
+    senaryolar() { return this.vakalar.senaryoSonuclari(); }
+
     @Post('cases') @RequirePermissions('SANCTION:CASE_WORK')
     async ac(@Body() dto: SupheDto, @CurrentUser() user: any) { return { id: await this.vakalar.supheEkle(dto, 'ELLE', user) }; }
 

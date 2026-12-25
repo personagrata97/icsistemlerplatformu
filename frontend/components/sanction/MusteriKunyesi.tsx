@@ -5,11 +5,10 @@ import MoneyText from '@/components/ui/MoneyText';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatDate } from '@/lib/format-utils';
 import { HAREKET_TURU, SOZLESME_DURUMU } from '@/lib/risk-gosterge';
-import type { VakaMusterisi as Musteri } from '@/lib/vaka-api';
-import { ESLESME_DURUMU } from '@/lib/yaptirim';
+import { ESLESME_DURUMU, type MusteriKaydi } from '@/lib/yaptirim';
 
-/** Vakadaki müşterinin künyesi, sözleşmeleri ve son ödemeleri; kaynak sistemden gelir */
-export default function VakaMusterisi({ musteri: m }: { musteri: Musteri }) {
+/** Müşterinin künyesi, sözleşmeleri ve son ödemeleri; kaynak sistemden gelir */
+export default function MusteriKunyesi({ musteri: m }: { musteri: MusteriKaydi }) {
     const gercek = m.musteriTuru !== 'TUZEL';
     return (
         <div className="space-y-6">

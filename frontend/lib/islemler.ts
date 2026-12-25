@@ -1,5 +1,5 @@
 import {
-    ActivitySquare, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FileText, FileUp, Gavel, History, LucideIcon,
+    ActivitySquare, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
     Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
 } from 'lucide-react';
 
@@ -38,6 +38,7 @@ export const ISLEMLER = {
     ata: i('Birime Ata', UserCheck),
     devret: i('Görevi Devret', Users),
     denetimAc: i('Denetimi Aç', CalendarPlus),
+    incelemeAc: i('İnceleme Aç', FilePlus),
     planaEkle: i('Plana Ekle', CalendarPlus),
     denetimPlanla: i('Denetim Planla', CalendarPlus),
     kanitYukle: i('Kanıt Yükle', Upload),

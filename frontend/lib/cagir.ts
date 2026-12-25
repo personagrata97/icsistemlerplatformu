@@ -6,7 +6,9 @@ import { istek } from './http';
 export async function cagir<T = unknown>(yol: string, hata: string, method = 'GET', govde?: object, timeout?: number): Promise<T> {
     const res = await istek(`${API_BASE_URL}/${yol}`, { method, timeout, ...(govde && { body: govde instanceof FormData ? govde : JSON.stringify(govde) }) });
     if (!res.ok) throw await parseApiError(res, hata);
-    return res.json();
+    // Yalnızca işlem yapan uçlar boş yanıt döner; bu hata değildir.
+    const govdeMetni = await res.text();
+    return (govdeMetni ? JSON.parse(govdeMetni) : undefined) as T;
 }
 
 export const dosyaFormu = (dosya: File) => {

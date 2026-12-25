@@ -22,6 +22,8 @@ interface CustomSelectProps {
     options: Option[];
     placeholder?: string;
     label?: string;
+    /** Görünen başlığı olmayan yerlerde ekran okuyucuya söylenen ad */
+    ariaLabel?: string;
     required?: boolean;
     isMulti?: boolean;
     isCreatable?: boolean;
@@ -42,6 +44,7 @@ export default function CustomSelect({
     options,
     placeholder = 'Seçin...',
     label,
+    ariaLabel,
     required = false,
     isMulti = false,
     isCreatable = false,
@@ -271,7 +274,7 @@ export default function CustomSelect({
                     ref={triggerRef}
                     tabIndex={disabled ? -1 : 0}
                     role="combobox"
-                    aria-label={label || placeholder}
+                    aria-label={ariaLabel || label || placeholder}
                     aria-haspopup="listbox"
                     aria-expanded={isOpen}
                     aria-controls={isOpen ? listId : undefined}

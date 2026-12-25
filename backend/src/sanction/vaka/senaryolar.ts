@@ -1,16 +1,19 @@
 import { AyarDegerleri, ulkeKodlari } from '../tarama-ayarlari';
 
-/** Tarama senaryoları. `tipler`, uyarıdan açılan vakada önce seçili gelen şüpheli işlem tipleridir; inceleyen değiştirir. */
+/** Tarama senaryoları. `ayar` senaryoyu açıp kapatan kuraldır; `tipler`, uyarıdan açılan vakada önce seçili gelen şüpheli işlem tipleridir; inceleyen değiştirir. */
 export const SENARYOLAR = {
-    YUKSEK_TUTAR: { ad: 'Yüksek Tutarlı İşlem', tipler: ['T-020-1.4'] },
-    PARCALI_ODEME: { ad: 'Parçalı Ödeme', tipler: ['T-020-2.3'] },
-    UCUNCU_KISI: { ad: 'Üçüncü Kişiye Ödeme', tipler: ['T-020-2.7'] },
-    ERKEN_DEVIR: { ad: 'Kısa Sürede Devir', tipler: ['T-020-2.1'] },
-    ERKEN_FESIH: { ad: 'Kısa Sürede Fesih', tipler: ['T-020-2.1'] },
-    COKLU_SOZLESME: { ad: 'Çok Sayıda Sözleşme', tipler: ['T-020-2.17'] },
-    RISKLI_ULKE: { ad: 'Riskli Ülke Uyruğu', tipler: [] },
+    YUKSEK_TUTAR: { ad: 'Yüksek Tutarlı İşlem', ayar: 'yuksekTutarUyarisi', tipler: ['T-020-1.4'] },
+    PARCALI_ODEME: { ad: 'Parçalı Ödeme', ayar: 'parcaliOdemeUyarisi', tipler: ['T-020-2.3'] },
+    UCUNCU_KISI: { ad: 'Üçüncü Kişiye Ödeme', ayar: 'ucuncuKisiUyarisi', tipler: ['T-020-2.7'] },
+    ERKEN_DEVIR: { ad: 'Kısa Sürede Devir', ayar: 'erkenDevirUyarisi', tipler: ['T-020-2.1'] },
+    ERKEN_FESIH: { ad: 'Kısa Sürede Fesih', ayar: 'erkenFesihUyarisi', tipler: ['T-020-2.1'] },
+    COKLU_SOZLESME: { ad: 'Çok Sayıda Sözleşme', ayar: 'cokluSozlesmeUyarisi', tipler: ['T-020-2.17'] },
+    RISKLI_ULKE: { ad: 'Riskli Ülke Uyruğu', ayar: 'ulkeUyarisi', tipler: [] },
 } as const;
 export type Senaryo = keyof typeof SENARYOLAR;
+
+/** Kapatılmış senaryoların uyarılarını ayıklar. */
+export const acikSenaryolar = (uyarilar: SenaryoUyarisi[], ayar: AyarDegerleri) => uyarilar.filter(u => ayar.sayi(SENARYOLAR[u.senaryo].ayar) === 1);
 
 export interface SenaryoUyarisi { senaryo: Senaryo; anahtar: string; musteriId: string; aciklama: string; tutar: number | null; tarih: Date }
 
@@ -40,10 +43,12 @@ export function hareketleriTara(hareketler: TarananHareket[], ayar: AyarDegerler
             if (icinde) uyarilar.push({ senaryo: 'YUKSEK_TUTAR', anahtar: h.hareket_id, musteriId, tutar, tarih: h.tarih, aciklama: `Tek seferde ${tutarYaz(tutar)} ${TIP_ADI[h.tip] ?? 'ödeme'}. Eşik ${tutarYaz(esik)}.` });
         } else kucukOdemeler.set(musteriId, [...(kucukOdemeler.get(musteriId) ?? []), { id: h.hareket_id, tarih: h.tarih, tutar }]);
 
+        // Tahsisat ödemesi olağan akışta satıcıya yapılır; alacaklının sözleşmenin tarafı olmaması uyarı nedeni değildir.
+        const satici = h.tip === 'TAHSISAT_ODEMESI';
         const nedenler = [
-            h.alacakliTuru === 'UCUNCU_TARAF' && 'alacaklı sözleşmenin tarafı değil',
+            !satici && h.alacakliTuru === 'UCUNCU_TARAF' && 'alacaklı sözleşmenin tarafı değil',
             !!h.alacakliIban && !h.ibanSahipligiDogrulandi && 'IBAN’ın alacaklıya ait olduğu doğrulanmamış',
-            h.sozlesme.musteri.musteriTuru === 'TUZEL' && h.alacakliTuru === 'GERCEK_KISI' && 'şirketin sözleşmesinden gerçek kişiye ödeniyor',
+            !satici && h.sozlesme.musteri.musteriTuru === 'TUZEL' && h.alacakliTuru === 'GERCEK_KISI' && 'şirketin sözleşmesinden gerçek kişiye ödeniyor',
         ].filter(Boolean);
         if (icinde && nedenler.length) uyarilar.push({ senaryo: 'UCUNCU_KISI', anahtar: `IBAN-${h.hareket_id}`, musteriId, tutar, tarih: h.tarih, aciklama: `${h.alacakliAdSoyad || 'Adı bildirilmeyen alacaklı'} için ${tutarYaz(tutar)}: ${nedenler.join(', ')}.` });
     }
@@ -80,7 +85,6 @@ export const cokluSozlesmeTara = (toplamlar: SozlesmeToplami[], ayar: AyarDegerl
 
 export const uyruklariTara = (musteriler: { musteri_id: string; uyruk: string | null }[], ayar: AyarDegerleri, bugun: Date): SenaryoUyarisi[] => {
     const riskli = ulkeKodlari(ayar.metin('riskliUlkeler'));
-    if (!ayar.sayi('ulkeUyarisi')) return [];
     return musteriler.map(m => ({ ...m, uyruk: (m.uyruk ?? '').trim().toLocaleUpperCase('en-US') })).filter(m => riskli.has(m.uyruk))
         .map(m => ({ senaryo: 'RISKLI_ULKE', anahtar: `UYRUK-${m.musteri_id}-${m.uyruk}`, musteriId: m.musteri_id, tutar: null, tarih: bugun, aciklama: `Müşterinin uyruğu ${m.uyruk}, riskli ülkeler listesinde.` }));
 };

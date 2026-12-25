@@ -44,11 +44,11 @@ describe('IslerimService', () => {
     const bos = () => new Proxy({}, { get: (_t, ad) => ({ findMany: jest.fn().mockResolvedValue([]), ad }) }) as any;
 
     it('MASAK uzmanına yöneticinin onayında bekleyen dosyayı onay işi olarak göstermez', async () => {
-        const dosya = { id: 'd1', iddiaTuru: 'Olumsuz haber', kaynakAd: 'Gazete', ustOnayGerekli: true, ustOnayDurumu: 'BEKLIYOR', inceleyenUser: 'Ali', created_at: new Date() };
+        const dosya = { id: 'd1', no: 'MİN-2026-001', neden: 'OLUMSUZ_HABER', durum: 'ONAYDA', sorumluId: 'u1', onerenId: 'u1', kararVerenId: null, created_at: new Date() };
         const edd = { findMany: jest.fn().mockResolvedValue([dosya]) };
         const vaka = (id: string, durum: string, sorumluId: string | null = null) => ({ id, no: id, konu: 'Ali Can', durum, sorumluId, onerenId: null, kararVerenId: null, created_at: new Date(), uyarilar: [] });
         const vakalar = [vaka('v1', 'INCELEMEDE'), vaka('v2', 'INCELEMEDE', 'baskasi'), vaka('v3', 'HAZIRLIK', 'u1'), vaka('v4', 'KARARDA')];
-        const prisma = { sanctionMatch: { findMany: jest.fn().mockResolvedValue([]) }, enhancedDueDiligence: edd, masakVaka: { findMany: jest.fn().mockResolvedValue(vakalar) } } as any;
+        const prisma = { sanctionMatch: { findMany: jest.fn().mockResolvedValue([]) }, musteriIncelemesi: edd, masakVaka: { findMany: jest.fn().mockResolvedValue(vakalar) } } as any;
         const { isler, kayitlar } = await new IslerimService(prisma, {} as any, {} as any).oku('sanction', { ...rolKullanicisi(ROL.UYUM_UZMANI, { id: 'u1' }), displayName: 'Ali', username: 'ali' });
         expect(isler.onay.toplam).toBe(0);
         expect(isler.gorev.kayitlar).toMatchObject([{ id: 'd1', durum: 'Onay Bekliyor' }]);

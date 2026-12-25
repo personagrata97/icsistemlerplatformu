@@ -12,17 +12,17 @@ import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
-import { ESLESME_DURUMU, ESLESME_TURU, type Eslesme } from '@/lib/yaptirim';
+import { ESLESME_DURUMU, ESLESME_SUREN, ESLESME_TURU, type Eslesme } from '@/lib/yaptirim';
 import EslesmeKarariPenceresi from './EslesmeKarariPenceresi';
 
-/** Müşterilerin yaptırım listeleriyle eşleşmeleri; ana panel ve tarama sonuçları aynı tabloyu kullanır. */
-export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[]; onDegisti?: () => void }) {
+/** Müşterilerin yaptırım listeleriyle eşleşmeleri; ana panel ve tarama sonuçları aynı tabloyu kullanır. `kayit` verilirse o eşleşme açık gelir. */
+export default function EslesmeListesi({ durum, kayit, onDegisti }: { durum?: string[]; kayit?: string; onDegisti?: () => void }) {
     const { showToast } = useToast();
-    const [secili, setSecili] = useState<Eslesme | null>(null);
+    const [secili, setSecili] = useState<string | null>(kayit ?? null);
     const [listeler, setListeler] = useState<{ value: string; label: string }[]>([]);
     const liste = useSunucuListesi(
         ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getMatches({ page, pageSize, sortBy, sortDir, ara: ara || undefined, durum: suzgec.durum.join(',') || undefined, liste: suzgec.liste.join(',') || undefined }),
-        { ara: ['musteri', 'listedekiAd'], sira: { sutun: 'skor', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(ESLESME_DURUMU), acilis: durum ?? ['ACIK', 'INCELEMEDE'] }, liste: { secenekler: listeler } }, hata: 'Eşleşmeler okunamadı.' },
+        { ara: ['musteri', 'listedekiAd'], sira: { sutun: 'skor', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(ESLESME_DURUMU), acilis: durum ?? ESLESME_SUREN }, liste: { secenekler: listeler } }, hata: 'Eşleşmeler okunamadı.' },
     );
     useEffect(() => { sanctionApi.getLists().then(l => setListeler(l.map(x => ({ value: x.kod, label: x.ad })))).catch(() => undefined); }, []);
     const secim = durum?.join(',');
@@ -33,11 +33,9 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
 
     return (
         <div className="space-y-4">
-            <PageToolbar
-            cubuk={liste.cubuk}
-            />
+            <PageToolbar cubuk={liste.cubuk} />
             <DataTable<Eslesme>
-                data={liste.veri?.items ?? []} rowKey="id" onRowClick={setSecili}
+                data={liste.veri?.items ?? []} rowKey="id" onRowClick={e => setSecili(e.id)}
                 columns={[
                     { key: 'musteri', header: 'Müşteri', sortable: false, width: '230px', align: 'left', render: e => <span className="block min-w-[170px] text-sm font-semibold text-slate-900">{e.musteri.ad}</span> },
                     { key: 'kayit', header: 'Listedeki Ad', sortable: false, grow: true, align: 'left', render: e => <div className="text-sm text-slate-700">{e.eslesenAd ?? e.kayit.ad}<span className="block text-xs text-slate-500">{e.kayit.liste}</span></div> },
@@ -45,17 +43,11 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
                     { key: 'skor', header: 'Benzerlik', sortable: true, width: '110px', align: 'right', render: e => <span className="text-sm tabular-nums text-slate-700">{e.skor}</span> },
                     { key: 'durum', header: 'Durum', sortable: true, width: '170px', render: e => <StatusBadge value={ESLESME_DURUMU[e.durum]} /> },
                     { key: 'created_at', header: 'Tarih', sortable: true, width: '160px', render: e => <DateDisplay date={e.created_at} format="datetime" className="text-sm text-slate-600" /> },
-                    {
-                        key: 'actions', render: e => (
-                            <TableActions items={[
-                                { islem: 'incele', onClick: () => setSecili(e) },
-                            ]} />
-                        ),
-                    },
+                    { key: 'actions', render: e => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(e.id) }]} /> },
                 ]}
                 emptyIcon={ShieldCheck} emptyTitle="Eşleşme yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="eşleşme"
             />
-            {secili && <EslesmeKarariPenceresi eslesme={secili} onClose={() => setSecili(null)} onKaydedildi={() => { setSecili(null); liste.yenile(); onDegisti?.(); }} />}
+            {secili && <EslesmeKarariPenceresi key={secili} id={secili} onClose={() => setSecili(null)} onKaydedildi={() => { setSecili(null); liste.yenile(); onDegisti?.(); }} />}
         </div>
     );
 }

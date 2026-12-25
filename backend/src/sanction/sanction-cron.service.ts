@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { NotificationService } from '../common/notification/notification.service';
+import { IncelemeService } from './inceleme/inceleme.service';
 import { MasakService } from './masak.service';
 import { YaptirimListesiService } from './yaptirim-listesi.service';
 import { YaptirimTaramaService } from './yaptirim-tarama.service';
@@ -10,7 +11,10 @@ export class SanctionCronService {
     private readonly logger = new Logger(SanctionCronService.name);
     private suruyor = false;
 
-    constructor(private readonly listeler: YaptirimListesiService, private readonly tarama: YaptirimTaramaService, private readonly bildirimler: NotificationService, private readonly masak: MasakService) { }
+    constructor(
+        private readonly listeler: YaptirimListesiService, private readonly tarama: YaptirimTaramaService, private readonly bildirimler: NotificationService, private readonly masak: MasakService,
+        private readonly incelemeler: IncelemeService,
+    ) { }
 
     /** Listeler yenilenir, sonra bütün müşteriler ve işlemler taranır. Bir adım yapılamazsa ötekiler yine çalışır. */
     @ZamanlanmisGorev('0 4 * * *', 'Günlük yaptırım ve şüpheli işlem taraması')
@@ -26,6 +30,8 @@ export class SanctionCronService {
                     title: 'Günlük yaptırım taraması yapılamadı', type: 'error', module: 'sanction', link: '/sanction/scan', description: 'Müşteriler bugün yaptırım listelerinde taranmadı. Taramayı ekrandan başlatın.',
                 });
             }
+            // Eşleşmeler puana girdiği için taramadan sonra hesaplanır.
+            await this.dene('Müşteri risk puanları hesaplanamadı', () => this.incelemeler.puanlariYenile());
         } finally {
             this.suruyor = false;
         }
