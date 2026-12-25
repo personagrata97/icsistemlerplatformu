@@ -127,23 +127,23 @@ export class KontrolTestiService implements OnModuleInit {
         const kontrol = `${t.control.code} ${t.control.title}`, link = `/control/testing?id=${id}`;
         if (ad === 'ONAYA_GONDER') {
             await this.yaz(t, ad, { status: TEST.ONAYDA, submittedAt: new Date(), returnReason: null });
-            await this.bildir({ AND: [etkinYetkili('CONTROL:TEST_APPROVE'), { id: { not: user.id } }] }, { title: 'Kontrol Testi Onayınızı Bekliyor', description: `${t.tester.displayName}: ${kontrol}`, type: 'info', module: 'control', link });
+            await this.bildir({ AND: [etkinYetkili('CONTROL:TEST_APPROVE'), { id: { not: user.id } }] }, { title: 'Kontrol testi onayınızı bekliyor', description: `${t.tester.displayName}: ${kontrol}`, type: 'info', module: 'control', link });
         } else if (ad === 'GERI_AL') {
             await this.yaz(t, ad, { status: TEST.TASLAK, submittedAt: null });
         } else if (ad === 'YENIDEN_AC') {
             await this.yaz(t, ad, { status: TEST.IADE, returnReason: metin, reviewerId: user.id, reviewedAt: new Date() }, `Gerekçe: ${metin}`);
             await this.prisma.evidence.updateMany({ where: { kaynakTuru: TEST_KANITI, kaynakId: id, gecersizMi: false }, data: { dogrulandiMi: false, dogrulayanId: null, dogrulamaTarihi: null } });
             await this.kontroller.testTakvimi(t.controlId);
-            await this.bildir({ id: t.testerId }, { title: 'Onaylı Testiniz Yeniden Açıldı', description: `${kontrol}. Gerekçe: ${metin}`, type: 'warning', module: 'control', link });
+            await this.bildir({ id: t.testerId }, { title: 'Onaylı testiniz yeniden açıldı', description: `${kontrol}. Gerekçe: ${metin}`, type: 'warning', module: 'control', link });
         } else if (ad === 'IADE_ET') {
             await this.yaz(t, ad, { status: TEST.IADE, returnReason: metin, reviewerId: user.id, reviewedAt: new Date() }, metin);
-            await this.bildir({ id: t.testerId }, { title: 'Kontrol Testiniz İade Edildi', description: `${kontrol}. Gerekçe: ${metin}`, type: 'warning', module: 'control', link });
+            await this.bildir({ id: t.testerId }, { title: 'Kontrol testiniz iade edildi', description: `${kontrol}. Gerekçe: ${metin}`, type: 'warning', module: 'control', link });
         } else if (ad === 'ONAYLA') {
             await this.yaz(t, ad, { status: TEST.ONAYLANDI, reviewerId: user.id, reviewedAt: new Date() }, `Sonuç: ${SONUC_ADI[t.result!]}`);
             // Testin onayı, dayandığı kanıtların da onayıdır.
             await this.prisma.evidence.updateMany({ where: { kaynakTuru: TEST_KANITI, kaynakId: id, gecersizMi: false, dogrulandiMi: false }, data: { dogrulandiMi: true, dogrulayanId: user.id, dogrulamaTarihi: new Date() } });
             await this.kontroller.testTakvimi(t.controlId);
-            if (t.testerId !== user.id) await this.bildir({ id: t.testerId }, { title: 'Kontrol Testiniz Onaylandı', description: `${kontrol}. Sonuç: ${SONUC_ADI[t.result!]}`, type: 'success', module: 'control', link });
+            if (t.testerId !== user.id) await this.bildir({ id: t.testerId }, { title: 'Kontrol testiniz onaylandı', description: `${kontrol}. Sonuç: ${SONUC_ADI[t.result!]}`, type: 'success', module: 'control', link });
         } else if (ad === 'SIL') {
             const { count } = await this.prisma.controlTest.deleteMany({ where: { id, status: t.status } });
             if (!count) throw new ConflictException('Test bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');

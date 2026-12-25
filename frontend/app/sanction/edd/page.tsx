@@ -30,6 +30,7 @@ import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
 import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
+const UST_ONAY: Record<string, string> = { BEKLIYOR: 'Onay Bekliyor', ONAYLANDI: 'Onaylandı', REDDEDILDI: 'Reddedildi', ONAY_GEREKMIYOR: 'Onay Gerekmiyor' };
 const PUAN_DUZEYI: Record<string, string> = { YUKSEK: 'Yüksek', ORTA: 'Orta', DUSUK: 'Düşük' };
 
 function EnhancedDueDiligencePageContent() {
@@ -46,7 +47,6 @@ function EnhancedDueDiligencePageContent() {
 
     const [signals, setSignals] = useState<any[]>([]);
     const [eddRecords, setEddRecords] = useState<any[]>([]);
-    const [eddTotal, setEddTotal] = useState(0);
 
     // KYC Risk Skorlama state
     const [kycLoading, setKycLoading] = useState(false);
@@ -91,12 +91,10 @@ function EnhancedDueDiligencePageContent() {
             const eddItems = eddData?.items || (Array.isArray(eddData) ? eddData : []);
             setSignals(sigItems);
             setEddRecords(eddItems);
-            setEddTotal(eddData?.total ?? eddItems.length ?? 0);
         } catch (e: any) {
             showToast(e?.message || 'İncelemeler okunamadı.', 'error');
             setSignals([]);
             setEddRecords([]);
-            setEddTotal(0);
         } finally {
             setLoading(false);
         }
@@ -177,7 +175,7 @@ function EnhancedDueDiligencePageContent() {
 
     const handleSaveEDD = () => {
         if (!kararGerekcesi.trim()) {
-            showToast('Karar gerekçesi yazılması zorunludur (MASAK & KVKK Uyum Şartı).', 'warning');
+            showToast('Kararın gerekçesini yazın.', 'warning');
             return;
         }
         setIsConfirmOpen(true);
@@ -225,8 +223,11 @@ function EnhancedDueDiligencePageContent() {
     const puanlar = useListe(kycItems, { ara: { musteri: k => k.musteriAd, uyruk: k => k.uyruk, gerekce: k => k.factors }, suzgec: { riskSeviyesi: { deger: k => PUAN_DUZEYI[k.riskTier], secenekler: secenekler(['Yüksek', 'Orta', 'Düşük']) } }, yenile: () => loadKycScores() });
 
     const openSignalsCount = signals.filter((s) => s.durum === 'ACIK').length;
-    const pendingUpperApprovalCount = eddRecords.filter((e) => e.ustOnayDurumu === 'BEKLIYOR').length;
-    const approvedEddCount = eddRecords.filter((e) => e.ustOnayDurumu === 'ONAYLANDI' || e.ustOnayDurumu === 'ONAY_GEREKMIYOR').length;
+    const kararlar = useListe(eddRecords, {
+        ara: { musteri: e => e.musteriAd, kimlikNo: e => e.tcknVkn },
+        suzgec: { durum: { deger: e => UST_ONAY[e.ustOnayDurumu] ?? UST_ONAY.BEKLIYOR, secenekler: secenekler([...new Set(Object.values(UST_ONAY))]) } },
+        yenile: () => loadData(),
+    });
     const currentActorName = (user?.displayName || user?.username || '').trim().toLocaleLowerCase('tr-TR');
 
     return (
@@ -252,23 +253,25 @@ function EnhancedDueDiligencePageContent() {
                     {...liste.kart('durum', ['İnceleme Bekliyor'])}
                 />
                 <StatCard
-                    title="Toplam İnceleme"
-                    value={eddTotal}
+                    title="Karar Verilen"
+                    value={eddRecords.length}
                     icon={ShieldCheck}
-                    {...liste.kart('durum', [])}
+                    {...kararlar.kart('durum', [])}
                 />
                 <StatCard
                     title="Onay Bekleyen"
-                    value={pendingUpperApprovalCount}
+                    value={kararlar.say('durum', ['Onay Bekliyor'])}
                     icon={AlertOctagon}
                     tone="warning"
                     infoTooltip="Şartlı devam ya da ret kararı verilmiş, üst onay bekleyen kayıtlar"
+                    {...kararlar.kart('durum', ['Onay Bekliyor'])}
                 />
                 <StatCard
                     title="Onaylanan"
-                    value={approvedEddCount}
+                    value={kararlar.say('durum', ['Onaylandı', 'Onay Gerekmiyor'])}
                     icon={UserCheck}
                     tone="success"
+                    {...kararlar.kart('durum', ['Onaylandı', 'Onay Gerekmiyor'])}
                 />
             </div>
 
@@ -336,8 +339,9 @@ function EnhancedDueDiligencePageContent() {
 
             {/* Karara Bağlanan EDD Kayıtları ve üst onayları */}
             <div className="space-y-3 pt-2">
-                <h3 className="text-sm font-bold text-slate-800">Karar Verilen İncelemeler ({eddRecords.length})</h3>
+                <PageToolbar cubuk={kararlar.cubuk} />
                 <DataTable
+                    title="Karar Verilen İncelemeler"
                     loading={loading}
                     columns={[
                         {
@@ -382,7 +386,7 @@ function EnhancedDueDiligencePageContent() {
                             key: 'ustOnayDurumu',
                             header: 'Üst Onay Durumu',
                             width: '150px',
-                            render: (item: any) => <StatusBadge value={item.ustOnayDurumu || 'BEKLIYOR'} type="status" />
+                            render: (item: any) => <StatusBadge value={UST_ONAY[item.ustOnayDurumu] ?? UST_ONAY.BEKLIYOR} />
                         },
                         {
                             key: 'created_at',
@@ -404,8 +408,9 @@ function EnhancedDueDiligencePageContent() {
                             }
                         }
                     ]}
-                    data={eddRecords}
+                    data={kararlar.satirlar}
                     rowKey="id"
+                    {...kararlar.tablo}
                 />
             </div>
                 </>
@@ -420,7 +425,7 @@ function EnhancedDueDiligencePageContent() {
                     />
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <StatCard title="Skorlanan Müşteri" value={kycSummary.total} icon={UserCheck} />
+                        <StatCard title="Puanlanan Müşteri" value={kycSummary.total} icon={UserCheck} {...puanlar.kart('riskSeviyesi', [])} />
                         <StatCard title="Yüksek Risk" value={kycSummary.yuksek} icon={ShieldAlert} risk="Yüksek" {...puanlar.kart('riskSeviyesi', ['Yüksek'])} />
                         <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} risk="Orta" {...puanlar.kart('riskSeviyesi', ['Orta'])} />
                         <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} risk="Düşük" {...puanlar.kart('riskSeviyesi', ['Düşük'])} />
@@ -676,7 +681,7 @@ function EnhancedDueDiligencePageContent() {
                 onClose={() => setIsConfirmOpen(false)}
                 onConfirm={handleConfirmSubmit}
                 title="Kararı Onaya Gönder"
-                message="Genişletilmiş Durum Tespiti kararınız denetim izine yazılarak saklanacaktır. Devam etmek istiyor musunuz?"
+                message="Kararınız müşteri incelemesine kaydedilecek. Devam edilsin mi?"
                 confirmText="Kararı Kaydet"
                 variant="danger"
                 isLoading={submitting}

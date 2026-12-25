@@ -157,27 +157,27 @@ export class EksiklikService implements OnModuleInit {
             await this.kayitlar.createLog({ action: EKSIKLIK_ISLEMLERI.SIL.kayit, details: `${konu}. Gerekçe: ${metin}`, targetType: 'ControlDeficiency', targetId: id });
         } else if (ad === 'YANITI_IADE_ET') {
             await this.yaz(e, ad, { status: EKSIKLIK.BIRIMDE, returnReason: metin }, `Gerekçe: ${metin}`);
-            await this.birime(e, { title: 'Yanıtınız İade Edildi', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
+            await this.birime(e, { title: 'Yanıtınız iade edildi', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'UST_YONETIME_SUN') {
             await this.yaz(e, ad, { status: EKSIKLIK.UST_YONETIMDE }, `İç Kontrolün görüşü: ${metin}`);
-            await this.birime(e, { title: 'Eksiklik Üst Yönetime Sunuldu', description: konu, type: 'info' });
+            await this.birime(e, { title: 'Eksiklik üst yönetime sunuldu', description: konu, type: 'info' });
         } else if (ad === 'PLANI_KABUL_ET') {
             await this.yaz(e, ad, { status: EKSIKLIK.AKSIYONDA });
-            await this.birime(e, { title: 'Aksiyon Planınız Kabul Edildi', description: konu, type: 'success' });
+            await this.birime(e, { title: 'Aksiyon planınız kabul edildi', description: konu, type: 'success' });
         } else if (ad === 'GERI_CEK') {
             await this.yaz(e, ad, { status: EKSIKLIK.IPTAL, closingRemarks: metin, closedById: user.id, closedAt: new Date() }, `Gerekçe: ${metin}`);
             await this.prisma.controlAction.updateMany({ where: { deficiencyId: id, durum: { notIn: AKSIYON_BITTI } }, data: { durum: AKSIYON.KAPATILDI, tamamlanmaTarihi: new Date() } });
-            await this.birime(e, { title: 'Eksiklik Geri Çekildi', description: `${konu}. Gerekçe: ${metin}`, type: 'info' });
+            await this.birime(e, { title: 'Eksiklik geri çekildi', description: `${konu}. Gerekçe: ${metin}`, type: 'info' });
         } else if (ad === 'DUZELTMEYE_AL') {
             await this.yaz(e, ad, { status: EKSIKLIK.TASLAK, sentToUnitAt: null, replyDeadline: null }, `Gerekçe: ${metin}`);
-            await this.birime(e, { title: 'Eksiklik Düzeltilmek Üzere Geri Alındı', description: `${konu}. Düzeltildikten sonra yeniden gönderilecek.`, type: 'info' });
+            await this.birime(e, { title: 'Eksiklik düzeltilmek üzere geri alındı', description: `${konu}. Düzeltildikten sonra yeniden gönderilecek.`, type: 'info' });
         } else if (ad === 'YENIDEN_AC') {
             // Risk kabulüyle kapanan eksiklikte yeni karar beklenir, eski karar geçmişte durur; ötekilerde aksiyonlar yeniden izlenir.
             await this.yaz(e, ad, { status: e.riskKabul ? EKSIKLIK.UST_YONETIMDE : EKSIKLIK.AKSIYONDA, ...(e.riskKabul ? { riskKabul: false, kararMakami: null, kararTarihi: null, kararGerekcesi: null } : {}), closingRemarks: null, closedById: null, closedAt: null }, `Gerekçe: ${metin}`);
-            await this.birime(e, { title: 'Eksiklik Yeniden Açıldı', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
+            await this.birime(e, { title: 'Eksiklik yeniden açıldı', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'KAPAT') {
             await this.yaz(e, ad, { status: EKSIKLIK.KAPANDI, closingRemarks: metin, closedById: user.id, closedAt: new Date() }, metin!);
-            await this.birime(e, { title: 'Eksiklik Kapatıldı', description: konu, type: 'success' });
+            await this.birime(e, { title: 'Eksiklik kapatıldı', description: konu, type: 'success' });
         } else {
             throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         }
@@ -190,7 +190,7 @@ export class EksiklikService implements OnModuleInit {
         await yanitBirimiDenetle(this.prisma, 'CONTROL:UNIT_RESPOND', birim, kisiId);
         const replyDeadline = gelecekTermin(sonYanit);
         await this.yaz(e, 'BIRIME_GONDER', { status: EKSIKLIK.BIRIMDE, responsibleUnit: birim, responsibleUserId: kisiId || null, sentToUnitAt: new Date(), replyDeadline }, `Birim: ${birim}, son yanıt: ${replyDeadline.toLocaleDateString('tr-TR')}.`);
-        await this.birime({ ...e, responsibleUnit: birim, responsibleUserId: kisiId || null }, { title: 'Yanıtınız Bekleniyor: Kontrol Eksikliği', description: `${e.code} ${e.title}`, type: 'warning' });
+        await this.birime({ ...e, responsibleUnit: birim, responsibleUserId: kisiId || null }, { title: 'Yanıtınız bekleniyor: kontrol eksikliği', description: `${e.code} ${e.title}`, type: 'warning' });
         return this.getir(id, user);
     }
 
@@ -205,7 +205,7 @@ export class EksiklikService implements OnModuleInit {
             ...(kabul && { closedById: user.id, closedAt: simdi }),
         }, `${makam}: ${kabul ? 'Risk kabul edildi' : 'Aksiyon alınacak'}. ${gerekce}`);
         if (kabul) await this.prisma.controlAction.updateMany({ where: { deficiencyId: id, durum: { notIn: AKSIYON_BITTI } }, data: { durum: AKSIYON.KAPATILDI, tamamlanmaTarihi: simdi } });
-        await this.birime(e, { title: kabul ? 'Eksiklikteki Risk Kabul Edildi' : 'Üst Yönetim Aksiyon Kararı Verdi', description: `${e.code} ${e.title}. ${gerekce}`, type: kabul ? 'info' : 'warning' });
+        await this.birime(e, { title: kabul ? 'Eksiklikteki risk kabul edildi' : 'Üst yönetim aksiyon kararı verdi', description: `${e.code} ${e.title}. ${gerekce}`, type: kabul ? 'info' : 'warning' });
         return this.getir(id, user);
     }
 
@@ -214,7 +214,7 @@ export class EksiklikService implements OnModuleInit {
         eksiklikAkisi.denetle('SURE_DEGISTIR', await this.baglam(e), user, null, undefined, 'Eksiklik');
         const replyDeadline = gelecekTermin(tarih);
         await this.yaz(e, 'SURE_DEGISTIR', { replyDeadline }, `Yeni tarih: ${replyDeadline.toLocaleDateString('tr-TR')}. Gerekçe: ${gerekce}`);
-        await this.birime(e, { title: 'Son Yanıt Tarihi Değişti', description: `${e.code} ${e.title}: ${replyDeadline.toLocaleDateString('tr-TR')}`, type: 'info' });
+        await this.birime(e, { title: 'Son yanıt tarihi değişti', description: `${e.code} ${e.title}: ${replyDeadline.toLocaleDateString('tr-TR')}`, type: 'info' });
         return this.getir(id, user);
     }
 
@@ -250,13 +250,13 @@ export class EksiklikService implements OnModuleInit {
         await this.yaz(e, null, { status: EKSIKLIK.YANITLANDI, unitResponse: gorus, unitResponseReason: aciklama?.trim() || null, unitResponseById: userId, unitRespondedAt: new Date(), returnReason: null }, undefined, 'Birim eksikliği yanıtladı');
         // İade edilen yanıttaki plan yerine yenisi geçer; aksiyon aşaması başlamadığından bu aksiyonlarda belge yoktur.
         await this.prisma.$transaction([this.prisma.controlAction.deleteMany({ where: { deficiencyId: id } }), this.prisma.controlAction.createMany({ data: plan })]);
-        await this.icKontrole({ title: 'Kontrol Eksikliğine Birim Yanıtı', description: `${birim}: ${e.code} ${e.title}`, type: 'info', link: `/control/deficiencies/${id}` });
+        await this.icKontrole({ title: 'Kontrol eksikliğine birim yanıtı', description: `${birim}: ${e.code} ${e.title}`, type: 'info', link: `/control/deficiencies/${id}` });
     }
 
     async birimAksiyonu(id: string, dto: KontrolAksiyonuDto, birim: string, userId: string) {
         const e = await this.biriminki(id, birim, EKSIKLIK.AKSIYONDA, 'Bu eksikliğe şu anda aksiyon girilemez.');
         await this.aksiyonYaz(e, dto, userId);
-        await this.icKontrole({ title: 'Eksikliğe Aksiyon Eklendi', description: `${birim}: ${dto.tanim}`, type: 'info', link: `/control/deficiencies/${id}` });
+        await this.icKontrole({ title: 'Eksikliğe aksiyon eklendi', description: `${birim}: ${dto.tanim}`, type: 'info', link: `/control/deficiencies/${id}` });
     }
 
     // ------------------------------------------------------------ Aksiyonlar
@@ -284,7 +284,7 @@ export class EksiklikService implements OnModuleInit {
         const e = await this.bul(id);
         eksiklikAkisi.denetle('AKSIYON_EKLE', await this.baglam(e), user, null, undefined, 'Eksiklik');
         await this.aksiyonYaz(e, dto, user.id);
-        await this.birime(e, { title: 'Biriminize Aksiyon Eklendi', description: `${e.code} numaralı eksiklik: ${dto.tanim}`, type: 'info' });
+        await this.birime(e, { title: 'Biriminize aksiyon eklendi', description: `${e.code} numaralı eksiklik: ${dto.tanim}`, type: 'info' });
         return this.getir(id, user);
     }
 
@@ -309,7 +309,7 @@ export class EksiklikService implements OnModuleInit {
         const kanit = await this.kanitlar.ekle(AKSIYON_KANITI, aksiyonId, dosya, bilgi, user);
         await this.prisma.controlAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.KANIT_INCELEMEDE } });
         await this.kayitlar.createLog({ action: 'Kanıt eklendi', details: `"${a.aksiyonTanimi}" aksiyonuna "${kanit.ad}" eklendi.`, targetType: 'ControlDeficiency', targetId: a.deficiencyId });
-        await this.icKontrole({ title: 'Belge İncelemenizi Bekliyor', description: `${a.eksiklik.code} numaralı eksiklik: ${kanit.ad}`, type: 'info', link: `/control/deficiencies/${a.deficiencyId}` });
+        await this.icKontrole({ title: 'Belge incelemenizi bekliyor', description: `${a.eksiklik.code} numaralı eksiklik: ${kanit.ad}`, type: 'info', link: `/control/deficiencies/${a.deficiencyId}` });
         return kanit;
     }
 
@@ -325,7 +325,7 @@ export class EksiklikService implements OnModuleInit {
         const { count } = await this.prisma.controlAction.updateMany({ where: { id, durum: kosul }, data });
         if (!count) throw new ConflictException('Aksiyon bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.kayitlar.createLog({ action: ad, details: `"${a.aksiyonTanimi}". Açıklama: ${aciklama}`, targetType: 'ControlDeficiency', targetId: a.deficiencyId });
-        if (!tamam) await this.birime(a.eksiklik, { title: data.tamamlanmaTarihi ? 'Aksiyon Yapılmadan Kapatıldı' : 'Aksiyon Yeniden Açıldı', description: `"${a.aksiyonTanimi}". ${aciklama}`, type: data.tamamlanmaTarihi ? 'info' : 'warning' });
+        if (!tamam) await this.birime(a.eksiklik, { title: data.tamamlanmaTarihi ? 'Aksiyon yapılmadan kapatıldı' : 'Aksiyon yeniden açıldı', description: `"${a.aksiyonTanimi}". ${aciklama}`, type: data.tamamlanmaTarihi ? 'info' : 'warning' });
         return { success: true };
     }
 
@@ -334,7 +334,7 @@ export class EksiklikService implements OnModuleInit {
         const { count } = await this.prisma.controlAction.updateMany({ where: { id, durum: { notIn: AKSIYON_BITTI } }, data: aksiyonDuzeltmesi(a, dto) });
         if (!count) throw new ConflictException('Sonuçlanan aksiyon düzeltilemez. Önce yeniden açın.');
         await this.kayitlar.createLog({ action: 'Aksiyon düzeltildi', details: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, targetType: 'ControlDeficiency', targetId: a.deficiencyId });
-        await this.birime(a.eksiklik, { title: 'Aksiyon Düzeltildi', description: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, type: 'info' });
+        await this.birime(a.eksiklik, { title: 'Aksiyon düzeltildi', description: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, type: 'info' });
         return { success: true };
     }
 

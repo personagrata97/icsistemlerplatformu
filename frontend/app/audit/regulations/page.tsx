@@ -90,7 +90,7 @@ function CompanyDocumentManagementPage() {
             setExpiringDocs(Array.isArray(expiring) ? expiring : []);
         } catch (error: any) {
             console.error('Failed to load company documents:', error);
-            showToast(getUserErrorMessage(error, 'Dokümanlar yüklenirken hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'Dokümanlar yüklenemedi.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -174,7 +174,7 @@ function CompanyDocumentManagementPage() {
                     yururlukTarihi,
                     gozdenGecirmePeriyodu: Number(gozdenGecirmePeriyodu)
                 });
-                showToast('Şirket dokümanı / mevzuat kaydı oluşturuldu.', 'success');
+                showToast('Doküman kaydı oluşturuldu.', 'success');
                 setShowCreateModal(false);
                 resetCreateForm();
                 loadData();
@@ -188,7 +188,7 @@ function CompanyDocumentManagementPage() {
 
     const handleUpdateVersion = async () => {
         if (!selectedDoc || !newVersion.trim()) {
-            showToast('Yeni versiyon numarasını girin.', 'warning');
+            showToast('Yeni sürüm numarasını girin.', 'warning');
             return;
         }
 
@@ -201,7 +201,7 @@ function CompanyDocumentManagementPage() {
                 fd.append('durum', newDurum);
 
                 const res = await auditApi.uploadCompanyDocumentVersion(selectedDoc.id, fd);
-                showToast('Yeni doküman dosyası yüklendi ve kural farklılıkları analiz edildi.', 'success');
+                showToast('Yeni doküman dosyası yüklendi, değişen kurallar aşağıda listelendi.', 'success');
                 setShowVersionModal(false);
                 setSelectedDoc(null);
                 setNewVersion('');
@@ -217,14 +217,14 @@ function CompanyDocumentManagementPage() {
                     sonGozdenGecirmeTarihi: new Date().toISOString()
                 });
 
-                showToast('Doküman versiyonu ve gözden geçirme tarihi güncellendi.', 'success');
+                showToast('Dokümanın sürümü ve gözden geçirme tarihi güncellendi.', 'success');
                 setShowVersionModal(false);
                 setSelectedDoc(null);
                 setNewVersion('');
                 loadData();
             }
         } catch (error: any) {
-            showToast(error.message || 'Versiyon güncellenemedi.', 'error');
+            showToast(error.message || 'Sürüm güncellenemedi.', 'error');
         } finally {
             setIsSubmitting(false);
         }

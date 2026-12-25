@@ -81,7 +81,7 @@ function TrashPageContent() {
             });
         } catch (error) {
             console.error('Geri dönüşüm kutusu yükleme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Silinen kayıtlar yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Silinen kayıtlar yüklenemedi.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -109,7 +109,7 @@ function TrashPageContent() {
                 ...prev,
                 [type]: prev[type].filter(i => i.id !== id)
             }));
-            showToast('Öğe başarıyla geri yüklendi', 'success');
+            showToast('Kayıt geri yüklendi.', 'success');
         } catch (error) {
             console.error('Geri yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Geri yükleme başarısız'), 'error');
@@ -165,7 +165,7 @@ function TrashPageContent() {
             showToast('Tüm kayıtlar kalıcı olarak silindi', 'success');
         } catch (error) {
             console.error('Geri dönüşüm kutusu boşaltma hatası:', error);
-            showToast(getUserErrorMessage(error, 'İşlem başarısız oldu'), 'error');
+            showToast(getUserErrorMessage(error, 'İşlem tamamlanamadı.'), 'error');
         }
     };
 

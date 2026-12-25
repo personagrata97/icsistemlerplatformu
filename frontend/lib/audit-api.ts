@@ -375,33 +375,6 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    getNotifications: async (params?: any) => {
-        const query = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/notifications${query}`);
-        return handleResponse(res);
-    },
-
-    getUnreadNotificationCount: async (params?: any) => {
-        const query = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/notifications/unread-count${query}`, { arkaPlan: true });
-        return handleResponse(res);
-    },
-
-    markNotificationAsRead: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/notifications/${id}/read`, {
-            method: 'PATCH',
-        });
-        return handleResponse(res);
-    },
-
-    markAllNotificationsAsRead: async (params?: any) => {
-        const query = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/notifications/read-all${query}`, {
-            method: 'PATCH',
-        });
-        return handleResponse(res);
-    },
-
     // AUDITS
     getAudits: async (params?: any) => {
         const query = buildQueryString(params);
@@ -1028,73 +1001,6 @@ export const auditApi = {
     },
     deleteSample: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/audit/sampling/${id}`, { method: 'DELETE' });
-        return handleResponse(res);
-    },
-
-    // --- DOCUMENTS VERSIONING ---
-    getDocumentHistory: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/documents/${id}/history`);
-        return handleResponse(res);
-    },
-    restoreDocumentVersion: async (id: string, versionId: string) => {
-        const res = await istek(`${API_BASE_URL}/documents/${id}/restore/${versionId}`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    uploadDocument: async (formData: FormData) => {
-        
-        const res = await istek(`${API_BASE_URL}/documents/upload`, {
-            method: 'POST',
-            body: formData
-        });
-        return handleResponse(res);
-    },
-    updateDocument: async (id: string, formData: FormData) => {
-        const res = await istek(`${API_BASE_URL}/documents/${id}/update`, {
-            method: 'POST',
-            body: formData
-        });
-        return handleResponse(res);
-    },
-    getDocuments: async (category?: string, params?: any) => {
-        const query = buildQueryString({ category, ...params });
-        const res = await istek(`${API_BASE_URL}/documents${query}`);
-        return handleResponse(res);
-    },
-    previewDocument: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/documents/preview/${id}`);
-        return handleResponse(res);
-    },
-    getDocumentViewBlobUrl: async (id: string): Promise<string> => {
-        const res = await istek(`${API_BASE_URL}/documents/view/${id}`);
-        if (!res.ok) {
-            throw await parseApiError(res, 'Doküman görüntülenemedi.');
-        }
-        const blob = await res.blob();
-        return window.URL.createObjectURL(blob);
-    },
-    downloadDocument: async (id: string, fallbackName = 'Doküman') => {
-        const res = await istek(`${API_BASE_URL}/documents/download/${id}`);
-        if (!res.ok) {
-            throw await parseApiError(res, 'Doküman indirilemedi.');
-        }
-        await yanitiIndir(res, fallbackName);
-    },
-    deleteDocument: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/documents/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-    searchDocuments: async (query: string, category?: string) => {
-        const params = new URLSearchParams({ q: query });
-        if (category) params.append('category', category);
-        const res = await istek(`${API_BASE_URL}/documents/search?${params.toString()}`);
-        return handleResponse(res);
-    },
-    aiSearchDocuments: async (query: string) => {
-        const res = await istek(`${API_BASE_URL}/documents/ai-search?q=${encodeURIComponent(query)}`);
         return handleResponse(res);
     },
 

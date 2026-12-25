@@ -44,7 +44,7 @@ export class GostergeService implements OnModuleInit {
                 if (h.deger !== null && !Number.isFinite(h.deger)) h = { deger: null, not: 'Kaynak verideki sayılar geçersiz; gösterge hesaplanamadı.' };
             } catch (e) {
                 this.logger.error(`${g.kod} hesaplanamadı`, e as Error);
-                h = { deger: null, not: 'Gösterge hesaplanırken hata oluştu.' };
+                h = { deger: null, not: 'Gösterge hesaplanamadı.' };
             }
             return { kod: g.kod, ...h, seviye: h.deger === null ? null : seviyeBul(h.deger, limitler.get(g.kod) ?? []) };
         });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CalendarRange, ClipboardList, Download, FileUp, GitCompare, History, ListPlus, Plus } from 'lucide-react';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import { useKayitBasligi } from '@/context/PageTitleContext';
@@ -21,6 +21,7 @@ import { FileUpload } from '@/components/ui/FileUpload';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import PageToolbar from '@/components/ui/PageToolbar';
 import ProgressBar from '@/components/ui/ProgressBar';
 import SectionCard from '@/components/ui/SectionCard';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -28,6 +29,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import ZamanCizelgesi, { type CizelgeTonu } from '@/components/ui/ZamanCizelgesi';
 import { useToast } from '@/components/Toast';
+import useListe from '@/hooks/useListe';
 import useUrlTab from '@/hooks/useUrlTab';
 import { auditApi } from '@/lib/audit-api';
 import { DENETIM } from '@/lib/denetim-durumu';
@@ -75,6 +77,11 @@ export default function PlanSayfasi() {
         }
     }, [id]);
     useEffect(() => { yukle(); }, [yukle]);
+    const acilis = useSearchParams().get('durum')?.split(',');
+    const liste = useListe(plan?.satirlar ?? [], {
+        ara: { denetim: s => s.title, birim: s => s.unitName },
+        suzgec: { durum: { deger: satirDurumu, acilis }, riskSeviyesi: { deger: s => s.riskLevel }, denetimTuru: { deger: s => s.auditType } }, yenile: yukle,
+    });
     useKayitBasligi(plan?.title, plan && `Sürüm ${plan.versionNo}`);
 
     if (!plan) return hata
@@ -178,7 +185,8 @@ export default function PlanSayfasi() {
                 </div>
             </div>
 
-            {etkinSekme === 'denetimler' && (
+            {etkinSekme === 'denetimler' && (<>
+                <PageToolbar cubuk={liste.cubuk} />
                 <DataTable<PlanSatiri>
                     columns={[
                         {
@@ -205,11 +213,12 @@ export default function PlanSayfasi() {
                             ),
                         }] : []),
                     ]}
-                    data={plan.satirlar} rowKey="id" onRowClick={satiraGit} paginated itemsPerPage={15} itemUnit="denetim"
+                    data={liste.satirlar} rowKey="id" onRowClick={satiraGit} paginated itemsPerPage={15} itemUnit="denetim"
                     emptyIcon={ClipboardList} emptyTitle="Planda denetim yok"
                     emptyDescription={plan.duzenlenebilir ? 'Denetim Ekle ile denetim evrenindeki birimleri plana alın.' : 'Bu plana denetim eklenmemiş.'}
+                    {...liste.tablo}
                 />
-            )}
+            </>)}
 
             {etkinSekme === 'takvim' && (
                 <SectionCard title="Plan Takvimi" subtitle="Planlanan tarihlere göre denetimler" icon={<CalendarRange size={16} />}>

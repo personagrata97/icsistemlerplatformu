@@ -202,7 +202,7 @@ function QualityAssurancePageContent() {
             if (assuranceData) setAnnualAssurance(assuranceData);
         } catch (error) {
             console.error('Kalite verisi yükleme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'Kayıtlar okunamadı.'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
         }
@@ -261,12 +261,12 @@ function QualityAssurancePageContent() {
                 showToast('Metrik oluşturuldu', 'success');
             }
             setShowMetricModal(false); setEditingMetric(null); resetMetricForm(); loadData(false);
-        } catch (error: any) { showToast(error.message || 'İşlem başarısız', 'error'); }
+        } catch (error: any) { showToast(error.message || 'İşlem tamamlanamadı.', 'error'); }
     };
 
     const handleDeleteMetric = async (id: string) => {
         try { await auditApi.deleteQualityMetric(id); showToast('Metrik silindi', 'success'); loadData(false); }
-        catch (error: any) { showToast(error.message || 'Silme başarısız', 'error'); }
+        catch (error: any) { showToast(error.message || 'Silinemedi.', 'error'); }
     };
 
     // ======================== ASSESSMENT HANDLERS ========================
@@ -290,12 +290,12 @@ function QualityAssurancePageContent() {
                 showToast('Değerlendirme oluşturuldu', 'success');
             }
             setShowAssessmentModal(false); setEditingAssessment(null); resetAssessmentForm(); loadData(false);
-        } catch (error: any) { showToast(error.message || 'İşlem başarısız', 'error'); }
+        } catch (error: any) { showToast(error.message || 'İşlem tamamlanamadı.', 'error'); }
     };
 
     const handleDeleteAssessment = async (id: string) => {
         try { await auditApi.deleteQualityAssessment(id); showToast('Değerlendirme silindi', 'success'); loadData(false); }
-        catch (error: any) { showToast(error.message || 'Silme başarısız', 'error'); }
+        catch (error: any) { showToast(error.message || 'Silinemedi.', 'error'); }
     };
 
     // ======================== ACTION HANDLERS ========================
@@ -327,12 +327,12 @@ function QualityAssurancePageContent() {
                 showToast('Aksiyon oluşturuldu', 'success');
             }
             setShowActionModal(false); setEditingAction(null); resetActionForm(); loadData(false);
-        } catch (error: any) { showToast(error.message || 'İşlem başarısız', 'error'); }
+        } catch (error: any) { showToast(error.message || 'İşlem tamamlanamadı.', 'error'); }
     };
 
     const handleDeleteAction = async (id: string) => {
         try { await auditApi.deleteQualityAction(id); showToast('Aksiyon silindi', 'success'); loadData(false); }
-        catch (error: any) { showToast(error.message || 'Silme başarısız', 'error'); }
+        catch (error: any) { showToast(error.message || 'Silinemedi.', 'error'); }
     };
 
     // ======================== CONFIRM DELETE ========================
@@ -675,25 +675,25 @@ function QualityAssurancePageContent() {
                                 />
 
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                    <StatCard
+                                    <StatCard olcu
                                         title="Tamamlanan Denetim"
                                         value={`${annualAssurance.metrics?.completedAudits ?? 0} / ${annualAssurance.metrics?.totalAudits ?? 0}`}
                                         icon={CheckCircle}
                                         tone="success"
                                     />
-                                    <StatCard
+                                    <StatCard olcu
                                         title="Tekerrür Eden Bulgu"
                                         value={annualAssurance.metrics?.recurringFindings ?? 0}
                                         icon={AlertTriangle}
                                         tone="warning"
                                     />
-                                    <StatCard
+                                    <StatCard olcu
                                         title="QAIP Yeterlilik Oranı"
                                         value={`%${annualAssurance.metrics?.qaipPassRate ?? 100}`}
                                         icon={BarChart3}
                                         tone={(annualAssurance.metrics?.qaipPassRate ?? 100) >= 85 ? 'success' : 'warning'}
                                     />
-                                    <StatCard
+                                    <StatCard olcu
                                         title="Aktif GIAS 2024 İlkesi"
                                         value={`${annualAssurance.metrics?.giasSeededCount ?? 0} / 15`}
                                         icon={ListChecks}

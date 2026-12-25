@@ -131,7 +131,7 @@ function OrganizationSettingsPageContent() {
         if (deleteConfirm) {
             try {
                 await organizationApi.deleteNode(deleteConfirm);
-                showToast('Birim başarıyla silindi.', 'success');
+                showToast('Birim silindi.', 'success');
                 fetchHierarchy();
             } catch (err) {
                 showToast(getUserErrorMessage(err, 'Birim silinemedi.'), 'error');
@@ -173,7 +173,7 @@ function OrganizationSettingsPageContent() {
             fetchHierarchy();
             setIsModalOpen(false);
         } catch (err: any) {
-            showToast(err.message || 'İşlem başarısız.', 'error');
+            showToast(err.message || 'İşlem tamamlanamadı.', 'error');
         }
     };
 

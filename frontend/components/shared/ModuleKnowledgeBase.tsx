@@ -1,359 +1,176 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { LucideIcon, FileText } from 'lucide-react';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import { useCallback, useEffect, useState } from 'react';
+import { FileText, type LucideIcon } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import BelgeGoruntule from '@/components/shared/BelgeGoruntule';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import DataTable from '@/components/ui/DataTable';
-import TableActions from '@/components/ui/TableActions';
-import PageToolbar from '@/components/ui/PageToolbar';
+import { FileUpload } from '@/components/ui/FileUpload';
+import FormInput from '@/components/ui/FormInput';
+import FormTextarea from '@/components/ui/FormTextarea';
+import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import Button from '@/components/ui/Button';
-import FormInput from '@/components/ui/FormInput';
-import { FileUpload } from '@/components/ui/FileUpload';
-import DateDisplay from '@/components/ui/DateDisplay';
-import ConfirmModal from '@/components/ConfirmModal';
-import { useToast } from '@/components/Toast';
-import { useAuth } from '@/context/AuthContext';
-import { auditApi } from '@/lib/audit-api';
-import useUrlTab from '@/hooks/useUrlTab';
-import { dosyaBoyutu } from '@/lib/format-utils';
+import PageToolbar from '@/components/ui/PageToolbar';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
+import useUrlTab from '@/hooks/useUrlTab';
 import { gunu } from '@/lib/alanlar';
+import { bilgiBankasi, DOKUMAN_DOSYALARI, type BilgiBankasiBolumu, type Dokuman, type DokumanSurumu } from '@/lib/bilgi-bankasi';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { dosyaBoyutu, formatDateTime, kimNeZaman } from '@/lib/format-utils';
 
-export interface KnowledgeBaseTab {
-    id: string;
-    label: string;
-    icon: LucideIcon;
+export interface KnowledgeBaseTab { id: BilgiBankasiBolumu; label: string; icon: LucideIcon }
+type Pencere = { tur: 'yeni' } | { tur: 'ad' | 'surum' | 'gecmis' | 'sil'; belge: Dokuman };
+interface Acik { belge: Dokuman; surum: Pick<DokumanSurumu, 'surum' | 'dosyaAdi' | 'yukleyen' | 'yuklenme' | 'boyut'> }
+
+const dosyaBasligi = (ad: string) => ad.replace(/\.[^.]+$/, '');
+
+function YuklemePenceresi({ belge, bekliyor, onKapat, onKaydet }: { belge?: Dokuman; bekliyor: boolean; onKapat: () => void; onKaydet: (dosya: File, metin: string) => void }) {
+    const [dosya, setDosya] = useState<File | null>(null);
+    const [metin, setMetin] = useState('');
+    const sec = (d: File | null) => { setDosya(d); if (!belge && d && !metin.trim()) setMetin(dosyaBasligi(d.name)); };
+    return (
+        <Modal
+            isOpen onClose={onKapat} title={belge ? 'Yeni Sürüm Yükle' : 'Yeni Doküman'} altBaslik={belge?.ad} size="md" isBusy={bekliyor}
+            footer={<ModalFooter onCancel={onKapat} submitText="Yükle" loading={bekliyor} disabled={!dosya || !metin.trim()} onSubmit={() => dosya && onKaydet(dosya, metin.trim())} />}
+        >
+            <div className="space-y-5">
+                <FileUpload label="Dosya" multiple={false} maxSizeMB={50} accept={DOKUMAN_DOSYALARI} onFileSelect={d => sec(d?.[0] ?? null)} />
+                {belge
+                    ? <FormTextarea label="Ne Değişti?" required rows={3} maxLength={500} value={metin} onChange={e => setMetin(e.target.value)} />
+                    : <FormInput label="Doküman Adı" required maxLength={250} value={metin} onChange={e => setMetin(e.target.value)} />}
+            </div>
+        </Modal>
+    );
 }
 
-interface ModuleKnowledgeBaseProps {
-    tabs: KnowledgeBaseTab[];
-    defaultTab?: string;
+function AdPenceresi({ belge, bekliyor, onKapat, onKaydet }: { belge: Dokuman; bekliyor: boolean; onKapat: () => void; onKaydet: (ad: string) => void }) {
+    const [ad, setAd] = useState(belge.ad);
+    return (
+        <Modal
+            isOpen onClose={onKapat} title="Dokümanı Düzenle" altBaslik={belge.dosyaAdi} size="md" isBusy={bekliyor}
+            footer={<ModalFooter onCancel={onKapat} submitText="Kaydet" loading={bekliyor} disabled={!ad.trim() || ad.trim() === belge.ad} onSubmit={() => onKaydet(ad.trim())} />}
+        >
+            <FormInput label="Doküman Adı" required maxLength={250} value={ad} onChange={e => setAd(e.target.value)} />
+        </Modal>
+    );
 }
 
-export default function ModuleKnowledgeBase({
-    tabs,
-    defaultTab,
-}: ModuleKnowledgeBaseProps) {
+function GecmisPenceresi({ belge, onKapat, onAc, onIndir }: { belge: Dokuman; onKapat: () => void; onAc: (s: DokumanSurumu) => void; onIndir: (s: DokumanSurumu) => void }) {
     const { showToast } = useToast();
-    const { yetkili } = useAuth();
+    const [surumler, setSurumler] = useState<DokumanSurumu[] | null>(null);
+    useEffect(() => { bilgiBankasi.surumler(belge.id).then(setSurumler).catch(e => { setSurumler([]); showToast(getUserErrorMessage(e), 'error'); }); }, [belge.id, showToast]);
+    return (
+        <Modal isOpen onClose={onKapat} title="Sürümler" altBaslik={belge.ad} size="lg" footer={<ModalFooter onCancel={onKapat} cancelText="Kapat" />}>
+            {!surumler ? <LoadingState message="Sürümler yükleniyor..." /> : (
+                <ul className="divide-y divide-slate-100">
+                    {surumler.map(s => (
+                        <li key={s.surum} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-800">{s.surum}. sürüm{s.surum === belge.surum && ' (güncel)'}</p>
+                                <p className="break-words text-xs text-slate-500">{s.dosyaAdi} · {dosyaBoyutu(s.boyut)}</p>
+                                {s.not && <p className="mt-1 text-sm text-slate-700">{s.not}</p>}
+                                <p className="mt-1 text-xs text-slate-500">{kimNeZaman(s.yukleyen, s.yuklenme)}</p>
+                            </div>
+                            <TableActions items={[{ islem: 'goruntule', onClick: () => onAc(s) }, { islem: 'indir', onClick: () => onIndir(s) }]} />
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Modal>
+    );
+}
 
-    const [documents, setDocuments] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useUrlTab(tabs.map(t => t.id), defaultTab || tabs[0]?.id || 'MEVZUAT');
-    const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<any | null>(null);
+/** Birimin prosedürleri, mevzuat ve şablonlar; bütün modüllerde aynı sayfa. */
+export default function ModuleKnowledgeBase({ tabs }: { tabs: KnowledgeBaseTab[] }) {
+    const { showToast } = useToast();
+    const [bolum, setBolum] = useUrlTab(tabs.map(t => t.id), tabs[0].id);
+    const [veri, setVeri] = useState<{ bolum: BilgiBankasiBolumu; yonetir: boolean; belgeler: Dokuman[] } | null>(null);
+    const [pencere, setPencere] = useState<Pencere | null>(null);
+    const [acik, setAcik] = useState<Acik | null>(null);
+    const [gerekce, setGerekce] = useState('');
+    const [bekliyor, setBekliyor] = useState(false);
 
-    const [previewDoc, setPreviewDoc] = useState<any | null>(null);
-    const [previewLoading, setPreviewLoading] = useState(false);
-    const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
-
-    const [showUploadModal, setShowUploadModal] = useState(false);
-    const [pendingDocFile, setPendingDocFile] = useState<File | null>(null);
-    const [pendingDocTitle, setPendingDocTitle] = useState('');
-
-    const canManageDocs = yetkili('DOCUMENT:MANAGE');
-
-    useEffect(() => {
-        loadDocuments();
-    }, [activeTab]);
-
-    useEffect(() => {
-        return () => {
-            if (previewBlobUrl) {
-                window.URL.revokeObjectURL(previewBlobUrl);
-            }
-        };
-    }, [previewBlobUrl]);
-
-    const loadDocuments = async (showOverlay = true) => {
-        try {
-            if (showOverlay) setLoading(true);
-            const data = await auditApi.getDocuments(activeTab, { page: 1, pageSize: 1000 });
-            const items = data?.items || (Array.isArray(data) ? data : []);
-            setDocuments(items);
-        } catch (error: any) {
-            console.error('Doküman yükleme hatası:', error);
-            showToast('Dokümanlar yüklenirken hata oluştu: ' + (error?.message || 'Bilinmeyen hata'), 'error');
-            setDocuments([]);
-        } finally {
-            setLoading(false);
+    const yukle = useCallback(async () => {
+        try { setVeri({ bolum, ...await bilgiBankasi.liste(bolum) }); } catch (e) {
+            setVeri({ bolum, yonetir: false, belgeler: [] });
+            showToast(getUserErrorMessage(e), 'error');
         }
+    }, [bolum, showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
+
+    const kapat = () => { setPencere(null); setGerekce(''); };
+    const yap = async (is: Promise<unknown>, ileti: string) => {
+        setBekliyor(true);
+        try { await is; showToast(ileti, 'success'); kapat(); await yukle(); } catch (e) { showToast(getUserErrorMessage(e), 'error'); } finally { setBekliyor(false); }
     };
+    const indir = (d: Dokuman, surum?: number) => bilgiBankasi.indir(d.id, d.ad, surum).catch(e => showToast(getUserErrorMessage(e), 'error'));
 
-    const handleDownload = async (doc: any) => {
-        try {
-            await auditApi.downloadDocument(doc.id, doc.fileName || doc.title || 'Doküman');
-            showToast('Doküman indirildi.', 'success');
-        } catch (error: any) {
-            showToast('İndirme hatası: ' + (error?.message || 'Dosya indirilemedi'), 'error');
-        }
-    };
-
-    const handleView = async (doc: any) => {
-        try {
-            setPreviewLoading(true);
-            if (previewBlobUrl) {
-                window.URL.revokeObjectURL(previewBlobUrl);
-                setPreviewBlobUrl(null);
-            }
-            const meta = await auditApi.previewDocument(doc.id);
-            setPreviewDoc(meta);
-            if (meta.previewType === 'binary') {
-                const blobUrl = await auditApi.getDocumentViewBlobUrl(doc.id);
-                setPreviewBlobUrl(blobUrl);
-            }
-        } catch (error: any) {
-            showToast('Önizleme hatası: ' + (error?.message || 'Dosya görüntülenemedi'), 'error');
-            setPreviewDoc(null);
-        } finally {
-            setPreviewLoading(false);
-        }
-    };
-
-    const closePreviewModal = () => {
-        if (previewBlobUrl) {
-            window.URL.revokeObjectURL(previewBlobUrl);
-            setPreviewBlobUrl(null);
-        }
-        setPreviewDoc(null);
-    };
-
-    const handleDelete = async () => {
-        if (!confirmDeleteDoc) return;
-        try {
-            setLoading(true);
-            await auditApi.deleteDocument(confirmDeleteDoc.id);
-            showToast('Doküman silindi.', 'success');
-            loadDocuments(false);
-        } catch (error: any) {
-            showToast('Silme hatası: ' + (error?.message || 'Silinemedi'), 'error');
-        } finally {
-            setConfirmDeleteDoc(null);
-            setLoading(false);
-        }
-    };
-
-    const handleUploadClick = () => {
-        setPendingDocFile(null);
-        setPendingDocTitle('');
-        setShowUploadModal(true);
-    };
-
-    const handleConfirmUpload = async () => {
-        if (!pendingDocFile) return;
-        try {
-            setLoading(true);
-            const formData = new FormData();
-            formData.append('file', pendingDocFile);
-            formData.append('category', activeTab);
-            formData.append('title', pendingDocTitle.trim() || pendingDocFile.name.split('.').slice(0, -1).join('.'));
-
-            await auditApi.uploadDocument(formData);
-            showToast('Doküman başarıyla yüklendi.', 'success');
-            setShowUploadModal(false);
-            setPendingDocFile(null);
-            setPendingDocTitle('');
-            loadDocuments();
-        } catch (error: any) {
-            showToast('Yükleme hatası: ' + (error?.message || 'Yüklenemedi'), 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const liste = useListe(documents, {
-        ara: { dokuman: d => d.name || d.title, yukleyen: d => d.uploadedBy },
-        suzgec: { yukleyen: { deger: d => d.uploadedBy || 'Sistem' }, yil: { deger: d => { const t = d.uploadedAt || d.createdAt || d.uploadDate; return t ? gunu(t).slice(0, 4) : null; } } },
-        yenile: () => loadDocuments(false),
+    const guncel = veri?.bolum === bolum ? veri : null;
+    const liste = useListe(guncel?.belgeler ?? [], {
+        ara: { dokuman: d => `${d.ad} ${d.dosyaAdi}`, yukleyen: d => d.yukleyen },
+        suzgec: { yukleyen: { deger: d => d.yukleyen }, yil: { deger: d => gunu(d.yuklenme).slice(0, 4) } },
+        yenile: yukle,
     });
+    const yonetir = !!guncel?.yonetir;
 
     return (
         <div className="space-y-6">
-            <div className="mb-2">
-                <SegmentedTabs
-                    tabs={tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}
-                    activeTab={activeTab}
-                    onChange={setActiveTab}
-                />
-            </div>
+            <SegmentedTabs tabs={tabs} activeTab={bolum} onChange={id => setBolum(id as BilgiBankasiBolumu)} />
+            <PageToolbar cubuk={liste.cubuk} showAddButton={yonetir} addYetki="DOCUMENT:MANAGE" addButtonText="Yeni Doküman" onAddClick={() => setPencere({ tur: 'yeni' })} />
 
-            <PageToolbar
-                cubuk={liste.cubuk}
-                showAddButton={canManageDocs}
-                onAddClick={handleUploadClick}
-                addButtonText="Yeni Doküman"
-            />
-
-            <DataTable
-                data={liste.satirlar}
-                rowKey="id"
-                loading={loading}
-                onRowClick={(doc: any) => handleView(doc)}
-                emptyIcon={FileText}
-                emptyTitle="Doküman yok"
-                paginated={true}
-                itemsPerPage={10}
+            <DataTable<Dokuman>
+                data={liste.satirlar} rowKey="id" loading={!guncel} paginated itemUnit="doküman" emptyIcon={FileText} emptyTitle="Doküman yok"
+                onRowClick={d => setAcik({ belge: d, surum: d })}
                 columns={[
                     {
-                        key: 'title',
-                        header: 'Doküman Adı',
-                        sortable: true,
-                        render: (doc: any) => (
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
-                                    <FileText className="text-slate-500 w-5 h-5" />
-                                </div>
-                                <div className="flex flex-col">
-                                    <span className="cell-title">{doc.name || doc.title}</span>
-                                    {doc.fileName && doc.fileName !== (doc.name || doc.title) && (
-                                        <span className="text-2xs text-slate-400">{doc.fileName}</span>
-                                    )}
-                                </div>
+                        key: 'ad', header: 'Doküman', sortable: true, align: 'left',
+                        render: d => (
+                            <div>
+                                <p className="cell-title">{d.ad}</p>
+                                {dosyaBasligi(d.dosyaAdi) !== d.ad && <p className="cell-subtitle">{d.dosyaAdi}</p>}
                             </div>
                         ),
                     },
+                    { key: 'surum', header: 'Sürüm', sortable: true, width: '100px', align: 'center' },
+                    { key: 'boyut', header: 'Boyut', type: 'filesize', sortable: true, width: '110px' },
+                    { key: 'yukleyen', header: 'Yükleyen', type: 'user', sortable: true, width: '200px' },
+                    { key: 'yuklenme', header: 'Yüklenme', type: 'datetime', sortable: true, width: '170px' },
                     {
-                        key: 'fileSize',
-                        header: 'Boyut',
-                        type: 'filesize',
-                        sortable: true,
-                        align: 'center' as const,
-                        width: '120px',
-                    },
-                    {
-                        key: 'uploadedBy',
-                        header: 'Yükleyen',
-                        type: 'user',
-                        sortable: true,
-                        align: 'center' as const,
-                        width: '180px',
-                    },
-                    {
-                        key: 'uploadedAt',
-                        header: 'Tarih',
-                        type: 'date',
-                        sortable: true,
-                        align: 'center' as const,
-                        width: '140px',
-                        render: (doc: any) => (
-                            <DateDisplay date={doc.uploadedAt || doc.createdAt || doc.uploadDate} />
-                        ),
-                    },
-                    {
-                        key: 'actions',
-                        render: (doc: any) => (
-                            <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                                <TableActions
-                                    items={[
-                                        { islem: 'incele', onClick: () => handleView(doc) },
-                                        { islem: 'indir', onClick: () => handleDownload(doc) },
-                                        ...(canManageDocs
-                                            ? [{ islem: 'sil' as const, onClick: () => setConfirmDeleteDoc(doc) }]
-                                            : []),
-                                    ]}
-                                />
-                            </div>
+                        key: 'actions', render: d => (
+                            <TableActions items={[
+                                { islem: 'goruntule', onClick: () => setAcik({ belge: d, surum: d }) },
+                                { islem: 'surumler', hidden: d.surum === 1, onClick: () => setPencere({ tur: 'gecmis', belge: d }) },
+                                { islem: 'indir', onClick: () => indir(d) },
+                                { islem: 'duzenle', yetki: 'DOCUMENT:MANAGE', hidden: !yonetir, onClick: () => setPencere({ tur: 'ad', belge: d }) },
+                                { islem: 'surumYukle', yetki: 'DOCUMENT:MANAGE', hidden: !yonetir, onClick: () => setPencere({ tur: 'surum', belge: d }) },
+                                { islem: 'sil', yetki: 'DOCUMENT:DELETE', hidden: !yonetir, onClick: () => setPencere({ tur: 'sil', belge: d }) },
+                            ]} />
                         ),
                     },
                 ]}
                 {...liste.tablo}
             />
 
-            {/* Doküman Önizleme Modalı */}
-            <Modal
-                isOpen={Boolean(previewDoc || previewLoading)}
-                onClose={closePreviewModal}
-                title={previewDoc?.title || previewDoc?.fileName || 'Doküman Önizleme'}
-                size="xl"
-                footer={
-                    <ModalFooter
-                        onCancel={closePreviewModal} cancelText="Kapat"
-                        submitText={previewDoc ? 'İndir' : undefined} onSubmit={() => previewDoc && handleDownload(previewDoc)}
-                        extraLeft={previewDoc && (
-                            <p className="text-xs text-slate-500">
-                                {previewDoc.uploadedBy || 'Sistem'} • <DateDisplay date={previewDoc.uploadedAt || previewDoc.createdAt} /> • {dosyaBoyutu(previewDoc.fileSize)}
-                            </p>
-                        )}
-                    >
-                        {previewBlobUrl && <Button variant="secondary" onClick={() => window.open(previewBlobUrl, '_blank', 'noopener,noreferrer')}>Yeni Sekmede Aç</Button>}
-                    </ModalFooter>
-                }
-            >
-                {previewLoading ? (
-                    <div className="py-16 text-center text-sm text-slate-500">
-                        Doküman içeriği hazırlanıyor, bekleyin...
-                    </div>
-                ) : previewDoc?.previewType === 'html' ? (
-                    <iframe
-                        sandbox=""
-                        title={previewDoc?.title || 'Doküman Önizleme'}
-                        className="w-full h-[70vh] rounded-xl border border-slate-200 bg-white"
-                        srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#1e293b;line-height:1.6;font-size:14px;}</style></head><body>${String(previewDoc.html || '')}</body></html>`}
-                    />
-                ) : previewDoc?.previewType === 'text' ? (
-                    <pre className="max-h-[70vh] overflow-y-auto p-6 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap tabular-nums">
-                        {previewDoc.text}
-                    </pre>
-                ) : previewBlobUrl ? (
-                    <iframe
-                        src={previewBlobUrl}
-                        title={previewDoc?.title || 'Doküman Önizleme'}
-                        className="w-full h-[70vh] rounded-xl border border-slate-200 bg-slate-50"
-                    />
-                ) : (
-                    <div className="py-12 text-center space-y-3">
-                        <FileText className="w-12 h-12 text-slate-400 mx-auto" />
-                        <p className="text-sm text-slate-600">
-                            Bu dosya biçimi için doğrudan tarayıcı önizlemesi kullanılamıyor. Dosyayı indirerek görüntüleyebilirsiniz.
-                        </p>
-                    </div>
-                )}
-            </Modal>
-
-            {/* Doküman Yükleme Modalı */}
-            <Modal
-                isOpen={showUploadModal}
-                onClose={() => {
-                    setShowUploadModal(false);
-                    setPendingDocFile(null);
-                    setPendingDocTitle('');
-                }}
-                title="Yeni Doküman"
-                size="md"
-                footer={<ModalFooter onCancel={() => {
-                                setShowUploadModal(false);
-                                setPendingDocFile(null);
-                                setPendingDocTitle('');
-                            }} onSubmit={handleConfirmUpload} submitText="Kaydet" loading={loading} disabled={!pendingDocFile} />}
-            >
-                <div className="space-y-4">
-                    <FormInput
-                        label="Doküman Başlığı (Opsiyonel)"
-                        placeholder="Boş bırakılırsa dosya adı kullanılır..."
-                        value={pendingDocTitle}
-                        onChange={(e) => setPendingDocTitle(e.target.value)}
-                    />
-                    <FileUpload
-                        multiple={false}
-                        maxSizeMB={50}
-                        label="Doküman Dosyası *"
-                        description="Rehber, metodoloji veya şablon dosyasını buraya bırakın ya da tıklayarak seçin"
-                        onFileSelect={(files) => setPendingDocFile(files?.[0] || null)}
-                    />
-                </div>
-            </Modal>
-
-            {/* Merkezi Silme Onay Modalı */}
-            <ConfirmModal
-                isOpen={!!confirmDeleteDoc}
-                onClose={() => setConfirmDeleteDoc(null)}
-                onConfirm={handleDelete}
-                title="Dokümanı Sil"
-                message={`"${confirmDeleteDoc?.name || confirmDeleteDoc?.title}" dokümanını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`}
-                confirmText="Sil"
-                variant="danger"
-            />
+            {pencere?.tur === 'yeni' && <YuklemePenceresi bekliyor={bekliyor} onKapat={kapat} onKaydet={(d, ad) => yap(bilgiBankasi.ekle(bolum, d, ad), 'Doküman yüklendi.')} />}
+            {pencere?.tur === 'surum' && <YuklemePenceresi belge={pencere.belge} bekliyor={bekliyor} onKapat={kapat} onKaydet={(d, not) => yap(bilgiBankasi.yeniSurum(pencere.belge.id, d, not), 'Yeni sürüm yüklendi.')} />}
+            {pencere?.tur === 'ad' && <AdPenceresi belge={pencere.belge} bekliyor={bekliyor} onKapat={kapat} onKaydet={ad => yap(bilgiBankasi.adiniDegistir(pencere.belge.id, ad), 'Doküman adı değiştirildi.')} />}
+            {pencere?.tur === 'gecmis' && <GecmisPenceresi belge={pencere.belge} onKapat={kapat} onAc={s => setAcik({ belge: pencere.belge, surum: s })} onIndir={s => indir(pencere.belge, s.surum)} />}
+            {pencere?.tur === 'sil' && (
+                <ConfirmModal
+                    isOpen onClose={kapat} title="Dokümanı Sil" message={`"${pencere.belge.ad}" bütün sürümleriyle silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger" isLoading={bekliyor}
+                    requireReason reason={gerekce} onReasonChange={setGerekce} onConfirm={() => yap(bilgiBankasi.sil(pencere.belge.id, gerekce), 'Doküman silindi.')}
+                />
+            )}
+            {acik && (
+                <BelgeGoruntule
+                    ad={acik.belge.ad} dosyaAdi={acik.surum.dosyaAdi} bilgi={`${acik.surum.surum}. sürüm · ${acik.surum.yukleyen}, ${formatDateTime(acik.surum.yuklenme)} · ${dosyaBoyutu(acik.surum.boyut)}`}
+                    oku={() => bilgiBankasi.icerik(acik.belge.id, acik.surum.surum)} indir={() => bilgiBankasi.indir(acik.belge.id, acik.belge.ad, acik.surum.surum)} onKapat={() => setAcik(null)}
+                />
+            )}
         </div>
     );
 }

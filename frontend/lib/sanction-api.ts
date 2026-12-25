@@ -78,9 +78,10 @@ export const sanctionApi = {
         return handleResponse(res, 'MASAK ŞİB taraması çalıştırılamadı.');
     },
 
-    async getMasakCases(params?: { status?: string; search?: string; page?: number; pageSize?: number }) {
+    async getMasakCases(params?: { status?: string; sure?: string; search?: string; page?: number; pageSize?: number }) {
         const query = new URLSearchParams();
         if (params?.status) query.append('status', params.status);
+        if (params?.sure) query.append('sure', params.sure);
         if (params?.search) query.append('search', params.search);
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));

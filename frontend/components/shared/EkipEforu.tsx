@@ -60,9 +60,9 @@ export default function EkipEforu({ modul, sekmeler }: { modul: EforModulu; sekm
                 />
             )}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <StatCard title="Toplam Efor" value={topla('toplam')} icon={Clock} infoTooltip="Onaylanan ve onay bekleyen kayıtlar; kişinin göndermediği taslaklar sayılmaz." />
-                <StatCard title={modul === 'audit' ? 'Denetim Çalışması' : 'Kontrol Çalışması'} value={topla('gorev')} icon={Briefcase} />
-                <StatCard title="Eğitim ve İdari İş" value={topla('gorevDisi')} icon={GraduationCap} />
+                <StatCard olcu title="Toplam Efor" value={topla('toplam')} icon={Clock} infoTooltip="Onaylanan ve onay bekleyen kayıtlar; kişinin göndermediği taslaklar sayılmaz." />
+                <StatCard olcu title={modul === 'audit' ? 'Denetim Çalışması' : 'Kontrol Çalışması'} value={topla('gorev')} icon={Briefcase} />
+                <StatCard olcu title="Eğitim ve İdari İş" value={topla('gorevDisi')} icon={GraduationCap} />
                 <StatCard title="Onay Bekleyen" value={veri ? ekip.reduce((t, k) => t + k.bekleyen, 0) : '-'} icon={Hourglass} tone="warning" {...liste.kart('durum', BEKLEYEN)} />
             </div>
             <PageToolbar cubuk={liste.cubuk} showExportButton onExportClick={aktar} />

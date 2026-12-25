@@ -27,16 +27,16 @@ export class TerminTakibiService {
             this.prisma.controlAction.findMany({ where: { ...bitmemis(), eksiklik: { status: EKSIKLIK.AKSIYONDA } }, include: { eksiklik: true } }),
             this.prisma.controlAssessment.findMany({ where: { status: DEGERLENDIRME.BIRIMDE } }),
         ]);
-        for (const e of yanitlar) await this.gonder(e.replyDeadline!, e.responsibleUnit, e.responsibleUserId, 'Eksiklik Yanıtı', `${e.code} ${e.title}`, `/portal/KONTROL/${e.id}`, `/control/deficiencies/${e.id}`);
+        for (const e of yanitlar) await this.gonder(e.replyDeadline!, e.responsibleUnit, e.responsibleUserId, 'Eksiklik yanıtı', `${e.code} ${e.title}`, `/portal/KONTROL/${e.id}`, `/control/deficiencies/${e.id}`);
         for (const { eksiklik: e, ...a } of aksiyonlar) await this.gonder(a.terminTarihi, e.responsibleUnit, e.responsibleUserId, 'Aksiyon', `${e.code}: ${a.aksiyonTanimi}`, `/portal/KONTROL/${e.id}`, `/control/deficiencies/${e.id}`);
-        for (const d of degerlendirmeler) await this.gonder(d.sonTarih, d.department, null, 'Öz Değerlendirme', d.donem, `/portal/degerlendirme/${d.id}`, `/control/rcsa/${d.id}`);
+        for (const d of degerlendirmeler) await this.gonder(d.sonTarih, d.department, null, 'Öz değerlendirme', d.donem, `/portal/degerlendirme/${d.id}`, `/control/rcsa/${d.id}`);
     }
 
     /** Süresi geçen kaydı İç Kontrol de öğrenir. */
     private async gonder(termin: Date, birim: string, kisiId: string | null, tur: string, konu: string, portal: string, ekran: string) {
         const kalan = kalanGun(termin);
         if (!hatirlatilir(kalan)) return;
-        const veri: NotificationPayload = { title: kalan > 0 ? `${tur} Süresi Yaklaşıyor` : `${tur} Süresi Geçti`, description: `${konu}. ${sure(kalan)}.`, type: kalan > 0 ? 'info' : 'warning', module: 'control' };
+        const veri: NotificationPayload = { title: kalan > 0 ? `${tur} süresi yaklaşıyor` : `${tur} süresi geçti`, description: `${konu}. ${sure(kalan)}.`, type: kalan > 0 ? 'info' : 'warning', module: 'control' };
         await birimeBildir(this.prisma, this.bildirimler, 'CONTROL:UNIT_RESPOND', birim, kisiId, { ...veri, link: portal });
         if (kalan < 0) await this.bildirimler.notifyByPermission('CONTROL:DEFICIENCY_DECIDE', { ...veri, description: `${birim}: ${konu}. ${sure(kalan)}.`, link: ekran });
     }
@@ -44,6 +44,6 @@ export class TerminTakibiService {
     @ZamanlanmisGorev('15 8 * * 1', 'Kontrol testi takvimi')
     async testleriHatirlat() {
         const geciken = await this.prisma.controlItem.count({ where: TEST_DURUMU.GECIKEN() });
-        if (geciken) await this.bildirimler.notifyByPermission('CONTROL:TEST_EXECUTE', { title: 'Test Zamanı Geçen Kontroller', description: `${geciken} kontrolün test zamanı geçti.`, type: 'warning', module: 'control', link: '/control/inventory?test=GECIKEN' });
+        if (geciken) await this.bildirimler.notifyByPermission('CONTROL:TEST_EXECUTE', { title: 'Test zamanı geçen kontroller', description: `${geciken} kontrolün test zamanı geçti.`, type: 'warning', module: 'control', link: '/control/inventory?test=GECIKEN' });
     }
 }

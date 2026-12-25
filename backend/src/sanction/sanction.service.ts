@@ -184,8 +184,8 @@ export class SanctionService {
                 eddTriggered = true;
 
                 await this.notificationService.notifyByPermission('SANCTION:MATCH_DECIDE', {
-                    title: 'Otomatik EDD Tetiklendi (Yüksek KYC Riski)',
-                    description: `${m.ad_soyad} için dinamik KYC skoru ${score}/100 olarak hesaplandı ve EDD incelemesine alındı.`,
+                    title: 'Yüksek riskli müşteri incelemesi açıldı',
+                    description: `${m.ad_soyad}: müşteri risk puanı ${score}/100.`,
                     type: 'warning',
                     module: 'sanction',
                     link: '/sanction/edd',

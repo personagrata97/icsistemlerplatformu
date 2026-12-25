@@ -182,7 +182,8 @@ export class EthicsService implements OnModuleInit {
                 orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
                 include: {
                     reporter: { select: { id: true, displayName: true } },
-                    assignee: { select: { id: true, displayName: true, title: true } }
+                    assignee: { select: { id: true, displayName: true, title: true } },
+                    _count: { select: { linkedAudits: true } },
                 }
             }),
             this.prisma.ethicsReport.count({ where })
@@ -212,33 +213,6 @@ export class EthicsService implements OnModuleInit {
             _count: { investigationOutcome: true }
         });
 
-        // Disciplinary Actions (Count cases with disciplinary action)
-        const disciplinaryCount = await this.prisma.ethicsReport.count({
-            where: { disciplinaryAction: true }
-        });
-
-        // Reports with linked Investigations/Audits (Converted to formal report)
-        const convertedToReport = await this.prisma.ethicsReport.count({
-            where: { OR: [{ linkedAudits: { some: {} } }, { linkedFindingId: { not: null } }] }
-        });
-
-        // Referrals (HR or Other departments)
-        const referrals = await this.prisma.ethicsReport.count({
-            where: {
-                status: 'Kapatıldı',
-                investigationOutcome: { in: ['İK\'ya Devredildi', 'İlgili Birime Aktarıldı'] }
-            }
-        });
-
-        // Overdue reports (SLA exceeded)
-        const now = new Date();
-        const overdue = await this.prisma.ethicsReport.count({
-            where: {
-                status: { not: 'Kapatıldı' },
-                slaDeadline: { lt: now }
-            }
-        });
-
         // Recent reports
         const recent = await this.prisma.ethicsReport.findMany({
             take: 5,
@@ -251,12 +225,6 @@ export class EthicsService implements OnModuleInit {
             openReports: open,
             investigating: investigating,
             closedReports: closed,
-            overdueReports: overdue,
-
-            // Detailed Metrics
-            disciplinaryCount,
-            convertedToReport,
-            referrals,
 
             categoryBreakdown: byCategory.map(c => ({
                 category: c.type,
@@ -351,14 +319,14 @@ export class EthicsService implements OnModuleInit {
         try {
             await this.notificationService.create({
                 userId: assigneeId,
-                title: 'Etik Bildirim Ataması',
-                description: `Size yeni bir etik bildirimi atandı. Çıkar çatışması beyanınızı vererek incelemeye başlayın.`,
+                title: 'Etik bildirim size atandı',
+                description: 'İncelemeye başlamadan önce çıkar çatışması beyanınızı verin.',
                 type: 'warning',
-                category: 'ETİK',
+                category: 'Etik',
                 link: `/audit/ethics?id=${id}`
             });
         } catch (notifyError) {
-            this.logger.error('Failed to send ethics assignment notification (non-blocking):', notifyError);
+            this.logger.error('Etik atama bildirimi gönderilemedi', notifyError as Error);
         }
 
         return this.bildirimDisi(report);

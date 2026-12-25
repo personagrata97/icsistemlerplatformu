@@ -57,10 +57,10 @@ export default function BilancoSekmesi() {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Son Bilanço Dönemi" value={son ? formatDate(son.donemTarihi) : '-'} icon={CalendarDays} infoTooltip="Göstergeler bu dönemin bilançosuyla hesaplanır" />
-                <StatCard title="Öz Kaynak" value={son ? <MoneyText value={son.ozKaynak} compact /> : '-'} icon={Scale} infoTooltip="Sermaye, yedekler, kârlar ve sermaye benzeri kredilerin toplamından indirim kalemlerinin çıkarılmış hâli" />
-                <StatCard title="Ödenmiş Sermaye" value={son ? <MoneyText value={son.odenmisSermaye} compact /> : '-'} icon={Landmark} />
-                <StatCard title="Tasarruf Fon Havuzu" value={son?.tasarrufFonHavuzu != null ? <MoneyText value={son.tasarrufFonHavuzu} compact /> : '-'} icon={Wallet} />
+                <StatCard olcu title="Son Bilanço Dönemi" value={son ? formatDate(son.donemTarihi) : '-'} icon={CalendarDays} infoTooltip="Göstergeler bu dönemin bilançosuyla hesaplanır" />
+                <StatCard olcu title="Öz Kaynak" value={son ? <MoneyText value={son.ozKaynak} compact /> : '-'} icon={Scale} infoTooltip="Sermaye, yedekler, kârlar ve sermaye benzeri kredilerin toplamından indirim kalemlerinin çıkarılmış hâli" />
+                <StatCard olcu title="Ödenmiş Sermaye" value={son ? <MoneyText value={son.odenmisSermaye} compact /> : '-'} icon={Landmark} />
+                <StatCard olcu title="Tasarruf Fon Havuzu" value={son?.tasarrufFonHavuzu != null ? <MoneyText value={son.tasarrufFonHavuzu} compact /> : '-'} icon={Wallet} />
             </div>
 
             <PageToolbar onRefresh={oku}

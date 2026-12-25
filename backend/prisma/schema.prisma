@@ -1363,6 +1363,7 @@ model AiDocument {
   rootId         String?
   isLatest       Boolean           @default(true)
   storedFileName String?
+  icerik         String? // Dosyası olmayan kayıtların içeriği (İç Kontrol raporu)
   history        DocumentHistory[]
   chunks         DocumentChunk[]
 

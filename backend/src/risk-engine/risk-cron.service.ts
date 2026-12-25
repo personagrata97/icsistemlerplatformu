@@ -19,7 +19,7 @@ export class RiskCronService {
         const { hesaplandi } = await this.gostergeler.yenile();
         if (!hesaplandi) {
             await this.bildirimler.notifyByPermission('RISK:CALCULATE', {
-                title: 'Risk Göstergeleri Hesaplanamadı', description: 'Günlük hesaplama tamamlanamadı. Ana Panel’den yeniden hesaplayın; hata sürerse sistem yöneticisine bildirin.', type: 'error', module: 'risk', link: '/risk',
+                title: 'Risk göstergeleri hesaplanamadı', description: 'Günlük hesaplama tamamlanamadı. Ana Panel’den yeniden hesaplayın; hata sürerse sistem yöneticisine bildirin.', type: 'error', module: 'risk', link: '/risk',
             });
         }
     }
@@ -37,7 +37,7 @@ export class RiskCronService {
         if (!eksikler.length) return;
         this.logger.warn(`Güncel olmayan risk verisi: ${eksikler.join(', ')}`);
         await this.bildirimler.notifyByPermission('RISK:DATA_UPLOAD', {
-            title: 'Risk Verisi Güncel Değil', description: `Son ${GECIKME_GUN} günde yeni ${eksikler.join(' ve ')} girilmedi. Göstergeler eski veriye dayanıyor.`, type: 'warning', module: 'risk', link: '/risk/liquidity',
+            title: 'Risk verisi güncel değil', description: `Son ${GECIKME_GUN} günde yeni ${eksikler.join(' ve ')} girilmedi. Göstergeler eski veriye dayanıyor.`, type: 'warning', module: 'risk', link: '/risk/liquidity',
         });
     }
 }

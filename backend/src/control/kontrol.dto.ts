@@ -128,6 +128,7 @@ export class DegerlendirmeListesiDto extends SayfaDto {
     @Secenek('Sıralama', ['donem', 'department', 'sonTarih', 'status', 'created_at']) sortBy?: string;
     @Metin('Durum', { enFazla: 100 }) durum?: string;
     @Metin('Dönem', { enFazla: 2000 }) donem?: string;
+    @EvetHayir('Süresi geçen') geciken?: boolean;
 }
 export class DegerlendirmeBaslatDto {
     @Metin('Dönem', { zorunlu: true, enFazla: 60 }) donem: string;

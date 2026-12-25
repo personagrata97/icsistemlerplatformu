@@ -132,7 +132,7 @@ export class AuditTeamService {
         if (!alicilar.length) return;
         await this.prisma.notification.createMany({
             data: alicilar.map(userId => ({
-                userId, title: 'Yeni Denetim Görevi', type: 'info', category: 'Denetim', module: 'audit', link: `/audit/audits/${denetim.id}`,
+                userId, title: 'Yeni denetim görevi', type: 'info', category: 'Denetim', module: 'audit', link: `/audit/audits/${denetim.id}`,
                 description: `${denetim.auditCode || denetim.title} denetiminde görevlendirildiniz. Çalışmaya başlamadan önce bu denetim için bağımsızlık beyanınızı verin.`,
             })),
         });

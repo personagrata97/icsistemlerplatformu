@@ -6,8 +6,11 @@ echo ===================================================
 echo Ic Sistemler Platformu (Local) Baslatiliyor...
 echo ===================================================
 
-echo [1/4] Veritabani Senkronize Ediliyor...
-cd backend
+echo [1/4] Paketler ve Veritabani Guncelleniyor...
+cd frontend
+call npm install --no-audit --no-fund --prefer-offline
+cd ..\backend
+call npm install --no-audit --no-fund --prefer-offline
 call npx prisma generate
 call node scripts/anahtar-uret.js --yerel
 call node scripts/veritabani-guncelle.js

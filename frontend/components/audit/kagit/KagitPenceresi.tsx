@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Download, Eye } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import BelgeGoruntule, { goruntulenebilir } from '@/components/shared/BelgeGoruntule';
 import AkisIslemleri from '@/components/ui/AkisIslemleri';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
@@ -14,7 +15,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu, formatDate } from '@/lib/format-utils';
-import { KAGIT_DOSYALARI, acilabilir, ekTuruAdi, kagitApi, type Kagit, type KagitIslemi } from '@/lib/kagit-api';
+import { KAGIT_DOSYALARI, ekTuruAdi, kagitApi, type Kagit, type KagitIslemi } from '@/lib/kagit-api';
 
 const BASARILI: Record<KagitIslemi, string> = {
     YENI_SURUM: 'Yeni sürüm yüklendi.', DUZENLEMEYE_AL: 'Çalışma kâğıdı düzenlemenize ayrıldı.', DUZENLEMEYI_BIRAK: 'Düzenleme bırakıldı.', GOZDEN_GECIR: 'Çalışma kâğıdı gözden geçirildi.',
@@ -39,6 +40,7 @@ function SurumPenceresi({ kagit, bekliyor, onClose, onYukle }: { kagit: Kagit; b
 /** Çalışma kâğıdının ya da rapor ekinin bilgileri, notları, sürümleri ve onay adımları */
 export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit: Kagit; onClose: () => void; onDegisti: () => void }) {
     const { showToast } = useToast();
+    const [acik, setAcik] = useState(false);
     const dosya = async (is: () => Promise<unknown>) => { try { await is(); } catch (e) { showToast(getUserErrorMessage(e, 'Dosya açılamadı.'), 'error'); } };
     return (
         <Modal isOpen onClose={onClose} title={k.ekTuru ? 'Rapor Eki' : 'Çalışma Kâğıdı'} altBaslik={k.baslik} size="xl"
@@ -51,12 +53,13 @@ export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit
                     pencere={({ bekliyor, kapat, calistir }) => <SurumPenceresi kagit={k} bekliyor={bekliyor} onClose={kapat} onYukle={(d, not) => calistir('YENI_SURUM', () => kagitApi.yeniSurum(k.id, d, not))} />}
                 />
             }>
+            {acik && <BelgeGoruntule ad={k.baslik} dosyaAdi={k.uzanti} oku={() => kagitApi.icerik(k.id)} indir={() => kagitApi.indir(k.id, k.baslik)} onKapat={() => setAcik(false)} />}
             <div className="space-y-6">
                 {k.duzenleyen && <Alert variant="info" title={`${k.duzenleyen} bu çalışma kâğıdını düzenliyor.`} />}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm text-slate-600">{[k.tur, k.boyut !== null && dosyaBoyutu(k.boyut), `${k.surum}. sürüm`].filter(Boolean).join(' · ')}</p>
                     <div className="flex gap-2">
-                        {acilabilir(k) && <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => dosya(() => kagitApi.ac(k.id))}>Görüntüle</Button>}
+                        {goruntulenebilir(k.uzanti) && <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setAcik(true)}>Görüntüle</Button>}
                         <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => dosya(() => kagitApi.indir(k.id, k.baslik))}>İndir</Button>
                     </div>
                 </div>

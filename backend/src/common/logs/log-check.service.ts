@@ -35,7 +35,7 @@ export class LogCheckService {
         const sonuc = await this.kontrolEt();
         if (sonuc.valid) return;
         await this.bildirimler.notifyByPermission('ADMIN:LOG_VIEW', {
-            title: 'İşlem Kayıtlarında Tutarsızlık', type: 'error', category: 'Güvenlik', module: 'settings', link: '/settings/logs',
+            title: 'İşlem kayıtlarında tutarsızlık', type: 'error', category: 'Güvenlik', module: 'settings', link: '/settings/logs',
             description: sonuc.missingTail ? 'Son kayıtlardan bir bölümü veritabanında bulunamadı.' : `${sonuc.brokenAt?.sequence}. kayıt sonradan değiştirilmiş ya da silinmiş olabilir.`,
         });
     }

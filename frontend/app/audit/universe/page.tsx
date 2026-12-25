@@ -391,7 +391,7 @@ function AuditUniversePageContent() {
             uploadedAt: formatDate(new Date())
         }));
         setUploadedFiles(prev => [...prev, ...newFiles]);
-        showToast('Doküman(lar) başarıyla yüklendi', 'success');
+        showToast('Dokümanlar yüklendi.', 'success');
     };
 
     const handleDeleteFile = (id: string) => {
@@ -446,7 +446,7 @@ function AuditUniversePageContent() {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        showToast('Risk Kontrol Matrisi başarıyla dışa aktarıldı', 'success');
+        showToast('Risk ve kontrol tablosu dışa aktarıldı.', 'success');
     };
 
     const handleSort = (col: string) => {
@@ -481,7 +481,7 @@ function AuditUniversePageContent() {
         } catch (error) {
             console.error('Birim listesi yükleme hatası:', error);
             setUnits([]);
-            showToast(getUserErrorMessage(error, 'Denetim evreni yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Denetim evreni yüklenemedi.'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
         }
@@ -635,7 +635,7 @@ function AuditUniversePageContent() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newUnit.name.trim()) {
-            showToast('Birim adı zorunludur', 'error');
+            showToast('Birim adını girin.', 'error');
             return;
         }
 
@@ -660,12 +660,12 @@ function AuditUniversePageContent() {
             } else {
                 const addedUnit = await auditApi.createUnit(unitData);
                 setUnits(prev => [...prev, addedUnit]);
-                showToast('Birim başarıyla eklendi', 'success');
+                showToast('Birim eklendi.', 'success');
             }
             handleCloseModal();
         } catch (error) {
             console.error('Birim kaydetme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Birim kaydedilirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Birim kaydedilemedi.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -684,7 +684,7 @@ function AuditUniversePageContent() {
                 showToast('Birim silindi', 'success');
             } catch (error) {
                 console.error('Birim silme hatası:', error);
-                showToast(getUserErrorMessage(error, 'Birim silinirken hata oluştu'), 'error');
+                showToast(getUserErrorMessage(error, 'Birim silinemedi.'), 'error');
             } finally {
                 setDeleteConfirmId(null);
             }

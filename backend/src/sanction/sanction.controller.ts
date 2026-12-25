@@ -149,6 +149,7 @@ export class SanctionController {
     @RequirePermissions('SANCTION:VIEW')
     async getMasakCases(
         @Query('status') status?: string,
+        @Query('sure') sure?: string,
         @Query('search') search?: string,
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -156,7 +157,7 @@ export class SanctionController {
         @Query('sortDir') sortDir?: 'asc' | 'desc',
     ) {
         return this.masakService.getCases(
-            { status, search },
+            { status, search, sure },
             { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir }
         );
     }

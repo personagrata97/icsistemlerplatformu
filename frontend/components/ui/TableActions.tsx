@@ -6,6 +6,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import { useYetki } from '@/context/AuthContext';
 import type { YetkiKodu } from '@/lib/permission-codes';
+import { acilirKonum } from '@/lib/acilir-konum';
 import { ISLEMLER, islemSirasi, type IslemKodu, type IslemTonu } from '@/lib/islemler';
 
 /** Adı, simgesi, rengi ve menüdeki yeri işlem sözlüğünden gelir. */
@@ -85,17 +86,7 @@ export default function TableActions({ items, variant = 'default', className = '
     const handleOpen = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!isOpen && buttonRef.current) {
-            const rect = buttonRef.current.getBoundingClientRect();
-            const spaceBelow = window.innerHeight - rect.bottom;
-            const estimatedHeight = visibleItems.length * 40 + 20;
-            const isTop = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
-
-            setDropdownStyle({
-                position: 'fixed',
-                top: isTop ? 'auto' : rect.bottom + 4,
-                bottom: isTop ? window.innerHeight - rect.top + 4 : 'auto',
-                left: Math.max(8, rect.right - 224),
-            });
+            setDropdownStyle(acilirKonum(buttonRef.current, { en: 224, boy: visibleItems.length * 40 + 20, hiza: 'sag' }));
         }
         setIsOpen(!isOpen);
     };

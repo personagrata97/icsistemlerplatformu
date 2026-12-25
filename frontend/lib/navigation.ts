@@ -107,7 +107,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Denetim İşlemleri',
                 ogeler: [
-                    { href: '/audit/audits', ad: 'Denetimler', simge: ClipboardCheck, aciklama: 'Planlanan, yürüyen ve tamamlanan denetimler' },
+                    { href: '/audit/audits', ad: 'Denetimler', simge: ClipboardCheck, aciklama: 'Planlanan, devam eden ve tamamlanan denetimler' },
                     { href: '/audit/sampling', ad: 'Örnekleme', simge: Layers, aciklama: 'Örneklem seçimi, test sonuçları ve değerlendirme' },
                     { href: '/audit/findings', ad: 'Bulgular ve Aksiyonlar', simge: AlertCircle, aciklama: 'Bütün bulgular ve durumları', altYollar: ['/audit/conciliation', '/audit/follow-up'] },
                     { href: '/audit/finding-candidates', ad: 'Bulgu Adayları', simge: Lightbulb, aciklama: 'Risk ve iç kontrolden bulgu olabilecek kayıtlar', yetki: ['AUDIT:CREATE'] },

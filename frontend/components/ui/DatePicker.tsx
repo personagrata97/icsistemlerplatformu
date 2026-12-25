@@ -1,239 +1,158 @@
-import React, { useState, useEffect, useRef } from "react"
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, addMonths, subMonths, isSameMonth, isSameDay, isToday, parseISO, isValid } from "date-fns"
-import { tr } from "date-fns/locale"
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react"
-import { clsx } from "clsx"
-import { createPortal } from "react-dom"
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { addMonths, addYears, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, isValid, parseISO, setMonth, setYear, startOfMonth, startOfWeek } from 'date-fns';
+import { tr } from 'date-fns/locale';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { clsx } from 'clsx';
+import { createPortal } from 'react-dom';
+import { acilirKonum } from '@/lib/acilir-konum';
 import FieldLabel from './FieldLabel';
 
 export interface DatePickerProps {
-  value: string | undefined // YYYY-MM-DD
-  onChange: (date: string) => void
-  label?: string
-  placeholder?: string
-  className?: string
-  error?: boolean
-  disabled?: boolean
-  id?: string
-  required?: boolean
+    /** YYYY-MM-DD */
+    value: string | undefined;
+    onChange: (date: string) => void;
+    label?: string;
+    placeholder?: string;
+    className?: string;
+    error?: boolean;
+    disabled?: boolean;
+    id?: string;
+    required?: boolean;
 }
 
-export default function DatePicker({ value, onChange, label, placeholder = "Tarih seçin...", className, error, disabled, id, required }: DatePickerProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const popupRef = useRef<HTMLDivElement>(null)
-  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({})
-  
-  const parsedValue = value ? parseISO(value) : null
-  const fallbackDate = value && (!parsedValue || !isValid(parsedValue)) ? new Date(value) : parsedValue
-  const selectedDate = fallbackDate && isValid(fallbackDate) ? fallbackDate : null
-  const [currentMonth, setCurrentMonth] = useState(selectedDate || new Date())
-  const [mounted, setMounted] = useState(false)
+const EN = 288;
+const GUNLER = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+const AYLAR = Array.from({ length: 12 }, (_, i) => format(new Date(2024, i, 1), 'LLLL', { locale: tr }));
+const YIL_SAYISI = 12;
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+const okunan = (deger?: string) => {
+    if (!deger) return null;
+    const gun = parseISO(deger);
+    return isValid(gun) ? gun : null;
+};
 
-  useEffect(() => {
-    if (value) {
-      const d = new Date(value)
-      if (!isNaN(d.getTime())) {
-        setCurrentMonth(d)
-      }
-    } else {
-      setCurrentMonth(new Date())
-    }
-  }, [value])
+const OK = 'rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900';
+const hucre = (secili: boolean, bugun: boolean, soluk = false) => clsx(
+    'mx-auto flex items-center justify-center rounded-lg text-sm transition-colors',
+    secili ? 'bg-primary font-bold text-white' : bugun ? 'bg-primary/10 font-bold text-primary hover:bg-primary/15' : soluk ? 'text-slate-400 hover:bg-slate-50' : 'text-slate-700 hover:bg-slate-100',
+);
 
-  const monthStart = startOfMonth(currentMonth)
-  const monthEnd = endOfMonth(monthStart)
-  const startDate = startOfWeek(monthStart, { weekStartsOn: 1 })
-  const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 })
+/** Sistemdeki tek tarih seçici. Üstteki ay adına tıklanınca aylar, yıla tıklanınca yıllar açılır. */
+export default function DatePicker({ value, onChange, label, placeholder = 'Tarih seçin', className, error, disabled, id, required }: DatePickerProps) {
+    const [acik, setAcik] = useState(false);
+    const [gorunum, setGorunum] = useState<'gun' | 'ay' | 'yil'>('gun');
+    const secili = okunan(value);
+    const [ay, setAy] = useState(() => secili ?? new Date());
+    const [konum, setKonum] = useState<React.CSSProperties>({ position: 'fixed', visibility: 'hidden' });
+    const kap = useRef<HTMLDivElement>(null);
+    const alan = useRef<HTMLDivElement>(null);
+    const kutu = useRef<HTMLDivElement>(null);
 
-  const dateFormat = "yyyy-MM-dd"
-  const days = eachDayOfInterval({ start: startDate, end: endDate })
-  
-  const weekDays = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
+    useEffect(() => { setAy(okunan(value) ?? new Date()); }, [value]);
 
-  const nextMonth = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setCurrentMonth(addMonths(currentMonth, 1))
-  }
-  
-  const prevMonth = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setCurrentMonth(subMonths(currentMonth, 1))
-  }
+    const ac = () => {
+        if (disabled) return;
+        setGorunum('gun');
+        setAy(secili ?? new Date());
+        setAcik(a => !a);
+    };
+    const kapat = () => { setAcik(false); alan.current?.focus(); };
+    const sec = (gun: Date | null) => { onChange(gun ? format(gun, 'yyyy-MM-dd') : ''); kapat(); };
 
-  const onDateClick = (day: Date, e: React.MouseEvent) => {
-    e.stopPropagation()
-    onChange(format(day, dateFormat))
-    setIsOpen(false)
-  }
+    useLayoutEffect(() => {
+        if (!acik) return;
+        const yerlestir = () => { if (alan.current && kutu.current) setKonum(acilirKonum(alan.current, { en: EN, boy: kutu.current.scrollHeight })); };
+        const disari = (e: MouseEvent) => { if (!kap.current?.contains(e.target as Node) && !kutu.current?.contains(e.target as Node)) setAcik(false); };
+        yerlestir();
+        document.addEventListener('mousedown', disari);
+        window.addEventListener('scroll', yerlestir, true);
+        window.addEventListener('resize', yerlestir);
+        return () => {
+            document.removeEventListener('mousedown', disari);
+            window.removeEventListener('scroll', yerlestir, true);
+            window.removeEventListener('resize', yerlestir);
+        };
+    }, [acik]);
 
-  // Close when clicking outside and handle positioning
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        // Check if click is inside the portal popup using the ref
-        if (popupRef.current && popupRef.current.contains(event.target as Node)) return;
-        
-        setIsOpen(false)
-      }
-    }
-    
-    function updatePosition() {
-        if (isOpen && containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect()
-            
-            // Check if there's enough space below, otherwise render above (fixed viewport coordinates)
-            const spaceBelow = window.innerHeight - rect.bottom
-            const popupHeight = 350
-            const popupWidth = 288
-            
-            const top = spaceBelow < popupHeight && rect.top > popupHeight
-                ? Math.max(8, rect.top - popupHeight - 8)
-                : Math.min(window.innerHeight - popupHeight - 8, rect.bottom + 8);
-            const left = Math.max(8, Math.min(rect.left, window.innerWidth - popupWidth - 8));
-                
-            setPopupStyle({
-                top: `${top}px`,
-                left: `${left}px`,
-                width: `${popupWidth}px`
-            })
-        }
-    }
+    const kaydir = (yon: 1 | -1) => setAy(a => (gorunum === 'gun' ? addMonths(a, yon) : addYears(a, yon * (gorunum === 'yil' ? YIL_SAYISI : 1))));
+    const ilkYil = Math.floor(ay.getFullYear() / YIL_SAYISI) * YIL_SAYISI;
+    const bugun = new Date();
+    // Altı hafta her ayı kapsar; ay değişince takvimin boyu değişmez.
+    const ilkGun = startOfWeek(startOfMonth(ay), { weekStartsOn: 1 });
+    const gunler = eachDayOfInterval({ start: ilkGun, end: endOfWeek(endOfMonth(ay), { weekStartsOn: 1 }) });
+    while (gunler.length < 42) gunler.push(new Date(ilkGun.getFullYear(), ilkGun.getMonth(), ilkGun.getDate() + gunler.length));
 
-    if (isOpen) {
-        document.addEventListener("mousedown", handleClickOutside)
-        window.addEventListener("scroll", updatePosition, true)
-        window.addEventListener("resize", updatePosition)
-        updatePosition()
-    }
+    return (
+        <div className="relative flex w-full flex-col" ref={kap}>
+            {label && <FieldLabel htmlFor={id} label={label} required={required} error={!!error} />}
+            {/* Zorunlu alan denetimini tarayıcı yapabilsin diye gizli giriş */}
+            <input type="text" id={id} value={value || ''} readOnly required={required} className="sr-only pointer-events-none" tabIndex={-1} aria-hidden="true" />
 
-    return () => {
-        document.removeEventListener("mousedown", handleClickOutside)
-        window.removeEventListener("scroll", updatePosition, true)
-        window.removeEventListener("resize", updatePosition)
-    }
-  }, [isOpen])
+            <div
+                ref={alan} role="button" tabIndex={disabled ? -1 : 0} aria-haspopup="dialog" aria-expanded={acik} aria-disabled={disabled} aria-label={label ? `${label}: ${secili ? format(secili, 'dd.MM.yyyy') : 'seçilmedi'}` : undefined}
+                onClick={e => { e.stopPropagation(); ac(); }}
+                onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ac(); }
+                    if (e.key === 'Escape' && acik) { e.stopPropagation(); kapat(); }
+                }}
+                className={clsx(
+                    'flex h-[42px] w-full select-none items-center rounded-xl border px-3.5 text-sm font-medium outline-none transition-all duration-200',
+                    disabled ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400' : 'cursor-pointer bg-white',
+                    error ? 'border-red-300 text-red-900 hover:border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10' : !disabled && 'border-slate-200 text-slate-800 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10',
+                    acik && !error && !disabled && 'border-primary ring-4 ring-primary/10',
+                    className,
+                )}
+            >
+                <CalendarIcon className={clsx('mr-2 h-4 w-4 shrink-0', disabled ? 'text-slate-300' : error ? 'text-red-400' : 'text-slate-400')} />
+                <span className={clsx('flex-1 truncate tabular-nums', !secili && 'font-normal text-slate-400')}>{secili ? format(secili, 'dd.MM.yyyy') : placeholder}</span>
+            </div>
 
-  return (
-    <div className="relative flex flex-col w-full" ref={containerRef}>
-      {label && (
-        <FieldLabel htmlFor={id} label={label} required={required} error={!!error} />
-      )}
-      {/* Hidden native input for required validation form submission (pointer-events-none so clicks never get intercepted) */}
-      <input 
-        type="text" 
-        id={id} 
-        value={value || ''} 
-        readOnly 
-        required={required} 
-        className="sr-only pointer-events-none" 
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-
-      <div 
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        onClick={(e) => {
-          if (disabled) return;
-          e.stopPropagation();
-          setIsOpen(!isOpen);
-        }}
-        onKeyDown={(e) => {
-          if (disabled) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setIsOpen(!isOpen);
-          }
-        }}
-        className={clsx(
-          'flex items-center w-full h-[42px] rounded-xl border px-3.5 text-sm font-medium outline-none focus:outline-none transition-all duration-200 select-none',
-          disabled ? 'bg-slate-50 text-slate-400 cursor-not-allowed border-slate-200' : 'bg-white cursor-pointer',
-          error
-              ? 'border-red-300 text-red-900 hover:border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-              : !disabled && 'border-slate-200 text-slate-800 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10',
-          isOpen && !error && !disabled ? 'border-primary ring-4 ring-primary/10' : '',
-          className
-        )}
-      >
-        <CalendarIcon className={clsx("w-4 h-4 mr-2 shrink-0", disabled ? "text-slate-300" : (error ? "text-red-400" : "text-slate-400"))} />
-        <span className={clsx("flex-1 truncate tabular-nums", !selectedDate && "text-slate-400 font-normal")}>
-          {selectedDate ? format(selectedDate, "dd.MM.yyyy", { locale: tr }) : placeholder}
-        </span>
-      </div>
-
-      {mounted && isOpen && createPortal(
-        <div
-            ref={popupRef}
-            data-ignore-outside-clicks="true"
-            style={popupStyle}
-            className="fixed z-[99999] p-4 rounded-xl bg-white border border-slate-200 shadow-xl animate-in fade-in zoom-in-95 duration-150"
-        >
-            <div className="flex justify-between items-center mb-4">
-                <button 
-                  type="button"
-                  onClick={prevMonth}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
+            {acik && createPortal(
+                <div
+                    ref={kutu} role="group" aria-label="Takvim" data-ignore-outside-clicks="true" style={{ ...konum, width: EN }}
+                    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); kapat(); } }}
+                    className="z-[99999] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl"
                 >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <div className="font-bold text-slate-800 text-sm capitalize">
-                  {format(currentMonth, "MMMM yyyy", { locale: tr })}
-                </div>
-                <button 
-                  type="button"
-                  onClick={nextMonth}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+                    <div className="mb-3 flex items-center justify-between">
+                        <button type="button" aria-label="Önceki" onClick={() => kaydir(-1)} className={OK}><ChevronLeft className="h-4 w-4" /></button>
+                        <button type="button" onClick={() => setGorunum(g => (g === 'gun' ? 'ay' : g === 'ay' ? 'yil' : 'gun'))} className="rounded-lg px-3 py-1 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100">
+                            {gorunum === 'gun' ? `${AYLAR[ay.getMonth()]} ${ay.getFullYear()}` : gorunum === 'ay' ? ay.getFullYear() : `${ilkYil} - ${ilkYil + YIL_SAYISI - 1}`}
+                        </button>
+                        <button type="button" aria-label="Sonraki" onClick={() => kaydir(1)} className={OK}><ChevronRight className="h-4 w-4" /></button>
+                    </div>
 
-              <div className="grid grid-cols-7 gap-1 mb-2">
-                {weekDays.map((day) => (
-                  <div key={day} className="text-center text-2xs font-bold text-slate-400">
-                    {day}
-                  </div>
-                ))}
-              </div>
+                    <div className="h-[236px]">
+                        {gorunum === 'gun' && <>
+                            <div className="mb-1 grid grid-cols-7">{GUNLER.map(g => <span key={g} className="text-center text-2xs font-bold text-slate-400">{g}</span>)}</div>
+                            <div className="grid grid-cols-7 gap-y-1">
+                                {gunler.map(g => (
+                                    <button key={g.toISOString()} type="button" onClick={() => sec(g)} className={clsx('h-8 w-8', hucre(!!secili && isSameDay(g, secili), isToday(g), !isSameMonth(g, ay)))}>{g.getDate()}</button>
+                                ))}
+                            </div>
+                        </>}
+                        {gorunum === 'ay' && (
+                            <div className="grid h-full grid-cols-3 content-around">
+                                {AYLAR.map((ad, i) => (
+                                    <button key={ad} type="button" onClick={() => { setAy(a => setMonth(startOfMonth(a), i)); setGorunum('gun'); }} className={clsx('h-10 w-20', hucre(!!secili && secili.getMonth() === i && secili.getFullYear() === ay.getFullYear(), bugun.getMonth() === i && bugun.getFullYear() === ay.getFullYear()))}>{ad}</button>
+                                ))}
+                            </div>
+                        )}
+                        {gorunum === 'yil' && (
+                            <div className="grid h-full grid-cols-3 content-around">
+                                {Array.from({ length: YIL_SAYISI }, (_, i) => ilkYil + i).map(y => (
+                                    <button key={y} type="button" onClick={() => { setAy(a => setYear(startOfMonth(a), y)); setGorunum('ay'); }} className={clsx('h-10 w-20 tabular-nums', hucre(secili?.getFullYear() === y, bugun.getFullYear() === y))}>{y}</button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
-              <div className="grid grid-cols-7 gap-1">
-                {days.map((day, i) => {
-                  const isSelected = selectedDate ? isSameDay(day, selectedDate) : false
-                  const isCurrentMonth = isSameMonth(day, monthStart)
-                  const isDayToday = isToday(day)
-
-                  let btnClass = "w-8 h-8 mx-auto rounded-lg flex items-center justify-center text-sm transition-all duration-200 "
-                  
-                  if (isSelected) {
-                    btnClass += "bg-primary text-white font-bold shadow-md shadow-primary/30"
-                  } else if (isDayToday) {
-                    btnClass += "bg-primary/10 text-primary font-bold hover:bg-primary/15"
-                  } else if (isCurrentMonth) {
-                    btnClass += "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                  } else {
-                    btnClass += "text-slate-400 hover:bg-slate-50"
-                  }
-
-                  return (
-                    <button
-                      key={day.toString()}
-                      type="button"
-                      onClick={(e) => onDateClick(day, e)}
-                      className={btnClass}
-                    >
-                      {format(day, "d")}
-                    </button>
-                  )
-                })}
-              </div>
-        </div>,
-        document.body
-      )}
-    </div>
-  )
+                    <div className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-xs font-semibold">
+                        <button type="button" onClick={() => sec(bugun)} className="rounded px-2 py-1 text-primary transition-colors hover:bg-primary/5">Bugün</button>
+                        {value && !required && <button type="button" onClick={() => sec(null)} className="rounded px-2 py-1 text-slate-600 transition-colors hover:bg-slate-100">Temizle</button>}
+                    </div>
+                </div>,
+                document.body,
+            )}
+        </div>
+    );
 }

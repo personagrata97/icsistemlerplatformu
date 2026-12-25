@@ -93,7 +93,7 @@ export class AlertService implements OnModuleInit {
                     action: 'Gösterge limitin içine döndü', details: `${kpi.aciklama}: ${gostergeDegeri(deger, kpi.birim)}.`, targetType: 'Uyari', targetId: acik.uyari_id,
                 });
                 await this.notificationService.notifyByPermission('RISK:ALERT_CLOSE', {
-                    title: 'Gösterge Limitin İçine Döndü', description: `${kpi.aciklama}: ${gostergeDegeri(deger, kpi.birim)}. Uyarıyı değerlendirip kapatabilirsiniz.`,
+                    title: 'Gösterge limitin içine döndü', description: `${kpi.aciklama}: ${gostergeDegeri(deger, kpi.birim)}. Uyarıyı değerlendirip kapatabilirsiniz.`,
                     type: 'info', module: 'risk', link: `/risk/alerts/${acik.uyari_id}`,
                 });
             }
@@ -111,12 +111,12 @@ export class AlertService implements OnModuleInit {
         }
         const id = acik?.uyari_id ?? (await this.prisma.uyari.create({ data: { ...olcum, kpi_kodu: kpiKodu, senaryo_kodu: GERCEKLESEN, durum: UYARI.ACIK } })).uyari_id;
         const bildirim: NotificationPayload = {
-            title: limit.seviye === 'RED' ? 'Limit Aşımı' : 'Erken Uyarı', description: mesaj, type: limit.seviye === 'RED' ? 'error' : 'warning', module: 'risk',
+            title: limit.seviye === 'RED' ? 'Limit aşımı' : 'Erken uyarı', description: mesaj, type: limit.seviye === 'RED' ? 'error' : 'warning', module: 'risk',
         };
         await this.notificationService.notifyByPermission('RISK:ALERT_CLOSE', { ...bildirim, link: `/risk/alerts/${id}` });
         // Teftiş limit aşımından haberdar olur; bulguya dönüştürme kararını kendisi verir.
         if (limit.seviye === 'RED') {
-            await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', { ...bildirim, title: 'Risk Yönetimi: Limit Aşımı', module: 'audit', link: '/audit/finding-candidates' });
+            await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', { ...bildirim, title: 'Risk Yönetimi: limit aşımı', module: 'audit', link: '/audit/finding-candidates' });
         }
     }
 
@@ -180,10 +180,10 @@ export class AlertService implements OnModuleInit {
         const metin = uyariAkisi.denetle(ad, this.baglam(uyari), user, null, not, 'Uyarı');
         if (ad === 'YANITI_IADE_ET') {
             await this.yaz(uyari, ad, { durum: UYARI.ATANDI, iadeGerekcesi: metin }, `Gerekçe: ${metin}`);
-            await this.birime(uyari, { title: 'Yanıtınız İade Edildi', description: `${uyari.kpi.aciklama} uyarısı. Gerekçe: ${metin}`, type: 'warning' });
+            await this.birime(uyari, { title: 'Yanıtınız iade edildi', description: `${uyari.kpi.aciklama} uyarısı. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'KAPAT') {
             await this.yaz(uyari, ad, { durum: UYARI.KAPANDI, kapanisGerekcesi: metin, kapatanId: user.id, kapanisTarihi: new Date() }, `Gerekçe: ${metin}`);
-            if (uyari.birimId) await this.birime(uyari, { title: 'Risk Uyarısı Kapatıldı', description: `${uyari.kpi.aciklama} uyarısı kapatıldı.`, type: 'info' });
+            if (uyari.birimId) await this.birime(uyari, { title: 'Risk uyarısı kapatıldı', description: `${uyari.kpi.aciklama} uyarısı kapatıldı.`, type: 'info' });
         } else {
             throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         }
@@ -201,7 +201,7 @@ export class AlertService implements OnModuleInit {
             durum: UYARI.ATANDI, birimId: dto.birim, atananId: dto.atananId ?? null, atanmaTarihi: new Date(),
             ...(degisti && { birimYaniti: null, yanitGerekcesi: null, yanitTarihi: null, iadeGerekcesi: null }),
         }, `Birim: ${dto.birim}${atanan ? `, sorumlu: ${atanan.displayName}` : ''}.`);
-        await this.birime({ ...uyari, birimId: dto.birim, atananId: dto.atananId ?? null }, { title: 'Yanıtınız Bekleniyor: Risk Uyarısı', description: uyari.mesaj ?? uyari.kpi.aciklama, type: 'warning' });
+        await this.birime({ ...uyari, birimId: dto.birim, atananId: dto.atananId ?? null }, { title: 'Yanıtınız bekleniyor: risk uyarısı', description: uyari.mesaj ?? uyari.kpi.aciklama, type: 'warning' });
         return this.getir(id, user);
     }
 
@@ -222,14 +222,14 @@ export class AlertService implements OnModuleInit {
         const uyari = await this.uyari(id);
         if (uyari.birimId !== birim || uyari.durum !== UYARI.ATANDI) throw new ConflictException('Bu uyarı şu anda yanıt beklemiyor. Sayfayı yenileyin.');
         await this.yaz(uyari, null, { durum: UYARI.YANITLANDI, birimYaniti: gorus, yanitGerekcesi: aciklama, yanitTarihi: new Date(), iadeGerekcesi: null, atananId: uyari.atananId ?? userId }, aciklama, 'Birim uyarıyı yanıtladı');
-        await this.notificationService.notifyByPermission('RISK:EDIT', { title: 'Risk Uyarısına Birim Yanıtı', description: `${birim}: ${uyari.kpi.aciklama}`, type: 'info', module: 'risk', link: `/risk/alerts/${id}` });
+        await this.notificationService.notifyByPermission('RISK:EDIT', { title: 'Risk uyarısına birim yanıtı', description: `${birim}: ${uyari.kpi.aciklama}`, type: 'info', module: 'risk', link: `/risk/alerts/${id}` });
     }
 
     async birimAksiyonu(id: string, dto: RiskAksiyonuDto, birim: string, userId: string) {
         const uyari = await this.uyari(id);
         if (uyari.birimId !== birim || !UYARI_ISLEMLERI.AKSIYON_EKLE.kaynak.includes(uyari.durum)) throw new ConflictException('Bu uyarıya şu anda aksiyon girilemez.');
         await this.aksiyonYaz(uyari, dto, userId);
-        await this.notificationService.notifyByPermission('RISK:EDIT', { title: 'Uyarıya Aksiyon Eklendi', description: `${birim}: ${dto.tanim}`, type: 'info', module: 'risk', link: `/risk/alerts/${id}` });
+        await this.notificationService.notifyByPermission('RISK:EDIT', { title: 'Uyarıya aksiyon eklendi', description: `${birim}: ${dto.tanim}`, type: 'info', module: 'risk', link: `/risk/alerts/${id}` });
     }
 
     // ------------------------------------------------------------ Aksiyonlar
@@ -259,7 +259,7 @@ export class AlertService implements OnModuleInit {
         const uyari = await this.uyari(id);
         uyariAkisi.denetle('AKSIYON_EKLE', this.baglam(uyari), user, null, undefined, 'Uyarı');
         await this.aksiyonYaz(uyari, dto, user.id);
-        await this.birime(uyari, { title: 'Biriminize Aksiyon Eklendi', description: `${uyari.kpi.aciklama} uyarısı: ${dto.tanim}`, type: 'info' });
+        await this.birime(uyari, { title: 'Biriminize aksiyon eklendi', description: `${uyari.kpi.aciklama} uyarısı: ${dto.tanim}`, type: 'info' });
         return this.getir(id, user);
     }
 
@@ -283,7 +283,7 @@ export class AlertService implements OnModuleInit {
         await this.prisma.riskAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.KANIT_INCELEMEDE } });
         await this.auditLogService.createLog({ action: 'Kanıt eklendi', details: `"${aksiyon.aksiyonTanimi}" aksiyonuna "${kanit.ad}" eklendi.`, targetType: 'Uyari', targetId: aksiyon.alertId });
         await this.notificationService.notifyByPermission('RISK:ALERT_CLOSE', {
-            title: 'Belge İncelemenizi Bekliyor', description: `${aksiyon.uyari.kpi.aciklama} uyarısı: ${kanit.ad}`, type: 'info', module: 'risk', link: `/risk/alerts/${aksiyon.alertId}`,
+            title: 'Belge incelemenizi bekliyor', description: `${aksiyon.uyari.kpi.aciklama} uyarısı: ${kanit.ad}`, type: 'info', module: 'risk', link: `/risk/alerts/${aksiyon.alertId}`,
         });
         return kanit;
     }
@@ -302,7 +302,7 @@ export class AlertService implements OnModuleInit {
         await this.auditLogService.createLog({
             action: ad, details: `"${aksiyon.aksiyonTanimi}". Açıklama: ${aciklama}`, targetType: 'Uyari', targetId: aksiyon.alertId,
         });
-        if (!tamam) await this.birime(aksiyon.uyari, { title: data.tamamlanmaTarihi ? 'Aksiyon Yapılmadan Kapatıldı' : 'Aksiyon Yeniden Açıldı', description: `"${aksiyon.aksiyonTanimi}". ${aciklama}`, type: data.tamamlanmaTarihi ? 'info' : 'warning' });
+        if (!tamam) await this.birime(aksiyon.uyari, { title: data.tamamlanmaTarihi ? 'Aksiyon yapılmadan kapatıldı' : 'Aksiyon yeniden açıldı', description: `"${aksiyon.aksiyonTanimi}". ${aciklama}`, type: data.tamamlanmaTarihi ? 'info' : 'warning' });
         return { success: true };
     }
 
@@ -311,7 +311,7 @@ export class AlertService implements OnModuleInit {
         const { count } = await this.prisma.riskAction.updateMany({ where: { id, durum: { notIn: AKSIYON_BITTI } }, data: aksiyonDuzeltmesi(aksiyon, dto) });
         if (!count) throw new ConflictException('Sonuçlanan aksiyon düzeltilemez. Önce yeniden açın.');
         await this.auditLogService.createLog({ action: 'Aksiyon düzeltildi', details: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, targetType: 'Uyari', targetId: aksiyon.alertId });
-        await this.birime(aksiyon.uyari, { title: 'Aksiyon Düzeltildi', description: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, type: 'info' });
+        await this.birime(aksiyon.uyari, { title: 'Aksiyon düzeltildi', description: `"${dto.tanim}". Gerekçe: ${dto.gerekce}`, type: 'info' });
         return { success: true };
     }
 

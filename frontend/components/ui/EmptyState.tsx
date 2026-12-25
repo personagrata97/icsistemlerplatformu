@@ -72,7 +72,7 @@ export function NoDataState({
 
 export function ErrorState({
     title = 'Hata',
-    message = 'Bir hata oluştu',
+    message = 'Kayıtlar okunamadı',
     onRetry
 }: {
     title?: string;

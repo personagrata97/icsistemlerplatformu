@@ -13,6 +13,20 @@ export function yuklenenDosyaAdi(file: { originalname?: string }): string {
     return path.basename(ad.replace(/\\/g, '/')).replace(/[\u0000-\u001f/:*?"<>|]/g, '-').trim().slice(-180) || 'dosya';
 }
 
+/** Eski kayıtlarda Türkçe harfleri bozulmuş adı düzeltir; sağlam ada dokunmaz. */
+export function bozukAdiDuzelt(ad: string): string {
+    if (!/[ÃÄÅ]/.test(ad) || /[^\u0000-\u00ff]/.test(ad)) return ad;
+    const cozulen = Buffer.from(ad, 'latin1').toString('utf8');
+    return cozulen.includes('\uFFFD') ? ad : cozulen;
+}
+
+/** Eski yüklemelerde kayıttaki ad diskteki addan farklı kalmış olabilir; ikisi de aynı "zaman-sayı-" önekiyle başlar. */
+export function onekiyleBul(klasor: string, dosya: string): string | null {
+    const onek = /^\d+-\d+-/.exec(path.basename(dosya))?.[0];
+    const dizin = path.resolve(process.cwd(), 'uploads', klasor);
+    return onek && fs.existsSync(dizin) ? fs.readdirSync(dizin).find(d => d.startsWith(onek)) ?? null : null;
+}
+
 /** Dosyayı denetleyip uploads/<klasor> altına tahmin edilemeyen bir adla yazar. */
 export function dosyayiSakla(file: Express.Multer.File | undefined, klasor: string, uzantilar: string[]): { dosya: string; ad: string } {
     if (!file) throw new BadRequestException('Dosya yüklenmedi.');

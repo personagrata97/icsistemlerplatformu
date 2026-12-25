@@ -132,7 +132,7 @@ function JobTitlesPageContent() {
             setIsModalOpen(false);
             loadData();
         } catch (error: any) {
-            showToast(error.message || 'İşlem başarısız.', 'error');
+            showToast(error.message || 'İşlem tamamlanamadı.', 'error');
         }
     };
 
@@ -153,7 +153,7 @@ function JobTitlesPageContent() {
             showToast('Ünvan pasifleştirildi/silindi.', 'success');
             loadData();
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'İşlem başarısız.'), 'error');
+            showToast(getUserErrorMessage(error, 'İşlem tamamlanamadı.'), 'error');
         } finally {
             setDeleteConfirm(null);
         }

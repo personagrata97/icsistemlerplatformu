@@ -1,5 +1,8 @@
 import { bolumlereAyir, enUygunlar } from './dayanak';
-import { DAYANAK_KATEGORILERI, DayanakService } from './dayanak.service';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
+import { ROL } from '../auth/permission-catalog';
+import { DAYANAK_BOLUMLERI } from './bilgi-bankasi';
+import { DayanakService } from './dayanak.service';
 
 const YONETMELIK = `BİRİNCİ BÖLÜM
 Amaç, kapsam ve dayanak hükümleri bu bölümde yer alır.
@@ -28,10 +31,10 @@ describe('Dayanak arama', () => {
         expect(enUygunlar('ve ile', b)).toEqual([]);
     });
     it('Teftiş Kurulu belgesi, rapor ve şablon aranmaz', async () => {
-        expect(DAYANAK_KATEGORILERI).not.toEqual(expect.arrayContaining(['TEFTIS_KURULU']));
+        expect(DAYANAK_BOLUMLERI).not.toEqual(expect.arrayContaining(['TEFTIS_KURULU']));
         const prisma: any = { aiDocument: { findMany: jest.fn().mockResolvedValue([]) }, documentChunk: { findMany: jest.fn().mockResolvedValue([]) } };
-        expect(await new DayanakService(prisma).ara('teminat')).toEqual({ belgeSayisi: 0, okunamayan: [], sonuclar: [] });
-        for (const [s] of [...prisma.aiDocument.findMany.mock.calls]) expect(s.where.category).toEqual({ in: DAYANAK_KATEGORILERI });
-        expect(prisma.documentChunk.findMany.mock.calls[0][0].where.document.category).toEqual({ in: DAYANAK_KATEGORILERI });
+        expect(await new DayanakService(prisma).ara('teminat', rolKullanicisi(ROL.MUFETTIS))).toEqual({ belgeSayisi: 0, okunamayan: [], sonuclar: [] });
+        for (const [s] of [...prisma.aiDocument.findMany.mock.calls]) expect(s.where.category).toEqual({ in: DAYANAK_BOLUMLERI });
+        expect(prisma.documentChunk.findMany.mock.calls[0][0].where.document.category).toEqual({ in: DAYANAK_BOLUMLERI });
     });
 });

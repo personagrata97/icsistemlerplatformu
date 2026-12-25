@@ -91,10 +91,10 @@ export default function ListeYuklemePenceresi({ onClose, onYuklendi }: { onClose
                     {rapor && !isNo && (
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                                <StatCard title="Dosyadaki Kayıt" value={adet(rapor.kayitSayisi)} subtext={rapor.yayinTarihi ? `Yayın tarihi ${formatDate(rapor.yayinTarihi)}` : undefined} />
-                                <StatCard title="Eklenecek" value={adet(rapor.eklenen)} />
-                                <StatCard title="Çıkacak" value={adet(rapor.cikan)} tone="warning" />
-                                <StatCard title="Değişecek" value={adet(rapor.degisen)} />
+                                <StatCard olcu title="Dosyadaki Kayıt" value={adet(rapor.kayitSayisi)} subtext={rapor.yayinTarihi ? `Yayın tarihi ${formatDate(rapor.yayinTarihi)}` : undefined} />
+                                <StatCard olcu title="Eklenecek" value={adet(rapor.eklenen)} />
+                                <StatCard olcu title="Çıkacak" value={adet(rapor.cikan)} tone="warning" />
+                                <StatCard olcu title="Değişecek" value={adet(rapor.degisen)} />
                             </div>
                             {rapor.uyarilar.length > 0 && (
                                 <>

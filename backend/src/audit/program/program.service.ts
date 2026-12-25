@@ -234,7 +234,7 @@ export class ProgramService {
         await this.denetimAkisi.ilerlemeyiGuncelle(denetim.id);
         await this.kaydet(denetim, ADIM_ISLEMLERI[islem].kayit, `"${program.baslik}", "${adim.title}"${metin ? `. Gerekçe: ${metin}` : ''}`);
         const calisanlar = dolu([adim.testedById, adim.submittedById]);
-        const [alicilar, baslik, tur] = islem === 'ONAYA_GONDER' ? [baglam.gozetimSorumlulari.length ? baglam.gozetimSorumlulari : baglam.onaylayanlar, 'Onay Bekleyen Test Adımı', 'info'] as const
+        const [alicilar, baslik, tur] = islem === 'ONAYA_GONDER' ? [baglam.gozetimSorumlulari.length ? baglam.gozetimSorumlulari : baglam.onaylayanlar, 'Onay bekleyen test adımı', 'info'] as const
             : islem === 'REVIZYON_ISTE' ? [calisanlar, 'Test Adımı İçin Revizyon İstendi', 'warning'] as const
             : islem === 'YENIDEN_AC' ? [calisanlar, 'Test Adımı Yeniden Açıldı', 'warning'] as const
             : islem === 'ONAYLA' ? [calisanlar, 'Test Adımı Onaylandı', 'success'] as const : [[], '', 'info'] as const;
@@ -366,11 +366,11 @@ export class ProgramService {
         const karar = (idler: string[]) => idler.filter(id => !hazirlayanlar.includes(id));
         const gonder = (alicilar: string[], baslik: string, tur: string) => this.bildir(alicilar, d, baslik, `${p.baslik}${metin ? `. ${metin}` : ''}`, tur, user);
         switch (islem) {
-            case 'GOZETIME_GONDER': return gonder(karar(b.gozetimSorumlulari), 'Gözetim Onayı Bekleyen Çalışma Programı', 'info');
-            case 'MUDURE_GONDER': case 'GOZETIM_ONAY': return gonder(karar(b.onaylayanlar), 'Müdür Onayı Bekleyen Çalışma Programı', 'info');
-            case 'REVIZYON_ISTE': return gonder(b.hazirlayanlar, 'Çalışma Programı İçin Revizyon İstendi', 'warning');
-            case 'MUDUR_ONAY': return gonder(b.gorevliler, 'Çalışma Programı Onaylandı', 'success');
-            case 'REVIZYONA_AL': return gonder(b.gorevliler, 'Çalışma Programı Revizyona Alındı', 'warning');
+            case 'GOZETIME_GONDER': return gonder(karar(b.gozetimSorumlulari), 'Gözetim onayı bekleyen çalışma programı', 'info');
+            case 'MUDURE_GONDER': case 'GOZETIM_ONAY': return gonder(karar(b.onaylayanlar), 'Müdür onayı bekleyen çalışma programı', 'info');
+            case 'REVIZYON_ISTE': return gonder(b.hazirlayanlar, 'Çalışma programı için revizyon istendi', 'warning');
+            case 'MUDUR_ONAY': return gonder(b.gorevliler, 'Çalışma programı onaylandı', 'success');
+            case 'REVIZYONA_AL': return gonder(b.gorevliler, 'Çalışma programı revizyona alındı', 'warning');
         }
     }
 

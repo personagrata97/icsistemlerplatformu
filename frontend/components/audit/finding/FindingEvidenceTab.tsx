@@ -61,7 +61,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
             setCompanyDocs(Array.isArray(docs) ? docs : []);
         } catch (error) {
             console.error('Failed to load evidence data:', error);
-            showToast(getUserErrorMessage(error, 'Kanıt verileri yüklenirken hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'Kanıt verileri yüklenemedi.'), 'error');
         } finally {
             setLoading(false);
         }

@@ -262,12 +262,12 @@ function UnitRcmPageContent() {
                 }
             }
 
-            showToast('Süreç şablonu, riskleri ve kontrolleriyle birlikte başarıyla yüklendi', 'success');
+            showToast('Süreç şablonu, riskleri ve kontrolleriyle birlikte yüklendi.', 'success');
             setShowTemplateModal(false);
             loadData();
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Şablon yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Şablon yüklenemedi.'), 'error');
         } finally {
             setImporting(false);
         }
@@ -284,7 +284,7 @@ function UnitRcmPageContent() {
             setProcesses(procs);
         } catch (error) {
             console.error(error);
-            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Kayıtlar okunamadı.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -301,7 +301,7 @@ function UnitRcmPageContent() {
             setProcesses(prev => prev.map(p => p.id === procId ? { ...p, risks } : p));
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Riskler yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Riskler yüklenemedi.'), 'error');
         }
     };
 
@@ -319,14 +319,14 @@ function UnitRcmPageContent() {
             })));
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Kontroller yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Kontroller yüklenemedi.'), 'error');
         }
     };
 
     // --- PROCESS CRUD ---
     const handleSaveProcess = async () => {
         if (!formData.name?.trim()) {
-            showToast('Süreç adı zorunludur', 'error');
+            showToast('Süreç adını girin.', 'error');
             return;
         }
         setSaving(true);
@@ -344,7 +344,7 @@ function UnitRcmPageContent() {
             loadData();
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Süreç kaydedilirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Süreç kaydedilemedi.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -358,7 +358,7 @@ function UnitRcmPageContent() {
             loadData();
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Süreç silinirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Süreç silinemedi.'), 'error');
         } finally {
             setDeleteProcessId(null);
         }
@@ -367,12 +367,12 @@ function UnitRcmPageContent() {
     // --- RISK CRUD ---
     const handleSaveRisk = async () => {
         if (!formData.name?.trim()) {
-            showToast('Risk adı zorunludur', 'error');
+            showToast('Risk adını girin.', 'error');
             return;
         }
         // Kategori zorunlu - Prisma şemasında NOT NULL
         if (!formData.category?.trim()) {
-            showToast('Risk kategorisi zorunludur', 'error');
+            showToast('Risk kategorisini seçin.', 'error');
             return;
         }
         setSaving(true);
@@ -393,7 +393,7 @@ function UnitRcmPageContent() {
             }
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Risk kaydedilirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Risk kaydedilemedi.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -408,7 +408,7 @@ function UnitRcmPageContent() {
             setProcesses(prev => prev.map(p => p.id === deleteRiskProcessId ? { ...p, risks } : p));
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Risk silinirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Risk silinemedi.'), 'error');
         } finally {
             setDeleteRiskId(null);
             setDeleteRiskProcessId(null);
@@ -418,7 +418,7 @@ function UnitRcmPageContent() {
     // --- CONTROL CRUD ---
     const handleSaveControl = async () => {
         if (!formData.name?.trim()) {
-            showToast('Kontrol adı zorunludur', 'error');
+            showToast('Kontrol adını girin.', 'error');
             return;
         }
         setSaving(true);
@@ -440,7 +440,7 @@ function UnitRcmPageContent() {
             }
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Kontrol kaydedilirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Kontrol kaydedilemedi.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -458,7 +458,7 @@ function UnitRcmPageContent() {
             })));
         } catch (e) {
             console.error(e);
-            showToast(getUserErrorMessage(e, 'Kontrol silinirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(e, 'Kontrol silinemedi.'), 'error');
         } finally {
             setDeleteControlId(null);
             setDeleteControlRiskId(null);

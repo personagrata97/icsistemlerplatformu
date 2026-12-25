@@ -147,7 +147,7 @@ function SettingsPageContent() {
                 setSelectedRoleId(normalizedRoles[0].id);
             }
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Kayıtlar okunamadı.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -205,9 +205,9 @@ function SettingsPageContent() {
                 permissionId: p.permissionId,
                 scope: p.scope
             })));
-            showToast(`"${targetRole.name}" yetki matrisi başarıyla kaydedildi.`, 'success');
+            showToast(`"${targetRole.name}" rolünün yetkileri kaydedildi.`, 'success');
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Yetkiler kaydedilirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Yetkiler kaydedilemedi.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -248,9 +248,9 @@ function SettingsPageContent() {
             setShowNewRoleModal(false);
             setNewRoleData({ name: '', description: '' });
 
-            showToast('Yeni rol başarıyla oluşturuldu', 'success');
+            showToast('Yeni rol oluşturuldu.', 'success');
         } catch (err: any) {
-            showToast(err?.message || 'Rol oluşturulurken bir hata oluştu', 'error');
+            showToast(err?.message || 'Rol oluşturulamadı.', 'error');
         } finally {
             setSaving(false);
         }
@@ -283,7 +283,7 @@ function SettingsPageContent() {
             setRoleToDelete(null);
             setDeleteReason('');
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Rol silinirken bir hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Rol silinemedi.'), 'error');
         } finally {
             setDeleting(false);
         }
@@ -308,10 +308,10 @@ function SettingsPageContent() {
             })));
             setSelectedRoleId(roleToRestore.id);
 
-            showToast(`"${roleToRestore.name}" rolü başarıyla geri yüklendi ve aktif hale getirildi.`, 'success');
+            showToast(`"${roleToRestore.name}" rolü geri yüklendi.`, 'success');
             setRoleToRestore(null);
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Rol geri yüklenirken bir hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Rol geri yüklenemedi.'), 'error');
         } finally {
             setRestoring(false);
         }
@@ -330,7 +330,7 @@ function SettingsPageContent() {
             ));
                         showToast('Kullanıcı rolleri güncellendi', 'success');
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Güncelleme başarısız oldu'), 'error');
+            showToast(getUserErrorMessage(error, 'Güncellenemedi.'), 'error');
         }
     };
 
@@ -347,7 +347,7 @@ function SettingsPageContent() {
             exportRecordsToExcel(data, 'Yetki Matrisi');
             showToast('Yetki matrisi Excel olarak indirildi', 'success');
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
+            showToast(getUserErrorMessage(error, 'Dışa aktarılamadı.'), 'error');
         }
     };
 
@@ -362,7 +362,7 @@ function SettingsPageContent() {
             exportRecordsToExcel(data, 'Kullanıcı Rolleri');
             showToast('Kullanıcı rol listesi Excel olarak indirildi', 'success');
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
+            showToast(getUserErrorMessage(error, 'Dışa aktarılamadı.'), 'error');
         }
     };
 
@@ -676,14 +676,14 @@ function SettingsPageContent() {
                 isOpen={!!roleToDelete}
                 onClose={() => setRoleToDelete(null)}
                 onConfirm={handleConfirmDeleteRole}
-                title="Rolü Sil (Geri Dönüşüm Kutusuna Taşı)"
-                message={`"${roleToDelete?.name}" rolünü silmek istediğinize emin misiniz? Rol geri dönüşüm kutusuna taşınacaktır.`}
+                title="Rolü Sil"
+                message={`"${roleToDelete?.name}" rolü silinsin mi? Silinen rol geri yüklenebilir.`}
                 confirmText="Rolü Sil"
                 variant="danger"
                 isLoading={deleting}
                 requireReason={true}
-                reasonLabel="Silme Gerekçesi (Zorunlu)"
-                reasonPlaceholder="Rolün silinme nedenini ve gerekçesini belirtin..."
+                reason={deleteReason}
+                reasonPlaceholder="Rolün neden silindiğini yazın"
                 onReasonChange={setDeleteReason}
             />
 
@@ -693,7 +693,7 @@ function SettingsPageContent() {
                 onClose={() => setRoleToRestore(null)}
                 onConfirm={handleConfirmRestoreRole}
                 title="Rolü Geri Yükle"
-                message={`"${roleToRestore?.name}" rolünü tekrar aktif sistem rollerine geri yüklemek istiyor musunuz?`}
+                message={`"${roleToRestore?.name}" rolü yeniden kullanıma açılsın mı?`}
                 confirmText="Geri Yükle"
                 variant="primary"
                 isLoading={restoring}

@@ -148,6 +148,7 @@ export class AuditController {
         @Query('denetim') denetim?: string,
         @Query('mufettis') mufettis?: string,
         @Query('yil') yil?: string,
+        @Query('birim') birim?: string,
         @Query('ozet') ozet?: string,
     ) {
         const effectiveSize = pageSize || limit;
@@ -162,6 +163,7 @@ export class AuditController {
             denetim,
             mufettis,
             yil,
+            birim,
             ozet,
         });
     }

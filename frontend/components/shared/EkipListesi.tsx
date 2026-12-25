@@ -60,6 +60,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
         suzgec: { durum: { deger: durumu }, unvan: { deger: u => u.title }, sertifika: { deger: u => u.sertifikalar } },
         yenile: oku,
     });
+    const sertifikalar = [...new Set(ekip.flatMap(u => u.sertifikalar))];
     const say = (aktif: boolean) => ekip.filter(u => u.isActive === aktif).length;
 
     return (
@@ -68,7 +69,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
                 <StatCard title="Toplam Personel" value={ekip.length} icon={Users} {...liste.kart('durum', [])} />
                 <StatCard title="Aktif Personel" value={say(true)} icon={UserCheck} tone="success" {...liste.kart('durum', ['Aktif'])} />
                 <StatCard title="Pasif Personel" value={say(false)} icon={UserMinus} tone="neutral" {...liste.kart('durum', ['Pasif'])} />
-                <StatCard title="Sertifikalı Personel" value={ekip.filter(u => u.isActive && u.sertifikalar.length).length} icon={Award} infoTooltip="En az bir mesleki sertifikası olan aktif personel" />
+                <StatCard title="Sertifikalı Personel" value={liste.say('sertifika', sertifikalar)} icon={Award} infoTooltip="En az bir mesleki sertifikası olan personel" {...liste.kart('sertifika', sertifikalar)} />
             </div>
 
             <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Yeni Personel" addYetki={yonetim} onAddClick={() => setDuzenlenen('yeni')} />
@@ -96,7 +97,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
 
             {duzenlenen && <PersonelPenceresi modul={modul} uye={duzenlenen === 'yeni' ? null : duzenlenen} onKapat={() => setDuzenlenen(null)} onKaydedildi={oku} />}
             <ConfirmModal
-                isOpen={!!durumuDegisen} onClose={() => setDurumuDegisen(null)} onConfirm={durumDegistir} isLoading={mesgul} requireReason={durumuDegisen?.isActive} onReasonChange={setGerekce}
+                isOpen={!!durumuDegisen} onClose={() => setDurumuDegisen(null)} onConfirm={durumDegistir} isLoading={mesgul} requireReason={durumuDegisen?.isActive} reason={gerekce} onReasonChange={setGerekce}
                 title={durumuDegisen?.isActive ? 'Personeli Pasife Al' : 'Personeli Etkinleştir'} confirmText={durumuDegisen?.isActive ? 'Pasife Al' : 'Etkinleştir'} variant={durumuDegisen?.isActive ? 'danger' : 'info'}
                 message={durumuDegisen?.isActive ? `${durumuDegisen.displayName} sisteme giriş yapamaz, açık oturumu kapanır. Geçmiş kayıtları korunur.` : `${durumuDegisen?.displayName ?? ''} yeniden sisteme giriş yapabilir.`}
             />

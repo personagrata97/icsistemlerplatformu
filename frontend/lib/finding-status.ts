@@ -30,8 +30,8 @@ export const acikDurumlar: string[] = Object.values(BULGU).filter(d => !ACIK_SAY
 export const acikBulguMu = (b: { status: string }) => !ACIK_SAYILMAYAN.includes(b.status);
 
 /** Bulgu listesini verilen durumlarla açan adres */
-export const bulguListesi = (durumlar: string[], { risk = [], yil }: { risk?: string[]; yil?: number } = {}) =>
-    `/audit/findings?${new URLSearchParams({ ...(durumlar.length && { status: durumlar.join(',') }), ...(risk.length && { risk: risk.join(',') }), ...(yil && { yil: String(yil) }) })}`;
+export const bulguListesi = (durumlar: string[], { risk = [], yil, birim }: { risk?: string[]; yil?: number; birim?: string } = {}) =>
+    `/audit/findings?${new URLSearchParams({ ...(durumlar.length && { status: durumlar.join(',') }), ...(risk.length && { risk: risk.join(',') }), ...(yil && { yil: String(yil) }), ...(birim && { birim }) })}`;
 
 /** Süzgeçlerde sunulan durumlar, akış sırasıyla */
 export const BULGU_DURUM_SECENEKLERI = Object.values(BULGU).filter(d => d !== BULGU.SILINDI).map(d => ({ value: d, label: d }));

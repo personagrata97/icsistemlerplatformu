@@ -132,7 +132,7 @@ export class UnitPortalService {
                 data: { findingId: id, aksiyonTanimi: dto.tanim, terminTarihi, sorumlu: dto.sorumlu || null, olusturanId: b.id },
             });
             await this.logla(b, 'Birim aksiyon ekledi', `"${dto.tanim}" aksiyonu eklendi.`, id);
-            await this.denetcilereBildir(bulgu, 'Bulguya Aksiyon Eklendi', `${b.birim}, ${bulgu.code ?? bulgu.title} için yeni aksiyon bildirdi.`);
+            await this.denetcilereBildir(bulgu, 'Bulguya aksiyon eklendi', `${b.birim}, ${bulgu.code ?? bulgu.title} için yeni aksiyon bildirdi.`);
             return this.detail(kaynak, id, b);
         }
         if (kaynak === 'KONTROL') {
@@ -185,7 +185,7 @@ export class UnitPortalService {
         await this.durumDegistir(bulgu, { status: BULGU.DOGRULAMADA });
         await this.yazisma(id, dto.aciklama, b);
         await this.logla(b, 'Birim Doğrulamaya Gönderdi', `${bulgu.code ?? bulgu.title}: ${dto.aciklama}`, id);
-        await this.denetcilereBildir(bulgu, 'Bulgu Doğrulama Bekliyor', `${b.birim}, ${bulgu.code ?? bulgu.title} için aksiyonların tamamlandığını bildirdi.`);
+        await this.denetcilereBildir(bulgu, 'Bulgu doğrulama bekliyor', `${b.birim}, ${bulgu.code ?? bulgu.title} için aksiyonların tamamlandığını bildirdi.`);
         return this.detail('TEFTIS', id, b);
     }
 
@@ -197,7 +197,7 @@ export class UnitPortalService {
         await this.findingService.createExtensionRequest(
             { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, gmyOnayi: dto.gmyOnayi }, { id: b.id, displayName: b.ad }, true,
         );
-        await this.denetcilereBildir(bulgu, 'Süre Uzatma Talebi', `${b.birim}, ${bulgu.code ?? bulgu.title} için süre uzatma istedi.`);
+        await this.denetcilereBildir(bulgu, 'Süre uzatma talebi', `${b.birim}, ${bulgu.code ?? bulgu.title} için süre uzatma istedi.`);
         return this.detail('TEFTIS', id, b);
     }
 
@@ -288,7 +288,7 @@ export class UnitPortalService {
         });
         await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
         await this.logla(b, 'Birim Yanıtı', `${bulgu.code ?? bulgu.title}: ${GORUS_ETIKETI[dto.gorus]}.`, bulgu.id);
-        await this.denetcilereBildir(bulgu, 'Bulguya Birim Yanıtı', `${b.birim}, ${bulgu.code ?? bulgu.title} için yanıt verdi: ${GORUS_ETIKETI[dto.gorus]}.`);
+        await this.denetcilereBildir(bulgu, 'Bulguya birim yanıtı', `${b.birim}, ${bulgu.code ?? bulgu.title} için yanıt verdi: ${GORUS_ETIKETI[dto.gorus]}.`);
     }
 
     private async durumDegistir(bulgu: Finding, data: Prisma.FindingUpdateManyMutationInput) {
@@ -307,7 +307,7 @@ export class UnitPortalService {
         const adaylar = [bulgu.assignedUserId, bulgu.submittedById, bulgu.supervisorId, denetim?.creatorId, denetim?.supervisorId].filter((x): x is string => Boolean(x));
         const alicilar = await this.prisma.user.findMany({ where: { AND: [{ id: { in: adaylar } }, etkinYetkili('AUDIT:VIEW')] }, select: { id: true } });
         await Promise.all(alicilar.map(a => this.notificationService.create({
-            userId: a.id, title, description, type: 'info', category: 'BULGU', module: 'audit', link: `/audit/findings/${bulgu.id}`,
+            userId: a.id, title, description, type: 'info', category: 'Bulgu', module: 'audit', link: `/audit/findings/${bulgu.id}`,
         })));
     }
 

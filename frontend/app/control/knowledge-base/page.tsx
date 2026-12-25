@@ -1,9 +1,9 @@
 'use client';
 
 import { ShieldCheck, Building2, Scale, ClipboardList } from 'lucide-react';
-import ModuleKnowledgeBase from '@/components/shared/ModuleKnowledgeBase';
+import ModuleKnowledgeBase, { type KnowledgeBaseTab } from '@/components/shared/ModuleKnowledgeBase';
 
-const CONTROL_KB_TABS = [
+const CONTROL_KB_TABS: KnowledgeBaseTab[] = [
     { id: 'IC_KONTROL', label: 'İç Kontrol ve Uyum Müdürlüğü', icon: ShieldCheck },
     { id: 'DIGER_BIRIMLER', label: 'Diğer Birimler', icon: Building2 },
     { id: 'MEVZUAT', label: 'Mevzuat', icon: Scale },
@@ -11,5 +11,5 @@ const CONTROL_KB_TABS = [
 ];
 
 export default function ControlKnowledgeBasePage() {
-    return <ModuleKnowledgeBase tabs={CONTROL_KB_TABS} defaultTab="IC_KONTROL" />;
+    return <ModuleKnowledgeBase tabs={CONTROL_KB_TABS} />;
 }

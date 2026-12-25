@@ -1,11 +1,12 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 
-import React, { useState, useRef, useEffect, useId } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, CheckCircle, X, Search } from 'lucide-react';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import FieldLabel from './FieldLabel';
+import { acilirKonum } from '@/lib/acilir-konum';
 
 interface Option {
     value: string;
@@ -62,7 +63,7 @@ export default function CustomSelect({
 
     // Internal showSearch determination
     const finalShowSearch = showSearch || isSearchable || isCreatable;
-    const [position, setPosition] = useState({ top: 0 as number | undefined, bottom: undefined as number | undefined, left: 0, width: 0, maxHeight: 300 });
+    const [konum, setKonum] = useState<{ stil: React.CSSProperties; en: number } | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const modalRef = useRef<HTMLDivElement>(null);
 
@@ -99,32 +100,10 @@ export default function CustomSelect({
         };
     }, [isOpen]);
 
-    // Calculate position when opening
-    useEffect(() => {
-        if (isOpen && dropdownRef.current) {
-            const updatePosition = () => {
-                if (dropdownRef.current) {
-                    const rect = dropdownRef.current.getBoundingClientRect();
-                    const spaceBelow = window.innerHeight - rect.bottom;
-                    const spaceAbove = rect.top;
-                    const dropdownHeight = 350;
-
-                    const openUpwards = spaceBelow < dropdownHeight && spaceAbove > spaceBelow;
-
-                    setPosition({
-                        top: openUpwards ? undefined : rect.bottom + 4,
-                        bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
-                        left: rect.left,
-                        width: rect.width,
-                        maxHeight: openUpwards ? Math.max(spaceAbove - 20, 150) : Math.max(spaceBelow - 20, 150)
-                    });
-                }
-            };
-
-            updatePosition();
-            // Recalculate on next frame to ensure correct placement if layout shifts
-            requestAnimationFrame(updatePosition);
-        }
+    useLayoutEffect(() => {
+        if (!isOpen || !dropdownRef.current) { setKonum(null); return; }
+        const en = dropdownRef.current.getBoundingClientRect().width;
+        setKonum({ stil: acilirKonum(dropdownRef.current, { en, boy: 350 }), en });
     }, [isOpen]);
 
     // Filter options based on search
@@ -320,20 +299,17 @@ export default function CustomSelect({
             )}
 
             {
-                isOpen && position.width > 0 && typeof document !== 'undefined' && createPortal(
+                isOpen && konum && createPortal(
                     <div
                         ref={modalRef}
                         onKeyDown={handleKeyDown}
                         data-ignore-outside-clicks="true"
                         className="fixed z-[999999] bg-white/95 backdrop-blur-md border border-slate-200/60 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col"
                         style={{
-                            ...(position.top !== undefined ? { top: position.top } : {}),
-                            ...(position.bottom !== undefined ? { bottom: position.bottom } : {}),
-                            left: position.left,
-                            minWidth: position.width,
+                            ...konum.stil,
+                            minWidth: konum.en,
                             width: 'auto',
-                            maxWidth: `calc(100vw - ${position.left + 16}px)`,
-                            maxHeight: position.maxHeight
+                            maxWidth: `calc(100vw - ${Number(konum.stil.left) + 16}px)`
                         }}
                     >
                         {finalShowSearch && (

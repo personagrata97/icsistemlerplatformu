@@ -6,7 +6,13 @@ import Tooltip from '@/components/ui/Tooltip';
 import { ANLAM, type Anlam, type AnlamRenkleri } from '@/lib/anlam';
 import { RISK_KARTI, type RiskLevel } from '@/lib/risk-colors';
 
-interface StatCardProps {
+/**
+ * Kayıt sayan kart tıklanır ve saydığı kayıtları gösterir: aynı sayfadaki listeyi süzer (`onClick`, genelde `liste.kart(...)`)
+ * ya da listenin olduğu sayfayı açar (`href`). Ortalama, oran, süre, tutar ve henüz kaydedilmemiş sonuç `olcu` olarak işaretlenir.
+ */
+type Tiklama = { href: string; olcu?: never } | { onClick: () => void; olcu?: never } | { olcu: true; href?: never; onClick?: never };
+
+interface KartOzellikleri {
     title: string;
     value: React.ReactNode;
     icon?: any;
@@ -22,7 +28,7 @@ interface StatCardProps {
     children?: React.ReactNode;
 }
 
-export default function StatCard({ title, value, icon, tone = 'info', risk, href, subtext, infoTooltip, onClick, active = false, children }: StatCardProps) {
+export default function StatCard({ title, value, icon, tone = 'info', risk, href, subtext, infoTooltip, onClick, active = false, children }: KartOzellikleri & Tiklama) {
     const renk: Pick<AnlamRenkleri, 'zemin' | 'kenar' | 'simge' | 'halka' | 'secili'> = risk ? RISK_KARTI[risk] : ANLAM[tone];
     const uzunMetin = typeof value === 'string' && value.length > 12;
     const Simge = icon;

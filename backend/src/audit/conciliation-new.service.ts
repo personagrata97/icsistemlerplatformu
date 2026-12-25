@@ -121,7 +121,7 @@ export class ConciliationService {
         );
         await this.prisma.notification.create({
             data: {
-                userId: objection.itirazEdenId, title: kabul ? 'İtirazınız Kabul Edildi' : 'İtirazınız Reddedildi',
+                userId: objection.itirazEdenId, title: kabul ? 'İtirazınız kabul edildi' : 'İtirazınız reddedildi',
                 description: `${finding.code || finding.title}: ${gerekce}`, type: kabul ? 'success' : 'warning', category: 'Bulgu', module: 'audit',
                 link: `/portal/TEFTIS/${finding.id}`,
             },

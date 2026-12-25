@@ -145,14 +145,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /control/tests/:id | CONTROL:VIEW |  |
 | GET /control/units | CONTROL:DEFICIENCY_DECIDE |  |
 | GET /documents | DOCUMENT:VIEW |  |
-| GET /documents/:id | DOCUMENT:VIEW |  |
-| GET /documents/:id/history | DOCUMENT:VIEW |  |
-| GET /documents/categories | DOCUMENT:VIEW |  |
-| GET /documents/download/:id | DOCUMENT:VIEW |  |
-| GET /documents/preview/:id | DOCUMENT:VIEW |  |
-| GET /documents/search | DOCUMENT:VIEW |  |
-| GET /documents/stats | DOCUMENT:VIEW |  |
-| GET /documents/view/:id | DOCUMENT:VIEW |  |
+| GET /documents/:id/dosya | DOCUMENT:VIEW |  |
+| GET /documents/:id/surumler | DOCUMENT:VIEW |  |
 | GET /ekip/:modul | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /ekip/:modul/:id/yetkinlikler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /ekip/:modul/egitimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
@@ -220,6 +214,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PATCH /admin/users/:id/roles | ADMIN:USER_MANAGE |  |
 | PATCH /audit/kvkk/data-subject-requests/:id | ADMIN:PARAM_EDIT |  |
 | PATCH /audit/kvkk/retention-policies/:id | ADMIN:PARAM_EDIT |  |
+| PATCH /documents/:id | DOCUMENT:MANAGE |  |
 | PATCH /notifications/:id/read | Oturum yeterli | Evet |
 | PATCH /notifications/read-all | Oturum yeterli | Evet |
 | PATCH /profile/me | Oturum yeterli | Evet |
@@ -321,10 +316,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /control/tests/:id/evidence | CONTROL:TEST_EXECUTE |  |
 | POST /control/tests/:id/workflow | CONTROL:TEST_EXECUTE veya CONTROL:TEST_APPROVE |  |
 | POST /documents | DOCUMENT:MANAGE |  |
-| POST /documents/:id/restore/:versionId | DOCUMENT:MANAGE |  |
-| POST /documents/:id/update | DOCUMENT:MANAGE |  |
+| POST /documents/:id/surumler | DOCUMENT:MANAGE |  |
 | POST /documents/dayanak | DOCUMENT:VIEW |  |
-| POST /documents/upload | DOCUMENT:MANAGE |  |
 | POST /ekip/:modul | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /ekip/:modul/egitimler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /governance/config | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
@@ -420,7 +413,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /control/deficiencies/:id | CONTROL:CREATE veya CONTROL:EDIT |  |
 | PUT /control/inventory/:id | CONTROL:EDIT |  |
 | PUT /control/tests/:id | CONTROL:TEST_EXECUTE |  |
-| PUT /documents/:id | DOCUMENT:MANAGE |  |
 | PUT /ekip/:modul/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/:id/durum | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/:id/yetkinlikler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |

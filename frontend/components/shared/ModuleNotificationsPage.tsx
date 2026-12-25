@@ -1,235 +1,63 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { Bell, Check, AlertTriangle, Info, CheckCheck } from 'lucide-react';
-import PageToolbar from '@/components/ui/PageToolbar';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import StatCard from '@/components/ui/StatCard';
-import Button from '@/components/ui/Button';
-import LoadingState from '@/components/ui/LoadingState';
-import { NoResultsState } from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
-import { formatDateTime } from '@/lib/audit-utils';
-import { auditApi } from '@/lib/audit-api';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Bell, BellDot, CheckCheck } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { getUserErrorMessage } from '@/lib/error-utils';
-import useListe from '@/hooks/useListe';
+import Button from '@/components/ui/Button';
+import EmptyState, { NoResultsState } from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
+import PageToolbar from '@/components/ui/PageToolbar';
+import Pagination from '@/components/ui/Pagination';
+import StatCard from '@/components/ui/StatCard';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
+import { bildirimApi, bildirimDinle } from '@/lib/bildirim-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import BildirimSatiri from './BildirimSatiri';
 
-export interface ModuleNotificationItem {
-    id: string;
-    title: string;
-    description: string;
-    type: 'success' | 'warning' | 'info' | 'error';
-    createdAt: string;
-    isRead: boolean;
-    category?: string;
-    link?: string;
-}
+const DURUMLAR = [{ value: 'OKUNMADI', label: 'Okunmadı' }, { value: 'OKUNDU', label: 'Okundu' }, { value: 'DIKKAT', label: 'Dikkat gerektiriyor' }];
 
-interface ModuleNotificationsPageProps {
-    module: 'audit' | 'control' | 'risk' | 'sanction';
-}
-
-const ITEMS_PER_PAGE = 15;
-
-export default function ModuleNotificationsPage({
-    module,
-}: ModuleNotificationsPageProps) {
-    const router = useRouter();
+export default function ModuleNotificationsPage({ module }: { module: 'audit' | 'control' | 'risk' | 'sanction' }) {
     const { showToast } = useToast();
-    const [notifications, setNotifications] = useState<ModuleNotificationItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [currentPage, setCurrentPage] = useState(1);
-
-    const loadData = useCallback(async (showSpinner = true) => {
-        if (showSpinner) setLoading(true);
-        try {
-            const data = await auditApi.getNotifications({ module });
-            const items = data?.items || (Array.isArray(data) ? data : []);
-            setNotifications(items);
-        } catch (error: any) {
-            showToast(error?.message || 'Bildirimler yüklenemedi', 'error');
-            setNotifications([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [module, showToast]);
-
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    const markAllAsRead = async () => {
-        try {
-            await auditApi.markAllNotificationsAsRead({ module });
-            setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-            showToast('Tüm bildirimler okundu olarak işaretlendi', 'success');
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Toplu okundu işaretleme başarısız'), 'error');
-        }
-    };
-
-    const handleNotificationClick = async (notification: ModuleNotificationItem) => {
-        if (!notification.isRead) {
-            try {
-                await auditApi.markNotificationAsRead(notification.id);
-                setNotifications((prev) =>
-                    prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n))
-                );
-                if (!notification.link) {
-                    showToast('Bildirim okundu olarak işaretlendi', 'info');
-                }
-            } catch {
-                // Navigasyonu engelleme
-            }
-        }
-        if (notification.link) {
-            router.push(notification.link);
-        } else if (notification.isRead) {
-            showToast('Bu bildirime bağlı ek bir detay sayfası bulunmuyor.', 'info');
-        }
-    };
-
-    const unreadCount = notifications.filter((n) => !n.isRead).length;
-    const warningCount = notifications.filter((n) => n.type === 'warning' || n.type === 'error').length;
-    const successCount = notifications.filter((n) => n.type === 'success').length;
-
-    const liste = useListe(notifications, {
-        ara: { baslik: b => b.title, aciklama: b => b.description },
-        suzgec: { durum: { deger: b => (b.isRead ? 'Okundu' : 'Okunmadı'), secenekler: secenekler(['Okunmadı', 'Okundu']) } },
-        yenile: () => loadData(false),
-    });
-    const filteredNotifications = liste.satirlar;
-
-    const paginatedNotifications = filteredNotifications.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
+    const [konular, setKonular] = useState<string[]>([]);
+    const liste = useSunucuListesi(
+        async ({ page, pageSize, ara, suzgec }) => {
+            const sonuc = await bildirimApi.listele({ module, page, pageSize, ara, durum: suzgec.durum.join(','), konu: suzgec.konu.join(',') });
+            setKonular(sonuc.konular);
+            return sonuc;
+        },
+        {
+            ara: ['baslik', 'aciklama'], sira: { sutun: 'createdAt', yon: 'desc' }, hata: 'Bildirimler okunamadı.',
+            suzgec: { durum: { secenekler: DURUMLAR }, konu: { secenekler: secenekler(konular) } },
+        },
     );
+    const { veri, yenile, tablo } = liste;
+    useEffect(() => bildirimDinle(yenile), [yenile]);
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [liste.arama, liste.suzgec]);
-
-    const getIcon = (type: string) => {
-        switch (type) {
-            case 'success':
-                return <Check size={20} className="text-emerald-500" />;
-            case 'warning':
-                return <AlertTriangle size={20} className="text-amber-500" />;
-            case 'error':
-                return <AlertTriangle size={20} className="text-red-500" />;
-            case 'info':
-                return <Info size={20} className="text-blue-500" />;
-            default:
-                return <Info size={20} className="text-slate-500" />;
-        }
-    };
+    const hepsiniOku = () => bildirimApi.hepsiniOku(module).then(() => showToast('Bütün bildirimler okundu işaretlendi.', 'success')).catch(e => showToast(getUserErrorMessage(e), 'error'));
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-300">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Bildirim" value={notifications.length} icon={Bell} />
-                <StatCard title="Okunmamış" value={unreadCount} icon={AlertTriangle} tone="warning" />
-                <StatCard title="Uyarı & Kritik" value={warningCount} icon={AlertTriangle} tone="danger" />
-                <StatCard title="Tamamlanan İşlemler" value={successCount} icon={Check} tone="success" />
-            </div>
-
-            <div>
-                <SegmentedTabs
-                    tabs={[
-                        { id: 'all', label: 'Tüm Bildirimler', icon: Bell },
-                        { id: 'unread', label: `Okunmamış (${unreadCount})`, icon: AlertTriangle },
-                    ]}
-                    activeTab={liste.suzgec.durum[0] === 'Okunmadı' ? 'unread' : 'all'}
-                    onChange={(id) => liste.suz('durum', id === 'unread' ? ['Okunmadı'] : [])}
-                />
+        <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                <StatCard title="Tüm Bildirimler" value={veri?.ozet.toplam} icon={Bell} tone="info" active={!liste.suzulu} onClick={liste.temizle} />
+                <StatCard title="Okunmamış" value={veri?.ozet.okunmamis} icon={BellDot} tone="warning" {...liste.kart('durum', ['OKUNMADI'])} />
+                <StatCard title="Dikkat Gerektiren" value={veri?.ozet.dikkat} icon={AlertTriangle} tone="danger" infoTooltip="Okunmamış bildirimlerden işlem bekleyen, iade edilen ya da süresi geçenler" {...liste.kart('durum', ['DIKKAT'])} />
             </div>
 
             <PageToolbar
                 cubuk={liste.cubuk}
-                rightActions={
-                    <Button
-                        onClick={markAllAsRead}
-                        variant="secondary"
-                        disabled={unreadCount === 0}
-                        leftIcon={<CheckCheck size={16} />}
-                    >
-                        Tümünü Okundu İşaretle
-                    </Button>
-                }
+                rightActions={<Button variant="secondary" leftIcon={<CheckCheck size={16} />} disabled={!veri?.ozet.okunmamis} onClick={hepsiniOku}>Tümünü Okundu İşaretle</Button>}
             />
 
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[360px] flex flex-col">
-                {loading ? (
-                    <div className="flex-1 flex items-center justify-center p-12">
-                        <LoadingState message="Bildirimler yükleniyor..." className="bg-transparent" />
-                    </div>
-                ) : filteredNotifications.length > 0 ? (
-                    <>
-                        <div className="divide-y divide-slate-100 flex-1">
-                            {paginatedNotifications.map((n) => (
-                                <div
-                                    key={n.id}
-                                    onClick={() => handleNotificationClick(n)}
-                                    className={`p-4 flex flex-col sm:flex-row gap-3 hover:bg-slate-50 transition-colors group relative cursor-pointer ${
-                                        !n.isRead ? 'bg-primary/[0.02]' : ''
-                                    }`}
-                                >
-                                    <div
-                                        className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center border shadow-sm transition-transform group-hover:scale-105 mt-1 ${
-                                            !n.isRead ? 'bg-white border-primary/20' : 'bg-slate-50 border-slate-100'
-                                        }`}
-                                    >
-                                        {getIcon(n.type)}
-                                    </div>
-                                    <div className="flex-1">
-                                        <div className="flex justify-between items-start gap-2 mb-1">
-                                            <div className="flex items-center gap-2.5 flex-wrap">
-                                                <h3
-                                                    className={`text-sm ${
-                                                        !n.isRead ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'
-                                                    }`}
-                                                >
-                                                    {String(n.title || '')}
-                                                </h3>
-                                                {n.category && (
-                                                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-2xs font-semibold rounded">
-                                                        {String(n.category)}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
-                                                {n.createdAt ? formatDateTime(n.createdAt) : ''}
-                                            </span>
-                                        </div>
-                                        <p className="text-xs text-slate-600 leading-relaxed max-w-3xl pr-4">
-                                            {String(n.description || '')}
-                                        </p>
-                                    </div>
-                                    {!n.isRead && (
-                                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-
-                        <Pagination
-                            currentPage={currentPage}
-                            totalItems={filteredNotifications.length}
-                            itemsPerPage={ITEMS_PER_PAGE}
-                            onPageChange={setCurrentPage}
-                            itemUnit="bildirim"
-                        />
-                    </>
-                ) : (
-                    <div className="flex-1 flex items-center justify-center py-12">
-                        <NoResultsState
-                            searchTerm={liste.arama} onClear={liste.temizle}
-                        />
-                    </div>
-                )}
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                {!veri ? <LoadingState message="Bildirimler yükleniyor..." />
+                    : veri.items.length ? (
+                        <>
+                            <div className="divide-y divide-slate-100">{veri.items.map(b => <BildirimSatiri key={b.id} bildirim={b} />)}</div>
+                            <Pagination currentPage={tablo.currentPage} totalItems={veri.total} itemsPerPage={tablo.itemsPerPage} onPageChange={tablo.onPageChange} itemUnit="bildirim" />
+                        </>
+                    ) : liste.suzulu ? <NoResultsState searchTerm={liste.arama} onClear={liste.temizle} />
+                        : <EmptyState icon={Bell} title="Bildirim yok" description="Sizi ilgilendiren bir işlem olduğunda burada görünür." />}
             </div>
         </div>
     );

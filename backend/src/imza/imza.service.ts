@@ -157,7 +157,7 @@ export class ImzaService {
             const { count } = await this.prisma.signedDocument.updateMany({ where: { id, durum: IMZA.BEKLIYOR }, data: { durum: IMZA.TAMAM } });
             if (!count) return;
             const alicilar = [...new Set(belge.imzalar.map(i => i.userId).filter((x): x is string => !!x))];
-            await this.bildir(belge, alicilar, 'Belge İmzalandı', 'Bütün imzalar tamamlandı.', 'success');
+            await this.bildir(belge, alicilar, 'Belge imzalandı', 'Bütün imzalar tamamlandı.', 'success');
         } else if (this.siradakiler(belge)[0]?.sira !== this.siradakiler(onceki)[0]?.sira) await this.siradakilereBildir(belge);
     }
 
@@ -167,7 +167,7 @@ export class ImzaService {
             if (i.userId) alicilar.add(i.userId);
             else if (i.yetki) for (const k of await this.prisma.user.findMany({ where: etkinYetkili(i.yetki as YetkiKodu), select: { id: true } })) alicilar.add(k.id);
         }
-        await this.bildir(belge, [...alicilar], 'İmzanızı Bekleyen Belge', null, 'warning');
+        await this.bildir(belge, [...alicilar], 'İmzanızı bekleyen belge', null, 'warning');
     }
 
     private async bildir(belge: ImzaliBelge, alicilar: string[], title: string, ek: string | null, type: 'success' | 'warning') {

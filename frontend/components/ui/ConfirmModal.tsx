@@ -19,6 +19,8 @@ interface ConfirmModalProps {
     isLoading?: boolean;
     requireReason?: boolean;
     reasonLabel?: string;
+    /** Yazılan gerekçe; en az 10 karakter olmadan onaylanamaz */
+    reason?: string;
     reasonPlaceholder?: string;
     onReasonChange?: (val: string) => void;
     children?: React.ReactNode;
@@ -37,8 +39,9 @@ export default function ConfirmModal({
     variant = 'danger',
     isLoading = false,
     requireReason = false,
-    reasonLabel = 'Gerekçe (Zorunlu)',
-    reasonPlaceholder = 'Gerekçenizi girin...',
+    reasonLabel = 'Gerekçe',
+    reason = '',
+    reasonPlaceholder,
     onReasonChange,
     children
 }: ConfirmModalProps) {
@@ -85,6 +88,7 @@ export default function ConfirmModal({
                         className="flex-1"
                         onClick={onConfirm}
                         isLoading={isLoading}
+                        disabled={requireReason && reason.trim().length < 10}
                     >
                         {confirmText}
                     </Button>
@@ -104,7 +108,7 @@ export default function ConfirmModal({
                     <div className="text-left mb-4">
                         <FormTextarea
                             label={reasonLabel}
-                            rows={3}
+                            required rows={3} maxLength={1000} helperText="En az 10 karakter" value={reason}
                             placeholder={reasonPlaceholder}
                             onChange={(e) => onReasonChange && onReasonChange(e.target.value)}
                         />

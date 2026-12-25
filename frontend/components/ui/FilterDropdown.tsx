@@ -1,8 +1,10 @@
 import { Filter, ChevronDown } from 'lucide-react';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import useOnClickOutside from '@/hooks/useOnClickOutside';
+import { acilirKonum } from '@/lib/acilir-konum';
 import Button from './Button';
+
+const EN = 320;
 
 interface FilterDropdownProps {
     label?: string;
@@ -24,13 +26,7 @@ export function FilterDropdown({
     const [isOpen, setIsOpen] = useState(false);
     const triggerRef = useRef<HTMLDivElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
-    const [position, setPosition] = useState({ top: undefined as number | undefined, bottom: undefined as number | undefined, right: undefined as number | undefined, maxHeight: 400, isCalculated: false });
-
-    useEffect(() => {
-        if (!isOpen) {
-            setPosition(prev => ({ ...prev, isCalculated: false }));
-        }
-    }, [isOpen]);
+    const [konum, setKonum] = useState<React.CSSProperties | null>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -67,30 +63,8 @@ export function FilterDropdown({
         };
     }, [isOpen]);
 
-    useEffect(() => {
-        if (isOpen && triggerRef.current) {
-            const updatePosition = () => {
-                if (triggerRef.current) {
-                    const rect = triggerRef.current.getBoundingClientRect();
-                    const spaceBelow = window.innerHeight - rect.bottom;
-                    const spaceAbove = rect.top;
-                    const dropdownHeight = 450; 
-
-                    const openUpwards = spaceBelow < dropdownHeight && spaceAbove > spaceBelow;
-
-                    setPosition({
-                        top: openUpwards ? undefined : rect.bottom + 4,
-                        bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
-                        right: window.innerWidth - rect.right,
-                        maxHeight: openUpwards ? Math.max(spaceAbove - 20, 200) : Math.max(spaceBelow - 20, 200),
-                        isCalculated: true
-                    });
-                }
-            };
-
-            updatePosition();
-            requestAnimationFrame(updatePosition);
-        }
+    useLayoutEffect(() => {
+        setKonum(isOpen && triggerRef.current ? acilirKonum(triggerRef.current, { en: EN, boy: 450, hiza: 'sag' }) : null);
     }, [isOpen]);
 
     const handleApply = () => {
@@ -115,19 +89,14 @@ export function FilterDropdown({
                 )}
             </Button>
 
-            {isOpen && position.isCalculated && typeof document !== 'undefined' && createPortal(
+            {isOpen && konum && createPortal(
                 <div 
-                    ref={dropdownRef}
-                    className="fixed w-80 bg-white rounded-lg shadow-xl border border-slate-100 z-[9000] p-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col"
-                    style={{
-                        ...(position.top !== undefined ? { top: position.top } : {}),
-                        ...(position.bottom !== undefined ? { bottom: position.bottom } : {}),
-                        ...(position.right !== undefined ? { right: position.right } : {}),
-                        maxHeight: position.maxHeight
-                    }}
+                    ref={dropdownRef} data-acilir-sinir
+                    className="bg-white rounded-lg shadow-xl border border-slate-100 z-[9000] p-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col"
+                    style={{ ...konum, width: EN }}
                 >
                     <div className="flex justify-between items-center mb-4 border-b pb-2 flex-shrink-0">
-                        <span className="font-semibold text-sm text-slate-800">Detaylı Filtreler</span>
+                        <span className="font-semibold text-sm text-slate-800">Filtreler</span>
                         {onClear && (
                             <button
                                 type="button"

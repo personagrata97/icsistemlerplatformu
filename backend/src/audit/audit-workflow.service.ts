@@ -79,7 +79,7 @@ export class AuditWorkflowService {
             data: { auditId: id, currentEndDate: denetim.plannedEndDate, requestedEndDate: yeni, reason: data.gerekce.trim(), requestedById: user.id },
         });
         await this.kaydet(denetim, DENETIM_ISLEMLERI.SURE_UZAT.kayit, `Bitiş tarihinin ${yeni.toLocaleDateString('tr-TR')} olması istendi. Gerekçe: ${talep.reason}`);
-        await this.bildir(await this.yetkililer('AUDIT:PLAN_APPROVE'), denetim, 'Süre Uzatma Talebi', talep.reason, 'warning', user);
+        await this.bildir(await this.yetkililer('AUDIT:PLAN_APPROVE'), denetim, 'Süre uzatma talebi', talep.reason, 'warning', user);
         return talep;
     }
 
@@ -187,7 +187,7 @@ export class AuditWorkflowService {
                     where: { id: denetim.id }, data: { plannedEndDate: talep.requestedEndDate, endDate: talep.requestedEndDate.toISOString().slice(0, 10) },
                 });
             }
-            await this.bildir([talep.requestedById], denetim, onay ? 'Süre Uzatma Talebi Onaylandı' : 'Süre Uzatma Talebi Reddedildi', metin, onay ? 'success' : 'error', user, tx);
+            await this.bildir([talep.requestedById], denetim, onay ? 'Süre uzatma talebi onaylandı' : 'Süre uzatma talebi reddedildi', metin, onay ? 'success' : 'error', user, tx);
         });
         await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, metin ? `Not: ${metin}` : 'Karar kaydedildi.');
         return { success: true, durum: denetim.status };
@@ -214,17 +214,17 @@ export class AuditWorkflowService {
         const ekip = d.teamMembers.map(u => u.userId);
         const gonder = (alicilar: Array<string | null>, baslik: string, tur = 'info') => this.bildir(alicilar, d, baslik, metin, tur, user);
         switch (islem) {
-            case 'PLANLA': case 'TASLAGA_AL': return gonder(ekip, islem === 'PLANLA' ? 'Denetim Plana Alındı' : 'Denetim Taslağa Alındı');
-            case 'BASLAT': return gonder(ekip, 'Denetim Başladı');
-            case 'INCELEMEYE_GONDER': return gonder(d.supervisorId ? [d.supervisorId] : await this.yetkililer('AUDIT:FINDING_SUPERVISE'), 'Gözden Geçirme Bekleyen Denetim', 'warning');
-            case 'SAHAYA_IADE': return gonder(ekip, 'Denetim Sahaya İade Edildi', 'warning');
-            case 'MUDURE_GONDER': return gonder(await this.yetkililer('AUDIT:AUDIT_APPROVE'), 'Müdür Onayı Bekleyen Denetim', 'warning');
-            case 'MUDUR_IADE': return gonder([...ekip, d.reviewedById], 'Denetim Gözden Geçirmeye İade Edildi', 'warning');
-            case 'TAMAMLA': return gonder(ekip, 'Denetim Tamamlandı', 'success');
-            case 'YENIDEN_AC': return gonder(ekip, 'Denetim Yeniden Açıldı', 'warning');
-            case 'IPTAL_ET': return gonder(ekip, 'Denetim İptal Edildi', 'warning');
-            case 'SILME_TALEBI': return gonder(await this.yetkililer('AUDIT:DELETE_APPROVE'), 'Onay Bekleyen Silme Talebi', 'warning');
-            case 'SILME_ONAY': case 'SILME_RED': return gonder([d.deletionRequestedById], hedef === DENETIM.SILINDI ? 'Silme Talebi Onaylandı' : 'Silme Talebi Reddedildi');
+            case 'PLANLA': case 'TASLAGA_AL': return gonder(ekip, islem === 'PLANLA' ? 'Denetim plana alındı' : 'Denetim taslağa alındı');
+            case 'BASLAT': return gonder(ekip, 'Denetim başladı');
+            case 'INCELEMEYE_GONDER': return gonder(d.supervisorId ? [d.supervisorId] : await this.yetkililer('AUDIT:FINDING_SUPERVISE'), 'Gözden geçirme bekleyen denetim', 'warning');
+            case 'SAHAYA_IADE': return gonder(ekip, 'Denetim sahaya iade edildi', 'warning');
+            case 'MUDURE_GONDER': return gonder(await this.yetkililer('AUDIT:AUDIT_APPROVE'), 'Müdür onayı bekleyen denetim', 'warning');
+            case 'MUDUR_IADE': return gonder([...ekip, d.reviewedById], 'Denetim gözden geçirmeye iade edildi', 'warning');
+            case 'TAMAMLA': return gonder(ekip, 'Denetim tamamlandı', 'success');
+            case 'YENIDEN_AC': return gonder(ekip, 'Denetim yeniden açıldı', 'warning');
+            case 'IPTAL_ET': return gonder(ekip, 'Denetim iptal edildi', 'warning');
+            case 'SILME_TALEBI': return gonder(await this.yetkililer('AUDIT:DELETE_APPROVE'), 'Onay bekleyen silme talebi', 'warning');
+            case 'SILME_ONAY': case 'SILME_RED': return gonder([d.deletionRequestedById], hedef === DENETIM.SILINDI ? 'Silme talebi onaylandı' : 'Silme talebi reddedildi');
         }
     }
 
@@ -234,7 +234,7 @@ export class AuditWorkflowService {
         await db.notification.createMany({
             data: kimlikler.map(userId => ({
                 userId, title: baslik, description: `${d.auditCode || d.title}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Denetim', module: 'audit',
-                link: baslik === 'Silme Talebi Onaylandı' ? '/audit/audits' : `/audit/audits/${d.id}`,
+                link: baslik === 'Silme talebi onaylandı' ? '/audit/audits' : `/audit/audits/${d.id}`,
             })),
         });
     }

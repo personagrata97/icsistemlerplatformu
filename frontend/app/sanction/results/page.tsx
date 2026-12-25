@@ -38,10 +38,10 @@ function SanctionResultsPageContent() {
     const [masakReason, setMasakReason] = useState('');
 
     const vakalar = useSunucuListesi(
-        async ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number }> => (activeTab === 'masak' ? sanctionApi.getMasakCases({ ...i, search: ara, status: suzgec.durum.join(',') }) : { items: [], total: 0 }),
+        async ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number; ozet?: { toplam: number; geciken: number; yaklasan: number } }> => (activeTab === 'masak' ? sanctionApi.getMasakCases({ ...i, search: ara, status: suzgec.durum.join(','), sure: suzgec.gecikme.join(',') }) : { items: [], total: 0 }),
         {
             ara: ['musteri', 'takipKodu', 'senaryo', 'aciklama'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Kayıtlar okunamadı.',
-            suzgec: { durum: { secenekler: secenekler({ 'İncelemede': 'İncelemede', MASAK_Bildirildi: 'MASAK’a Bildirildi', Kapatildi_Suphesiz: 'Şüphesiz Kapatıldı' }) } },
+            suzgec: { durum: { secenekler: secenekler({ 'İncelemede': 'İncelemede', MASAK_Bildirildi: 'MASAK’a Bildirildi', Kapatildi_Suphesiz: 'Şüphesiz Kapatıldı' }) }, gecikme: { secenekler: secenekler({ GECIKTI: 'Süresi Geçen', KRITIK: 'Son 2 İş Günü' }) } },
         },
     );
     const { yenile: loadMasakCases } = vakalar;
@@ -53,7 +53,7 @@ function SanctionResultsPageContent() {
         try {
             const res = await sanctionApi.runMasakScan();
             showToast(
-                `5 senaryolu MASAK taraması tamamlandı: ${res?.tespit_edilen_supheli_islem_sayisi ?? 0} sinyal, ${res?.yeni_vaka_sayisi ?? 0} yeni ŞİB vakası.`,
+                res?.yeni_vaka_sayisi ? `Tarama tamamlandı, ${res.yeni_vaka_sayisi} yeni kayıt incelemenizi bekliyor.` : 'Tarama tamamlandı. Yeni kayıt yok.',
                 (res?.yeni_vaka_sayisi ?? 0) > 0 ? 'warning' : 'success'
             );
             await loadMasakCases();
@@ -67,12 +67,12 @@ function SanctionResultsPageContent() {
     const handleMasakDecision = async () => {
         if (!selectedMasakCase) return;
         if (!masakReason.trim()) {
-            showToast('MASAK ŞİB karar gerekçesi zorunludur.', 'warning');
+            showToast('Kararın gerekçesini yazın.', 'warning');
             return;
         }
         try {
             await sanctionApi.updateMasakCaseStatus(selectedMasakCase.id, masakDecisionStatus, masakReason.trim());
-            showToast('MASAK ŞİB vaka durumu güncellendi ve denetim izine mühürlendi.', 'success');
+            showToast('Kaydın durumu güncellendi.', 'success');
             setSelectedMasakCase(null);
             setMasakReason('');
             await loadMasakCases();
@@ -81,8 +81,7 @@ function SanctionResultsPageContent() {
         }
     };
 
-    const overdueMasakCount = masakCases.filter((c) => c.slaStatus === 'GECIKTI').length;
-    const criticalMasakCount = masakCases.filter((c) => c.slaStatus === 'KRITIK').length;
+    const vakaOzeti = vakalar.veri?.ozet;
 
     return (
         <div className="space-y-6">
@@ -91,7 +90,7 @@ function SanctionResultsPageContent() {
                 onChange={(id) => setActiveTab(id as 'matches' | 'masak')}
                 tabs={[
                     { id: 'matches', label: 'Yaptırım Eşleşmeleri', icon: ShieldAlert },
-                    { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: vakalar.veri?.total || undefined },
+                    { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: vakaOzeti?.toplam || undefined },
                 ]}
             />
 
@@ -100,27 +99,27 @@ function SanctionResultsPageContent() {
             {activeTab === 'masak' && (
                 <div className="space-y-4">
                     <Alert
-                        variant={overdueMasakCount > 0 ? 'error' : 'info'}
+                        variant={vakaOzeti?.geciken ? 'error' : 'info'}
                         title="MASAK'a bildirim süresi 10 iş günü"
                         description="Süre, şüpheli işlemin öğrenildiği gün başlar."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <StatCard
-                            title="Toplam MASAK ŞİB Vakası"
-                            value={vakalar.veri?.total ?? 0}
+                            title="Toplam Kayıt"
+                            value={vakaOzeti?.toplam}
                             icon={Activity}
-                            {...vakalar.kart('durum', [])}
+                            active={!vakalar.suzulu} onClick={vakalar.temizle}
                         />
-                        <StatCard title="SLA Kritik (<= 2 İş Günü)" value={criticalMasakCount} tone="danger" icon={AlertOctagon} />
-                        <StatCard title="SLA Gecikmiş" value={overdueMasakCount} tone="danger" icon={ShieldAlert} />
+                        <StatCard title="Son 2 İş Günü" value={vakaOzeti?.yaklasan} tone="warning" icon={AlertOctagon} infoTooltip="Bildirim süresinin dolmasına en çok 2 iş günü kalan, incelemedeki kayıtlar" {...vakalar.kart('gecikme', ['KRITIK'])} />
+                        <StatCard title="Süresi Geçen" value={vakaOzeti?.geciken} tone="danger" icon={ShieldAlert} {...vakalar.kart('gecikme', ['GECIKTI'])} />
                     </div>
 
                     <PageToolbar
                         cubuk={vakalar.cubuk}
                         rightActions={
                             <Button variant="primary" isLoading={masakScanning} leftIcon={<Activity size={16} />} onClick={handleRunMasakScan}>
-                                5 Senaryolu MASAK Taraması Çalıştır
+                                Şüpheli İşlem Taraması Yap
                             </Button>
                         }
                     />

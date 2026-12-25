@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { hesaplaBirimKarnesi, BirimKarnesi } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
 import { AlertCircle, Target, Clock, TrendingUp, CheckCircle, ShieldAlert } from 'lucide-react';
+import { acikDurumlar, BULGU, bulguListesi } from '@/lib/finding-status';
 import StatCard from '@/components/ui/StatCard';
 import { getRiskDotColor } from '@/lib/risk-colors';
 
@@ -66,24 +67,27 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
                             title="Toplam Bulgu"
                             value={scorecard.toplamBulgu}
                             icon={<Target size={20} />}
+                            href={bulguListesi([], { birim: unitName })}
                         />
                         <StatCard
                             title="Açık Bulgu"
                             value={scorecard.acikBulgu}
                             icon={<AlertCircle size={20} />}
                             tone="warning"
+                            href={bulguListesi(acikDurumlar, { birim: unitName })}
                         />
                         <StatCard
                             title="Kapanan Bulgu"
                             value={scorecard.kapaliBulgu}
                             icon={<CheckCircle size={20} />}
                             tone="success"
+                            href={bulguListesi([BULGU.TAMAMLANDI], { birim: unitName })}
                         />
                         <StatCard
                             title="Tekerrür"
                             value={scorecard.tekrarlayanBulgu}
                             icon={<TrendingUp size={20} />}
-                            tone="warning"
+                            tone="warning" olcu
                             infoTooltip="Kapatıldıktan sonra yeni bir denetimde yine görülen bulgular"
                         />
                     </div>

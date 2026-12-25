@@ -11,7 +11,7 @@ export const DENETIM = {
     SILINDI: 'Silindi',
 } as const;
 
-/** Planlanmış ya da yürüyen, henüz sonuçlanmamış denetimler */
+/** Planlanmış ya da devam eden, henüz sonuçlanmamış denetimler */
 export const DENETIM_ETKIN: string[] = [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE];
 
 /** İçeriği artık değişmeyen denetimler: bulgu, belge, ekip ve yazışma eklenemez. */

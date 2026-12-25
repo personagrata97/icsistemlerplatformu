@@ -30,10 +30,10 @@ function FindingsPageInner() {
     const linkedYil = searchParams.get('yil');
 
     // Süzgeç seçenekleri sunucudan gelen özetten dolar
-    const [ozet, setOzet] = useState<{ durum: Record<string, number>; risk: Record<string, number>; denetimler: FilterOption[]; mufettisler: FilterOption[]; yillar: string[] } | null>(null);
+    const [ozet, setOzet] = useState<{ durum: Record<string, number>; risk: Record<string, number>; denetimler: FilterOption[]; mufettisler: FilterOption[]; birimler: string[]; yillar: string[] } | null>(null);
     const liste = useSunucuListesi(
         async ({ suzgec, ara, ...i }): Promise<{ items: Finding[]; total: number }> => {
-            const sonuc = await auditApi.getFindings({ ...i, search: ara, status: suzgec.durum.join(','), risk: suzgec.riskSeviyesi.join(','), denetim: suzgec.denetim.join(','), mufettis: suzgec.mufettis.join(','), yil: suzgec.yil.join(','), ozet: 1 });
+            const sonuc = await auditApi.getFindings({ ...i, search: ara, status: suzgec.durum.join(','), risk: suzgec.riskSeviyesi.join(','), denetim: suzgec.denetim.join(','), mufettis: suzgec.mufettis.join(','), birim: suzgec.birim.join(','), yil: suzgec.yil.join(','), ozet: 1 });
             setOzet(sonuc.ozet);
             return sonuc;
         },
@@ -44,6 +44,7 @@ function FindingsPageInner() {
                 riskSeviyesi: { secenekler: secenekler(RISK_DUZEYLERI), acilis: linkedRisk?.split(',') },
                 durum: { secenekler: BULGU_DURUM_SECENEKLERI, acilis: linkedStatus?.split(',') },
                 mufettis: { secenekler: ozet?.mufettisler ?? [] },
+                birim: { secenekler: secenekler(ozet?.birimler ?? []), acilis: searchParams.get('birim')?.split(',') },
                 yil: { secenekler: secenekler(ozet?.yillar ?? []), acilis: linkedYil?.split(',') },
             },
         },

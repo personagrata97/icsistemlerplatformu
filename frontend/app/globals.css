@@ -313,7 +313,11 @@ h1, h2, h3, h4, h5, h6 {
     animation: konfeti 2.4s ease-in 2 both;
 }
 
+@keyframes toast-gir { from { opacity: 0; transform: translateY(-8px); } }
+.toast-kart { animation: toast-gir 180ms ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
+    .toast-kart { animation: none; }
     .konfeti { display: none; }
 }
 

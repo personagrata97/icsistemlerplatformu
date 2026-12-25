@@ -6,7 +6,7 @@ import LoadingState from './LoadingState';
 import EmptyState, { NoResultsState } from './EmptyState';
 import Pagination, { usePagination } from './Pagination';
 import { LucideIcon, Mail, Phone, Info, LayoutList } from 'lucide-react';
-import { getPhotoUrl, formatMoney } from '@/lib/format-utils';
+import { getPhotoUrl, formatMoney, dosyaBoyutu } from '@/lib/format-utils';
 import DateDisplay from './DateDisplay';
 import CodeBadge from './CodeBadge';
 import StatusBadge from './StatusBadge';
@@ -385,20 +385,7 @@ export default function DataTable<T>({
                     </div>
                 );
             case 'filesize':
-                const sizeVal = val !== undefined && val !== null && val !== '' ? val : ((item as any).fileSize || (item as any).size);
-                const formatSize = (v: any) => {
-                    if (v === null || v === undefined || v === '') return '-';
-                    const bytes = Number(v);
-                    if (isNaN(bytes)) return String(v);
-                    if (bytes === 0) return '0 KB';
-                    const k = 1024;
-                    const sizes = ['bayt', 'KB', 'MB', 'GB'];
-                    const i = Math.floor(Math.log(bytes) / Math.log(k));
-                    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-                };
-                return (
-                    <span className="whitespace-nowrap tabular-nums">{formatSize(sizeVal)}</span>
-                );
+                return <span className="whitespace-nowrap tabular-nums">{dosyaBoyutu(val)}</span>;
             case 'user':
                 const userObj = val && typeof val === 'object' ? val : item as any;
                 const nameStr = typeof val === 'object' ? (val.displayName || val.name || `${val.firstName || ''} ${val.lastName || ''}`.trim() || 'İsimsiz') : String(val);

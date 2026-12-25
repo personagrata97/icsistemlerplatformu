@@ -54,11 +54,11 @@ function ConciliationPageContent() {
         setSubmitting(true);
         try {
             await auditApi.addConciliationOpinion(selectedObjection.id, auditNote.trim());
-            showToast('Müfettiş görüşü başarıyla kaydedildi.', 'success');
+            showToast('Müfettiş görüşü kaydedildi.', 'success');
             await fetchObjections();
         } catch (error) {
             console.error('Görüş kaydedilemedi:', error);
-            showToast(getUserErrorMessage(error, 'Müfettiş görüşü kaydedilirken hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'Müfettiş görüşü kaydedilemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -72,13 +72,13 @@ function ConciliationPageContent() {
                 durum: decisionType,
                 kararGerekce: auditNote || 'Gözetim değerlendirmesi tamamlandı.',
             });
-            showToast(`İtiraz kararı (${decisionType === 'KABUL_EDILDI' ? 'Kabul Edildi - Risk Kabulü Yapıldı' : 'Reddedildi - Bulgu Korundu'}) başarıyla kaydedildi.`, 'success');
+            showToast(decisionType === 'KABUL_EDILDI' ? 'İtiraz kabul edildi, bulgu risk kabulüyle sonuçlandı.' : 'İtiraz reddedildi, birimden aksiyon planı bekleniyor.', 'success');
             setSelectedObjection(null);
             setAuditNote('');
             await fetchObjections();
         } catch (error) {
             console.error('Karar kaydedilemedi:', error);
-            showToast(getUserErrorMessage(error, 'İtiraz kararı kaydedilirken hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'İtiraz kararı kaydedilemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }

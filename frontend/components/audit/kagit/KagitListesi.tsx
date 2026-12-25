@@ -6,18 +6,20 @@ import { useToast } from '@/components/Toast';
 import DosyaYuklePenceresi from '@/components/audit/kagit/DosyaYuklePenceresi';
 import KagitPenceresi from '@/components/audit/kagit/KagitPenceresi';
 import SablonSecimi from '@/components/audit/kagit/SablonSecimi';
+import BelgeGoruntule, { goruntulenebilir } from '@/components/shared/BelgeGoruntule';
 import Button from '@/components/ui/Button';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { acilabilir, ekTuruAdi, kagitApi, type Kagit, type KagitListesiYaniti } from '@/lib/kagit-api';
+import { ekTuruAdi, kagitApi, type Kagit, type KagitListesiYaniti } from '@/lib/kagit-api';
 
 /** Denetimin çalışma kâğıtları; `ek` verilirse rapor ekleri. */
 export default function KagitListesi({ denetimId, ek = false, surum = 0, onDegisti }: { denetimId: string; ek?: boolean; surum?: number; onDegisti?: () => void }) {
     const { showToast } = useToast();
     const [veri, setVeri] = useState<KagitListesiYaniti | null>(null);
     const [secilen, setSecilen] = useState<string | null>(null);
+    const [acik, setAcik] = useState<Kagit | null>(null);
     const [pencere, setPencere] = useState<'yukle' | 'sablon' | null>(null);
 
     const oku = useCallback(async () => {
@@ -53,7 +55,7 @@ export default function KagitListesi({ denetimId, ek = false, surum = 0, onDegis
             render: k => (
                 <TableActions items={[
                     { islem: 'incele', onClick: () => setSecilen(k.id) },
-                    { islem: 'goruntule', hidden: !acilabilir(k), onClick: () => dosya(() => kagitApi.ac(k.id)) },
+                    { islem: 'goruntule', hidden: !goruntulenebilir(k.uzanti), onClick: () => setAcik(k) },
                     { islem: 'indir', onClick: () => dosya(() => kagitApi.indir(k.id, k.baslik)) },
                 ]} />
             ),
@@ -79,6 +81,7 @@ export default function KagitListesi({ denetimId, ek = false, surum = 0, onDegis
             {pencere === 'yukle' && <DosyaYuklePenceresi denetimId={denetimId} tur={ek ? 'ek' : 'kagit'} onClose={() => setPencere(null)} onYuklendi={eklendi} />}
             {pencere === 'sablon' && <SablonSecimi denetimId={denetimId} onClose={() => setPencere(null)} onAcildi={eklendi} />}
             {kagit && <KagitPenceresi kagit={kagit} onClose={() => setSecilen(null)} onDegisti={yenile} />}
+            {acik && <BelgeGoruntule ad={acik.baslik} dosyaAdi={acik.uzanti} oku={() => kagitApi.icerik(acik.id)} indir={() => kagitApi.indir(acik.id, acik.baslik)} onKapat={() => setAcik(null)} />}
         </>
     );
 }

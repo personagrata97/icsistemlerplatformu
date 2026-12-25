@@ -106,7 +106,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
 
         // KURAL 3: "Uygun Değil" sonucu olan her madde için öneri zorunlu.
         if (state.sonuc === 'Uygun Değil' && (!state.oneri || !state.oneri.trim())) {
-            showToast('"Uygun Değil" sonucu seçilen kontrollerde öneri alanı zorunludur!', 'error');
+            showToast('"Uygun Değil" seçilen maddelerde öneri yazın.', 'error');
             return;
         }
 
@@ -146,7 +146,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             setActiveReview(null);
             loadData();
         } catch (err: any) {
-            showToast(err.message || 'İşlem başarısız', 'error');
+            showToast(err.message || 'İşlem tamamlanamadı.', 'error');
         }
     };
 

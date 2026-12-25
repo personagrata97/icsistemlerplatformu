@@ -233,7 +233,7 @@ function FastTrackPageContent() {
             setPdfDownloadPath(result.evidencePath);
             setSignSuccess(true);
         } catch (err: any) {
-            showToast(err.message || 'Hata oluştu.', 'error');
+            showToast(err.message || 'İşlem tamamlanamadı.', 'error');
         } finally {
             setIsSealing(false);
         }

@@ -59,6 +59,13 @@ const TYPE_MAP: Record<string, string> = {
  'Genel Sikayet': 'Genel Şikayet'
 };
 
+const ETIK_SONUCLARI = ['Disiplin Süreci', 'Soruşturma ya da Bulgu', 'Birime Aktarıldı'];
+const sonuclari = (b: any) => [
+    b.disciplinaryAction && ETIK_SONUCLARI[0],
+    (b._count?.linkedAudits || b.linkedFindingId) && ETIK_SONUCLARI[1],
+    b.status === 'Kapatıldı' && ["İK'ya Devredildi", 'İlgili Birime Aktarıldı'].includes(b.investigationOutcome) && ETIK_SONUCLARI[2],
+].filter(Boolean);
+
 function EthicsPageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
@@ -108,7 +115,7 @@ function EthicsPageContent() {
             setItems(reportItems);
             setStats(statsData);
         } catch (error) {
-            showToast(error instanceof Error ? error.message : 'Veriler yüklenirken hata oluştu', 'error');
+            showToast(error instanceof Error ? error.message : 'Kayıtlar okunamadı.', 'error');
             setItems([]);
         } finally {
             setLoading(false);
@@ -135,7 +142,7 @@ function EthicsPageContent() {
             loadData();
             return report;
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Bildirim eklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Bildirim eklenemedi.'), 'error');
             throw error;
         }
     };
@@ -151,7 +158,7 @@ function EthicsPageContent() {
             showToast(`Durum güncellendi: ${newStatus}`, 'success');
             loadData();
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Durum güncellerken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Durum güncellenemedi.'), 'error');
         }
     };
 
@@ -160,10 +167,12 @@ function EthicsPageContent() {
         suzgec: {
             durum: { deger: b => b.status, secenekler: secenekler(['Yeni', 'İnceleniyor', 'Sonuçlandı', 'Kapatıldı']) },
             oncelik: { deger: b => b.priority, secenekler: secenekler(RISK_DUZEYLERI) },
+            sonuc: { deger: sonuclari, secenekler: secenekler(ETIK_SONUCLARI) },
             gecikme: { deger: b => (getSlaStatus(b)?.isOverdue ? 'Geciken' : 'Süresinde'), secenekler: secenekler(['Geciken', 'Süresinde']) },
         },
         yenile: () => loadData(false),
     });
+    const listeyiAc = (alan: 'gecikme' | 'sonuc', deger: string) => { liste.temizle(); liste.suz(alan, [deger]); setViewMode('list'); };
 
     return (
         <>
@@ -198,7 +207,7 @@ function EthicsPageContent() {
 
             {/* Content Area */}
             {viewMode === 'dashboard' && stats ? (
-                <EthicsDashboard stats={stats} />
+                <EthicsDashboard stats={stats} say={liste.say} onAc={listeyiAc} />
             ) : (
                 /* List View Content */
                 <div className="space-y-6">

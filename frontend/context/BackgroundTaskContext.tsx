@@ -183,7 +183,7 @@ export function BackgroundTaskProvider({ children }: { children: React.ReactNode
                 return { jobId, result };
             } catch (err: any) {
                 clearPoller(jobId);
-                const message = err?.message || 'İşlem sırasında beklenmeyen bir hata oluştu.';
+                const message = err?.message || 'İşlem tamamlanamadı.';
                 setTasks((prev) =>
                     prev.map((t) =>
                         t.jobId === jobId

@@ -93,7 +93,7 @@ export class KagitService {
             throw hata;
         }
         await this.kayitlar.createLog({ action: KAGIT_ISLEMLERI.YENI_SURUM.kayit, details: `${kagit.title}, ${kagit.version + 1}. sürüm. ${not}`, targetType: 'AuditWorkpaper', targetId: id, auditId: kagit.auditId });
-        if (kagit.status === KAGIT.REVIZYON) await this.bildir([kagit.reviewerId], kagit, 'Revize Çalışma Kâğıdı Yüklendi', not, 'info', user);
+        if (kagit.status === KAGIT.REVIZYON) await this.bildir([kagit.reviewerId], kagit, 'Revize çalışma kâğıdı yüklendi', not, 'info', user);
         return { success: true };
     }
 
@@ -119,9 +119,9 @@ export class KagitService {
             await this.prisma.reviewNote.create({ data: { text: not!, authorId: user.id, authorName: user.displayName || user.username, type: 'CALISMA_KAGIDI', workpaperId: id } });
         }
 
-        if (dto.islem === 'GOZDEN_GECIR') await this.bildir(baglam.gozetimSorumlulari, kagit, 'Gözetim Onayı Bekleyen Çalışma Kâğıdı', null, 'info', user);
-        if (dto.islem === 'ONAYLA') await this.bildir([kagit.preparerId], kagit, 'Çalışma Kâğıdınız Onaylandı', null, 'success', user);
-        if (dto.islem === 'REVIZYON_ISTE') await this.bildir([kagit.preparerId], kagit, 'Çalışma Kâğıdınız İçin Revizyon İstendi', not, 'warning', user);
+        if (dto.islem === 'GOZDEN_GECIR') await this.bildir(baglam.gozetimSorumlulari, kagit, 'Gözetim onayı bekleyen çalışma kâğıdı', null, 'info', user);
+        if (dto.islem === 'ONAYLA') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız onaylandı', null, 'success', user);
+        if (dto.islem === 'REVIZYON_ISTE') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız için revizyon istendi', not, 'warning', user);
         return { success: true };
     }
 
@@ -174,7 +174,7 @@ export class KagitService {
         const yol = saklananDosya(kagitKlasoru(k.auditId), k.fileUrl);
         const kisiler = k.history.length ? await this.prisma.user.findMany({ where: { id: { in: baglam.hazirlayanlar } }, select: KISI.select }) : [];
         return {
-            id: k.id, baslik: k.title, aciklama: k.aciklama, tur: k.fileType ?? 'Belge', ekTuru: baglam.raporEki ? k.category : null, durum: baglam.raporEki ? null : k.status, surum: k.version,
+            id: k.id, baslik: k.title, aciklama: k.aciklama, tur: k.fileType ?? 'Belge', uzanti: path.extname(k.fileUrl), ekTuru: baglam.raporEki ? k.category : null, durum: baglam.raporEki ? null : k.status, surum: k.version,
             boyut: yol ? (await fs.promises.stat(yol)).size : null,
             hazirlayan: k.preparer?.displayName ?? null, hazirlanma: k.preparedAt ?? k.created_at,
             gozdenGeciren: k.reviewedAt ? k.reviewer?.displayName ?? null : null, gozdenGecirme: k.reviewedAt,

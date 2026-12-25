@@ -121,7 +121,7 @@ export class KanitService {
         if (gerekce && kayit) {
             const yukleyen = await this.prisma.user.findUnique({ where: { id: kanit.yukleyenId }, select: { department: true } });
             await this.bildirim.create({
-                userId: kanit.yukleyenId, title: 'Belgeniz Kabul Edilmedi', description: `${kayit.ad}: "${kanit.ad}". Gerekçe: ${gerekce}`,
+                userId: kanit.yukleyenId, title: 'Belgeniz kabul edilmedi', description: `${kayit.ad}: "${kanit.ad}". Gerekçe: ${gerekce}`,
                 type: 'warning', module: kayit.module, link: kayit.adres(yukleyen?.department ?? null),
             });
         }

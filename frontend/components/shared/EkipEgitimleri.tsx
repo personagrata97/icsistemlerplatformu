@@ -77,10 +77,10 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
         <div className="space-y-6">
             <PageTabs sekmeler={sekmeler} />
             <div className={`grid grid-cols-2 gap-4 ${hedef ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-                <StatCard title="Tamamlanan Eğitim Saati" value={veri ? saat(topla('tamamlanan')) : '-'} tone="success" icon={CheckCircle2} infoTooltip="Eğitim, bittiği yıla sayılır." />
-                <StatCard title="Planlanan Eğitim Saati" value={veri ? saat(topla('planlanan')) : '-'} tone="neutral" icon={Clock} />
-                <StatCard title="Kişi Başına Tamamlanan" value={veri ? `${saat(kisiler.length ? topla('tamamlanan') / kisiler.length : 0)} saat` : '-'} icon={TrendingUp} />
-                {hedef && <StatCard title="Hedefe Ulaşan" value={`${kisiler.filter(k => k.tamamlanan >= hedef).length} / ${kisiler.length}`} icon={Users} infoTooltip={`Yılda ${hedef} saatini tamamlayanlar`} />}
+                <StatCard olcu title="Tamamlanan Eğitim Saati" value={veri ? saat(topla('tamamlanan')) : '-'} tone="success" icon={CheckCircle2} infoTooltip="Eğitim, bittiği yıla sayılır." />
+                <StatCard olcu title="Planlanan Eğitim Saati" value={veri ? saat(topla('planlanan')) : '-'} tone="neutral" icon={Clock} />
+                <StatCard olcu title="Kişi Başına Tamamlanan" value={veri ? `${saat(kisiler.length ? topla('tamamlanan') / kisiler.length : 0)} saat` : '-'} icon={TrendingUp} />
+                {hedef && <StatCard olcu title="Hedefe Ulaşan" value={`${kisiler.filter(k => k.tamamlanan >= hedef).length} / ${kisiler.length}`} icon={Users} infoTooltip={`Yılda ${hedef} saatini tamamlayanlar`} />}
             </div>
 
             <DataTable
@@ -118,7 +118,7 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
             />
             {girilen && <EgitimAtamaPenceresi modul={modul} egitim={girilen === 'yeni' ? undefined : girilen} onKapat={() => setGirilen(null)} onKaydedildi={yukle} />}
             <ConfirmModal
-                isOpen={!!iptal} onClose={() => setIptal(null)} onConfirm={iptalEt} isLoading={mesgul} type="danger" title="Eğitimi İptal Et" confirmText="İptal Et" requireReason onReasonChange={setGerekce}
+                isOpen={!!iptal} onClose={() => setIptal(null)} onConfirm={iptalEt} isLoading={mesgul} type="danger" title="Eğitimi İptal Et" confirmText="İptal Et" requireReason reason={gerekce} onReasonChange={setGerekce}
                 message={`"${iptal?.name ?? ''}" eğitimi ${iptal?.katilimcilar.length ?? 0} katılımcı için iptal edilir; katılımcılara bildirim gider.`}
             />
         </div>

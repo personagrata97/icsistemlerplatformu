@@ -23,23 +23,12 @@ import { useAuth } from '@/context/AuthContext';
 import useListe from '@/hooks/useListe';
 import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { cagir } from '@/lib/cagir';
-import { API_BASE_URL } from '@/lib/config';
-import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { IMZA, imzaApi, type BelgeImzasi } from '@/lib/imza-api';
-import { istek } from '@/lib/http';
 
-const SUNULDU = 'KURULA SUNULDU';
-interface Rapor { id: string; no: string; ad: string; bas?: string; son?: string; tarih: string; durum: string; imza?: BelgeImzasi; hazirlayan: string; ozet: string }
+interface Rapor { id: string; no?: string; ad: string; bas?: string; son?: string; tarih: string; sunuldu: boolean; durum: string; imza?: BelgeImzasi; hazirlayan: string; ozet?: string }
 
-const raporOku = (d: any): Rapor => {
-    let icerik: any = {};
-    try { icerik = JSON.parse(d.content || '{}'); } catch { /* içeriği okunamayan eski kayıt */ }
-    return {
-        id: d.id, no: icerik.code ?? '', ad: d.title, bas: icerik.bas, son: icerik.son, tarih: d.uploadedAt, hazirlayan: d.uploadedBy,
-        durum: icerik.durum === SUNULDU ? 'Komiteye Sunuldu' : 'Taslak', ozet: icerik.ozet ?? icerik.icerik ?? '',
-    };
-};
 const donemYaz = (r: Rapor) => (r.bas && r.son ? `${formatDate(r.bas)} - ${formatDate(r.son)}` : '-');
 const gun = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Yeni rapor son tamamlanan üç aylık dönemle açılır. */
@@ -58,15 +47,14 @@ export default function KontrolRaporlari() {
     const [acik, setAcik] = useState<Rapor | null>(null);
     const [silinecek, setSilinecek] = useState<Rapor | null>(null);
     const [imzalanan, setImzalanan] = useState<Rapor | null>(null);
+    const [gerekce, setGerekce] = useState('');
     const [bekliyor, setBekliyor] = useState(false);
 
     const yukle = useCallback(async () => {
         setYukleniyor(true);
         try {
-            const yanit = await istek(`${API_BASE_URL}/documents?category=IC_KONTROL_RAPOR`);
-            if (!yanit.ok) throw await parseApiError(yanit, 'Raporlar yüklenemedi.');
-            const [veri, imzalar] = await Promise.all([yanit.json(), imzaApi.kontrolRaporlari()]);
-            setRaporlar((Array.isArray(veri) ? veri : veri.items ?? []).map(raporOku).map((r: Rapor) => ({ ...r, imza: imzalar[r.id], durum: r.durum === 'Taslak' ? imzalar[r.id]?.durum ?? r.durum : r.durum })));
+            const [veri, imzalar] = await Promise.all([cagir<Omit<Rapor, 'durum' | 'imza'>[]>('control/belgeler/raporlar', 'Raporlar yüklenemedi.'), imzaApi.kontrolRaporlari()]);
+            setRaporlar(veri.map(r => ({ ...r, imza: imzalar[r.id], durum: r.sunuldu ? 'Komiteye Sunuldu' : imzalar[r.id]?.durum ?? 'Taslak' })));
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Raporlar yüklenemedi.'), 'error');
         } finally {
@@ -80,7 +68,7 @@ export default function KontrolRaporlari() {
         try {
             await is();
             showToast(basari, 'success');
-            setForm(null); setSilinecek(null); setAcik(null);
+            setForm(null); setSilinecek(null); setGerekce(''); setAcik(null);
             await yukle();
         } catch (e) {
             showToast(getUserErrorMessage(e, hata), 'error');
@@ -99,14 +87,14 @@ export default function KontrolRaporlari() {
 
     return (
         <div className="space-y-6">
-            <PageToolbar cubuk={liste.cubuk} showAddButton addYetki="DOCUMENT:MANAGE" onAddClick={() => setForm(bosForm())} addButtonText="Yeni Rapor" />
+            <PageToolbar cubuk={liste.cubuk} showAddButton addYetki="CONTROL:CREATE" onAddClick={() => setForm(bosForm())} addButtonText="Yeni Rapor" />
             <DataTable<Rapor>
                 loading={yukleniyor} data={liste.satirlar} rowKey="id" paginated itemUnit="rapor" emptyIcon={FileBarChart} emptyTitle="Rapor yok"
                 columns={[
-                    { key: 'no', header: 'Rapor No', sortable: true, render: r => <CodeBadge code={r.no} /> },
+                    { key: 'no', header: 'Rapor No', sortable: true, render: r => <CodeBadge code={r.no ?? '-'} /> },
                     { key: 'ad', header: 'Rapor', sortable: true, align: 'left', render: r => <span className="cell-title">{r.ad}</span> },
                     { key: 'bas', header: 'Dönem', sortable: true, render: r => <span className="whitespace-nowrap text-sm tabular-nums text-slate-600">{donemYaz(r)}</span> },
-                    { key: 'tarih', header: 'Oluşturulma', sortable: true, render: r => <DateDisplay value={r.tarih} /> },
+                    { key: 'tarih', header: 'Oluşturulma', sortable: true, render: r => <DateDisplay value={r.tarih} format="datetime" /> },
                     { key: 'durum', header: 'Durum', sortable: true, render: r => <StatusBadge value={r.durum} /> },
                     {
                         key: 'actions', render: r => (
@@ -115,9 +103,9 @@ export default function KontrolRaporlari() {
                                 { islem: 'pdfIndir', onClick: () => indir(r, 'pdf') },
                                 { islem: 'wordIndir', onClick: () => indir(r, 'docx') },
                                 { islem: 'imzala', hidden: !r.imza?.imzalayabilir, onClick: () => setImzalanan(r) },
-                                { islem: 'imzayaGonder', yetki: 'DOCUMENT:MANAGE', hidden: !!r.imza || r.durum !== 'Taslak' || r.hazirlayan !== user?.displayName, onClick: () => yap(async () => { await imzaApi.kontrolRaporunuAc(r.id); }, 'Rapor imzaya gönderildi.', 'Rapor imzaya gönderilemedi.') },
-                                { islem: 'komiteyeGonder', yetki: 'DOCUMENT:MANAGE', hidden: !(r.durum === IMZA.TAMAM || (r.durum === IMZA.BEKLIYOR && r.imza?.yontem === 'DISARIDA')), onClick: () => sun(r) },
-                                { islem: 'sil', yetki: 'DOCUMENT:DELETE', onClick: () => setSilinecek(r) },
+                                { islem: 'imzayaGonder', yetki: 'CONTROL:VIEW', hidden: !!r.imza || r.durum !== 'Taslak' || r.hazirlayan !== user?.displayName, onClick: () => yap(async () => { await imzaApi.kontrolRaporunuAc(r.id); }, 'Rapor imzaya gönderildi.', 'Rapor imzaya gönderilemedi.') },
+                                { islem: 'komiteyeGonder', yetki: 'CONTROL:EDIT', hidden: !(r.durum === IMZA.TAMAM || (r.durum === IMZA.BEKLIYOR && r.imza?.yontem === 'DISARIDA')), onClick: () => sun(r) },
+                                { islem: 'sil', yetki: 'CONTROL:DELETE', hidden: !!r.imza || r.sunuldu, onClick: () => setSilinecek(r) },
                             ]} />
                         ),
                     },
@@ -136,7 +124,7 @@ export default function KontrolRaporlari() {
                     <div className="space-y-5">
                         <DetailMetaGrid columns={2} items={[
                             { label: 'Dönem', value: donemYaz(acik) }, { label: 'Durum', value: <StatusBadge value={acik.durum} /> },
-                            { label: 'Hazırlayan', value: acik.hazirlayan }, { label: 'Oluşturulma', value: <DateDisplay value={acik.tarih} /> },
+                            { label: 'Hazırlayan', value: acik.hazirlayan }, { label: 'Oluşturulma', value: <DateDisplay value={acik.tarih} format="datetime" /> },
                         ]} />
                         {acik.imza?.yontem === 'SISTEM' && (
                             <div>
@@ -172,8 +160,8 @@ export default function KontrolRaporlari() {
             )}
 
             <ConfirmModal
-                isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={() => silinecek && yap(() => cagir(`documents/${silinecek.id}`, 'Rapor silinemedi.', 'DELETE').then(() => undefined), 'Rapor silindi.', 'Rapor silinemedi.')}
-                title="Raporu Sil" message={`"${silinecek?.ad ?? ''}" silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger"
+                isOpen={!!silinecek} onClose={() => { setSilinecek(null); setGerekce(''); }} onConfirm={() => silinecek && yap(() => cagir(`control/belgeler/rapor/${silinecek.id}`, 'Rapor silinemedi.', 'DELETE', { gerekce }).then(() => undefined), 'Rapor silindi.', 'Rapor silinemedi.')}
+                title="Raporu Sil" message={`"${silinecek?.ad ?? ''}" silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger" isLoading={bekliyor} requireReason reason={gerekce} onReasonChange={setGerekce}
             />
         </div>
     );

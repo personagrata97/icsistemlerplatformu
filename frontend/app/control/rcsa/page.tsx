@@ -43,11 +43,11 @@ function BirimDegerlendirmeleri() {
     const [donemler, setDonemler] = useState<string[]>([]);
     const liste = useSunucuListesi(
         async ({ suzgec, tarih: _, ...i }) => {
-            const veri = await kontrolApi.degerlendirmeler({ ...i, durum: suzgec.durum.join(','), donem: suzgec.donem.join(',') });
+            const veri = await kontrolApi.degerlendirmeler({ ...i, durum: suzgec.durum.join(','), donem: suzgec.donem.join(','), ...(suzgec.gecikme.length && { geciken: true }) });
             setDonemler(veri.donemler);
             return veri;
         },
-        { ara: ['birim', 'donem'], sira: { sutun: 'created_at', yon: 'desc' }, hata: 'Öz değerlendirmeler okunamadı.', suzgec: { durum: { secenekler: secenekler(DEGERLENDIRME_ADI), acilis: adres.get('durum')?.split(',') }, donem: { secenekler: secenekler(donemler) } } },
+        { ara: ['birim', 'donem'], sira: { sutun: 'created_at', yon: 'desc' }, hata: 'Öz değerlendirmeler okunamadı.', suzgec: { durum: { secenekler: secenekler(DEGERLENDIRME_ADI), acilis: adres.get('durum')?.split(',') }, donem: { secenekler: secenekler(donemler) }, gecikme: { secenekler: secenekler(['Süresi Geçen']) } } },
     );
     const { veri } = liste;
     const ozet = veri?.ozet;
@@ -58,7 +58,7 @@ function BirimDegerlendirmeleri() {
         <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Birimde" value={ozet?.birimde ?? '-'} icon={Clock} tone="warning" infoTooltip="Birimin doldurması beklenen değerlendirmeler" {...liste.kart('durum', ['BIRIMDE'])} />
-                <StatCard title="Süresi Geçen" value={ozet?.geciken ?? '-'} icon={AlertTriangle} tone="danger" />
+                <StatCard title="Süresi Geçen" value={ozet?.geciken ?? '-'} icon={AlertTriangle} tone="danger" {...liste.kart('gecikme', ['Süresi Geçen'])} />
                 <StatCard title="Onay Bekleyen" value={ozet?.onayBekleyen ?? '-'} icon={FileCheck} tone="warning" {...liste.kart('durum', ['YANITLANDI'])} />
                 <StatCard title="Onaylanan" value={ozet?.onaylanan ?? '-'} icon={CheckCircle2} tone="success" {...liste.kart('durum', ['ONAYLANDI'])} />
             </div>

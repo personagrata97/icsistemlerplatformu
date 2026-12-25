@@ -19,6 +19,7 @@ export const ISLEMLER = {
     tamSayfa: i('Tam Sayfada Aç', Maximize2),
     karne: i('Karne', ActivitySquare),
     gecmis: i('Geçmiş', History),
+    surumler: i('Sürümler', History),
     revizyonNotlari: i('Revizyon Notları', MessageSquare),
     // Karar
     degerlendir: i('Değerlendir', ClipboardCheck),

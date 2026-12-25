@@ -4,10 +4,9 @@ import * as mammoth from 'mammoth';
 import * as path from 'path';
 import { PDFParse } from 'pdf-parse';
 import { PrismaService } from '../common/prisma.service';
+import { bolumuGorur, DAYANAK_BOLUMLERI } from './bilgi-bankasi';
 import { bolumlereAyir, enUygunlar } from './dayanak';
 
-/** Bulguya dayanak olabilecek belgeler. Rapor, şablon ve Teftiş Kurulu'nun kendi belgeleri aranmaz. */
-export const DAYANAK_KATEGORILERI = ['MEVZUAT', 'DIGER_BIRIMLER', 'IC_KONTROL', 'RISK_YONETIMI'];
 const KLASOR = path.join(process.cwd(), 'uploads', 'documents');
 
 @Injectable()
@@ -18,9 +17,9 @@ export class DayanakService {
     constructor(private readonly prisma: PrismaService) { }
 
     /** Metinle en çok örtüşen mevzuat ve prosedür maddeleri */
-    async ara(metin: string) {
+    async ara(metin: string, user: any) {
         await this.hazirla();
-        const belge = { category: { in: DAYANAK_KATEGORILERI }, isLatest: true };
+        const belge = { category: { in: DAYANAK_BOLUMLERI.filter(b => bolumuGorur(b, user)) }, isLatest: true };
         const [bolumler, okunamayan] = await Promise.all([
             this.prisma.documentChunk.findMany({ where: { document: belge }, select: { id: true, baslik: true, text: true, document: { select: { id: true, title: true } } } }),
             this.prisma.aiDocument.findMany({ where: { ...belge, isIndexed: true, chunkCount: 0 }, select: { title: true }, orderBy: { title: 'asc' } }),
@@ -38,7 +37,7 @@ export class DayanakService {
     }
 
     private async bekleyenleriOku() {
-        const belgeler = await this.prisma.aiDocument.findMany({ where: { category: { in: DAYANAK_KATEGORILERI }, isLatest: true, isIndexed: false }, select: { id: true, fileName: true, storedFileName: true } });
+        const belgeler = await this.prisma.aiDocument.findMany({ where: { category: { in: DAYANAK_BOLUMLERI }, isLatest: true, isIndexed: false }, select: { id: true, fileName: true, storedFileName: true } });
         for (const b of belgeler) {
             const metin = await this.metniOku(b.fileName, b.storedFileName).catch(e => { this.logger.warn(`Belge okunamadı (${b.id}): ${e.message}`); return ''; });
             const bolumler = bolumlereAyir(metin);

@@ -1,90 +1,75 @@
-import { ROL } from '../auth/permission-catalog';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
+import { ROL } from '../auth/permission-catalog';
+import { BOLUM_KODLARI, bolumuGorur, bolumuYonetir } from './bilgi-bankasi';
 import { DocumentsService } from './documents.service';
-import { NotFoundException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 
-describe('DocumentsService Security', () => {
-    let service: DocumentsService;
-    let prismaService: any;
-    let auditronService: any;
-    let auditLogService: any;
+const kisi = (rol: string) => ({ ...rolKullanicisi(rol), displayName: 'Mert Yıldız' });
+const pdf = { originalname: 'Yönetmelik.pdf', buffer: Buffer.from('%PDF-1.7 deneme'), size: 15, mimetype: 'text/html' } as any;
 
-    beforeEach(() => {
-        prismaService = {
+describe('Bilgi bankası', () => {
+    let dizin: string, cwd: string;
+    beforeEach(() => { cwd = process.cwd(); dizin = fs.mkdtempSync(path.join(os.tmpdir(), 'belge-')); process.chdir(dizin); });
+    afterEach(() => { process.chdir(cwd); fs.rmSync(dizin, { recursive: true, force: true }); });
+
+    const kur = () => {
+        const belgeler: any[] = [], gecmis: any[] = [];
+        const prisma: any = {
             aiDocument: {
-                findUnique: jest.fn(),
-                findMany: jest.fn(),
-                create: jest.fn(),
-                update: jest.fn(),
-                delete: jest.fn(),
+                findMany: async ({ where }: any) => belgeler.filter(b => b.category === where.category), findUnique: async ({ where }: any) => belgeler.find(b => b.id === where.id) ?? null,
+                create: async ({ data }: any) => { const b = { id: `b${belgeler.length + 1}`, version: 1, uploadedAt: new Date(), ...data }; belgeler.push(b); return b; },
+                update: async ({ where, data }: any) => Object.assign(belgeler.find(b => b.id === where.id), data),
+                delete: async ({ where }: any) => belgeler.splice(belgeler.findIndex(b => b.id === where.id), 1),
             },
+            documentHistory: {
+                create: async ({ data }: any) => { gecmis.unshift(data); return data; }, findMany: async () => gecmis,
+                findFirst: async ({ where }: any) => gecmis.find(g => g.version === where.version) ?? null,
+            },
+            $transaction: async (isler: Promise<any>[]) => Promise.all(isler),
         };
-        auditronService = {
-            processDocument: jest.fn(),
-            deleteDocumentChunks: jest.fn(),
-        };
-        auditLogService = {
-            createAuditLog: jest.fn().mockResolvedValue(true),
-        };
-        service = new DocumentsService(prismaService, auditronService, auditLogService);
+        const kayitlar = { createLog: jest.fn(async (_: any) => undefined) };
+        return { belgeler, kayitlar, servis: new DocumentsService(prisma, { hazirla: jest.fn(async () => undefined) } as any, kayitlar as any) };
+    };
+
+    it('her modül yalnız kendi bölümünü ve ortak bölümleri görür, başkasının belgesini yönetemez', () => {
+        const gorulen = (rol: string) => BOLUM_KODLARI.filter(b => bolumuGorur(b, kisi(rol)));
+        expect(gorulen(ROL.MUFETTIS)).toEqual(['MEVZUAT', 'DIGER_BIRIMLER', 'TEFTIS_KURULU', 'TEMPLATES', 'IC_KONTROL', 'RISK_YONETIMI']);
+        expect(gorulen(ROL.RISK_UZMANI)).toEqual(['MEVZUAT', 'DIGER_BIRIMLER', 'RISK_YONETIMI', 'RISK_SABLON']);
+        expect(bolumuYonetir('RISK_YONETIMI', kisi(ROL.MUFETTIS))).toBe(false);
+        // İç Kontrol raporu bilgi bankasının bölümü değildir.
+        expect(bolumuGorur('IC_KONTROL_RAPOR', kisi(ROL.MUFETTIS))).toBe(false);
+        expect(bolumuGorur('constructor', kisi(ROL.MUFETTIS))).toBe(false);
     });
 
-    it('should throw UnauthorizedException when serveFile is invoked without authenticated user', async () => {
-        await expect(service.serveFile('doc-123', 'download', null)).rejects.toThrow(UnauthorizedException);
+    it('göremeyeceği belge "bulunamadı" döner; listesi, dosyası, sürümleri ve silinmesi kapalıdır', async () => {
+        const { servis } = kur(), mudur = kisi(ROL.TEFTIS_MUDURU), risk = kisi(ROL.RISK_UZMANI);
+        const { id } = await servis.ekle(pdf, { bolum: 'TEFTIS_KURULU' }, mudur);
+        await expect(servis.liste('TEFTIS_KURULU', risk)).rejects.toThrow('görme yetkiniz yok');
+        for (const is of [servis.dosya(id, undefined, false, risk), servis.surumler(id, risk), servis.sil(id, 'Gerekçe yeterli', risk)]) await expect(is).rejects.toThrow('Doküman bulunamadı.');
+        await expect(servis.ekle(pdf, { bolum: 'TEFTIS_KURULU' }, risk)).rejects.toThrow('ilgili birim yönetir');
     });
 
-    it('should throw NotFoundException when requested document does not exist', async () => {
-        prismaService.aiDocument.findUnique.mockResolvedValue(null);
-        const authenticatedUser = { id: 'user-1', roles: [{ code: 'AUDITOR' }] };
-
-        await expect(service.serveFile('non-existent-doc', 'view', authenticatedUser)).rejects.toThrow(NotFoundException);
+    it('dosya türü tarayıcının bildirdiğinden değil uzantıdan yazılır, uydurma uzantı reddedilir', async () => {
+        const { servis, belgeler } = kur(), u = kisi(ROL.TEFTIS_MUDURU);
+        await servis.ekle(pdf, { bolum: 'MEVZUAT', ad: ' Tasarruf Finansman Yönetmeliği ' }, u);
+        expect(belgeler[0]).toMatchObject({ title: 'Tasarruf Finansman Yönetmeliği', mimeType: 'application/pdf', fileName: 'Yönetmelik.pdf' });
+        await expect(servis.ekle({ ...pdf, buffer: Buffer.from('MZ') }, { bolum: 'MEVZUAT' }, u)).rejects.toThrow();
+        await expect(servis.ekle({ ...pdf, originalname: 'x.html' }, { bolum: 'MEVZUAT' }, u)).rejects.toThrow();
+        await expect(servis.ekle(undefined, { bolum: 'MEVZUAT' }, u)).rejects.toThrow('Dolu bir dosya seçin.');
     });
 
-    it('should throw ForbiddenException when user lacks permissions for TEFTIS_KURULU documents', async () => {
-        const privateDoc = {
-            id: 'doc-private',
-            title: 'Gizli Teftiş Raporu',
-            category: 'TEFTIS_KURULU',
-            filePath: '/tmp/fake.pdf',
-            fileName: 'fake.pdf',
-            mimeType: 'application/pdf',
-        };
-        prismaService.aiDocument.findUnique.mockResolvedValue(privateDoc);
-
-        const unauthorizedUser = {
-            id: 'unauth-user',
-            username: 'external_user',
-            roles: [{ code: 'AUDITEE' }],
-        };
-
-        await expect(service.serveFile('doc-private', 'view', unauthorizedUser)).rejects.toThrow(ForbiddenException);
-    });
-
-    it('should sanitize dangerous XSS vectors in DOCX HTML preview', () => {
-        const dirty = '<p>Merhaba</p><script>alert(1)</script><img src="x" onerror="alert(2)" /><a href="javascript:evil()">Link</a>';
-        const clean = (service as any).sanitizePreviewHtml(dirty);
-        expect(clean).toContain('<p>Merhaba</p>');
-        expect(clean).not.toContain('<script');
-        expect(clean).not.toContain('onerror');
-        expect(clean).not.toContain('javascript:');
-    });
-
-    it('should repair Latin-1 mojibake Turkish filenames and normalize uploadedAt dates', () => {
-        const mojibake = Buffer.from('İç Denetim Metodolojisi Prosedürü.docx', 'utf8').toString('latin1');
-        const normalized = (service as any).normalizeDoc({
-            id: 'd1',
-            title: mojibake,
-            fileName: mojibake,
-            uploadedAt: new Date('2026-11-16T10:00:00.000Z'),
-        });
-        expect(normalized.fileName).toBe('İç Denetim Metodolojisi Prosedürü.docx');
-        expect(normalized.createdAt).toEqual(new Date('2026-11-16T10:00:00.000Z'));
-        expect(normalized.uploadDate).toEqual(new Date('2026-11-16T10:00:00.000Z'));
-    });
-
-    it('teftiş belgelerini teftiş kayıtlarını görebilene açar, birime ve sistem yöneticisine açmaz', () => {
-        const erisir = (rol: string) => (service as any).hasAuditAccess(rolKullanicisi(rol));
-        expect([ROL.TEFTIS_MUDURU, ROL.GOZETIM, ROL.MUFETTIS].map(erisir)).toEqual([true, true, true]);
-        expect([ROL.BIRIM, ROL.SISTEM_YONETICISI, ROL.RISK_UZMANI].map(erisir)).toEqual([false, false, false]);
+    it('yeni sürüm eskisini saklar; eski sürüm indirilir, silinince bütün dosyalar gider', async () => {
+        const { servis, kayitlar } = kur(), u = kisi(ROL.TEFTIS_MUDURU);
+        const { id } = await servis.ekle(pdf, { bolum: 'MEVZUAT' }, u);
+        const ilk = (await servis.dosya(id, undefined, false, u)).yol;
+        expect(await servis.yeniSurum(id, { ...pdf, originalname: 'Yönetmelik 2.pdf' }, 'Madde 5 değişti', u)).toMatchObject({ surum: 2, dosyaAdi: 'Yönetmelik 2.pdf' });
+        expect((await servis.surumler(id, u)).map(s => [s.surum, s.not])).toEqual([[2, 'Madde 5 değişti'], [1, null]]);
+        expect((await servis.dosya(id, 1, false, u)).yol).toBe(ilk);
+        await expect(servis.dosya(id, 9, false, u)).rejects.toThrow('dosyası bulunamadı');
+        await servis.sil(id, 'Yürürlükten kalktı', u);
+        expect(fs.readdirSync(path.join(dizin, 'uploads', 'documents'))).toEqual([]);
+        expect(kayitlar.createLog).toHaveBeenLastCalledWith(expect.objectContaining({ details: 'Yönetmelik. Gerekçe: Yürürlükten kalktı' }));
     });
 });

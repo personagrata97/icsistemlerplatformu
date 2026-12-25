@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronDown, History, LogOut, LucideIcon, Moon, Sun, Trash2, UserCircle } from 'lucide-react';
+import { BookOpen, ChevronDown, History, LogOut, LucideIcon, Moon, Sun, Trash2 } from 'lucide-react';
 import { Avatar } from '@/components/ui/PersonCell';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -11,7 +11,7 @@ import { modulBul, MODULLER, sayfaBul, sayfaYetkisi } from '@/lib/navigation';
 
 const SATIR = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-primary/5 hover:text-primary';
 
-/** Üst çubuktaki tek kullanıcı menüsü: kişinin kendi sayfası, modülün kayıtları, görünüm ve çıkış */
+/** Üst çubuktaki tek kullanıcı menüsü: modülün kayıtları, görünüm ve çıkış. Çalışma Alanım yan menüdedir. */
 export default function KullaniciMenusu() {
     const pathname = usePathname() || '';
     const { user, logout, yetkili } = useAuth();
@@ -22,7 +22,7 @@ export default function KullaniciMenusu() {
     if (!user) return null;
 
     const modul = modulBul(pathname);
-    const sayfalar: [string, LucideIcon, string?][] = [['profile', UserCircle], ['knowledge-base', BookOpen, 'sm:hidden'], ['logs', History], ['trash', Trash2]];
+    const sayfalar: [string, LucideIcon, string?][] = [['knowledge-base', BookOpen, 'sm:hidden'], ['logs', History], ['trash', Trash2]];
     const baglantilar = sayfalar.map(([sayfa, simge, gizli]) => ({ yol: `/${modul}/${sayfa}`, simge, gizli }))
         .flatMap(b => { const s = sayfaBul(b.yol); return s && (yetkili(...sayfaYetkisi(modul, b.yol)) || !sayfaYetkisi(modul, b.yol).length) ? [{ ...b, ad: s.ad }] : []; });
     const ad = user.displayName || user.username;

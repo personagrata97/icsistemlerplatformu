@@ -70,7 +70,7 @@ export default function AuditDashboard() {
                     <StatCard title="Tamamlanan Denetim" value={oran(g.bitenDenetim, g.denetim)} subtext={!g.denetim ? undefined : `${g.denetim} denetimden ${g.bitenDenetim}`} tone="success" href="/audit/audits?status=Tamamland%C4%B1" infoTooltip="Taslak ve iptal edilen denetimler sayılmaz" />
                     <StatCard title="Sonuçlanan Bulgu" value={oran(g.sonuclananBulgu, g.bulgu)} subtext={!g.bulgu ? undefined : `${g.bulgu} bulgudan ${g.sonuclananBulgu}`} tone="success" href={bulguListesi(SONUCLANMIS, { yil: secilenYil })} infoTooltip="Kapatılan, denetimde giderilen ve riski kabul edilen bulgular; taslaklar sayılmaz" />
                     <StatCard title="Açık Kritik ve Yüksek Bulgu" value={g.oncelikli} tone="danger" href={bulguListesi(acikDurumlar, { risk: ['Kritik', 'Yüksek'], yil: secilenYil })} />
-                    <StatCard title="Ortalama Denetim Süresi" value={g.ortalamaSure === null ? '-' : `${g.ortalamaSure} iş günü`} infoTooltip="Tamamlanan denetimlerin saha başlangıcından bitişine kadar geçen iş günü" />
+                    <StatCard olcu title="Ortalama Denetim Süresi" value={g.ortalamaSure === null ? '-' : `${g.ortalamaSure} iş günü`} infoTooltip="Tamamlanan denetimlerin saha başlangıcından bitişine kadar geçen iş günü" />
                 </div>
             </DashboardWidget>
 

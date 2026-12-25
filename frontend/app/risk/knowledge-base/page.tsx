@@ -1,9 +1,9 @@
 'use client';
 
 import { ShieldCheck, Building2, Scale, ClipboardList } from 'lucide-react';
-import ModuleKnowledgeBase from '@/components/shared/ModuleKnowledgeBase';
+import ModuleKnowledgeBase, { type KnowledgeBaseTab } from '@/components/shared/ModuleKnowledgeBase';
 
-const RISK_KB_TABS = [
+const RISK_KB_TABS: KnowledgeBaseTab[] = [
     { id: 'RISK_YONETIMI', label: 'Risk Yönetimi Müdürlüğü', icon: ShieldCheck },
     { id: 'DIGER_BIRIMLER', label: 'Diğer Birimler', icon: Building2 },
     { id: 'MEVZUAT', label: 'Mevzuat', icon: Scale },
@@ -11,5 +11,5 @@ const RISK_KB_TABS = [
 ];
 
 export default function RiskKnowledgeBasePage() {
-    return <ModuleKnowledgeBase tabs={RISK_KB_TABS} defaultTab="RISK_YONETIMI" />;
+    return <ModuleKnowledgeBase tabs={RISK_KB_TABS} />;
 }

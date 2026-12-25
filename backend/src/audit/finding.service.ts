@@ -68,15 +68,16 @@ export class FindingService {
     ) { }
 
     /** Virgülle ayrılmış süzgeçler; `ozet` istenirse sayı kartları ve süzgeç seçenekleri de döner. */
-    async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string; denetim?: string; mufettis?: string; yil?: string; ozet?: string }) {
+    async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string; denetim?: string; mufettis?: string; yil?: string; birim?: string; ozet?: string }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(options);
         const bol = (deger?: string) => (deger ?? '').split(',').filter(Boolean);
-        const [durumlar, riskler, denetimler, mufettisler, yillar] = [options?.status, options?.risk, options?.denetim, options?.mufettis, options?.yil].map(bol);
+        const [durumlar, riskler, denetimler, mufettisler, yillar, birimler] = [options?.status, options?.risk, options?.denetim, options?.mufettis, options?.yil, options?.birim].map(bol);
         const gorulen = { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] };
         const taban = {
             AND: [
                 gorulen, aramaKosulu(options?.search, ['code', 'title', 'description', 'department']),
                 ...(denetimler.length ? [{ auditId: { in: denetimler } }] : []),
+                ...(birimler.length ? [{ department: { in: birimler } }] : []),
                 ...(mufettisler.length ? [{ assignedUserId: { in: mufettisler } }] : []),
                 ...(yillar.length ? [{ OR: yillar.filter(y => /^\d{4}$/.test(y)).map(y => ({ created_at: { gte: new Date(`${y}-01-01T00:00:00+03:00`), lt: new Date(`${Number(y) + 1}-01-01T00:00:00+03:00`) } })) }] : []),
             ],
@@ -116,11 +117,12 @@ export class FindingService {
     }
 
     private async listeOzeti(gorulen: any, taban: any) {
-        const [durum, risk, denetimler, mufettisler, ilk, son] = await Promise.all([
+        const [durum, risk, denetimler, mufettisler, birimler, ilk, son] = await Promise.all([
             this.prisma.finding.groupBy({ by: ['status'], where: taban, _count: true }),
             this.prisma.finding.groupBy({ by: ['risk'], where: taban, _count: true }),
             this.prisma.audit.findMany({ where: { findings: { some: gorulen } }, select: { id: true, auditCode: true, title: true }, orderBy: { auditCode: 'desc' } }),
             this.prisma.user.findMany({ where: { assignedFindings: { some: gorulen } }, select: { id: true, displayName: true }, orderBy: { displayName: 'asc' } }),
+            this.prisma.finding.groupBy({ by: ['department'], where: gorulen, orderBy: { department: 'asc' } }),
             this.prisma.finding.findFirst({ where: gorulen, select: { created_at: true }, orderBy: { created_at: 'asc' } }),
             this.prisma.finding.findFirst({ where: gorulen, select: { created_at: true }, orderBy: { created_at: 'desc' } }),
         ]);
@@ -130,6 +132,7 @@ export class FindingService {
             risk: Object.fromEntries(risk.map(r => [r.risk, r._count])),
             denetimler: denetimler.map(d => ({ value: d.id, label: [d.auditCode, d.title].filter(Boolean).join(' - ') })),
             mufettisler: mufettisler.map(m => ({ value: m.id, label: m.displayName })),
+            birimler: birimler.map(b => b.department).filter(Boolean),
             yillar: Array.from({ length: yil(son) - yil(ilk) + 1 }, (_, i) => String(yil(son) - i)),
         };
     }
@@ -564,7 +567,7 @@ export class FindingService {
         });
         await this.prisma.notification.createMany({
             data: birim.map(b => ({
-                userId: b.id, title: 'Bulguya İlişkin Mesaj', description: `${finding.code || finding.title}: ${metin.slice(0, 140)}`,
+                userId: b.id, title: 'Bulguya ilişkin mesaj', description: `${finding.code || finding.title}: ${metin.slice(0, 140)}`,
                 type: 'info', category: 'Bulgu', module: 'audit', link: `/portal/TEFTIS/${findingId}`,
             })),
         });
@@ -612,7 +615,7 @@ export class FindingService {
         const yetkililer = await this.prisma.user.findMany({ where: { ...etkinYetkili('AUDIT:FINDING_APPROVE'), id: { not: user.id } }, select: { id: true } });
         await this.prisma.notification.createMany({
             data: yetkililer.map(y => ({
-                userId: y.id, title: 'Karar Bekleyen Süre Uzatma Talebi', description: `${finding.code || finding.title}: ${tarih(yeni)}`,
+                userId: y.id, title: 'Karar bekleyen süre uzatma talebi', description: `${finding.code || finding.title}: ${tarih(yeni)}`,
                 type: 'warning', category: 'Bulgu', module: 'audit', link: `/audit/findings/${finding.id}?tab=conciliation`,
             })),
         });
@@ -647,7 +650,7 @@ export class FindingService {
         });
         await this.prisma.notification.create({
             data: {
-                userId: request.requestorId, title: `Süre Uzatma Talebiniz ${status}`, description: `${request.finding.code || request.finding.title}${not ? `: ${not}` : ''}`,
+                userId: request.requestorId, title: `Süre uzatma talebiniz ${status}`, description: `${request.finding.code || request.finding.title}${not ? `: ${not}` : ''}`,
                 type: status === 'Onaylandı' ? 'success' : 'error', category: 'Bulgu', module: 'audit',
                 link: request.finding.submittedById === request.requestorId ? `/audit/findings/${request.findingId}` : `/portal/TEFTIS/${request.findingId}`,
             },

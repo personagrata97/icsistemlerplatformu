@@ -1,140 +1,73 @@
 'use client';
-import { createContext, useContext, useState, useCallback, useRef, ReactNode } from 'react';
-import { CheckCircle, AlertCircle, Info, XCircle, X } from 'lucide-react';
-import { clsx } from 'clsx';
-import Tooltip from './ui/Tooltip';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, LucideIcon, X, XCircle } from 'lucide-react';
+import { ANLAM, type Anlam } from '@/lib/anlam';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
+interface Bildiri { id: number; metin: string; tur: ToastType }
 
-interface Toast {
-    id: number;
-    message: string;
-    type: ToastType;
-}
+/** Okunma süresi metnin önemine göredir; hata, kullanıcı ne olduğunu okuyabilsin diye en uzun kalır. */
+const TURLER: Record<ToastType, { anlam: Anlam; simge: LucideIcon; ad: string; sure: number }> = {
+    success: { anlam: 'success', simge: CheckCircle2, ad: 'Tamamlandı', sure: 4000 },
+    info: { anlam: 'info', simge: Info, ad: 'Bilgi', sure: 5000 },
+    warning: { anlam: 'warning', simge: AlertTriangle, ad: 'Uyarı', sure: 7000 },
+    error: { anlam: 'danger', simge: XCircle, ad: 'Hata', sure: 10000 },
+};
+const EN_COK = 4;
 
-interface ToastContextType {
-    showToast: (message: string, type?: ToastType) => void;
-}
-
-const ToastContext = createContext<ToastContextType | undefined>(undefined);
+const ToastContext = createContext<{ showToast: (metin: string, tur?: ToastType) => void } | undefined>(undefined);
 
 export function useToast() {
     const context = useContext(ToastContext);
-    if (!context) {
-        throw new Error('useToast must be used within a ToastProvider');
-    }
+    if (!context) throw new Error('useToast must be used within a ToastProvider');
     return context;
 }
 
+/** İletinin sonunda nokta yoksa eklenir; her ekranda aynı biçimde okunur. */
+const cumle = (metin: string) => { const m = String(metin ?? '').trim(); return /[.!?…:]$/.test(m) ? m : `${m}.`; };
+
+function Kart({ metin, tur, kapat }: Omit<Bildiri, 'id'> & { kapat: () => void }) {
+    const { anlam, simge: Simge, ad, sure } = TURLER[tur];
+    const [bekle, setBekle] = useState(false);
+    const kapanis = useRef(kapat);
+    kapanis.current = kapat;
+    useEffect(() => {
+        if (bekle) return;
+        const t = setTimeout(() => kapanis.current(), sure);
+        return () => clearTimeout(t);
+    }, [bekle, sure]);
+
+    return (
+        <div
+            role={tur === 'error' || tur === 'warning' ? 'alert' : 'status'}
+            onMouseEnter={() => setBekle(true)} onMouseLeave={() => setBekle(false)} onFocus={() => setBekle(true)} onBlur={() => setBekle(false)}
+            className="toast-kart pointer-events-auto flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
+        >
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${ANLAM[anlam].simge}`}><Simge size={18} aria-hidden /></span>
+            <p className="min-w-0 flex-1 self-center break-words text-sm font-medium leading-snug text-slate-800 [overflow-wrap:anywhere]"><span className="sr-only">{ad}: </span>{metin}</p>
+            <button type="button" aria-label="Kapat" onClick={kapat} className="shrink-0 self-center rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"><X size={16} /></button>
+        </div>
+    );
+}
+
+/** İşlem sonuçlarının kısa iletileri. Üstte ortada açılır: başlığı, düğmeleri ve pencerelerin alt çubuğunu kapatmaz. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-    const [toasts, setToasts] = useState<Toast[]>([]);
-    const lastMessage = useRef<{ message: string; time: number } | null>(null);
+    const [bildiriler, setBildiriler] = useState<Bildiri[]>([]);
+    const sira = useRef(0);
 
-    const showToast = useCallback((message: string, type: ToastType = 'success') => {
-        // Prevent duplicate messages within 500ms
-        const now = Date.now();
-        if (lastMessage.current &&
-            lastMessage.current.message === message &&
-            now - lastMessage.current.time < 500) {
-            return;
-        }
-        lastMessage.current = { message, time: now };
-
-        const id = now;
-        setToasts(prev => [...prev, { id, message, type }]);
-
-        // Auto remove after 5 seconds
-        setTimeout(() => {
-            setToasts(prev => prev.filter(t => t.id !== id));
-        }, 5000);
+    const showToast = useCallback((ham: string, tur: ToastType = 'success') => {
+        const metin = cumle(ham);
+        const id = ++sira.current;
+        // Aynı ileti ekrandayken ikincisi açılmaz, süresi yeniden başlar.
+        setBildiriler(b => [...b.filter(x => x.metin !== metin || x.tur !== tur), { id, metin, tur }].slice(-EN_COK));
     }, []);
-
-    const removeToast = (id: number) => {
-        setToasts(prev => prev.filter(t => t.id !== id));
-    };
-
-    const getIcon = (type: ToastType) => {
-        switch (type) {
-            case 'success': return <CheckCircle size={20} />;
-            case 'error': return <XCircle size={20} />;
-            case 'warning': return <AlertCircle size={20} />;
-            case 'info': return <Info size={20} />;
-        }
-    };
 
     return (
         <ToastContext.Provider value={{ showToast }}>
             {children}
-
-            {/* Toast Container */}
-            <div className="fixed top-4 right-4 z-[100001] flex flex-col gap-3 pointer-events-none p-4 max-w-[calc(100vw-1rem)]">
-                {toasts.map(toast => (
-                    <div
-                        key={toast.id}
-                        className={clsx(
-                            "bg-white border-l-4 rounded-lg shadow-xl pl-4 pr-3 py-4 flex items-start gap-3 w-full min-w-[280px] max-w-[420px] overflow-hidden pointer-events-auto ring-1 ring-black/5 transform transition-all duration-300 ease-out",
-                            toast.type === 'success' ? "border-emerald-500" :
-                                toast.type === 'error' ? "border-red-500" :
-                                    toast.type === 'warning' ? "border-amber-500" : "border-blue-500"
-                        )}
-                        style={{
-                            animation: 'slideInRight 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                            willChange: 'transform, opacity'
-                        }}
-                    >
-                        {/* Icon */}
-                        <div className={clsx(
-                            "mt-0.5 shrink-0",
-                            toast.type === 'success' ? "text-emerald-500" :
-                                toast.type === 'error' ? "text-red-500" :
-                                    toast.type === 'warning' ? "text-amber-500" : "text-blue-500"
-                        )}>
-                            {getIcon(toast.type)}
-                        </div>
-
-                        {/* Content */}
-                        <div className="flex-1 min-w-0 overflow-hidden">
-                            <h4 className={clsx(
-                                "text-sm font-bold mb-1",
-                                toast.type === 'success' ? "text-emerald-900" :
-                                    toast.type === 'error' ? "text-red-900" :
-                                        toast.type === 'warning' ? "text-amber-900" : "text-blue-900"
-                            )}>
-                                {toast.type === 'success' ? 'Başarılı' :
-                                    toast.type === 'error' ? 'Hata' :
-                                        toast.type === 'warning' ? 'Uyarı' : 'Bilgi'}
-                            </h4>
-                            <p className="text-sm text-slate-600 leading-relaxed font-medium break-words [overflow-wrap:anywhere]">
-                                {toast.message}
-                            </p>
-                        </div>
-
-                        {/* Close Button */}
-                        <Tooltip content="Kapat" position="top">
-                            <button
-                                onClick={() => removeToast(toast.id)}
-                                className="shrink-0 text-slate-400 bg-slate-50 hover:bg-red-50 hover:text-red-600 p-1.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-red-500/10 shadow-sm"
-                                aria-label="Kapat"
-                            >
-                                <X size={16} />
-                            </button>
-                        </Tooltip>
-                    </div>
-                ))}
+            <div className="pointer-events-none fixed left-1/2 top-3 z-[100001] flex w-[min(24rem,calc(100vw-1.5rem))] -translate-x-1/2 lg:ml-16 flex-col gap-2">
+                {bildiriler.map(({ id, metin, tur }) => <Kart key={id} metin={metin} tur={tur} kapat={() => setBildiriler(b => b.filter(x => x.id !== id))} />)}
             </div>
-
-            <style jsx global>{`
-                @keyframes slideInRight {
-                    from {
-                        transform: translateX(100%);
-                        opacity: 0;
-                    }
-                    to {
-                        transform: translateX(0);
-                        opacity: 1;
-                    }
-                }
-            `}</style>
         </ToastContext.Provider>
     );
 }

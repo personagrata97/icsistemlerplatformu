@@ -164,7 +164,7 @@ export default function PublicEthicsPortalPage() {
                     await auditApi.uploadEthicsEvidence(sorgulananKod, chatFile[i]);
                 }
             }
-            showToast('Mesaj ve ekler başarıyla iletildi', 'success');
+            showToast('Mesaj ve ekler iletildi.', 'success');
             setMessage('');
             setChatFile(null);
             setChatUploadKey(prev => prev + 1);
@@ -262,7 +262,7 @@ export default function PublicEthicsPortalPage() {
                         </div>
                         <h2 className="text-xl font-bold text-slate-900 mb-2">Bildiriminiz Alındı</h2>
                         <p className="text-slate-500 text-sm mb-6 leading-relaxed">
-                            Bildiriminiz başarıyla kaydedildi. Süreci takip etmek için aşağıdaki kodu saklayın.
+                            Bildiriminiz kaydedildi. Süreci takip etmek için aşağıdaki kodu saklayın.
                         </p>
                         <div className="bg-slate-50 p-5 rounded-xl border border-dashed border-slate-300 mb-6">
                             <p className="text-2xs font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Takip Kodunuz</p>
@@ -503,7 +503,7 @@ export default function PublicEthicsPortalPage() {
                 action: 'ETHICS_SUBMITTED', 
                 date: getValidDate(reportDetails.createdAt || reportDetails.created_at), 
                 user: reporterDisplayName, 
-                details: 'Bildirim başarıyla kaydedildi.' 
+                details: 'Bildirim kaydedildi.' 
             }
         ];
 
@@ -589,7 +589,7 @@ export default function PublicEthicsPortalPage() {
                             <div className="p-6 flex-1 space-y-2.5 bg-slate-50/20 overflow-y-auto min-h-0 font-poppins custom-scrollbar">
                                 <div className="bg-slate-100 py-3 px-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-200/50 max-w-[85%] font-poppins animate-in fade-in slide-in-from-top-1 duration-300">
                                     <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-                                        Bildiriminiz başarıyla alındı. Teftiş Kurulu bildiriminizi inceleyecek. Bu hat üzerinden {reportDetails.anonymous ? 'anonim olarak' : 'bizimle'} iletişim kurabilir, sürece ek bilgi ve kanıt dosyaları ekleyebilirsiniz.
+                                        Bildiriminiz alındı. Teftiş Kurulu bildiriminizi inceleyecek. Bu hat üzerinden {reportDetails.anonymous ? 'anonim olarak' : 'bizimle'} iletişim kurabilir, sürece ek bilgi ve kanıt dosyaları ekleyebilirsiniz.
                                     </p>
                                     <div className="mt-1.5 flex items-center gap-2">
                                         <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse" />

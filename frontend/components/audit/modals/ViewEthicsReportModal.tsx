@@ -196,7 +196,7 @@ export default function ViewEthicsReportModal({
             onRefresh?.();
         } catch (error) {
             console.error('Beyan hatası', error);
-            showToast(error instanceof Error ? error.message : 'Beyan kaydedilirken hata oluştu.', 'error');
+            showToast(error instanceof Error ? error.message : 'Beyan kaydedilemedi.', 'error');
         } finally {
             setProcessing(false);
         }
@@ -214,7 +214,7 @@ export default function ViewEthicsReportModal({
             onClose();
         } catch (error) {
             console.error('Failed to assign report', error);
-            showToast(error instanceof Error ? error.message : 'Atama yapılırken hata oluştu.', 'error');
+            showToast(error instanceof Error ? error.message : 'Atama yapılamadı.', 'error');
         } finally {
             setProcessing(false);
         }
@@ -250,12 +250,12 @@ export default function ViewEthicsReportModal({
             };
 
             await auditApi.closeEthicsReport(report!.id, closePayload);
-            showToast('Bildirim başarıyla kapatıldı', 'success');
+            showToast('Bildirim kapatıldı.', 'success');
             onRefresh?.();
             onClose();
         } catch (error) {
             console.error('Failed to close report', error);
-            showToast(error instanceof Error ? error.message : 'Bildirim kapatılırken hata oluştu.', 'error');
+            showToast(error instanceof Error ? error.message : 'Bildirim kapatılamadı.', 'error');
         } finally {
             setProcessing(false);
         }
@@ -271,7 +271,7 @@ export default function ViewEthicsReportModal({
             showToast('Mesaj iletildi', 'success');
         } catch (error) {
             console.error('Failed to send message', error);
-            showToast(error instanceof Error ? error.message : 'Mesaj gönderilirken hata oluştu.', 'error');
+            showToast(error instanceof Error ? error.message : 'Mesaj gönderilemedi.', 'error');
         } finally {
             setProcessing(false);
         }

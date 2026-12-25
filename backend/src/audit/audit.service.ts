@@ -62,7 +62,7 @@ export class AuditService {
                         title: payload.title,
                         description: payload.description,
                         type: payload.type || 'info',
-                        category: payload.category || 'Denetim Akışı',
+                        category: payload.category || 'Denetim',
                         module: 'audit',
                         link: payload.link || '/audit/audits',
                     },

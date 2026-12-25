@@ -49,8 +49,8 @@ export default function EforSekmesi({ modul }: { modul: EforModulu }) {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <StatCard title="Bu Yıl" value={ozet('yil')} icon={CalendarDays} />
-                <StatCard title="Bu Ay" value={ozet('ay')} icon={Clock} />
+                <StatCard olcu title="Bu Yıl" value={ozet('yil')} icon={CalendarDays} />
+                <StatCard olcu title="Bu Ay" value={ozet('ay')} icon={Clock} />
                 <StatCard title="Onaya Gönderilecek" value={ozet('gonderilecek')} icon={Send} tone="neutral" {...liste.kart('durum', ACIK)} />
                 <StatCard title="Onay Bekleyen" value={ozet('onayda')} icon={Hourglass} tone="warning" {...liste.kart('durum', ONAYDA)} />
             </div>

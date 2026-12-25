@@ -235,8 +235,8 @@ export class ReputationSignalService {
         if (ustOnayGerekli) {
             await Promise.allSettled([
                 this.notificationService.notifyByPermission('SANCTION:MATCH_APPROVE', {
-                    title: 'EDD Kararı Üst Onay Bekliyor',
-                    description: `Müşteri ${data.musteriId} için Genişletilmiş Durum Tespiti (EDD) kararı (${data.karar}) üst onay bekliyor.`,
+                    title: 'Müşteri incelemesi üst onay bekliyor',
+                    description: `Müşteri ${data.musteriId} için önerilen karar onayınızı bekliyor.`,
                     type: 'warning',
                     module: 'sanction',
                     link: `/sanction/edd?id=${edd.id}`

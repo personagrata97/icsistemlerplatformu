@@ -79,6 +79,7 @@ export const ALANLAR = {
     rolKodu: 'Rol Kodu',
     senaryo: 'Senaryo',
     sertifika: 'Sertifika',
+    sonuc: 'Sonuç',
     sicilNo: 'Sicil No',
     silen: 'Silen',
     silinmeTarihi: 'Silinme Tarihi',

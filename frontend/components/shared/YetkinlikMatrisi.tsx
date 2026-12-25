@@ -74,10 +74,10 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
     return (
         <>
             {yonetici && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Değerlendirilen" value={`${degerlendirilen.length} / ${ekip.length}`} icon={Users} infoTooltip="Değerlendirilen kişi sayısı ve aktif personel sayısı" />
-                <StatCard title="Ekip Ortalaması" value={yaz(ort(degerlendirilen.map(p => kisiOrtalamasi(p)!)))} icon={TrendingUp} />
-                <StatCard title="En Güçlü Alan" value={siralama.length ? siralama[siralama.length - 1].ad : '-'} icon={Award} />
-                <StatCard title="Geliştirilecek Alan" value={siralama[0]?.ad ?? '-'} icon={TrendingDown} tone="warning" infoTooltip="Ekip ortalaması en düşük olan yetkinlik" />
+                <StatCard olcu title="Değerlendirilen" value={`${degerlendirilen.length} / ${ekip.length}`} icon={Users} infoTooltip="Değerlendirilen kişi sayısı ve aktif personel sayısı" />
+                <StatCard olcu title="Ekip Ortalaması" value={yaz(ort(degerlendirilen.map(p => kisiOrtalamasi(p)!)))} icon={TrendingUp} />
+                <StatCard olcu title="En Güçlü Alan" value={siralama.length ? siralama[siralama.length - 1].ad : '-'} icon={Award} />
+                <StatCard olcu title="Geliştirilecek Alan" value={siralama[0]?.ad ?? '-'} icon={TrendingDown} tone="warning" infoTooltip="Ekip ortalaması en düşük olan yetkinlik" />
             </div>}
 
             <PageToolbar

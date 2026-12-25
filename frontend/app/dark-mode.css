@@ -20,6 +20,11 @@
         color: #f1f5f9 !important;
     }
 
+    /* Sayı rozetinin ve simgenin çevresindeki halka zeminle aynı renktedir */
+    html.dark .ring-white {
+        --tw-ring-color: #111827;
+    }
+
     /* Başlıklar */
     :where(html.dark) :is(h1, h2, h3, h4, h5, h6) {
         color: #f1f5f9;

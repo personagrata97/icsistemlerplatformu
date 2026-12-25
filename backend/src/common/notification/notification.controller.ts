@@ -1,38 +1,26 @@
-import { Controller, Get, Patch, Param, Request, Query } from '@nestjs/common';
-import { NotificationService } from './notification.service';
-import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
+import { Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { OturumYeterli } from '../../auth/decorators/permissions.decorator';
+import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
+import { CurrentUser } from '../current-user.decorator';
+import { BildirimListesiDto, BildirimModuluDto } from './bildirim.dto';
+import { NotificationService } from './notification.service';
 
+/** Herkes yalnızca kendine gelen bildirimleri görür ve okundu işaretler. */
 @BirimeAcik()
+@OturumYeterli()
 @Controller('notifications')
 export class NotificationController {
-  constructor(private readonly notificationService: NotificationService) {}
+    constructor(private readonly bildirimler: NotificationService) { }
 
-  @Get()
-  @OturumYeterli()
-  async getUserNotifications(@Request() req, @Query('module') module?: string) {
-    const userId = req.user.id;
-    return this.notificationService.getUserNotifications(userId, module);
-  }
+    @Get()
+    listele(@CurrentUser() user: any, @Query() dto: BildirimListesiDto) { return this.bildirimler.listele(user.id, dto); }
 
-  @Get('unread-count')
-  @OturumYeterli()
-  async getUnreadCount(@Request() req, @Query('module') module?: string) {
-    const userId = req.user.id;
-    const count = await this.notificationService.getUnreadCount(userId, module);
-    return { count };
-  }
+    @Get('unread-count')
+    async okunmamis(@CurrentUser() user: any, @Query() { module }: BildirimModuluDto) { return { count: await this.bildirimler.okunmamis(user.id, module) }; }
 
-  @Patch('read-all')
-  @OturumYeterli()
-  async markAllAsRead(@Request() req, @Query('module') module?: string) {
-    const userId = req.user.id;
-    return this.notificationService.markAllAsRead(userId, module);
-  }
+    @Patch('read-all')
+    hepsiniOku(@CurrentUser() user: any, @Query() { module }: BildirimModuluDto) { return this.bildirimler.hepsiniOku(user.id, module); }
 
-  @Patch(':id/read')
-  @OturumYeterli()
-  async markAsRead(@Param('id') id: string, @Request() req: any) {
-    return this.notificationService.markAsRead(id, req.user.id);
-  }
+    @Patch(':id/read')
+    oku(@Param('id') id: string, @CurrentUser() user: any) { return this.bildirimler.oku(id, user.id); }
 }

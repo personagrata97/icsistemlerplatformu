@@ -28,7 +28,7 @@ interface Props {
 
 const Bos = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-slate-500">{children}</p>;
 
-/** Tebliğden sonra birimle yürüyen kısım: yanıt, itiraz, aksiyonlar, süre uzatma talepleri ve yazışma */
+/** Tebliğden sonra birimle yürütülen kısım: yanıt, itiraz, aksiyonlar, süre uzatma talepleri ve yazışma */
 export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) {
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();

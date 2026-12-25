@@ -1,176 +1,59 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, HttpCode, HttpStatus, UseInterceptors, UploadedFile, Req, HttpException, Res, Logger } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { DocumentsService, CreateDocumentDto, DocumentCategory } from './documents.service';
+import type { Response } from 'express';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { CurrentUser } from '../common/current-user.decorator';
+import { buildContentDisposition } from '../common/file-disposition.util';
 import { DayanakAramaDto } from './dayanak.dto';
 import { DayanakService } from './dayanak.service';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { buildContentDisposition } from '../common/file-disposition.util';
+import { BelgeAdiDto, BelgeDosyasiDto, BelgeListesiDto, BelgeSilDto, BelgeSurumuDto, YeniBelgeDto } from './documents.dto';
+import { DocumentsService } from './documents.service';
+
+const DOSYA = () => UseInterceptors(FileInterceptor('file', { limits: { fileSize: 50 * 1024 * 1024, files: 1 } }));
 
 @Controller('documents')
 export class DocumentsController {
-    private readonly logger = new Logger(DocumentsController.name);
-    constructor(private readonly documentsService: DocumentsService, private readonly dayanak: DayanakService) { }
+    constructor(private readonly belgeler: DocumentsService, private readonly dayanak: DayanakService) { }
 
     @Get()
     @RequirePermissions('DOCUMENT:VIEW')
-    findAll(@Query('category') category: DocumentCategory | undefined, @Req() req: any) {
-        return this.documentsService.findAll(category, req?.user);
-    }
-
-    @Get('stats')
-    @RequirePermissions('DOCUMENT:VIEW')
-    getStats() {
-        return this.documentsService.getStats();
-    }
-
-    @Get('categories')
-    @RequirePermissions('DOCUMENT:VIEW')
-    getCategories() {
-        return [
-            { id: 'TEFTIS_KURULU', label: 'Teftiş Kurulu Müdürlüğü' },
-            { id: 'IC_KONTROL', label: 'İç Kontrol ve Uyum Müdürlüğü' },
-            { id: 'RISK_YONETIMI', label: 'Risk Yönetimi Müdürlüğü' },
-            { id: 'DIGER_BIRIMLER', label: 'Diğer Birimler' },
-            { id: 'MEVZUAT', label: 'Mevzuat' },
-            { id: 'TEMPLATES', label: 'Denetim Şablonları' },
-            { id: 'IC_KONTROL_SABLON', label: 'Kontrol Şablonları' },
-            { id: 'RISK_SABLON', label: 'Risk Şablonları' },
-        ];
-    }
-
-    @Get('search')
-    @RequirePermissions('DOCUMENT:VIEW')
-    search(@Query('q') query: string, @Query('category') category: DocumentCategory | undefined, @Req() req: any) {
-        return this.documentsService.search(query, category, req?.user);
-    }
+    liste(@Query() { bolum }: BelgeListesiDto, @CurrentUser() user: any) { return this.belgeler.liste(bolum, user); }
 
     /** Aranan metin bulgu taslağı olduğu için adrese yazılmaz, gövdeyle gelir. */
     @Post('dayanak') @HttpCode(HttpStatus.OK)
     @RequirePermissions('DOCUMENT:VIEW')
-    dayanakAra(@Body() dto: DayanakAramaDto) {
-        return this.dayanak.ara(dto.metin);
-    }
+    dayanakAra(@Body() dto: DayanakAramaDto, @CurrentUser() user: any) { return this.dayanak.ara(dto.metin, user); }
 
-    @Get('preview/:id')
+    @Get(':id/surumler')
     @RequirePermissions('DOCUMENT:VIEW')
-    async previewFile(@Param('id') id: string, @Req() req: any) {
-        return this.documentsService.previewFile(id, req.user);
-    }
+    surumler(@Param('id') id: string, @CurrentUser() user: any) { return this.belgeler.surumler(id, user); }
 
-    @Get('download/:id')
+    @Get(':id/dosya')
     @RequirePermissions('DOCUMENT:VIEW')
-    async downloadFile(@Param('id') id: string, @Req() req: any, @Res() res: any) {
-        const fileInfo = await this.documentsService.serveFile(id, 'download', req.user);
-        res.set({
-            'X-Content-Type-Options': 'nosniff',
-            'Content-Type': fileInfo.mimeType,
-            'Content-Disposition': buildContentDisposition(fileInfo.fileName, 'attachment'),
-        });
-        fileInfo.stream.pipe(res);
-    }
-
-    @Get('view/:id')
-    @RequirePermissions('DOCUMENT:VIEW')
-    async viewFile(@Param('id') id: string, @Req() req: any, @Res() res: any) {
-        const fileInfo = await this.documentsService.serveFile(id, 'view', req.user);
-        res.set({
-            'X-Content-Type-Options': 'nosniff',
-            'Content-Type': fileInfo.mimeType,
-            'Content-Disposition': buildContentDisposition(fileInfo.fileName, 'inline'),
-        });
-        fileInfo.stream.pipe(res);
-    }
-
-    @Get(':id')
-    @RequirePermissions('DOCUMENT:VIEW')
-    findOne(@Param('id') id: string, @Req() req: any) {
-        return this.documentsService.findOne(id, req?.user);
-    }
-
-    @Post('upload')
-    @RequirePermissions('DOCUMENT:MANAGE')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 50 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) {
-                return callback(new HttpException('Güvenlik İhlali: İzin verilmeyen dosya uzantısı!', HttpStatus.BAD_REQUEST), false);
-            }
-            callback(null, true);
-        }
-    }))
-    @HttpCode(HttpStatus.CREATED)
-    async uploadFile(@UploadedFile('file') file: any, @Body() body: { category: string; title: string }, @Req() req: any) {
-        if (!file) {
-            this.logger.error('Dosya yüklenmedi!');
-            throw new HttpException('Dosya yüklenmedi! Bir dosya seçin.', HttpStatus.BAD_REQUEST);
-        }
-        this.logger.log(`Dosya yükleniyor: ${file.originalname}, Kategori: ${body.category}`);
-        try {
-            return await this.documentsService.upload(file, body.category, body.title, req.user);
-        } catch (error) {
-            this.logger.error('Dosya yükleme hatası:', error);
-            throw new HttpException({
-                status: HttpStatus.INTERNAL_SERVER_ERROR,
-                message: 'Dosya yükleme sırasında sunucu hatası oluştu.',
-                error: error instanceof Error ? error.message : String(error)
-            }, HttpStatus.INTERNAL_SERVER_ERROR);
-        }
+    async dosya(@Param('id') id: string, @Query() { surum, ac }: BelgeDosyasiDto, @CurrentUser() user: any, @Res() res: Response) {
+        const { yol, tur, ad } = await this.belgeler.dosya(id, surum, ac === '1', user);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Type', tur);
+        res.setHeader('Content-Disposition', buildContentDisposition(ad, ac === '1' ? 'inline' : 'attachment'));
+        res.sendFile(yol);
     }
 
     @Post()
     @RequirePermissions('DOCUMENT:MANAGE')
-    @HttpCode(HttpStatus.CREATED)
-    create(@Body() dto: CreateDocumentDto, @Req() req: any) {
-        return this.documentsService.create(dto, req?.user);
-    }
+    @DOSYA()
+    ekle(@UploadedFile() file: Express.Multer.File, @Body() dto: YeniBelgeDto, @CurrentUser() user: any) { return this.belgeler.ekle(file, dto, user); }
 
-    @Put(':id')
+    @Patch(':id')
     @RequirePermissions('DOCUMENT:MANAGE')
-    updateMetadata(
-        @Param('id') id: string,
-        @Body() body: { title?: string; category?: DocumentCategory; content?: string },
-        @Req() req: any,
-    ) {
-        return this.documentsService.updateMetadata(id, body, req.user);
-    }
+    adiniDegistir(@Param('id') id: string, @Body() dto: BelgeAdiDto, @CurrentUser() user: any) { return this.belgeler.adiniDegistir(id, dto.ad, user); }
+
+    @Post(':id/surumler')
+    @RequirePermissions('DOCUMENT:MANAGE')
+    @DOSYA()
+    yeniSurum(@Param('id') id: string, @UploadedFile() file: Express.Multer.File, @Body() dto: BelgeSurumuDto, @CurrentUser() user: any) { return this.belgeler.yeniSurum(id, file, dto.not, user); }
 
     @Delete(':id')
     @RequirePermissions('DOCUMENT:DELETE')
-    remove(@Param('id') id: string, @Req() req: any) {
-        return this.documentsService.remove(id, req.user);
-    }
-
-    @Post(':id/update')
-    @RequirePermissions('DOCUMENT:MANAGE')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 50 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) {
-                return callback(new HttpException('Güvenlik İhlali: İzin verilmeyen dosya uzantısı!', HttpStatus.BAD_REQUEST), false);
-            }
-            callback(null, true);
-        }
-    }))
-    updateDocument(
-        @Param('id') id: string,
-        @UploadedFile() file: any,
-        @Body() body: { category: DocumentCategory; title: string },
-        @Req() req: any
-    ) {
-        return this.documentsService.updateDocument(id, file, body.category, body.title, req.user);
-    }
-
-    @Get(':id/history')
-    @RequirePermissions('DOCUMENT:VIEW')
-    getDocumentHistory(@Param('id') id: string, @Req() req: any) {
-        return this.documentsService.getDocumentHistory(id, req?.user);
-    }
-
-    @Post(':id/restore/:versionId')
-    @RequirePermissions('DOCUMENT:MANAGE')
-    restoreVersion(@Param('id') id: string, @Param('versionId') versionId: string, @Req() req: any) {
-        return this.documentsService.restoreVersion(id, versionId, req.user);
-    }
+    sil(@Param('id') id: string, @Body() dto: BelgeSilDto, @CurrentUser() user: any) { return this.belgeler.sil(id, dto.gerekce, user); }
 }

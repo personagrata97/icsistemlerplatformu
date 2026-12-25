@@ -426,7 +426,7 @@ export class PlanService {
         return { kisi: kisiler.length, izin, gun: Math.max(0, kisiler.length * isGunuSayisi(ilk, son) - izin) };
     }
 
-    /** Yıl içinde yürüyen, bu planda yer almayan denetimler */
+    /** Yıl içinde yürütülen, bu planda yer almayan denetimler */
     private planDisi(plan: AuditPlan, satirlar: Array<{ auditId: string | null }>, user: any) {
         const yil = yilAraligi(plan.startYear);
         return this.prisma.audit.findMany({
@@ -465,7 +465,7 @@ export class PlanService {
 
     private async bildir(plan: AuditPlan, islem: PlanIslemDto['islem'], metin: string | null, user: any) {
         const kisiler = async (kod: Parameters<typeof etkinYetkili>[0]) => (await this.prisma.user.findMany({ where: etkinYetkili(kod), select: { id: true } })).map(k => k.id);
-        const [alicilar, baslik, tur]: [Array<string | null>, string, string] = islem === 'ONAYA_GONDER' ? [await kisiler('AUDIT:PLAN_APPROVE'), 'Onay Bekleyen Denetim Planı', 'warning']
+        const [alicilar, baslik, tur]: [Array<string | null>, string, string] = islem === 'ONAYA_GONDER' ? [await kisiler('AUDIT:PLAN_APPROVE'), 'Onay bekleyen denetim planı', 'warning']
             : islem === 'IADE_ET' ? [[plan.submittedById, plan.createdById], 'Denetim Planı İade Edildi', 'warning']
                 : islem === 'ONAYLA' ? [await kisiler('AUDIT:EDIT'), 'Denetim Planı Onaylandı', 'success'] : [[], '', ''];
         const kimlikler = [...new Set(alicilar)].filter((x): x is string => !!x && x !== user.id);

@@ -40,8 +40,8 @@ export default function IzinSekmesi({ izin, modul, yenile }: { izin: CalismaAlan
         <div className="space-y-6">
             {yetkili(IZIN_YONETICISI[modul]) && <EkipIzinleri modul={modul} />}
             <div className="grid grid-cols-2 gap-4">
-                <StatCard title={`${izin.yil} Yılı Onaylı Yıllık İzin`} value={`${izin.onayli} iş günü`} icon={CheckCircle2} tone="success" />
-                <StatCard title="Onay Bekleyen" value={`${izin.bekleyen} iş günü`} icon={Clock} tone="warning" />
+                <StatCard olcu title={`${izin.yil} Yılı Onaylı Yıllık İzin`} value={`${izin.onayli} iş günü`} icon={CheckCircle2} tone="success" />
+                <StatCard olcu title="Onay Bekleyen" value={`${izin.bekleyen} iş günü`} icon={Clock} tone="warning" />
             </div>
             <DataTable
                 title="İzinlerim" icon={Calendar} data={izin.kayitlar} rowKey="id" paginated itemsPerPage={10} emptyTitle="İzin kaydınız yok"

@@ -330,13 +330,20 @@ export class MasakService {
         };
     }
 
-    async getCases(filters?: { status?: string; search?: string }, query?: PaginationParams) {
+    async getCases(filters?: { status?: string; search?: string; sure?: string }, query?: PaginationParams) {
         const { page, pageSize, skip, take } = parsePaginationParams(query);
         const where: any = {};
         if (filters?.status && filters.status !== 'ALL') {
             where.status = { in: filters.status.split(',') };
         }
         Object.assign(where, aramaKosulu(filters?.search, ['customerName', 'trackingCode', 'transactionType', 'description']));
+
+        // İş günü takvimle hesaplandığı için açık kayıtların süresi tek tek bulunur; kartlar ve süzgeç aynı listeyi kullanır.
+        const acik = await this.prisma.suspiciousTransaction.findMany({ where: { status: 'İncelemede' }, select: { id: true, created_at: true } });
+        const suredekiler = (durum: string) => acik.filter(v => this.sureDurumu(v.created_at) === durum).map(v => v.id);
+        const sure = { geciken: suredekiler('GECIKTI'), yaklasan: suredekiler('KRITIK') };
+        const istenen = (filters?.sure ?? '').split(',').filter(Boolean);
+        if (istenen.length) where.id = { in: [...(istenen.includes('GECIKTI') ? sure.geciken : []), ...(istenen.includes('KRITIK') ? sure.yaklasan : [])] };
 
         const sortBy = query?.sortBy && ALLOWED_CASE_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'created_at';
         const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
@@ -353,17 +360,21 @@ export class MasakService {
 
         const enriched = rows.map((row) => {
             const sonGun = isGunuEkle(row.created_at, BILDIRIM_SURESI);
-            const kalan = isGunuFarki(new Date(), new Date(sonGun));
             return {
                 ...row,
                 amount: row.amount !== null && row.amount !== undefined ? Number(row.amount) : 0,
                 slaDeadline: sonGun,
-                remainingBusinessDays: kalan,
-                slaStatus: row.status !== 'İncelemede' ? 'TAMAMLANDI' : kalan < 0 ? 'GECIKTI' : kalan <= 2 ? 'KRITIK' : 'NORMAL',
+                remainingBusinessDays: isGunuFarki(new Date(), new Date(sonGun)),
+                slaStatus: row.status !== 'İncelemede' ? 'TAMAMLANDI' : this.sureDurumu(row.created_at),
             };
         });
 
-        return buildPaginatedResponse(enriched, total, page, pageSize);
+        return { ...buildPaginatedResponse(enriched, total, page, pageSize), ozet: { toplam: await this.prisma.suspiciousTransaction.count(), geciken: sure.geciken.length, yaklasan: sure.yaklasan.length } };
+    }
+
+    private sureDurumu(baslangic: Date) {
+        const kalan = isGunuFarki(new Date(), new Date(isGunuEkle(baslangic, BILDIRIM_SURESI)));
+        return kalan < 0 ? 'GECIKTI' : kalan <= 2 ? 'KRITIK' : 'NORMAL';
     }
 
     async updateCaseStatus(

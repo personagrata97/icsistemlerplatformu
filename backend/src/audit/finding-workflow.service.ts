@@ -217,24 +217,24 @@ export class FindingWorkflowService {
         let tur = 'info';
         if (hedef === BULGU.GOZETIMDE) {
             const ekip = await this.prisma.auditTeamMember.findMany({ where: { auditId: bulgu.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } });
-            [alicilar, baslik, tur] = [[bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim Onayı Bekleyen Bulgu', 'warning'];
+            [alicilar, baslik, tur] = [[bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim onayı bekleyen bulgu', 'warning'];
         } else if (hedef === BULGU.MUDURDE) {
-            [alicilar, baslik, tur] = [await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür Onayı Bekleyen Bulgu', 'warning'];
+            [alicilar, baslik, tur] = [await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür onayı bekleyen bulgu', 'warning'];
         } else if (hedef === BULGU.REVIZYON) {
-            [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu İçin Revizyon İstendi', 'error'];
+            [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu için revizyon istendi', 'error'];
         } else if (islem === 'MUDUR_ONAY' || islem === 'GOZETIM_ONAY') {
-            [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu Onaylandı', 'success'];
+            [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu onaylandı', 'success'];
         } else if (islem === 'TEBLIG_ET') {
             const birim = await this.prisma.user.findMany({
                 where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: bulgu.department ?? '' }] }, select: { id: true },
             });
-            [alicilar, baslik, tur] = [birim.map(b => b.id), 'Biriminize Bulgu Tebliğ Edildi', 'warning'];
+            [alicilar, baslik, tur] = [birim.map(b => b.id), 'Biriminize bulgu tebliğ edildi', 'warning'];
         } else if (islem === 'SILME_TALEBI') {
-            [alicilar, baslik, tur] = [await yetkililer('AUDIT:DELETE_APPROVE'), 'Onay Bekleyen Silme Talebi', 'warning'];
+            [alicilar, baslik, tur] = [await yetkililer('AUDIT:DELETE_APPROVE'), 'Onay bekleyen silme talebi', 'warning'];
         } else if (islem === 'SILME_ONAY' || islem === 'SILME_RED') {
-            [alicilar, baslik] = [[bulgu.deletionRequestedById], islem === 'SILME_ONAY' ? 'Silme Talebi Onaylandı' : 'Silme Talebi Reddedildi'];
+            [alicilar, baslik] = [[bulgu.deletionRequestedById], islem === 'SILME_ONAY' ? 'Silme talebi onaylandı' : 'Silme talebi reddedildi'];
         } else if (hedef === BULGU.TAMAMLANDI || hedef === BULGU.RISK_KABUL) {
-            [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu Sonuçlandı: ${hedef}`, 'success'];
+            [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu sonuçlandı: ${hedef}`, 'success'];
         }
         const kimlikler = [...new Set(alicilar)].filter((x): x is string => Boolean(x) && x !== user.id);
         if (!kimlikler.length) return;

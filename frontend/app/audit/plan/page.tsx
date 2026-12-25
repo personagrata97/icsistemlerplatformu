@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast';
 import useListe from '@/hooks/useListe';
 import { secenekler } from '@/lib/alanlar';
 import { auditApi } from '@/lib/audit-api';
+import { DENETIM } from '@/lib/denetim-durumu';
 import { PLAN, PLAN_TURU, planApi, type PlanListesi } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
@@ -57,9 +58,9 @@ export default function PlanlarPage() {
             {yillik && (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <StatCard title={`${buYil} Planındaki Denetim`} value={yillik.planlanan} icon={<FileText size={20} />} onClick={() => router.push(`/audit/plan/${yillik.id}`)} />
-                    <StatCard title="Açılan" value={yillik.acilan} icon={<Activity size={20} />} />
-                    <StatCard title="Tamamlanan" value={yillik.tamamlanan} icon={<CheckCircle size={20} />} tone="success" />
-                    <StatCard title="Plan Gerçekleşmesi" value={yillik.oran === null ? '-' : `%${yillik.oran}`} icon={<CalendarRange size={20} />} infoTooltip="Plandaki denetimlerden tamamlananların payı. İptal edilen denetimler hesaba katılmaz." />
+                    <StatCard title="Açılan" value={yillik.acilan} icon={<Activity size={20} />} onClick={() => router.push(`/audit/plan/${yillik.id}?durum=${encodeURIComponent(Object.values(DENETIM).join(','))}`)} />
+                    <StatCard title="Tamamlanan" value={yillik.tamamlanan} icon={<CheckCircle size={20} />} tone="success" onClick={() => router.push(`/audit/plan/${yillik.id}?durum=${encodeURIComponent(DENETIM.TAMAMLANDI)}`)} />
+                    <StatCard title="Plan Gerçekleşmesi" value={yillik.oran === null ? '-' : `%${yillik.oran}`} icon={<CalendarRange size={20} />} olcu infoTooltip="Plandaki denetimlerden tamamlananların payı. İptal edilen denetimler hesaba katılmaz." />
                 </div>
             )}
 

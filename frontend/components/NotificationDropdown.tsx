@@ -1,255 +1,91 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, Check, AlertTriangle, Info } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Bell } from 'lucide-react';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
-import { useRouter, usePathname } from 'next/navigation';
+import { ANLAM } from '@/lib/anlam';
+import { bildirimApi, bildirimDinle, bildirimModulu, type BildirimListesi } from '@/lib/bildirim-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import BildirimSatiri from './shared/BildirimSatiri';
+import { useToast } from './Toast';
+import Button from './ui/Button';
 import DropdownHeader from './ui/DropdownHeader';
+import EmptyState from './ui/EmptyState';
 import LoadingState from './ui/LoadingState';
 import Tooltip from './ui/Tooltip';
-import { auditApi } from '@/lib/audit-api';
-import { formatDateTime } from '@/lib/audit-utils';
 
-interface Notification {
-    id: string;
-    title: string;
-    description: string;
-    type: 'success' | 'warning' | 'info' | 'error';
-    createdAt: string;
-    isRead: boolean;
-    link?: string;
-}
+const ADIM = 10;
 
-interface NotificationDropdownProps {
-    textColor?: string;
-    badgeRingColor?: string;
-}
+/** Üst çubuktaki zil: okunmamış sayısı ve son bildirimler. */
+export default function NotificationDropdown({ textColor = 'text-slate-400', badgeRingColor = 'ring-white' }: { textColor?: string; badgeRingColor?: string }) {
+    const { showToast } = useToast();
+    const modul = bildirimModulu(usePathname() ?? '');
+    const [acik, setAcik] = useState(false);
+    const [adet, setAdet] = useState(ADIM);
+    const [okunmamis, setOkunmamis] = useState(0);
+    const [liste, setListe] = useState<BildirimListesi | null>(null);
+    const kutu = useRef<HTMLDivElement>(null);
+    const kapat = useCallback(() => setAcik(false), []);
+    useOnClickOutside(kutu, kapat);
 
-export default function NotificationDropdown({
-    textColor = 'text-slate-400',
-    badgeRingColor = 'ring-white'
-}: NotificationDropdownProps) {
-    const router = useRouter();
-    const pathname = usePathname();
-    const [isOpen, setIsOpen] = useState(false);
-    const [showAllInDropdown, setShowAllInDropdown] = useState(false);
-    const [notifications, setNotifications] = useState<Notification[]>([]);
-    const [unreadCount, setUnreadCount] = useState(0);
-    const [loading, setLoading] = useState(false);
-    const dropdownRef = useRef<HTMLDivElement>(null);
-
-    useOnClickOutside(dropdownRef, () => setIsOpen(false));
-
-    const getModuleFromPath = (path: string) => {
-        if (path.startsWith('/audit')) return 'audit';
-        if (path.startsWith('/control')) return 'control';
-        if (path.startsWith('/risk')) return 'risk';
-        if (path.startsWith('/sanction')) return 'sanction';
-        return undefined;
-    };
-
-    const loadUnreadCountOnly = async () => {
-        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-        try {
-            const currentModule = getModuleFromPath(pathname);
-            const params = currentModule ? { module: currentModule } : {};
-            const unreadRes = await auditApi.getUnreadNotificationCount(params);
-            setUnreadCount(unreadRes?.count || 0);
-        } catch {
-            // Arka plan sayacı sessizce atlanır
-        }
-    };
-
-    const loadNotifications = async () => {
-        setLoading(true);
-        try {
-            const currentModule = getModuleFromPath(pathname);
-            const params = currentModule ? { module: currentModule } : {};
-            const [data, unreadRes] = await Promise.all([
-                auditApi.getNotifications(params),
-                auditApi.getUnreadNotificationCount(params),
-            ]);
-            setNotifications(Array.isArray(data) ? data : (data?.items || []));
-            setUnreadCount(unreadRes?.count || 0);
-        } catch (error) {
-            console.error('Bildirimler yüklenemedi:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const say = useCallback(() => {
+        if (document.visibilityState === 'visible') bildirimApi.okunmamis(modul).then(setOkunmamis).catch(() => undefined);
+    }, [modul]);
+    const oku = useCallback(() => {
+        bildirimApi.listele({ module: modul, pageSize: adet }).then(l => { setListe(l); setOkunmamis(l.ozet.okunmamis); }).catch(e => showToast(getUserErrorMessage(e), 'error'));
+    }, [modul, adet, showToast]);
 
     useEffect(() => {
-        loadUnreadCountOnly();
-        const interval = setInterval(loadUnreadCountOnly, 60000);
-        const onVisibility = () => {
-            if (document.visibilityState === 'visible') {
-                loadUnreadCountOnly();
-            }
-        };
-        document.addEventListener('visibilitychange', onVisibility);
-        return () => {
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', onVisibility);
-        };
-    }, [pathname]);
-
+        say();
+        const saat = setInterval(say, 60000);
+        document.addEventListener('visibilitychange', say);
+        return () => { clearInterval(saat); document.removeEventListener('visibilitychange', say); };
+    }, [say]);
+    useEffect(() => { setListe(null); setAdet(ADIM); setAcik(false); }, [modul]);
+    useEffect(() => { if (acik) oku(); }, [acik, oku]);
+    useEffect(() => bildirimDinle(acik ? oku : say), [acik, oku, say]);
     useEffect(() => {
-        if (isOpen) {
-            loadNotifications();
-        }
-    }, [isOpen, pathname]);
-
-    const markAllAsRead = async () => {
-        try {
-            const currentModule = getModuleFromPath(pathname);
-            const params = currentModule ? { module: currentModule } : {};
-            await auditApi.markAllNotificationsAsRead(params);
-            setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-            setUnreadCount(0);
-        } catch (error) {
-            console.error('Tümü okundu işaretlenemedi', error);
-        }
-    };
-
-    const markAsRead = async (id: string) => {
-        try {
-            await auditApi.markNotificationAsRead(id);
-            setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-            setUnreadCount(prev => Math.max(0, prev - 1));
-        } catch (error) {
-            console.error('Okundu işaretlenemedi', error);
-        }
-    };
-
-    const notificationsPageRoute = pathname?.startsWith('/control')
-        ? '/control/notifications'
-        : pathname?.startsWith('/risk')
-        ? '/risk/notifications'
-        : pathname?.startsWith('/sanction')
-        ? '/sanction/notifications'
-        : pathname?.startsWith('/audit')
-        ? '/audit/notifications'
-        : null;
-
-    const handleNotificationClick = (notification: Notification) => {
-        if (!notification.isRead) {
-            markAsRead(notification.id);
-        }
-        if (notification.link) {
-            setIsOpen(false);
-            router.push(notification.link);
-        } else if (notificationsPageRoute) {
-            setIsOpen(false);
-            router.push(notificationsPageRoute);
-        }
-    };
-
-    const getIcon = (type: string) => {
-        switch (type) {
-            case 'success': return <Check size={16} className="text-emerald-500" />;
-            case 'warning': return <AlertTriangle size={16} className="text-amber-500" />;
-            case 'info': return <Info size={16} className="text-blue-500" />;
-            default: return <Info size={16} className="text-slate-500" />;
-        }
-    };
-
-    const displayNotifications = showAllInDropdown ? notifications : notifications.slice(0, 5);
+        if (!acik) return;
+        const tus = (e: KeyboardEvent) => { if (e.key === 'Escape') setAcik(false); };
+        document.addEventListener('keydown', tus);
+        return () => document.removeEventListener('keydown', tus);
+    }, [acik]);
 
     return (
-        <div className="relative" ref={dropdownRef}>
-            <Tooltip content="Bildirimler" position="bottom" disabled={isOpen}>
+        <div className="relative" ref={kutu}>
+            <Tooltip content="Bildirimler" position="bottom" disabled={acik}>
                 <button
                     type="button"
-                    aria-label="Bildirimler"
-                    onClick={() => setIsOpen(prev => !prev)}
-                    className={`p-2 ${textColor} hover:text-primary hover:bg-primary/5 rounded-lg transition-colors relative`}
+                    aria-label={okunmamis ? `Bildirimler, ${okunmamis} okunmamış` : 'Bildirimler'}
+                    aria-expanded={acik}
+                    onClick={() => setAcik(a => !a)}
+                    className={`relative rounded-lg p-2 ${textColor} transition-colors hover:bg-primary/5 hover:text-primary`}
                 >
                     <Bell size={20} />
-                    {unreadCount > 0 && (
-                        <span className={`absolute -right-0.5 -top-0.5 min-w-4 h-4 px-1 bg-red-500 text-white text-2xs font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center tabular-nums`}>
-                            {unreadCount > 99 ? '99+' : unreadCount}
+                    {okunmamis > 0 && (
+                        <span className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-2xs font-bold tabular-nums text-white ring-2 ${ANLAM.danger.dolu} ${badgeRingColor}`}>
+                            {okunmamis > 99 ? '99+' : okunmamis}
                         </span>
                     )}
                 </button>
             </Tooltip>
 
-            {isOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            {acik && (
+                <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0 max-sm:w-auto sm:w-96">
                     <DropdownHeader title="Bildirimler">
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); markAllAsRead(); }}
-                            disabled={unreadCount === 0}
-                            className={`text-xs font-semibold px-2 py-0.5 rounded transition-colors ${unreadCount === 0 ? 'text-slate-400 opacity-50 cursor-not-allowed' : 'text-primary hover:bg-primary/5'}`}
-                        >
-                            Tümünü Okundu İşaretle
-                        </button>
+                        <Button variant="ghost" size="sm" disabled={!okunmamis} onClick={() => bildirimApi.hepsiniOku(modul).catch(e => showToast(getUserErrorMessage(e), 'error'))}>Tümünü Okundu İşaretle</Button>
                     </DropdownHeader>
-
-                    <div className="max-h-[400px] overflow-y-auto">
-                        {loading && notifications.length === 0 ? (
-                            <div className="py-6">
-                                <LoadingState message="Bildirimler yükleniyor..." />
-                            </div>
-                        ) : displayNotifications.length > 0 ? (
-                            <div className="divide-y divide-slate-100">
-                                {displayNotifications.map(notification => (
-                                    <div
-                                        key={notification.id}
-                                        onClick={() => handleNotificationClick(notification)}
-                                        className={`p-4 hover:bg-slate-50 cursor-pointer transition-colors flex gap-3 ${!notification.isRead ? 'bg-blue-50/10' : ''}`}
-                                    >
-                                        <div className="mt-1 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-white border border-slate-100 shadow-sm">
-                                            {getIcon(notification.type || 'info')}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex justify-between items-start gap-2 mb-1">
-                                                <h4 className={`text-sm ${!notification.isRead ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>
-                                                    {String(notification.title || '')}
-                                                </h4>
-                                                <span className="text-2xs text-slate-400 whitespace-nowrap tabular-nums">
-                                                    {notification.createdAt ? formatDateTime(notification.createdAt) : ''}
-                                                </span>
-                                            </div>
-                                            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                                                {String(notification.description || '')}
-                                            </p>
-                                        </div>
-                                        {!notification.isRead && (
-                                            <div className="mt-2 w-2 h-2 bg-primary rounded-full shrink-0"></div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="py-12 text-center">
-                                <Bell size={40} className="mx-auto text-slate-200 mb-3" />
-                                <p className="text-slate-400 text-sm">Hiç bildiriminiz yok</p>
-                            </div>
-                        )}
+                    <div className="max-h-[min(26rem,60vh)] overflow-y-auto">
+                        {!liste ? <LoadingState message="Bildirimler yükleniyor..." />
+                            : liste.items.length ? <div className="divide-y divide-slate-100">{liste.items.map(b => <BildirimSatiri key={b.id} bildirim={b} kisa onAc={kapat} />)}</div>
+                                : <EmptyState icon={Bell} title="Bildirim yok" />}
                     </div>
-
-                    {(notificationsPageRoute || notifications.length > 5) && (
-                        <div className="bg-slate-50 border-t border-slate-100">
-                            {notificationsPageRoute ? (
-                                <Link
-                                    href={notificationsPageRoute}
-                                    onClick={() => setIsOpen(false)}
-                                    className="block w-full py-2.5 px-4 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors text-center"
-                                >
-                                    Tüm Bildirimleri Gör
-                                </Link>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={() => setShowAllInDropdown((prev) => !prev)}
-                                    className="block w-full py-2.5 px-4 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors text-center"
-                                >
-                                    {showAllInDropdown ? 'Daha Az Göster' : `Tüm Bildirimleri Göster (${notifications.length})`}
-                                </button>
-                            )}
-                        </div>
+                    {modul ? (
+                        <Link href={`/${modul}/notifications`} onClick={kapat} className="block border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-center text-xs font-semibold text-primary no-underline hover:bg-primary/5">Tüm Bildirimler</Link>
+                    ) : liste && liste.total > liste.items.length && adet < 100 && (
+                        <div className="border-t border-slate-100 bg-slate-50 p-1.5 text-center"><Button variant="ghost" size="sm" onClick={() => setAdet(a => Math.min(100, a + 30))}>Daha Fazla Göster</Button></div>
                     )}
                 </div>
             )}

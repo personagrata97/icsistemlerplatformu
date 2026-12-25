@@ -42,7 +42,7 @@ function UnitAuditsPageContent() {
             setAudits(list);
         } catch (err) {
             console.error('Birim denetimleri yüklenirken hata:', err);
-            showToast(getUserErrorMessage(err, 'Denetim listesi yüklenirken bir hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(err, 'Denetim listesi yüklenemedi.'), 'error');
             setAudits([]);
         } finally {
             if (showSpinner) setLoading(false);

@@ -16,7 +16,7 @@ export interface ModuleHeaderProps {
     /** Sayfanın menüdeki simgesi */
     simge?: LucideIcon;
     onToggleSidebar?: () => void;
-    /** Geniş ekranda menü kapalıyken modül adı üst çubukta görünür; dar ekranda hep görünür */
+    /** Modül adı menünün başında yazar. Menü kapalıyken ve dar ekranda sayfa açıklamasının başına geçer. */
     menuKapali?: boolean;
     hideSidebarToggle?: boolean;
 }
@@ -70,13 +70,13 @@ export default function ModuleHeader({
                         </div>
                     )}
                     <div className="min-w-0">
-                        <p className={`text-2xs font-semibold leading-none text-primary mb-0.5 ${menuKapali ? '' : 'lg:hidden'}`}>{MODULLER[modul].ad}</p>
                         <h1 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight leading-tight truncate" id="page-title">
                             {String(title || '')}
                         </h1>
-                        {subtitle && (
-                            <p className="hidden lg:block text-xs text-slate-500 font-medium mt-0.5 truncate">{subtitle}</p>
-                        )}
+                        <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
+                            <span className={`font-semibold text-slate-700 ${menuKapali ? '' : 'lg:hidden'}`}>{MODULLER[modul].ad}</span>
+                            {subtitle && <span className="hidden lg:inline">{menuKapali && ' · '}{subtitle}</span>}
+                        </p>
                     </div>
                 </div>
             </div>

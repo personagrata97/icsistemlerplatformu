@@ -33,11 +33,12 @@ export class DegerlendirmeService {
     async listele(f: DegerlendirmeListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams(f);
         const [durumlar, donemler] = [bol(f.durum), bol(f.donem)];
+        const geciken: Prisma.ControlAssessmentWhereInput = { status: DEGERLENDIRME.BIRIMDE, sonTarih: { lt: terminSiniri() } };
         const where: Prisma.ControlAssessmentWhereInput = {
             ...(durumlar.length && { status: { in: durumlar } }), ...(donemler.length && { donem: { in: donemler } }), ...aramaKosulu(f.ara, ['department', 'donem']),
         };
+        if (f.geciken) where.AND = [geciken];
         const say = (w: Prisma.ControlAssessmentWhereInput) => this.prisma.controlAssessment.count({ where: w });
-        const geciken: Prisma.ControlAssessmentWhereInput = { status: DEGERLENDIRME.BIRIMDE, sonTarih: { lt: terminSiniri() } };
         const [kayitlar, total, birimde, onayBekleyen, onaylanan, gecikenSayisi, donemListesi] = await Promise.all([
             this.prisma.controlAssessment.findMany({ where, include: { items: { select: { rating: true } }, respondedBy: kisi }, skip, take, orderBy: [{ [f.sortBy ?? 'created_at']: f.sortDir ?? 'desc' }, { department: 'asc' }, { id: 'asc' }] }),
             say(where), say({ status: DEGERLENDIRME.BIRIMDE }), say({ status: DEGERLENDIRME.YANITLANDI }), say({ status: DEGERLENDIRME.ONAYLANDI }), say(geciken),
@@ -82,7 +83,7 @@ export class DegerlendirmeService {
                 data: { donem, department, sonTarih: termin, requestedById: user.id, items: { create: kontroller.filter(k => k.department === department).map(k => ({ controlId: k.id })) } },
             });
             await this.kayitlar.createLog({ action: 'Öz değerlendirme başlatıldı', details: `${department}, ${donem}`, targetType: 'ControlAssessment', targetId: d.id });
-            await this.birime(d, { title: 'Öz Değerlendirme Bekleniyor', description: `${donem}. Son tarih: ${termin.toLocaleDateString('tr-TR')}`, type: 'warning' });
+            await this.birime(d, { title: 'Öz değerlendirme bekleniyor', description: `${donem}. Son tarih: ${termin.toLocaleDateString('tr-TR')}`, type: 'warning' });
         }
         return { baslatilan: adlar.length };
     }
@@ -93,11 +94,11 @@ export class DegerlendirmeService {
         const metin = degerlendirmeAkisi.denetle(ad, baglam(d), user, null, not, 'Öz değerlendirme');
         const karar = { reviewerId: user.id, reviewedAt: new Date() };
         const sonuc = {
-            ONAYLA: { data: { status: DEGERLENDIRME.ONAYLANDI, returnReason: null, ...karar }, baslik: 'Öz Değerlendirmeniz Onaylandı', tur: 'success' as const },
-            IADE_ET: { data: { status: DEGERLENDIRME.BIRIMDE, returnReason: metin, ...karar }, baslik: 'Öz Değerlendirmeniz İade Edildi', tur: 'warning' as const },
-            YENIDEN_AC: { data: { status: DEGERLENDIRME.BIRIMDE, returnReason: metin, ...karar }, baslik: 'Öz Değerlendirmeniz Yeniden Açıldı', tur: 'warning' as const },
+            ONAYLA: { data: { status: DEGERLENDIRME.ONAYLANDI, returnReason: null, ...karar }, baslik: 'Öz değerlendirmeniz onaylandı', tur: 'success' as const },
+            IADE_ET: { data: { status: DEGERLENDIRME.BIRIMDE, returnReason: metin, ...karar }, baslik: 'Öz değerlendirmeniz iade edildi', tur: 'warning' as const },
+            YENIDEN_AC: { data: { status: DEGERLENDIRME.BIRIMDE, returnReason: metin, ...karar }, baslik: 'Öz değerlendirmeniz yeniden açıldı', tur: 'warning' as const },
             SURE_DEGISTIR: null,
-            IPTAL_ET: { data: { status: DEGERLENDIRME.IPTAL, returnReason: metin, ...karar }, baslik: 'Öz Değerlendirme İptal Edildi', tur: 'info' as const },
+            IPTAL_ET: { data: { status: DEGERLENDIRME.IPTAL, returnReason: metin, ...karar }, baslik: 'Öz değerlendirme iptal edildi', tur: 'info' as const },
         }[ad];
         if (!sonuc) throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         await this.yaz(d, DEGERLENDIRME_ISLEMLERI[ad].kayit, sonuc.data, metin ? `Gerekçe: ${metin}` : undefined);
@@ -110,7 +111,7 @@ export class DegerlendirmeService {
         degerlendirmeAkisi.denetle('SURE_DEGISTIR', baglam(d), user, null, undefined, 'Öz değerlendirme');
         const sonTarih = gelecekTermin(tarih), gun = sonTarih.toLocaleDateString('tr-TR');
         await this.yaz(d, DEGERLENDIRME_ISLEMLERI.SURE_DEGISTIR.kayit, { sonTarih }, `Yeni tarih: ${gun}. Gerekçe: ${gerekce}`);
-        await this.birime(d, { title: 'Öz Değerlendirmenin Son Tarihi Değişti', description: `${d.donem}: ${gun}`, type: 'info' });
+        await this.birime(d, { title: 'Öz değerlendirmenin son tarihi değişti', description: `${d.donem}: ${gun}`, type: 'info' });
         return this.getir(id, user);
     }
 
@@ -159,7 +160,7 @@ export class DegerlendirmeService {
         await this.prisma.$transaction(satirlar.map(({ id: satir, rating, justification, likelihood, impact }) => this.prisma.controlAssessmentItem.update({
             where: { id: satir }, data: { rating: rating || null, justification: justification?.trim() || null, likelihood: likelihood ?? null, impact: impact ?? null },
         })));
-        if (gonder) await this.bildirimler.notifyByPermission('CONTROL:ASSESSMENT_REVIEW', { title: 'Öz Değerlendirme Onayınızı Bekliyor', description: `${birim}, ${d.donem}`, type: 'info', module: 'control', link: `/control/rcsa/${id}` });
+        if (gonder) await this.bildirimler.notifyByPermission('CONTROL:ASSESSMENT_REVIEW', { title: 'Öz değerlendirme onayınızı bekliyor', description: `${birim}, ${d.donem}`, type: 'info', module: 'control', link: `/control/rcsa/${id}` });
         return { success: true };
     }
 }
