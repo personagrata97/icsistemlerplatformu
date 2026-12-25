@@ -1,13 +1,17 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 import type { GovernanceConfigVersion } from '@prisma/client';
 import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
 import { birlestir, DEFAULT_GOVERNANCE_CONFIG, getActiveGovernanceConfig, GovernanceConfig, setActiveGovernanceConfig } from './governance-config.types';
+import { gorseliDenetle, kimligiDenetle, KURUM_KLASORU, type GorselTuru } from './kurum/kurum-kimligi';
 import { AuditLogService } from './logs/audit-log.service';
 import { NotificationService } from './notification/notification.service';
 import { syncOrgFromGovernance } from './org-config';
 import { Kapsam, kapsamDegerleri, kapsami, ParametreFarki, parametreFarki } from './parametre-farki';
 import { PrismaService } from './prisma.service';
+import { dosyayiSakla, saklananDosya } from './yuklenen-dosya';
 
 const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
 const AYIN_SON_GUNU = (ay: number) => new Date(Date.UTC(2024, ay, 0)).getUTCDate();
@@ -80,7 +84,8 @@ export class GovernanceConfigService implements OnModuleInit {
     }
 
     /** Alanların tek başına bakılınca görülmeyen tutarsızlıkları */
-    private denetle({ findingPolicy: f }: GovernanceConfig) {
+    private denetle({ identity, findingPolicy: f }: GovernanceConfig) {
+        kimligiDenetle(identity);
         const kategoriler = f.solutionCategories.map(k => k.trim());
         if (!kategoriler.length || kategoriler.some(k => !k)) throw new BadRequestException('En az bir çözüm kategorisi yazın; boş satır bırakmayın.');
         if (new Set(kategoriler.map(k => k.toLocaleLowerCase('tr-TR'))).size !== kategoriler.length) throw new BadRequestException('Aynı çözüm kategorisi iki kez yazılmış.');
@@ -149,7 +154,7 @@ export class GovernanceConfigService implements OnModuleInit {
         return {
             degisiklikler: temel ? parametreFarki(temel, this.oku(s)) : [],
             /** Bu sürüme dönülürse değişecek değerler */
-            donuste: s.status === 'ARCHIVED' ? parametreFarki(getActiveGovernanceConfig(), this.eskiHali(s)) : [],
+            donuste: s.status === 'ARCHIVED' ? parametreFarki(getActiveGovernanceConfig(), this.oku(s)) : [],
             onaylayabilir: s.status === 'DRAFT' && yetkiliMi(user, YAYIMLAYAN) && (s.createdById !== user.id || !(await this.onayGerekir('DENETIM', user))),
             geriCekebilir: s.status === 'DRAFT' && s.createdById === user.id,
         };
@@ -185,24 +190,24 @@ export class GovernanceConfigService implements OnModuleInit {
         return { success: true };
     }
 
-    /** Eski sürümün değerleri; logo dosyası saklanmadığı için logo değişmez. */
-    private eskiHali(s: GovernanceConfigVersion): GovernanceConfig {
-        const c = this.oku(s);
-        return { ...c, identity: { ...c.identity, logoFilePath: getActiveGovernanceConfig().identity.logoFilePath } };
-    }
-
     /** Eski sürüm yeni sürüm olarak kaydedilir; geçmiş değişmez. */
     async geriDon(id: string, gerekce: string, user: any) {
         const s = await this.bul(id, user);
         if (s.status !== 'ARCHIVED') throw new ConflictException('Yalnızca eskiden yürürlükte olan bir sürüme dönülebilir.');
-        return this.kaydet({ config: this.eskiHali(s), gerekce: `${s.versionNumber}. sürüme dönüldü: ${gerekce}` }, user);
+        return this.kaydet({ config: this.oku(s), gerekce: `${s.versionNumber}. sürüme dönüldü: ${gerekce}` }, user);
     }
 
-    async logoDegisti(logoFilePath: string, user: any) {
-        const yeni = birlestir(getActiveGovernanceConfig(), { identity: { logoFilePath } });
-        const s = await this.surumAc(yeni, 'ACTIVE', { kapsam: 'KURUM', gerekce: 'Kurum logosu değiştirildi', user });
-        this.uygula(yeni);
-        await this.logla(s, 'Kurum logosu değiştirildi', `${s.versionNumber}. sürüm`);
+    /** Dosya sunucuya alınır ve adı döner; hiçbir sürümde kullanılmayan eski dosyalar bu sırada silinir. */
+    async gorselYukle(tur: GorselTuru, file: Express.Multer.File | undefined): Promise<{ dosya: string }> {
+        if (!file?.buffer?.length) throw new BadRequestException('Görsel dosyasını seçin.');
+        gorseliDenetle(tur, file.buffer);
+        const { dosya } = dosyayiSakla(file, KURUM_KLASORU, ['.png', '.jpg', '.jpeg']);
+        const dizin = path.dirname(saklananDosya(KURUM_KLASORU, dosya)!);
+        for (const ad of await fs.promises.readdir(dizin)) {
+            const yol = path.join(dizin, ad);
+            if (Date.now() - (await fs.promises.stat(yol)).mtimeMs > 86_400_000 && !(await this.prisma.governanceConfigVersion.count({ where: { configJson: { contains: ad } } }))) await fs.promises.unlink(yol);
+        }
+        return { dosya };
     }
 
     private logla = (s: { id: string }, action: string, details: string) => this.kayit.createLog({ action, details, targetType: 'GovernanceConfigVersion', targetId: s.id });

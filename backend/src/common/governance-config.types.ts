@@ -1,5 +1,6 @@
 /** Kurum parametreleri: kurum bilgileri, denetim kuralları ve bulgu süreleri. Kurum Bilgileri ve Denetim Kuralları ekranlarından değişir, her değişiklik yeni sürümdür. */
 import type { YaziTipi } from './belge/yazi-tipleri';
+import { ORG } from './org-config';
 
 export interface GovernanceIdentityConfig {
     companyFullName: string;
@@ -9,7 +10,13 @@ export interface GovernanceIdentityConfig {
     fontFamily: YaziTipi;
     bodyFontSizePt: number;
     textAlign: 'justify' | 'left';
-    logoFilePath?: string;
+    /** uploads/kurum altındaki dosya adı; boşsa kurulumla gelen kullanılır */
+    logoFile: string;
+    iconFile: string;
+    /** Kurum rengi, #rrggbb */
+    primaryColor: string;
+    /** Kurum içi sayılan e-posta uzantıları (kurum.com.tr) */
+    emailDomains: string[];
     /** Doğum günü, kıdem yılı ve terfi kutlamaları */
     celebrationsEnabled: boolean;
 }
@@ -76,14 +83,17 @@ export interface RuleDiffProposal {
 export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
     schemaVersion: 1,
     identity: {
-        companyFullName: process.env.ORG_COMPANY_FULL_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
-        departmentName: process.env.ORG_DEPARTMENT_NAME || 'Teftiş Kurulu Müdürlüğü',
-        headTitle: process.env.ORG_HEAD_TITLE || 'Teftiş Kurulu Müdürü',
-        confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL',
+        companyFullName: ORG.companyFullName,
+        departmentName: ORG.departmentName,
+        headTitle: ORG.headTitle,
+        confidentiality: ORG.confidentiality,
         fontFamily: 'Arial',
         bodyFontSizePt: 10,
         textAlign: 'justify',
-        logoFilePath: '/uploads/assets/logo.png',
+        logoFile: '',
+        iconFile: '',
+        primaryColor: '#009c45',
+        emailDomains: (process.env.ORG_EMAIL_DOMAINS ?? 'emlakkatilimtfs.com.tr').split(',').map(u => u.trim().toLowerCase()).filter(Boolean),
         celebrationsEnabled: true,
     },
     workflow: {

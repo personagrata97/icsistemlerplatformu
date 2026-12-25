@@ -243,7 +243,7 @@ function FastTrackPageContent() {
         return (
             <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-slate-900 p-6">
                 <LoadingSpinner size="lg" className="mb-4" />
-                <p className="text-sm font-semibold tracking-wider text-slate-400">EMLAK KATILIM TASARRUF FİNANSMAN AŞ HIZLI MUTABAKAT PORTALI</p>
+                <p className="text-sm font-semibold tracking-wider text-slate-400">Hızlı Mutabakat</p>
                 <p className="text-xs text-slate-500 mt-2">Güvenli veriler yükleniyor, bekleyin...</p>
             </div>
         );
@@ -534,7 +534,7 @@ function FastTrackPageContent() {
                                         <h4 className="text-sm font-extrabold text-[#0A7A4B]">Active Directory Güvenlik Mührü Beyanı</h4>
                                         
                                         <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-                                            Aşağıda belirtilen işlem parametreleri ve yönetim beyanınız, Emlak Katılım Teftiş Kurulu AMS altyapısı üzerinde 
+                                            Aşağıda belirtilen işlem parametreleri ve yönetim beyanınız, Teftiş Kurulu kayıtları üzerinde 
                                             <strong> SHA-256</strong> kriptografik algoritmasıyla tekil bir dijital güvenlik mührüne dönüştürülmüştür. 
                                             Bu işlem, ıslak imzalı tutanak hükmünde olup inkar edilemezlik ve tam uyumluluk sağlamaktadır.
                                         </p>

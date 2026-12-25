@@ -10,7 +10,8 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { belgeKur, riskRengi } from '../common/belge/belge';
-import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
+import { BRAND_COLORS } from '../common/brand-colors';
+import { kurumIciAdres } from '../common/kurum/kurum-kimligi';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu } from './bulgu-suresi';
@@ -345,8 +346,7 @@ export class FindingService {
     async notifyFinding(id: string, email: string, user: any) {
         const { bulgu: finding } = await this.workflow.denetle(id, 'TEBLIG_ET', undefined, user);
 
-        const allowedDomains = ['@emlakkatilimtfs.com.tr'];
-        if (!allowedDomains.some(domain => email?.trim().toLowerCase().endsWith(domain))) throw new ForbiddenException('Sadece kurum içi e-posta adreslerine bildirim gönderilebilir.');
+        if (!kurumIciAdres(email)) throw new ForbiddenException('Bu adres kurumun e-posta uzantılarından birinde değil. Uzantılar Kurum Bilgileri ekranında tanımlanır.');
 
         const magicToken = crypto.randomBytes(32).toString('hex');
 
@@ -414,7 +414,7 @@ export class FindingService {
                     
                     <!-- CTA Button -->
                     <div style="text-align: center; margin: 35px 0;">
-                        <a href="${magicLink}" style="display: inline-block; background: linear-gradient(135deg, ${EMAIL_COLORS.ctaGradientStart} 0%, ${EMAIL_COLORS.ctaGradientEnd} 100%); color: #ffffff; text-decoration: none; padding: 15px 35px; border-radius: 8px; font-weight: bold; font-size: 15px; box-shadow: 0 4px 10px ${EMAIL_COLORS.ctaShadow}; border: 1px solid ${EMAIL_COLORS.ctaBorder}; transition: all 0.2s;">
+                        <a href="${magicLink}" style="display: inline-block; background: linear-gradient(135deg, ${BRAND_COLORS.primary} 0%, ${BRAND_COLORS.primaryDark} 100%); color: #ffffff; text-decoration: none; padding: 15px 35px; border-radius: 8px; font-weight: bold; font-size: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 1px solid ${BRAND_COLORS.primaryDark}; transition: all 0.2s;">
                             🔐 SSO Doğrulamalı Hızlı Mutabakat Portalı
                         </a>
                     </div>

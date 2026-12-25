@@ -10,6 +10,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { istek } from '@/lib/http';
 import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import { useKurumOzeti } from '@/lib/kurum';
 import Logo from '@/components/ui/Logo';
 
 /** Etik Hat'ın ayrı adresi varsa oraya, yoksa bu adresteki sayfasına gidilir. */
@@ -22,6 +23,7 @@ export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
     const { login } = useAuth();
     const { showToast } = useToast();
+    const kurum = useKurumOzeti();
 
     // Oturumu kapanan kullanıcı neden giriş ekranında olduğunu görür.
     useEffect(() => {
@@ -90,7 +92,7 @@ export default function LoginPage() {
                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                         </div>
-                        <p className="text-xs text-slate-500">Bilgisayarınızı açarken kullandığınız kullanıcı adı ve şifreyle giriş yapın.</p>
+                        {kurum?.sirketHesabi && <p className="text-xs text-slate-500">Bilgisayarınızı açarken kullandığınız kullanıcı adı ve şifreyle giriş yapın.</p>}
                         <Button type="submit" variant="primary" isLoading={loading} className="w-full">
                             Giriş Yap
                         </Button>
@@ -108,7 +110,7 @@ export default function LoginPage() {
                     </a>
                     {' '}üzerinden bildirebilirsiniz.
                 </p>
-                <p className="mt-2 text-center text-xs text-slate-400">© {new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ</p>
+                <p className="mt-2 text-center text-xs text-slate-400">{kurum ? `© ${new Date().getFullYear()} ${kurum.ad}` : '\u00a0'}</p>
             </div>
         </div>
     );

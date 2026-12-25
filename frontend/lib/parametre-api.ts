@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { cagir, dosyaFormu } from './cagir';
+import { kurumuYenile } from './kurum';
 
 /** backend/src/common/governance-config.types.ts ile aynı alanlar */
 export interface KurumKimligi {
     companyFullName: string; departmentName: string; headTitle: string; confidentiality: string;
-    fontFamily: string; bodyFontSizePt: number; textAlign: 'justify' | 'left'; logoFilePath?: string; celebrationsEnabled: boolean;
+    fontFamily: string; bodyFontSizePt: number; textAlign: 'justify' | 'left'; logoFile: string; iconFile: string; primaryColor: string; emailDomains: string[]; celebrationsEnabled: boolean;
 }
 export interface DenetimAkisi {
     coolingOffAssignmentYears: number; coolingOffConsultingYears: number;
@@ -39,9 +40,13 @@ let yururlukteki: Parametreler | null = null;
 const dinleyenler = new Set<() => void>();
 const dinle = (f: () => void) => { dinleyenler.add(f); return () => { dinleyenler.delete(f); }; };
 
+const gorunum = ({ identity: k }: Parametreler) => [k.logoFile, k.iconFile, k.primaryColor, k.companyFullName].join('|');
+
 /** Yürürlükteki parametreler; oturum açılınca ve değişiklikten sonra okunur. */
 export async function parametreleriOku(): Promise<Parametreler> {
+    const onceki = yururlukteki;
     yururlukteki = (await cagir<{ config: Parametreler }>('governance/config', 'Kurum ayarları yüklenemedi.')).config;
+    if (onceki && gorunum(onceki) !== gorunum(yururlukteki)) kurumuYenile();
     dinleyenler.forEach(f => f());
     return yururlukteki;
 }
@@ -52,7 +57,7 @@ export const parametreApi = {
     onizle: (config: ParametreDegisikligi) => cagir<{ farklar: ParametreFarki[]; dogrudan: boolean }>('governance/config/onizle', 'Değişiklikler okunamadı.', 'POST', { config }),
     kaydet: (config: ParametreDegisikligi, gerekce: string, sourceDocumentId?: string) =>
         cagir<{ versionNumber: number; dogrudan: boolean }>('governance/config', 'Değişiklik kaydedilemedi.', 'POST', { config, gerekce, sourceDocumentId }),
-    logoYukle: (dosya: File) => cagir('governance/upload-logo', 'Logo yüklenemedi.', 'POST', dosyaFormu(dosya)),
+    gorselYukle: (tur: 'logo' | 'simge', dosya: File) => cagir<{ dosya: string }>(`governance/gorsel/${tur}`, 'Görsel yüklenemedi.', 'POST', dosyaFormu(dosya)),
     surumler: (kapsam: Kapsam) => cagir<Surum[]>(`governance/versions?kapsam=${kapsam}`, 'Sürümler yüklenemedi.'),
     surum: (id: string) => cagir<SurumAyrintisi>(`governance/versions/${id}`, 'Sürüm okunamadı.'),
     onayla: (id: string) => cagir(`governance/versions/${id}/onayla`, 'Değişiklik onaylanamadı.', 'POST', {}),

@@ -66,8 +66,8 @@
 
     html.dark .nav-link:hover,
     html.dark .nav-link.active {
-        background-color: rgba(16, 185, 129, 0.14);
-        color: #34d399;
+        background-color: rgb(var(--kurum-yazi) / 0.16);
+        color: rgb(var(--kurum-yazi));
     }
 
     /* Form Elemanları */

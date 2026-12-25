@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { BRAND_COLORS } from '../brand-colors';
+import { logoYolu } from '../kurum/kurum-kimligi';
 import { ORG } from '../org-config';
 import { getActiveGovernanceConfig } from '../governance-config.types';
 import { YAZI_TIPLERI, yaziTipi, type Kalinlik, type YaziTipi } from './yazi-tipleri';
@@ -109,12 +110,6 @@ export function sutunHizasi(degerler: string[]): Hiza {
     if (dolu.every(d => /^-?₺?\s?-?[\d.]+,\d{2}(\s?(₺|TL|USD|EUR|\$|€))?$/.test(d))) return 'right';
     return dolu.some(d => d.length > UZUN_METIN) ? 'left' : 'center';
 }
-
-/** Kurumun yüklediği logo; yoksa kurulumla gelen */
-export const logoYolu = (): string => {
-    const ozel = path.join(process.cwd(), 'uploads', 'assets', 'logo.png');
-    return fs.existsSync(ozel) ? ozel : path.join(VARLIKLAR, 'logo.png');
-};
 
 /**
  * Belgenin altındaki imza. `imza` boş bırakılırsa belge sistem dışında imzalanır ve yer ayrılır;

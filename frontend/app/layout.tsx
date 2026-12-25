@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import './globals.css'
 import './dark-mode.css'
 import type { Metadata } from 'next'
+import { KURUM_ADRESI, KURUM_TEMASI } from '@/lib/kurum-adresi'
 import localFont from 'next/font/local'
 import LayoutWrapper from '@/components/LayoutWrapper'
 import { ToastProvider } from '@/components/Toast'
@@ -49,6 +50,7 @@ const poppins = localFont({
 export const metadata: Metadata = {
     title: 'Pharos İç Sistemler Platformu',
     description: 'Teftiş, iç kontrol, risk yönetimi ve MASAK uyum',
+    icons: { icon: KURUM_ADRESI.simge },
 }
 
 export default function RootLayout({
@@ -59,6 +61,7 @@ export default function RootLayout({
     return (
         <html lang="tr" suppressHydrationWarning>
             <head>
+                <link id={KURUM_TEMASI} rel="stylesheet" href={KURUM_ADRESI.tema} />
                 <script
                     dangerouslySetInnerHTML={{
                         __html: `try{var t=localStorage.getItem('pharos-theme');var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}`,

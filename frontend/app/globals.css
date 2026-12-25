@@ -3,7 +3,10 @@
 @tailwind utilities;
 
 :root {
-    --primary: #009c45;
+    /* Kurum rengi sunucudan gelir (kurum/tema.css); buradaki değerler sunucuya ulaşılamazsa kullanılır */
+    --kurum: 0 156 69;
+    --kurum-koyu: 0 122 54;
+    --kurum-yazi: 0 156 69;
     --text-main: #000000;
     --text-light: #6b7280;
     --white: #ffffff;
@@ -147,8 +150,8 @@ h1, h2, h3, h4, h5, h6 {
 
 .nav-link:hover,
 .nav-link.active {
-    background-color: #f0fdf4;
-    color: var(--primary);
+    background-color: rgb(var(--kurum) / 0.06);
+    color: rgb(var(--kurum-yazi));
 }
 
 .nav-link svg {
@@ -272,11 +275,11 @@ h1, h2, h3, h4, h5, h6 {
 
 .tbl-row.secili,
 .tbl-row:hover {
-    background-color: #f0fdf4;
+    background-color: rgb(var(--kurum) / 0.06);
 }
 
 .tbl-row:hover {
-    box-shadow: inset 4px 0 0 var(--primary);
+    box-shadow: inset 4px 0 0 rgb(var(--kurum));
 }
 
 .tbl-row td {
@@ -473,7 +476,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .tbl-row:hover .cell-title {
-    color: var(--primary);
+    color: rgb(var(--kurum-yazi));
 }
 
 .cell-subtitle {

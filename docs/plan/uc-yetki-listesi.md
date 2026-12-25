@@ -168,6 +168,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /health/ready | Herkese açık |  |
 | GET /jobs/:jobId | Oturum yeterli |  |
 | GET /kanit/:id/file | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
+| GET /kurum/kimlik | Herkese açık |  |
+| GET /kurum/logo | Herkese açık |  |
+| GET /kurum/simge | Herkese açık |  |
+| GET /kurum/tema.css | Herkese açık |  |
 | GET /leaves/team | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /logs | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
@@ -355,8 +359,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ekip/:modul/egitimler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /governance/config | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | POST /governance/config/onizle | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
+| POST /governance/gorsel/:tur | ADMIN:PARAM_EDIT |  |
 | POST /governance/ornek-belge | ADMIN:PARAM_EDIT |  |
-| POST /governance/upload-logo | ADMIN:PARAM_EDIT |  |
 | POST /governance/versions/:id/geri-cevir | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/versions/:id/geri-don | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | POST /governance/versions/:id/onayla | AUDIT:GOVERNANCE_PUBLISH |  |

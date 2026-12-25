@@ -4,8 +4,10 @@ import {
     TextRun, VerticalAlign, WidthType,
 } from 'docx';
 import { BRAND_COLORS } from '../brand-colors';
+import { gorselBoyutu, pngMi } from '../gorsel';
+import { logoYolu } from '../kurum/kurum-kimligi';
 import { ORG } from '../org-config';
-import { ETIKET, imzaMetni, kurumBicimi, logoYolu, sutunHizasi, type Belge, type BelgeAyari, type Hucre, type Kolon, type Renk, type Tablo } from './belge';
+import { ETIKET, imzaMetni, kurumBicimi, sutunHizasi, type Belge, type BelgeAyari, type Hucre, type Kolon, type Renk, type Tablo } from './belge';
 
 /** Belgeyi hazırlayan servis yalnızca bunları kullanır; aynı içerik PDF ya da Word olarak yazılır. */
 export type BelgeYazici = Pick<Belge, 'belgeBasligi' | 'baslik' | 'altBaslik' | 'paragraf' | 'alanlar' | 'bulgu' | 'maddeler' | 'bilgi' | 'sayilar' | 'dagilim' | 'kutu' | 'tablo' | 'imza' | 'bitir'>;
@@ -18,15 +20,7 @@ const onaltilik = (r: string) => r.replace('#', '').toUpperCase();
 const metin = (h: Hucre) => (h === null || h === undefined || h === '' ? '-' : String(h).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''));
 
 /** PNG ya da JPEG logonun en boy oranı */
-function logoOrani(b: Buffer): number {
-    if (b[0] === 0x89) return b.readUInt32BE(16) / b.readUInt32BE(20);
-    for (let i = 2; i + 8 < b.length;) {
-        const isaret = b.readUInt16BE(i);
-        if (isaret === 0xffc0 || isaret === 0xffc2) return b.readUInt16BE(i + 7) / b.readUInt16BE(i + 5);
-        i += 2 + b.readUInt16BE(i + 2);
-    }
-    return 4;
-}
+const logoOrani = (b: Buffer) => { const g = gorselBoyutu(b); return g ? g.en / g.boy : 4; };
 
 export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, hazirlayan, bicim = kurumBicimi() }: BelgeAyari): BelgeYazici {
     const marka = onaltilik(BRAND_COLORS.primary);
@@ -47,7 +41,8 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
     };
     const etiket = (s: Hucre, renk: Renk, punto = 8.5) => yazi(` ${metin(s)} `, { punto, kalin: true, renk: onaltilik(ETIKET[renk].yazi), zemin: onaltilik(ETIKET[renk].zemin) });
     const logoVerisi = fs.readFileSync(logoYolu());
-    const logo = (en: number) => new ImageRun({ type: logoVerisi[0] === 0x89 ? 'png' : 'jpg', data: logoVerisi, transformation: { width: en, height: Math.round(en / logoOrani(logoVerisi)) } });
+    /** Yatay logoda en, kareye yakın logoda boy sınırı belirler. */
+    const logo = (enCok: number) => { const en = Math.min(enCok, Math.round(enCok * 0.28 * logoOrani(logoVerisi))); return new ImageRun({ type: pngMi(logoVerisi) ? 'png' : 'jpg', data: logoVerisi, transformation: { width: en, height: Math.round(en / logoOrani(logoVerisi)) } }); };
 
     const alanSatirlari = (ham: Parameters<Belge['alanlar']>[0]) => {
         const dolu = ham.filter(([, d]) => d !== null && d !== undefined && d !== '');
@@ -73,7 +68,7 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
     return {
         /** Word kendi içindekiler tablosunu başlıklardan üretir; ayrıca sayfa açılmaz. */
         belgeBasligi(baslik, alt, foto) {
-            if (foto) govde.push(p([new ImageRun({ type: foto[0] === 0x89 ? 'png' : 'jpg', data: foto, transformation: { height: 86, width: Math.round(86 * logoOrani(foto)) } })] as any, { sonra: 120 }));
+            if (foto) govde.push(p([new ImageRun({ type: pngMi(foto) ? 'png' : 'jpg', data: foto, transformation: { height: 86, width: Math.round(86 * logoOrani(foto)) } })] as any, { sonra: 120 }));
             govde.push(p(yazi(baslik, { punto: 17, kalin: true }), { sonra: 40 }));
             if (alt) govde.push(p(yazi(alt, { renk: '64748B' }), { sonra: 200 }));
         },

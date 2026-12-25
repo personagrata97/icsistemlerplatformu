@@ -1,13 +1,15 @@
-/** Kurum logosu. Açık ve koyu temada aynı boyutta ve aynı yerde durur (koyu temadaki beyaz zemin dark-mode.css'te). */
+'use client';
+
+import { useLogoAdresi } from '@/lib/kurum';
+
+/** Kurum logosu. Yüksekliği sabittir, eni logoya göre değişir. Koyu temada beyaz zemin üzerinde durur (dark-mode.css). */
 export default function Logo({ yukseklik = 40, className = '' }: { yukseklik?: number; className?: string }) {
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-            src="/logo.png"
-            alt="Emlak Katılım Tasarruf Finansman"
-            width={Math.round(yukseklik * 428 / 103)}
-            height={yukseklik}
-            className={`kurum-logosu shrink-0 mix-blend-multiply ${className}`}
+            src={useLogoAdresi()} alt="Kurum logosu" height={yukseklik}
+            style={{ height: yukseklik, maxWidth: Math.max(200, yukseklik * 5) }}
+            className={`kurum-logosu w-auto shrink-0 object-contain mix-blend-multiply ${className}`}
         />
     );
 }

@@ -13,7 +13,10 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'identity.fontFamily': ['Belge yazı tipi'],
     'identity.bodyFontSizePt': ['Metin boyutu', v => `${v} punto`],
     'identity.textAlign': ['Paragraf hizası', secim({ justify: 'İki yana yaslı', left: 'Sola yaslı' })],
-    'identity.logoFilePath': ['Kurum logosu', () => 'Yeni logo'],
+    'identity.logoFile': ['Kurum logosu', v => (v ? 'Yüklenen logo' : 'Kurulumdaki logo')],
+    'identity.iconFile': ['Sekme simgesi', v => (v ? 'Yüklenen simge' : 'Otomatik')],
+    'identity.primaryColor': ['Kurum rengi'],
+    'identity.emailDomains': ['Kurumun e-posta uzantıları'],
     'identity.celebrationsEnabled': ['Doğum günü, kıdem yılı ve terfi kutlaması'],
     'workflow.coolingOffAssignmentYears': ['Eski birimini denetleme yasağı', yil],
     'workflow.coolingOffConsultingYears': ['Danışmanlık verilen birimi denetleme yasağı', yil],
@@ -57,10 +60,11 @@ const parametreAdi = (yol: string): string | null => {
     return desen ? yol.match(desen)!.slice(1).reduce((ad, yerine) => ad.replace('*', yerine), tanim![0]) : null;
 };
 const degerYaz = (yol: string, v: any): string => {
-    if (v === undefined || v === null || v === '') return '-';
+    const yaz = DESENLER.find(([d]) => d.test(yol))?.[1][1];
+    if (v === undefined || v === null || (v === '' && !yaz)) return '-';
     if (typeof v === 'boolean') return v ? 'Açık' : 'Kapalı';
     if (Array.isArray(v)) return v.join(', ') || '-';
-    return DESENLER.find(([d]) => d.test(yol))?.[1][1]?.(v) ?? String(v);
+    return yaz?.(v) ?? String(v);
 };
 
 const yapraklar = (v: any, yol = ''): [string, any][] =>
@@ -84,5 +88,9 @@ export function parametreFarki(eski: GovernanceConfig, yeni: GovernanceConfig): 
     const [a, b] = [new Map(yapraklar(eski)), new Map(yapraklar(yeni))];
     return [...new Set([...a.keys(), ...b.keys()])]
         .filter(y => parametreAdi(y) && JSON.stringify(a.get(y)) !== JSON.stringify(b.get(y)))
-        .map(yol => ({ yol, ad: parametreAdi(yol)!, eski: degerYaz(yol, a.get(yol)), yeni: degerYaz(yol, b.get(yol)) }));
+        .map(yol => {
+            const [eskisi, yenisi] = [degerYaz(yol, a.get(yol)), degerYaz(yol, b.get(yol))];
+            // Yüklenen görselin yerine yenisi gelince iki değer de aynı yazılır.
+            return { yol, ad: parametreAdi(yol)!, eski: eskisi === yenisi ? 'Önceki görsel' : eskisi, yeni: eskisi === yenisi ? 'Yeni görsel' : yenisi };
+        });
 }

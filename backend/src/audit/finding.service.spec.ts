@@ -171,7 +171,7 @@ describe('FindingService', () => {
 
     describe('notifyFinding', () => {
         it('kurum dışı adrese tebliğ etmez', async () => {
-            await expect(service.notifyFinding('f1', 'test@gmail.com', mockUser)).rejects.toThrow('Sadece kurum içi');
+            await expect(service.notifyFinding('f1', 'test@gmail.com', mockUser)).rejects.toThrow('e-posta uzantılarından');
             expect(mockWorkflow.yurut).not.toHaveBeenCalled();
         });
 

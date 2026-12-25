@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
+import { ORG } from '../common/org-config';
 
 const etikAdresi = () => `${process.env.FRONTEND_URL || 'http://localhost:3010'}/ethics`;
 
@@ -184,8 +185,8 @@ export class EmailService {
                             </p>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                             <p style="color: #6b7280; font-size: 11px; margin: 0; line-height: 1.4;">
-                                Bu e-posta, Emlak Katılım Tasarruf Finansman AŞ İç Sistemler Platformundan otomatik gönderildi.<br>
-                                © ${new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ • Teftiş Kurulu Müdürlüğü
+                                Bu e-posta, ${ORG.companyFullName} İç Sistemler Platformundan otomatik gönderildi.<br>
+                                © ${new Date().getFullYear()} ${ORG.companyFullName} • Teftiş Kurulu Müdürlüğü
                             </p>
                         </div>
                     </div>
@@ -236,7 +237,7 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
                             </p>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                             <p style="color: #6b7280; font-size: 11px; margin: 0; line-height: 1.4;">
-                                © ${new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ • Teftiş Kurulu<br>
+                                © ${new Date().getFullYear()} ${ORG.companyFullName} • Teftiş Kurulu<br>
                                 Kalite Güvence ve İyileştirme Programı (KGİP)
                             </p>
                         </div>
@@ -256,7 +257,7 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
         return `
             <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; max-width: 600px;">
                 <div style="background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); padding: 20px; border-radius: 10px 10px 0 0;">
-                    <h2 style="color: white; margin: 0;">Emlak Katılım Etik Hattı</h2>
+                    <h2 style="color: white; margin: 0;">Etik Hat</h2>
                     ${safeCode ? `<p style="color: #93c5fd; margin: 5px 0 0 0; font-size: 12px;">Kayıt no: ${safeCode}</p>` : ''}
                 </div>
                 <div style="background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px;">
@@ -265,7 +266,7 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
                     </div>
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0;">
-                        Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Hat'tan otomatik gönderildi.
+                        Bu mesaj, ${ORG.companyFullName} Etik Hat'tan otomatik gönderildi.
                         <br>Bildiriminizi, size verilen takip koduyla <a href="${etikAdresi()}">etik hat sayfasından</a> izleyebilir ve yanıtlayabilirsiniz.
                     </p>
                 </div>
@@ -275,14 +276,14 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
 
     private generatePlainTextEmail(content: string, kayitNo?: string): string {
         return `
-EMLAK KATILIM ETİK HATTI
+ETİK HAT
 ${kayitNo ? `Kayıt no: ${kayitNo}` : ''}
 ${'─'.repeat(40)}
 
 ${content}
 
 ${'─'.repeat(40)}
-Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Hat'tan otomatik gönderildi.
+Bu mesaj, ${ORG.companyFullName} Etik Hat'tan otomatik gönderildi.
 Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir ve yanıtlayabilirsiniz.
         `.trim();
     }
@@ -312,7 +313,7 @@ Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir
                     </p>
                     <hr style="border: none; border-top: 1px solid #bbf7d0; margin: 20px 0;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0;">
-                        Emlak Katılım Tasarruf Finansman AŞ<br>
+                        ${ORG.companyFullName}<br>
                         Etik Bildirim Hattı
                     </p>
                 </div>
@@ -334,7 +335,7 @@ ${etikAdresi()}
 adresini ziyaret edebilirsiniz.
 
 ${'─'.repeat(40)}
-Emlak Katılım Tasarruf Finansman AŞ
+${ORG.companyFullName}
 Etik Bildirim Hattı
         `.trim();
     }

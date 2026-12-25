@@ -34,6 +34,13 @@
 - **Öncelik:** YÜKSEK
 - **Yapılacak:** Kişi ekleme, birim, ünvan, rol ve durum değiştirme; AD'den ada göre arama; ayrılan kişinin açık işlerinin devri. AD yokken geçici parola ilk girişte değiştirilir (G-20). Yetki veren değişiklik ikinci kişinin onayıyla yürürlüğe girer (G-18).
 
+## Y-03c — Kurum kimliği
+
+- **Durum: YAPILDI (25.12.2026).** Logo, sekme simgesi, kurum rengi ve e-posta uzantıları Kurum Bilgileri ekranından değişir; her değişiklik gerekçeli sürümdür ve eski sürüme dönülebilir (logo dahil).
+- Kaynak: `backend/src/common/kurum`. Ekran `kurum/logo`, `kurum/simge` ve `kurum/tema.css` adreslerini okur; belge motoru aynı dosyayı kullanır. Ekranlarda kurum adı, logo dosyası ya da kurum rengi elle yazılmaz (`kurum-kimligi.spec`).
+- Logosu değişen ama simge yüklemeyen kurumda sekmede kurumun baş harfleri yazar. Beyaz yazının okunmadığı renk kabul edilmez; koyu temada renk okunana kadar açılır.
+- Kalan: e-postalardaki gönderen ve alıcı adresleri T-16 ile organizasyondaki birim kartından okunacak.
+
 ## Y-04 — İş akışlarının ekrandan değiştirilmesi
 - **Öncelik:** KRİTİK
 - **Yapılacak:**

@@ -16,8 +16,6 @@ import { belgeyiGonder } from './belge/gonder';
 import { ornekBelge } from './belge/ornek-belge';
 import { OrnekBelgeDto, ParametreGerekcesiDto, ParametreKaydiDto, ParametreOnizlemeDto } from './governance.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
-import * as fs from 'fs';
-import * as path from 'path';
 import { GovernanceConfigService } from './governance-config.service';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -61,46 +59,13 @@ export class GovernanceController {
     @RequirePermissions('AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'ADMIN:PARAM_EDIT')
     geriDon(@Param('id') id: string, @Body() dto: ParametreGerekcesiDto, @Request() req: any) { return this.governanceService.geriDon(id, dto.gerekce, req.user); }
 
-    @Post('upload-logo')
+    /** Seçilen logo ya da simge; değişiklik kaydedilince yürürlüğe girer. */
+    @Post('gorsel/:tur')
     @RequirePermissions('ADMIN:PARAM_EDIT')
-    @UseInterceptors(
-        FileInterceptor('file', {
-            limits: { fileSize: 5 * 1024 * 1024 },
-            fileFilter: (_req: any, file: any, cb: any) => {
-                if (!file.originalname.match(/\.(png|jpg|jpeg)$/i)) {
-                    return cb(new BadRequestException('Logo PNG ya da JPG dosyası olabilir.'), false);
-                }
-                cb(null, true);
-            },
-        }),
-    )
-    async uploadLogo(@UploadedFile() file: Express.Multer.File, @Request() req: any) {
-        if (!file || !file.buffer || file.buffer.length < 4) {
-            throw new BadRequestException('Logo dosyasını seçin.');
-        }
-
-        // Magic-bytes doğrulaması (PNG: 89 50 4E 47, JPEG: FF D8 FF)
-        const buf = file.buffer;
-        const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
-        const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-        if (!isPng && !isJpeg) {
-            throw new BadRequestException('Dosya PNG ya da JPG görseli değil.');
-        }
-
-        const assetsDir = path.join(process.cwd(), 'uploads', 'assets');
-        await fs.promises.mkdir(assetsDir, { recursive: true });
-        const ext = isPng ? '.png' : '.jpg';
-        const fileName = `logo${ext}`;
-        const targetPath = path.join(assetsDir, fileName);
-        await fs.promises.writeFile(targetPath, file.buffer);
-        // Belgeler logoyu logo.png adıyla okur
-        if (ext !== '.png') {
-            await fs.promises.writeFile(path.join(assetsDir, 'logo.png'), file.buffer);
-        }
-
-        const relPath = `/uploads/assets/${fileName}`;
-        await this.governanceService.logoDegisti(relPath, req.user);
-        return { success: true, logoFilePath: relPath };
+    @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
+    gorsel(@Param('tur') tur: string, @UploadedFile() file: Express.Multer.File) {
+        if (tur !== 'logo' && tur !== 'simge') throw new BadRequestException('Görsel türü geçersiz.');
+        return this.governanceService.gorselYukle(tur, file);
     }
 
     /** Kaydedilmemiş yazı tipi seçimini gösteren örnek PDF */

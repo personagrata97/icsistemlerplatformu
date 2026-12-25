@@ -195,6 +195,7 @@ server {
 - [ ] `FRONTEND_URL` kurumun HTTPS adresine ayarlandı, `COOKIE_SECURE=true` bırakıldı (TLS 1.2/1.3 kurumsal reverse proxy arkasında).
 - [ ] Örnek veri hesapları (`admin`, `mudur` vb.) Ayarlar > Kullanıcılar ekranından pasife alındı ya da silindi.
 - [ ] En az iki sistem yöneticisi tanımlandı. Kimse kendi rolünü ve şifresini yönetici ekranından değiştiremez.
+- [ ] Ayarlar > Kurum Bilgileri'nde ünvan, logo, sekme simgesi, kurum rengi ve e-posta uzantıları girildi.
 - [ ] LDAP açıksa kişilerin yerel hesapları "Şirket Hesabına Bağla" ile dönüştürüldü.
 - [ ] Veritabanı (günlük artımlı + haftalık tam) ile `backend/uploads` ve `backend/private_uploads` dizinleri eş zamanlı yedekleme kapsamına alındı (6361 / BDDK 10 yıllık saklama yükümlülüğü).
 - [ ] `GET /api/v1/health` ucu kurum içi izleme (monitoring/SIEM) sistemine eklendi.

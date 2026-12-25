@@ -12,7 +12,7 @@ import Logo from '@/components/ui/Logo';
 const KARTLAR: { modul: ModulKodu; renk: { cerceve: string; simge: string; yazi: string } }[] = [
     {
         modul: 'audit',
-        renk: { cerceve: 'hover:border-[#009c45]', simge: 'bg-[#009c45]/10 text-[#009c45] group-hover:bg-[#009c45]', yazi: 'text-[#009c45]' },
+        renk: { cerceve: 'hover:border-primary', simge: 'bg-primary/10 text-primary group-hover:bg-primary', yazi: 'text-primary' },
     },
     {
         modul: 'control',

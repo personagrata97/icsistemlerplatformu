@@ -14,12 +14,13 @@ import { KanitController } from './kanit/kanit.controller';
 import { KanitService } from './kanit/kanit.service';
 import { NumaraController } from './numara/numara.controller';
 import { NumaraService } from './numara/numara.service';
+import { KurumController } from './kurum/kurum.controller';
 import { TakvimController } from './takvim/takvim.controller';
 import { TakvimService } from './takvim/takvim.service';
 
 @Global()
 @Module({
-    controllers: [LogsController, SecureFileController, GovernanceController, JobProgressController, KanitController, TakvimController, NumaraController],
+    controllers: [LogsController, SecureFileController, GovernanceController, KurumController, JobProgressController, KanitController, TakvimController, NumaraController],
     providers: [
         PrismaService,
         AuditLogService,

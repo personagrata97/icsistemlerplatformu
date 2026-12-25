@@ -13,6 +13,10 @@ class KurumDto extends OrnekBelgeDto {
     @Metin('Teftiş biriminin adı', { zorunlu: true, enFazla: 150 }) departmentName: string;
     @Metin('Teftiş birimi yöneticisinin ünvanı', { zorunlu: true, enFazla: 150 }) headTitle: string;
     @Metin('Gizlilik ibaresi', { zorunlu: true, enFazla: 150 }) confidentiality: string;
+    @Metin('Logo', { enFazla: 60 }) logoFile: string;
+    @Metin('Simge', { enFazla: 60 }) iconFile: string;
+    @Metin('Kurum rengi', { zorunlu: true, enFazla: 7 }) primaryColor: string;
+    @Metinler('E-posta uzantıları', { enCok: 10, enFazla: 100 }) emailDomains: string[];
     @EvetHayir('Kutlamalar', { zorunlu: true }) celebrationsEnabled: boolean;
 }
 

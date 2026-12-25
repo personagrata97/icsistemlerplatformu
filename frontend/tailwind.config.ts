@@ -13,16 +13,17 @@ const config: Config = {
     theme: {
         extend: {
             colors: {
+                // Kurum rengi; Kurum Bilgileri ekranından gelir (backend/src/common/kurum)
                 primary: {
-                    DEFAULT: '#009c45',
-                    hover: '#007a36',
+                    DEFAULT: 'rgb(var(--kurum) / <alpha-value>)',
+                    hover: 'rgb(var(--kurum-koyu) / <alpha-value>)',
                 },
                 // Renkli zemin üzerindeki parlaklık; koyu temada da beyaz kalır.
                 parlak: '#ffffff',
             },
             backgroundColor: TEMA_SINIFLARI.bg,
             gradientColorStops: TEMA_SINIFLARI.bg,
-            textColor: TEMA_SINIFLARI.text,
+            textColor: { ...TEMA_SINIFLARI.text, primary: { DEFAULT: 'rgb(var(--kurum-yazi) / <alpha-value>)', hover: 'rgb(var(--kurum-koyu) / <alpha-value>)' } },
             borderColor: { ...TEMA_SINIFLARI.border, DEFAULT: 'rgb(var(--border-gray-200) / 1)' },
             divideColor: TEMA_SINIFLARI.border,
             // Yazı boyutu merdiveni: 2xs 11, xs 12, kart 13, sm 14, baslik 15, base 16. Bunların dışında boyut yazılmaz.

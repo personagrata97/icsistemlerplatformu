@@ -225,7 +225,7 @@ export default function CustomSelect({
 
     const variants = {
         default: "bg-white border border-slate-200 text-slate-900 rounded-xl px-3.5 text-sm transition-all duration-200 hover:border-slate-300",
-        primary: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md rounded-lg font-semibold px-4 h-9",
+        primary: "bg-primary hover:bg-primary-hover text-white shadow-md rounded-lg font-semibold px-4 h-9",
         secondary: "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-sm rounded-lg font-semibold px-4 h-9",
         ghost: "bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 shadow-none rounded-lg font-semibold px-4 h-9",
         outline: "bg-transparent border border-slate-300 text-slate-700 hover:border-slate-400 hover:text-slate-900 shadow-none rounded-lg font-semibold px-4 h-9"

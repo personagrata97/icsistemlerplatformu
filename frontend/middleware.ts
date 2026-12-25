@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 /** Etik portalının ayrı adresinden (etik.…) yalnızca bildirim ve sorgulama açılır; yönetim ekranları ve uçları kapalıdır. */
-const ETIK_YOLLARI = ['/ethics', '/_next/', '/fonts/', '/favicon.ico', '/logo.png'];
+const ETIK_YOLLARI = ['/ethics', '/_next/', '/fonts/'];
 const etikUcu = (yol: string, yontem: string) =>
     (yol === '/api/v1/audit/ethics' && yontem === 'POST')
     || /^\/api\/v1\/audit\/ethics\/query(\/|$)/.test(yol)
+    || (yontem === 'GET' && /^\/api\/v1\/kurum\/(kimlik|tema\.css|logo|simge)$/.test(yol))
     || /^\/api\/v1\/secure-files\/ethics\/[^/]+$/.test(yol);
 
-const HERKESE_ACIK = ['/login', '/ethics', '/audit/ethics/submit', '/audit/fast-track', '/_next/', '/fonts/', '/favicon.ico', '/logo.png', '/api/'];
+const HERKESE_ACIK = ['/login', '/ethics', '/audit/ethics/submit', '/audit/fast-track', '/_next/', '/fonts/', '/api/'];
 const baslar = (yollar: string[], yol: string) => yollar.some(y => yol.startsWith(y));
 
 export function middleware(request: NextRequest) {
@@ -34,7 +35,7 @@ export function middleware(request: NextRequest) {
 
 export const config = {
     matcher: [
-        '/((?!api/|_next/|fonts/|favicon.ico|logo.png).*)',
+        '/((?!api/|_next/|fonts/).*)',
         { source: '/:path*', has: [{ type: 'host', value: 'etik\\..*' }] },
         { source: '/:path*', has: [{ type: 'header', key: 'x-forwarded-host', value: 'etik\\..*' }] },
     ],

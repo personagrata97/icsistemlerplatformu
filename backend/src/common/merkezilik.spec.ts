@@ -8,7 +8,7 @@ import { join, relative } from 'path';
 const SINIRLAR: Record<string, [RegExp, number]> = {
     'arama metni': [/searchPlaceholder=|<SearchInput\b/g, 1],
     'filtre alanı': [/\bid: '[^']+', label: '[^']+', accessor|^\s*accessor:/gm, 6],
-    'renk kodu': [/#[0-9a-fA-F]{6}\b/g, 37],
+    'renk kodu': [/#[0-9a-fA-F]{6}\b/g, 32],
     'başlık etiketi': [/<h[1-3]\b/g, 31],
     'renkli etiket': [/rounded-full[^"`']*\b(?:bg|text)-(?:red|amber|emerald|blue|green|indigo|purple|orange|rose|sky|teal|violet|yellow)-\d+/g, 12],
     'tarih biçimi': [/toLocaleDateString\(|toLocaleString\('tr-TR', *\{/g, 8],

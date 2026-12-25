@@ -1,21 +1,13 @@
-// ============================================================
-// KURUMSAL RENK PALETİ — MERKEZİ (TEK KAYNAK)
-// ============================================================
-// Tüm modüller (rapor, bulgu formu, e-posta, frontend) renkleri
-// bu dosyadan okumalıdır. Hardcoded hex renk kodu kullanımı
-// kesinlikle yasaktır.
-//
-// Nihai Rapor (21.07.2026) uyarınca:
-//   - Ana renk #004a99 (mavi) → #0A7A4B (Emlak Katılım yeşili)
-//   - Risk renkleri anlamsal olduğu için KORUNMUŞTUR.
-//   - Altın aksan yeşille uyumlu olduğu için KORUNMUŞTUR.
-// ============================================================
+import { getActiveGovernanceConfig } from './governance-config.types';
+import { karistir } from './renk';
 
+const kurumRengi = () => getActiveGovernanceConfig().identity.primaryColor;
+
+/** Belgelerin ve e-postaların renkleri. Kurum rengi Kurum Bilgileri ekranından gelir; risk renkleri anlam taşıdığı için kurumdan kuruma değişmez. */
 export const BRAND_COLORS = {
-    // ── Ana Kurumsal Renkler (Emlak Katılım Yeşili) ──
-    primary: '#009c45',           // Ekrandaki kurum yeşiliyle aynı
-    primaryDark: '#064F31',       // Koyu yeşil gradient (eski: #001d3d)
-    primaryLight: '#E6F4EE',      // Açık yeşil arka plan (eski: #e8f0fe)
+    get primary() { return kurumRengi(); },
+    get primaryDark() { return karistir(kurumRengi(), '#000000', 0.45); },
+    get primaryLight() { return karistir(kurumRengi(), '#ffffff', 0.9); },
 
     // ── Aksan / Premium ──
     gold: '#c9a84c',              // Altın aksan (korundu — yeşille uyumlu)
@@ -48,18 +40,4 @@ export const BRAND_COLORS = {
     // ── Arka Plan ──
     bgLight: '#f8fafc',           // Açık arka plan
     bgAccent: '#EDF7F1',          // Aksan arka plan (eski: #f0f4ff mavi tonu → yeşil tonu)
-};
-
-// ── E-posta Şablonu için Yardımcı Renkler ──
-export const EMAIL_COLORS = {
-    headerGradientStart: BRAND_COLORS.primary,
-    headerGradientEnd: BRAND_COLORS.primaryDark,
-    headerBorderBottom: BRAND_COLORS.gold,
-    badgeBg: BRAND_COLORS.primaryLight,
-    badgeText: BRAND_COLORS.primary,
-    detailBorderLeft: BRAND_COLORS.primary,
-    ctaGradientStart: BRAND_COLORS.primary,
-    ctaGradientEnd: '#055A37',        // Daha koyu yeşil (CTA butonu hover)
-    ctaBorder: '#087A4D',             // Buton kenarlık
-    ctaShadow: 'rgba(10,122,75,0.3)', // Yeşil gölge
 };
