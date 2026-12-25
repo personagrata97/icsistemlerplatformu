@@ -157,8 +157,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /ekip/:modul/takvim | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /ekip/:modul/yetkinlikler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /governance/config | Oturum yeterli |  |
-| GET /governance/diagnostics | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
-| GET /governance/export | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /governance/versions | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /governance/versions/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /health | Herkese açık |  |
@@ -321,12 +319,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ekip/:modul | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /ekip/:modul/egitimler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /governance/config | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
-| POST /governance/import | AUDIT:GOVERNANCE_PUBLISH |  |
-| POST /governance/ornek-belge | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
-| POST /governance/self-heal | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
-| POST /governance/upload-logo | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
-| POST /governance/versions/:id/publish | AUDIT:GOVERNANCE_PUBLISH |  |
-| POST /governance/versions/:id/rollback | AUDIT:GOVERNANCE_PUBLISH |  |
+| POST /governance/config/onizle | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
+| POST /governance/ornek-belge | ADMIN:PARAM_EDIT |  |
+| POST /governance/upload-logo | ADMIN:PARAM_EDIT |  |
+| POST /governance/versions/:id/geri-cevir | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
+| POST /governance/versions/:id/geri-don | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
+| POST /governance/versions/:id/onayla | AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /imza/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
 | POST /imza/:id/imzacilar/:imzaId/cikar | AUDIT:AUDIT_APPROVE veya CONTROL:STAFF_MANAGE |  |
 | POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |

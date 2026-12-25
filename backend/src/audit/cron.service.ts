@@ -105,13 +105,7 @@ export class CronService {
         }
         // ----------------------------------------------------------------------------
 
-        // Yönetişim Motorunda tanımlı vade aşımı hatırlatma günlerini kullan
-        const configuredReminderDays = getActiveGovernanceConfig().findingPolicy?.overdueReminderDays;
-        const targetDays = Array.isArray(configuredReminderDays) && configuredReminderDays.length > 0
-            ? configuredReminderDays
-            : [1, 3, 7];
-
-        for (const daysOverdue of targetDays) {
+        for (const daysOverdue of getActiveGovernanceConfig().findingPolicy.overdueReminderDays) {
             const targetDate = new Date(today);
             targetDate.setDate(today.getDate() - daysOverdue);
             const targetDateString = targetDate.toISOString().split('T')[0];

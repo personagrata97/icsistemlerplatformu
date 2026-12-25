@@ -17,6 +17,8 @@ import Checkbox from '@/components/ui/Checkbox';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
+import { ParametreKaydiPenceresi } from '@/components/settings/ParametreKaydi';
+import { parametreApi, type ParametreDegisikligi } from '@/lib/parametre-api';
 import { useRouter } from 'next/navigation';
 import { FileText, Plus, Link, Layers } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -67,6 +69,7 @@ function CompanyDocumentManagementPage() {
     } | null>(null);
     const [selectedDiffPaths, setSelectedDiffPaths] = useState<string[]>([]);
     const [applyingDiffs, setApplyingDiffs] = useState(false);
+    const [kayit, setKayit] = useState<{ degisiklik: ParametreDegisikligi; onizleme: Awaited<ReturnType<typeof parametreApi.onizle>>; kaynak?: string } | null>(null);
 
     // Version Update Form
     const [newVersion, setNewVersion] = useState('');
@@ -110,7 +113,7 @@ function CompanyDocumentManagementPage() {
             const parsed = typeof doc.extractedRuleDiff === 'string'
                 ? JSON.parse(doc.extractedRuleDiff)
                 : doc.extractedRuleDiff;
-            return Array.isArray(parsed) ? parsed : [];
+            return Array.isArray(parsed) ? parsed.filter(d => d.degisiklik) : [];
         } catch {
             return [];
         }
@@ -123,50 +126,14 @@ function CompanyDocumentManagementPage() {
             showToast('Uygulanacak kural değişikliği seçilmedi.', 'warning');
             return;
         }
+        setApplyingDiffs(true);
         try {
-            setApplyingDiffs(true);
-            const cfgRes = await auditApi.getGovernanceConfig();
-            const nextConfig = JSON.parse(JSON.stringify(cfgRes?.config || cfgRes));
-
-            for (const diff of chosen) {
-                if (diff.path === 'workflow.coolingOffAssignmentYears') {
-                    nextConfig.workflow.coolingOffAssignmentYears = Number(diff.proposedValue);
-                } else if (diff.path === 'workflow.coolingOffConsultingYears') {
-                    nextConfig.workflow.coolingOffConsultingYears = Number(diff.proposedValue);
-                } else if (diff.path === 'findingPolicy.yearEndBlackout' && diff.proposedValue) {
-                    nextConfig.findingPolicy.yearEndBlackoutEnabled = true;
-                    nextConfig.findingPolicy.yearEndBlackoutStartDay = Number(diff.proposedValue.yearEndBlackoutStartDay);
-                    nextConfig.findingPolicy.yearEndBlackoutStartMonth = Number(diff.proposedValue.yearEndBlackoutStartMonth);
-                    nextConfig.findingPolicy.yearEndBlackoutEndDay = Number(diff.proposedValue.yearEndBlackoutEndDay);
-                    nextConfig.findingPolicy.yearEndBlackoutEndMonth = Number(diff.proposedValue.yearEndBlackoutEndMonth);
-                } else if (diff.path === 'identity.fontFamily') {
-                    nextConfig.identity.fontFamily = diff.proposedValue;
-                } else if (diff.path === 'identity.bodyFontSizePt') {
-                    nextConfig.identity.bodyFontSizePt = Number(diff.proposedValue);
-                } else if (diff.path === 'samplingAndRisk.externalQualityReviewYears') {
-                    nextConfig.samplingAndRisk.externalQualityReviewYears = Number(diff.proposedValue);
-                } else if (diff.path === 'samplingAndRisk.internalQualityReviewYears') {
-                    nextConfig.samplingAndRisk.internalQualityReviewYears = Number(diff.proposedValue);
-                } else if (diff.path === 'samplingAndRisk.annualCpeTargetHours') {
-                    nextConfig.samplingAndRisk.annualCpeTargetHours = Number(diff.proposedValue);
-                } else if (diff.path === 'findingPolicy.unitResponseDeadlineDays') {
-                    nextConfig.findingPolicy.unitResponseDeadlineDays = Number(diff.proposedValue);
-                } else if (diff.path === 'findingPolicy.branchBonusDays') {
-                    nextConfig.findingPolicy.branchBonusDays = Number(diff.proposedValue);
-                }
-            }
-
-            await auditApi.saveGovernanceConfig({
-                config: nextConfig,
-                title: `Mevzuat Uyarlaması: ${diffPreviewData.document?.kod || 'Doküman'} v${diffPreviewData.document?.versiyon || '1.0'}`,
-                changeSummary: chosen.map((c: any) => `${c.label}: ${c.currentValue} -> ${typeof c.proposedValue === 'object' ? JSON.stringify(c.proposedValue) : c.proposedValue}`).join(' | '),
-                sourceDocumentId: diffPreviewData.document?.id,
-                publish: true,
-            });
-            showToast(`${chosen.length} kural güncellemesi sistem kayıtlarına uygulandı.`, 'success');
-            setDiffPreviewData(null);
-        } catch (err: any) {
-            showToast(err?.message || 'Kural değişiklikleri uygulanamadı.', 'error');
+            const degisiklik = chosen.map(d => d.degisiklik as ParametreDegisikligi).reduce<ParametreDegisikligi>((t, d) => ({
+                ...t, ...Object.fromEntries((Object.keys(d) as (keyof ParametreDegisikligi)[]).map(b => [b, { ...t[b], ...d[b] }])),
+            }), {});
+            setKayit({ degisiklik, onizleme: await parametreApi.onizle(degisiklik), kaynak: diffPreviewData.document?.id });
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Değişiklikler okunamadı.'), 'error');
         } finally {
             setApplyingDiffs(false);
         }
@@ -459,7 +426,7 @@ function CompanyDocumentManagementPage() {
                 footer={<ModalFooter onCancel={() => setShowCreateModal(false)} onSubmit={handleCreateDocument} submitText="Kaydet" loading={isSubmitting} />}
             >
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <FormInput label="Doküman Kod / Referans" required
                                 type="text"
@@ -492,7 +459,7 @@ function CompanyDocumentManagementPage() {
                         />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <FormInput label="Başlangıç Versiyonu"
                                 type="text"
@@ -647,7 +614,7 @@ function CompanyDocumentManagementPage() {
                     <ModalFooter
                         onCancel={() => setDiffPreviewData(null)}
                         submitText={diffPreviewData?.diffs?.length ? `Seçilenleri Uygula (${selectedDiffPaths.length})` : undefined}
-                        submitYetki="AUDIT:GOVERNANCE_PUBLISH"
+                        submitYetki={['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH']}
                         onSubmit={handleApplySelectedDiffs}
                         loading={applyingDiffs}
                         disabled={selectedDiffPaths.length === 0}
@@ -711,6 +678,7 @@ function CompanyDocumentManagementPage() {
                     </div>
                 )}
             </Modal>
+            {kayit && <ParametreKaydiPenceresi {...kayit} onKapat={() => setKayit(null)} onKaydedildi={() => setDiffPreviewData(null)} />}
         </div>
     );
 }

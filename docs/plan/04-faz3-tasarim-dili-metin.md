@@ -72,7 +72,7 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
 ## D-03 — Renk, yazı tipi ve ölçüler
 
 - **Öncelik:** ORTA
-- **Yer:** `frontend/app/globals.css`, `app/platform-shell.css`, `app/dark-mode.css`, `tailwind.config.js`, `frontend/lib/risk-colors.ts`, backend `common/brand-colors.ts`
+- **Yer:** `frontend/app/globals.css`, `app/dark-mode.css`, `tailwind.config.js`, `frontend/lib/risk-colors.ts`, backend `common/brand-colors.ts`
 - **Yapılacak:**
   1. Renk paleti tek kaynakta: `tailwind.config.js` `theme.extend.colors` içinde `kurum` (ana renk `#0A7A4B`, `brand-colors.ts` ile aynı), `durum-gri`, `durum-mavi`, `durum-sari`, `durum-turuncu`, `durum-kirmizi`, `durum-yesil`, `durum-mor` (A-01 renk adları). `risk-colors.ts` bu adları kullanır.
   2. Sayfalarda doğrudan onaltılık renk kodu (`#xxxxxx`) ve `bg-[#...]` gibi keyfi Tailwind değerleri kullanılmaz; `grep -rnE "#[0-9a-fA-F]{6}|\[#" frontend/app frontend/components` ile bulunan her kullanım paletten bir ada çevrilir.

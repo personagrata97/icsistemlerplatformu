@@ -335,7 +335,7 @@ function ControlInventoryPageContent() {
                         onChange={(e) => setNewControl({ ...newControl, title: e.target.value })}
                     />
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormInput
                             label="İlişkili Süreç"
                             value={newControl.processName}
@@ -348,7 +348,7 @@ function ControlInventoryPageContent() {
                         />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <CustomSelect
                                 label="Kontrol Türü"

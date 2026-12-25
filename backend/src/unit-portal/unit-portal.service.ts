@@ -10,7 +10,7 @@ import { KanitService } from '../common/kanit/kanit.service';
 import { dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../common/yuklenen-dosya';
 import { aksiyonPlaniYaz } from '../audit/finding-action';
 import { BULGU } from '../audit/finding-workflow';
-import { validateFindingDueDate } from '../audit/finding-policy.validator';
+import { subeMi, terminKontrolu } from '../audit/bulgu-suresi';
 import { FindingService } from '../audit/finding.service';
 import { birimeAcikKosulu, birimeAcikMi } from '../audit/finding-visibility';
 import { NotificationService } from '../common/notification/notification.service';
@@ -432,10 +432,7 @@ export class UnitPortalService {
 
     private terminiDenetle(bulgu: Finding, termin: string): Date {
         const dueDate = gelecekTermin(termin);
-        validateFindingDueDate({
-            dueDate, notificationDate: bulgu.notificationDate, risk: bulgu.risk, category: bulgu.category,
-            isBranch: (bulgu.department ?? '').toLocaleLowerCase('tr-TR').includes('şube'),
-        });
+        terminKontrolu({ termin: dueDate, baslangic: bulgu.notificationDate, risk: bulgu.risk, cozum: bulgu.solutionCategory, sube: subeMi(bulgu.department) });
         return dueDate;
     }
 

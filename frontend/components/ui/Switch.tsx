@@ -5,6 +5,8 @@ interface SwitchProps {
     checked: boolean;
     onChange: (checked: boolean) => void;
     label?: string;
+    /** Adı yanında ayrı yazıyorsa ekran okuyucu için */
+    ariaLabel?: string;
     disabled?: boolean;
     activeColor?: string;
     className?: string;
@@ -14,6 +16,7 @@ export default function Switch({
     checked,
     onChange,
     label,
+    ariaLabel,
     disabled = false,
     activeColor = 'bg-primary',
     className = ''
@@ -24,6 +27,7 @@ export default function Switch({
                 <FormInput
                     type="checkbox"
                     className="sr-only"
+                    aria-label={ariaLabel}
                     checked={checked}
                     onChange={(e) => !disabled && onChange(e.target.checked)}
                     disabled={disabled}

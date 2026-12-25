@@ -49,13 +49,13 @@ export const MoneyText: React.FC<MoneyTextProps> = ({
     let formattedValue = '';
     if (compact) {
         if (absValue >= 1_000_000_000) {
-            formattedValue = (numValue / 1_000_000_000).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Milyar';
+            formattedValue = (absValue / 1_000_000_000).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Milyar';
         } else if (absValue >= 1_000_000) {
-            formattedValue = (numValue / 1_000_000).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Mn';
+            formattedValue = (absValue / 1_000_000).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Milyon';
         } else if (absValue >= 1_000) {
-            formattedValue = (numValue / 1_000).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' B';
+            formattedValue = (absValue / 1_000).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Bin';
         } else {
-            formattedValue = numValue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            formattedValue = absValue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
     } else {
         formattedValue = absValue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

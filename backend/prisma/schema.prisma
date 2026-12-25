@@ -714,13 +714,15 @@ model CompanyDocument {
 
 model GovernanceConfigVersion {
   id               String    @id @default(cuid())
+  kapsam           String    @default("DENETIM") // KURUM, DENETIM
   versionNumber    Int
   title            String
-  status           String    @default("DRAFT") // DRAFT, ACTIVE, ARCHIVED
+  status           String    @default("DRAFT") // DRAFT, ACTIVE, ARCHIVED, REJECTED
   configJson       String    // JSON serialized GovernanceConfig
   configHash       String?
   sourceDocumentId String?
   changeSummary    String?
+  decisionNote     String?
   createdById      String?
   createdByName    String?
   publishedById    String?
@@ -729,7 +731,7 @@ model GovernanceConfigVersion {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  @@index([status])
+  @@index([kapsam, status])
   @@index([versionNumber])
   @@map("governance_config_version")
 }

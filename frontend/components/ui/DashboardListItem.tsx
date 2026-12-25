@@ -30,9 +30,9 @@ export default function DashboardListItem({
     const satir = (
         <div
             onClick={onClick}
-            className={`group flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-white p-3 transition-all ${href || onClick ? 'cursor-pointer hover:border-primary/40 hover:shadow-sm' : ''} ${className}`}
+            className={`group flex flex-col gap-2 rounded-lg sm:flex-row sm:items-center sm:justify-between sm:gap-3 border border-slate-100 bg-white p-3 transition-all ${href || onClick ? 'cursor-pointer hover:border-primary/40 hover:shadow-sm' : ''} ${className}`}
         >
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex w-full min-w-0 flex-1 items-center gap-3">
                 {icon && <div className="shrink-0">{icon}</div>}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <OverflowTooltip content={title} className={`text-sm font-medium text-slate-700 transition-colors ${href || onClick ? 'group-hover:text-primary' : ''}`}>

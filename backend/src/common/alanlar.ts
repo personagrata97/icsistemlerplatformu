@@ -1,7 +1,7 @@
 import { applyDecorators, BadRequestException, Type as Sinif, ValidationError } from '@nestjs/common';
 import { Transform, Type } from 'class-transformer';
 import {
-    ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsNotEmpty, IsNumber, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength,
+    ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsNotEmpty, IsNumber, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength,
     ValidateBy, ValidateIf, ValidateNested, getMetadataStorage,
 } from 'class-validator';
 import { ALAN_ADLARI } from './logs/log-fields';
@@ -84,6 +84,23 @@ export const Metinler = (ad: string, { zorunlu, enCok = 100, enFazla = 300 }: Zo
 export const Liste = (ad: string, sinif: () => Sinif<object>, { zorunlu, enCok = 500 }: Zorunluluk & { enCok?: number } = {}) => applyDecorators(
     ...bosDegilse(zorunlu), IsArray({ message: `${ad} geçersiz.` }), ArrayMaxSize(enCok, { message: `${ad} en fazla ${enCok} kayıt içerebilir.` }),
     ...(zorunlu ? [ArrayMinSize(1, { message: `${ad} zorunludur.` })] : []), ValidateNested({ each: true }), Type(sinif),
+);
+
+/** İç içe tek kayıt */
+export const Nesne = (ad: string, sinif: () => Sinif<object>, { zorunlu }: Zorunluluk = {}) => applyDecorators(
+    ...bosDegilse(zorunlu), IsObject({ message: `${ad} geçersiz.` }), ValidateNested(), Type(sinif),
+);
+/** Adı kullanıcıya bağlı satırların sayıları: { Kritik: 30, Yüksek: 90 }. `derinlik` 2 ise satırların içinde sütunlar vardır. */
+export const SayiTablosu = (ad: string, { enAz = 0, enCok, derinlik = 1 }: { enAz?: number; enCok: number; derinlik?: 1 | 2 }) => {
+    const gecerli = (v: unknown, d: number): boolean => (d === 0
+        ? Number.isInteger(v) && (v as number) >= enAz && (v as number) <= enCok
+        : !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 50 && Object.values(v).every(x => gecerli(x, d - 1)));
+    return applyDecorators(IsOptional(), ValidateBy({ name: 'sayiTablosu', validator: { validate: v => gecerli(v, derinlik), defaultMessage: () => `${ad} ${enAz} ile ${enCok} arasında tam sayı olabilir.` } }));
+};
+
+export const SayiListesi = (ad: string, { enAz = 1, enCok, enFazla }: { enAz?: number; enCok: number; enFazla: number }) => applyDecorators(
+    IsArray({ message: `${ad} geçersiz.` }), ArrayMaxSize(enFazla, { message: `${ad} için en fazla ${enFazla} değer yazın.` }),
+    IsInt({ each: true, message: `${ad} için tam sayı girin.` }), Min(enAz, { each: true, message: `${ad} en az ${enAz} olabilir.` }), Max(enCok, { each: true, message: `${ad} en çok ${enCok} olabilir.` }),
 );
 
 /** Güncelleme gövdesi: alanlar aynıdır, gönderilmeyen alan değişmez. Zorunlu alan gönderilirse yine boş olamaz. */

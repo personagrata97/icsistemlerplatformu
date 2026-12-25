@@ -17,23 +17,6 @@ const config: Config = {
                     DEFAULT: '#009c45',
                     hover: '#007a36',
                 },
-                emlakBlue: {
-                    DEFAULT: '#0073b7',
-                    hover: '#005a91',
-                },
-                emlakRed: {
-                    DEFAULT: '#e11d48',
-                    hover: '#be123c',
-                },
-                emlakNavy: {
-                    DEFAULT: '#1e1b4b',
-                    hover: '#0f172a',
-                },
-                secondary: '#f3f4f6',
-                danger: '#ef4444',
-                warning: '#f59e0b',
-                success: '#10b981',
-                info: '#3b82f6',
                 // Renkli zemin üzerindeki parlaklık; koyu temada da beyaz kalır.
                 parlak: '#ffffff',
             },
@@ -54,8 +37,8 @@ const config: Config = {
     plugins: [
         plugin(({ addBase }) => {
             addBase({
-                ':root, [data-theme="light-lock"]': TEMA_DEGISKENLERI.acik,
-                '@media screen': { 'html.dark': TEMA_DEGISKENLERI.koyu, 'html.dark [data-theme="light-lock"]': TEMA_DEGISKENLERI.acik },
+                ':root': TEMA_DEGISKENLERI.acik,
+                '@media screen': { 'html.dark': TEMA_DEGISKENLERI.koyu },
             })
         }),
     ],

@@ -1,12 +1,4 @@
-// ============================================================
-// MERKEZİ KURUMSAL YÖNETİŞİM VE MEVZUAT MOTORU TİPLERİ
-// ============================================================
-// Tüm kurum kimliği, rapor standartları, iş akışı kuralları,
-// bağımsızlık süreleri, bulgu SLA matrisi, örnekleme eşikleri
-// tek bir versiyonlanmış şema altında toplanır.
-// %100 Şirket İçi (Air-Gapped) — Dış ağ/AI bağlantısı YOKTUR.
-// ============================================================
-
+/** Kurum parametreleri: kurum bilgileri, denetim kuralları ve bulgu süreleri. Kurum Bilgileri ve Denetim Kuralları ekranlarından değişir, her değişiklik yeni sürümdür. */
 import type { YaziTipi } from './belge/yazi-tipleri';
 
 export interface GovernanceIdentityConfig {
@@ -39,15 +31,19 @@ export interface GovernanceWorkflowConfig {
 
 export interface GovernanceFindingPolicyConfig {
     solutionCategories: string[];
-    maxDaysMatrix: Record<string, Record<string, number>>; // risk -> category -> gün
-    branchBonusDays: number;
+    maxDaysMatrix: Record<string, Record<string, number>>; // risk -> çözüm kategorisi -> gün
+    branchMaxDays: number;             // Şube bulgularında verilebilecek en uzun süre
+    toleranceDays: number;             // Sürelerin üzerine kabul edilen pay
     yearEndBlackoutEnabled: boolean;
-    yearEndBlackoutStartMonth: number; // 1-12 (12 = Aralık)
-    yearEndBlackoutStartDay: number;   // 1
-    yearEndBlackoutEndMonth: number;   // 1-12 (1 = Ocak)
-    yearEndBlackoutEndDay: number;     // 15
-    unitResponseDeadlineDays: number;  // Tebliğ sonrası birim aksiyon planı süresi (iş günü)
-    overdueReminderDays: number[];     // Eskalasyon günleri
+    yearEndBlackoutStartMonth: number;
+    yearEndBlackoutStartDay: number;
+    yearEndBlackoutEndMonth: number;
+    yearEndBlackoutEndDay: number;
+    unitResponseDeadlineDays: number;  // Tebliğden sonra birimin yanıt süresi (iş günü)
+    overdueReminderDays: number[];     // Termin geçtikten kaç gün sonra hatırlatılacağı
+    maxExtensions: number;
+    extensionDays: Record<string, number>; // risk -> ilk uzatmada eklenebilecek gün
+    secondExtensionNeedsApproval: boolean; // İlkinden sonraki uzatmada bağlı Genel Müdür Yardımcısının onayı
 }
 
 export interface GovernanceSamplingAndRiskConfig {
@@ -66,14 +62,15 @@ export interface GovernanceConfig {
     samplingAndRisk: GovernanceSamplingAndRiskConfig;
 }
 
+/** Yüklenen prosedür metninden okunan, yürürlükteki değerden farklı kural */
 export interface RuleDiffProposal {
     path: string;
-    section: string;
     label: string;
-    currentValue: any;
+    currentValue: string;
     proposedValue: any;
     evidenceSnippet: string;
-    confidence: 'HIGH' | 'MEDIUM';
+    /** Kaydedilecek değişiklik */
+    degisiklik: any;
 }
 
 export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
@@ -82,7 +79,7 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         companyFullName: process.env.ORG_COMPANY_FULL_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
         departmentName: process.env.ORG_DEPARTMENT_NAME || 'Teftiş Kurulu Müdürlüğü',
         headTitle: process.env.ORG_HEAD_TITLE || 'Teftiş Kurulu Müdürü',
-        confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL — GİZLİ',
+        confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL',
         fontFamily: 'Arial',
         bodyFontSizePt: 10,
         textAlign: 'justify',
@@ -136,7 +133,8 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
                 'Sistemsel geliştirme': 365,
             },
         },
-        branchBonusDays: 0,
+        branchMaxDays: 60,
+        toleranceDays: 5,
         yearEndBlackoutEnabled: true,
         yearEndBlackoutStartMonth: 12,
         yearEndBlackoutStartDay: 1,
@@ -144,6 +142,9 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         yearEndBlackoutEndDay: 15,
         unitResponseDeadlineDays: 7,
         overdueReminderDays: [7, 15, 30],
+        maxExtensions: 2,
+        extensionDays: { 'Kritik': 30, 'Yüksek': 90, 'Orta': 180, 'Düşük': 270 },
+        secondExtensionNeedsApproval: true,
     },
     samplingAndRisk: {
         auditFrequencyYears: {
@@ -165,35 +166,19 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
     },
 };
 
-// Runtime global snapshot (safely shared across static helpers & DI services)
-let _activeGovernanceConfig: GovernanceConfig = JSON.parse(JSON.stringify(DEFAULT_GOVERNANCE_CONFIG));
+let yururlukteki: GovernanceConfig = JSON.parse(JSON.stringify(DEFAULT_GOVERNANCE_CONFIG));
 
-export function getActiveGovernanceConfig(): GovernanceConfig {
-    return _activeGovernanceConfig;
-}
+export const getActiveGovernanceConfig = (): GovernanceConfig => yururlukteki;
+export const setActiveGovernanceConfig = (next: GovernanceConfig): void => { yururlukteki = birlestir(DEFAULT_GOVERNANCE_CONFIG, next); };
 
-export function setActiveGovernanceConfig(next: GovernanceConfig): void {
-    _activeGovernanceConfig = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, next);
-}
+const nesne = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+const ustuneYaz = (temel: any, degisen: any): any => (nesne(temel) && nesne(degisen)
+    ? Object.fromEntries([...new Set([...Object.keys(temel), ...Object.keys(degisen)])].map(k => [k, degisen[k] === undefined ? temel[k] : ustuneYaz(temel[k], degisen[k])]))
+    : degisen);
 
-export function deepMergeConfig<T extends Record<string, any>>(base: T, patch: any): T {
-    if (!patch || typeof patch !== 'object') return JSON.parse(JSON.stringify(base));
-    const result: any = Array.isArray(base) ? [...patch] : { ...base };
-    if (!Array.isArray(base)) {
-        for (const key of Object.keys(patch)) {
-            if (patch[key] === undefined) continue;
-            if (
-                base[key] &&
-                typeof base[key] === 'object' &&
-                !Array.isArray(base[key]) &&
-                typeof patch[key] === 'object' &&
-                !Array.isArray(patch[key])
-            ) {
-                result[key] = deepMergeConfig(base[key], patch[key]);
-            } else {
-                result[key] = patch[key];
-            }
-        }
-    }
-    return result;
+/** Değişen alanları yürürlükteki değerlerin üzerine yazar. Süre tablosunda yalnızca tanımlı çözüm kategorileri kalır. */
+export function birlestir(temel: GovernanceConfig, degisen: any): GovernanceConfig {
+    const sonuc: GovernanceConfig = JSON.parse(JSON.stringify(nesne(degisen) ? ustuneYaz(temel, degisen) : temel)), f = sonuc.findingPolicy;
+    f.maxDaysMatrix = Object.fromEntries(Object.entries(f.maxDaysMatrix).map(([risk, gunler]) => [risk, Object.fromEntries(f.solutionCategories.filter(k => k in gunler).map(k => [k, gunler[k]]))]));
+    return sonuc;
 }

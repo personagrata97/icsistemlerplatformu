@@ -3,14 +3,13 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../common/prisma.service';
-import { GovernanceConfigService } from '../common/governance-config.service';
+import { belgeMetni, prosedurdekiKurallar } from '../common/prosedur-okuma';
 import { aramaKosulu } from '../common/arama';
 
 @Injectable()
 export class CompanyDocumentService {
     constructor(
         private prisma: PrismaService,
-        private governanceService: GovernanceConfigService,
     ) {}
 
     private decodeOriginalName(name: string): string {
@@ -63,8 +62,8 @@ export class CompanyDocumentService {
         }
 
         const { storedName, sha256Hash } = this.saveLocalFile(file, kod, versiyon);
-        const plainText = await this.governanceService.extractPlainTextLocal(file.buffer, cleanOrigName);
-        const analysis = this.governanceService.analyzeProcedureTextDeterministically(plainText);
+        const plainText = await belgeMetni(file.buffer, cleanOrigName);
+        const analysis = { diffs: prosedurdekiKurallar(plainText) };
 
         const doc = await this.prisma.companyDocument.create({
             data: {
@@ -112,8 +111,8 @@ export class CompanyDocumentService {
         const cleanOrigName = this.decodeOriginalName(file.originalname);
         const nextVer = body.versiyon?.trim() || `${(parseFloat(doc.versiyon || '1.0') + 0.1).toFixed(1)}`;
         const { storedName, sha256Hash } = this.saveLocalFile(file, doc.kod, nextVer);
-        const plainText = await this.governanceService.extractPlainTextLocal(file.buffer, cleanOrigName);
-        const analysis = this.governanceService.analyzeProcedureTextDeterministically(plainText);
+        const plainText = await belgeMetni(file.buffer, cleanOrigName);
+        const analysis = { diffs: prosedurdekiKurallar(plainText) };
 
         const updated = await this.prisma.companyDocument.update({
             where: { id },

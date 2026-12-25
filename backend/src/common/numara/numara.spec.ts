@@ -59,6 +59,12 @@ describe('Kayıt numaraları', () => {
         await expect(servis.guncelle('DENETIM:Şube Denetimi', { ...dto, onek: 'Ş B' }, MUDUR)).rejects.toThrow('Kısaltma');
     });
 
+    it('kişi başka modülün satırını görmez', async () => {
+        const moduller = [...new Set((await kurgu().servis.liste(MUDUR)).map(s => s.modul))];
+        expect(moduller).not.toContain('control');
+        expect(moduller).toContain('audit');
+    });
+
     it('varsayılan kısaltmalar birbirinden farklıdır', () => {
         const onekler = NUMARA_TURLERI.map(t => t.onek);
         expect(new Set(onekler).size).toBe(onekler.length);

@@ -58,7 +58,7 @@ export default function KayitNumaralariSayfasi() {
                     { key: 'onek', header: 'Kısaltma', sortable: true, render: s => s.onekKaynagi ?? s.onek },
                     { key: 'ornek', header: 'Örnek Numara', render: s => <CodeBadge code={s.ornek} /> },
                     { key: 'modul', header: 'Modül', sortable: true, render: s => modulAdi(s.modul) },
-                    { key: 'actions', render: s => s.duzenleyebilir && <TableActions items={[{ islem: 'duzenle', onClick: () => setForm(s) }]} /> },
+                    { key: 'actions', render: s => <TableActions items={[{ islem: 'duzenle', onClick: () => setForm(s) }]} /> },
                 ]}
                 {...liste.tablo}
             />

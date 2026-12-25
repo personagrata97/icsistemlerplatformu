@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import ConfirmModal from '@/components/ConfirmModal';
 import { API_BASE_URL } from '@/lib/config';
 import { istek, oturumBitinceAyarla } from '@/lib/http';
+import { parametreleriOku } from '@/lib/parametre-api';
 import type { YetkiKodu } from '@/lib/permission-codes';
 
 export interface UserPermission {
@@ -157,6 +158,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.addEventListener('storage', degisti);
         return () => window.removeEventListener('storage', degisti);
     }, []);
+
+    // Bulgu süreleri ve kurum bilgileri her kullanıcının ekranında yürürlükteki hâliyle geçerlidir.
+    useEffect(() => { if (user?.id) parametreleriOku().catch(() => null); }, [user?.id]);
 
     useEffect(() => {
         if (isLoading || user || acikSayfa) return;

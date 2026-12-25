@@ -548,7 +548,7 @@ function EnhancedDueDiligencePageContent() {
                         {/* Structured Claim Block */}
                         <div className="space-y-3">
                             <div className="text-xs font-semibold leading-5 text-slate-700 mb-1.5">2. Yapılandırılmış İddia & Bulgu Kaydı (KVKK Uyumlu)</div>
-                            <div className="grid grid-cols-2 gap-3 text-xs items-start">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs items-start">
                                 <div>
                                     <CustomSelect label="İddia Türü"
                                         options={[
@@ -577,7 +577,7 @@ function EnhancedDueDiligencePageContent() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3 text-xs items-start">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs items-start">
                                 <FormInput
                                     label="Kaynak Adı & Belge Numarası"
                                     value={kaynakAd}

@@ -19,7 +19,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import '@/app/platform-shell.css';
 import { formatDate } from '@/lib/audit-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';

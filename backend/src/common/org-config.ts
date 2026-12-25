@@ -1,9 +1,9 @@
-/** Kurum bilgileri. Değerler Kurum Parametreleri ekranından gelir; buradaki ilk değerler yalnızca kurulumda kullanılır. */
+/** Kurum bilgileri. Değerler Ayarlar'dan gelir; buradaki ilk değerler yalnızca kurulumda kullanılır. */
 export const ORG = {
     companyFullName: process.env.ORG_COMPANY_FULL_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
     /** Teftiş biriminin adı */
     departmentName: process.env.ORG_DEPARTMENT_NAME || 'Teftiş Kurulu Müdürlüğü',
-    confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL — GİZLİ',
+    confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL',
     /** Teftiş biriminin yöneticisi; belgelerin imza bölümünde */
     headTitle: process.env.ORG_HEAD_TITLE || 'Teftiş Kurulu Müdürü',
 };

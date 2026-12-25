@@ -1,875 +1,131 @@
 'use client';
-import { dosyaIndir } from '@/lib/dosya-indir';
-import { formatDate } from '@/lib/format-utils';
 
-import React, { useEffect, useState } from 'react';
-import {
-    Building2,
-    ShieldCheck,
-    Clock,
-    Layers,
-    History,
-    Wrench,
-    Save,
-    Download,
-    Upload,
-    RotateCcw,
-    RefreshCw,
-    CheckCircle2,
-    AlertTriangle,
-} from 'lucide-react';
-import Button from '@/components/ui/Button';
-import FormInput from '@/components/ui/FormInput';
-import CodeBadge from '@/components/ui/CodeBadge';
-import CustomSelect from '@/components/ui/CustomSelect';
-import Switch from '@/components/ui/Switch';
-import Alert from '@/components/ui/Alert';
-import LoadingState from '@/components/ui/LoadingState';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import ConfirmModal from '@/components/ui/ConfirmModal';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import DataTable from '@/components/ui/DataTable';
-import SectionCard from '@/components/ui/SectionCard';
-import { FileUpload } from '@/components/ui/FileUpload';
-import { setFrontendGovernanceConfig } from '@/lib/governance-runtime';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import { auditApi } from '@/lib/audit-api';
-import { BELGE_YAZI_TIPLERI, PARAGRAF_HIZALARI } from '@/lib/belge-bicimi';
-import { belgeIndir } from '@/lib/belgeler';
-import { getUserErrorMessage } from '@/lib/error-utils';
-import { useToast } from '@/components/Toast';
-import { useAuth } from '@/context/AuthContext';
+import { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
+import { BookOpen, ClipboardCheck, Clock, FileText, GraduationCap, History, Layers, ShieldCheck, Users } from 'lucide-react';
+import AyarSatiri from '@/components/settings/AyarSatiri';
+import BulguSureleriFormu from '@/components/settings/BulguSureleriFormu';
+import ParametreKaydi from '@/components/settings/ParametreKaydi';
+import SayiAlani from '@/components/settings/SayiAlani';
+import Surumler from '@/components/settings/Surumler';
+import Button from '@/components/ui/Button';
+import CustomSelect from '@/components/ui/CustomSelect';
+import DataTable from '@/components/ui/DataTable';
+import FormInput from '@/components/ui/FormInput';
+import LoadingState from '@/components/ui/LoadingState';
+import SectionCard from '@/components/ui/SectionCard';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import StatusBadge from '@/components/ui/StatusBadge';
+import useParametreFormu from '@/hooks/useParametreFormu';
 import useUrlTab from '@/hooks/useUrlTab';
+import type { DenetimAkisi, KurumKimligi, SiklikVeKalite } from '@/lib/parametre-api';
 
-const BOLUMLER = ['identity', 'workflow', 'findingPolicy', 'sampling', 'versions', 'diagnostics'] as const;
-type SubSection = typeof BOLUMLER[number];
+const SEKMELER = ['akis', 'sureler', 'siklik', 'surumler'] as const;
+const ONAYLAR: [keyof DenetimAkisi, string][] = [
+    ['requireApprovedProgramForFieldwork', 'Saha çalışmasından önce denetim programı onaylansın'],
+    ['requireWorkpaperSupervisorSignOff', 'Çalışma kâğıtlarını gözetim sorumlusu onaylasın'],
+    ['requireManagerApprovalForNotification', 'Bulgu tebliğ edilmeden önce müdür onaylasın'],
+    ['closingRequiresAllFindingsApproved', 'Denetim kapanmadan önce bütün bulgular onaylanmış olsun'],
+    ['requireJustificationOnStatusReturn', 'İade ederken gerekçe yazılsın'],
+    ['managerSignsAuditReport', 'Denetim raporunu müdür de imzalasın'],
+];
 
-function KurumParametreleri() {
-    const { showToast } = useToast();
-    const router = useRouter();
-    const { yetkili } = useAuth();
-    const yayimlar = yetkili('AUDIT:GOVERNANCE_PUBLISH');
-    const kurallariDuzenler = yayimlar || yetkili('AUDIT:GOVERNANCE_EDIT');
-    // Sistem yöneticisi yalnızca kurum bilgilerini değiştirir; denetim kuralları teftiş yönetimine aittir.
-    const yalnizKimlik = !kurallariDuzenler;
-    const taslakKaydeder = !yayimlar && kurallariDuzenler;
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [ornekIniyor, setOrnekIniyor] = useState(false);
-    const [subTab, setSubTab] = useUrlTab(BOLUMLER, 'identity');
-
-    const [activeVersion, setActiveVersion] = useState<any>(null);
-    const [config, setConfig] = useState<any>(null);
-    const [versions, setVersions] = useState<any[]>([]);
-
-    const [versionTitle, setVersionTitle] = useState('');
-    const [changeSummary, setChangeSummary] = useState('');
-
-    // Diagnostics / Self-Heal states
-    const [diagnostics, setDiagnostics] = useState<any>(null);
-    const [runningDiagnostics, setRunningDiagnostics] = useState(false);
-    const [runningSelfHeal, setRunningSelfHeal] = useState(false);
-
-    // Logo & Bundle Upload refs
-    const [uploadingLogo, setUploadingLogo] = useState(false);
-    const [rollbackTarget, setRollbackTarget] = useState<{ versionId: string; versionNo: number } | null>(null);
-    const [uploadModalType, setUploadModalType] = useState<'bundle' | 'logo' | null>(null);
-    const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
-
-    const loadGovernanceData = async () => {
-        try {
-            setLoading(true);
-            const [cfgRes, versRes] = await Promise.all([
-                auditApi.getGovernanceConfig(),
-                auditApi.getGovernanceVersions().catch(() => []),
-            ]);
-            const resolvedCfg = cfgRes?.config || cfgRes;
-            setActiveVersion(cfgRes?.meta);
-            setConfig(resolvedCfg);
-            setFrontendGovernanceConfig(resolvedCfg);
-            setVersions(Array.isArray(versRes) ? versRes : []);
-        } catch (err: any) {
-            showToast(err?.message || 'Kurum parametreleri yüklenemedi', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadGovernanceData();
-    }, []);
-
-    const handlePublishConfig = async () => {
-        if (!config) return;
-        try {
-            setSaving(true);
-            await auditApi.saveGovernanceConfig({
-                config: yalnizKimlik ? { identity: config.identity } : config,
-                title: versionTitle.trim() || `Parametre Güncellemesi (${formatDate(new Date())})`,
-                changeSummary: changeSummary.trim() || 'Yönetici paneli üzerinden parametre güncellemesi yapıldı.',
-                publish: !taslakKaydeder,
-            });
-            showToast(taslakKaydeder ? 'Taslak kaydedildi. Yürürlüğe girmesi için yayımlanması gerekir.' : 'Yeni sürüm kaydedildi ve yürürlüğe girdi.', 'success');
-            setVersionTitle('');
-            setChangeSummary('');
-            await loadGovernanceData();
-        } catch (err: any) {
-            showToast(err?.message || 'Kurum parametreleri kaydedilemedi', 'error');
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleRollbackVersion = (versionId: string, versionNo: number) => {
-        setRollbackTarget({ versionId, versionNo });
-    };
-
-    const confirmRollbackVersion = async () => {
-        if (!rollbackTarget) return;
-        try {
-            setSaving(true);
-            await auditApi.rollbackGovernanceVersion(rollbackTarget.versionId);
-            showToast(`v${rollbackTarget.versionNo} yapılandırmasına geri dönüldü ve aktif edildi.`, 'success');
-            setRollbackTarget(null);
-            await loadGovernanceData();
-        } catch (err: any) {
-            showToast(err?.message || 'Geri alma işlemi başarısız oldu', 'error');
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handlePublishDraft = async (versionId: string, versionNo: number) => {
-        try {
-            setSaving(true);
-            await auditApi.publishGovernanceDraft(versionId);
-            showToast(`Sürüm ${versionNo} yürürlüğe girdi.`, 'success');
-            await loadGovernanceData();
-        } catch (err: any) {
-            showToast(err?.message || 'Taslak yayımlanamadı', 'error');
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const ornekIndir = async () => {
-        const { fontFamily = 'Arial', bodyFontSizePt = 10, textAlign = 'justify' } = config.identity ?? {};
-        setOrnekIniyor(true);
-        try {
-            await belgeIndir.ornek({ fontFamily, bodyFontSizePt, textAlign });
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Örnek belge indirilemedi.'), 'error');
-        } finally {
-            setOrnekIniyor(false);
-        }
-    };
-
-    const handleExportBundle = async () => {
-        try {
-            const bundle = await auditApi.exportGovernanceBundle();
-            const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-            dosyaIndir(blob, `Sistem Parametre Paketi v${activeVersion?.versionNumber || 1}.json`);
-            showToast('Çevrimdışı transfer paketi indirildi.', 'success');
-        } catch (err: any) {
-            showToast(err?.message || 'Dosya indirilemedi', 'error');
-        }
-    };
-
-    const handleImportBundleFile = async (file: File) => {
-        if (!file) return;
-        try {
-            const text = await file.text();
-            const parsed = JSON.parse(text);
-            setSaving(true);
-            await auditApi.importGovernanceBundle(parsed);
-            showToast('Dosya doğrulandı ve yeni sürüm olarak yüklendi.', 'success');
-            setUploadModalType(null);
-            setPendingUploadFile(null);
-            await loadGovernanceData();
-        } catch (err: any) {
-            showToast(err?.message || 'Dosya yüklenemedi. Sistemden indirilmiş, değiştirilmemiş bir parametre dosyası seçin.', 'error');
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleUploadLogoFile = async (file: File) => {
-        if (!file) return;
-        try {
-            setUploadingLogo(true);
-            const res = await auditApi.uploadGovernanceLogo(file);
-            const nextPath = res?.logoFilePath || res?.path;
-            if (nextPath && config) {
-                const updatedCfg = {
-                    ...config,
-                    identity: { ...config.identity, logoFilePath: nextPath },
-                };
-                setConfig(updatedCfg);
-                setFrontendGovernanceConfig(updatedCfg);
-            }
-            setUploadModalType(null);
-            setPendingUploadFile(null);
-            showToast('Kurum logosu sunucuya yüklendi. Değişikliği kalıcı kılmak için "Kaydet ve Yayınla"ya tıklayın.', 'success');
-        } catch (err: any) {
-            showToast(err?.message || 'Logo yüklenemedi', 'error');
-        } finally {
-            setUploadingLogo(false);
-        }
-    };
-
-    const handleRunDiagnostics = async () => {
-        try {
-            setRunningDiagnostics(true);
-            const res = await auditApi.runGovernanceDiagnostics();
-            setDiagnostics(res);
-            showToast('Sistem bütünlük taraması tamamlandı.', 'info');
-        } catch (err: any) {
-            showToast(err?.message || 'Sistem taraması başlatılamadı', 'error');
-        } finally {
-            setRunningDiagnostics(false);
-        }
-    };
-
-    const handleRunSelfHeal = async () => {
-        try {
-            setRunningSelfHeal(true);
-            const res = await auditApi.runGovernanceSelfHeal();
-            setDiagnostics(res);
-            showToast('Otomatik tutarlılık onarımı tamamlandı.', 'success');
-        } catch (err: any) {
-            showToast(err?.message || 'Onarım işlemi başarısız oldu', 'error');
-        } finally {
-            setRunningSelfHeal(false);
-        }
-    };
-
-    if (loading || !config) {
-        return <LoadingState message="Kurum parametreleri yükleniyor..." />;
-    }
-
-    const identity = config.identity || {};
-    const workflow = config.workflow || {};
-    const findingPolicy = config.findingPolicy || {};
-    const samplingAndRisk = config.samplingAndRisk || {};
-    const solutionCategories: string[] = Array.isArray(findingPolicy.solutionCategories) ? findingPolicy.solutionCategories : [];
-
-    const navItems: { id: SubSection; label: string; icon: any }[] = [
-        { id: 'identity', label: 'Kurum ve Rapor Düzeni', icon: Building2 },
-        ...(yalnizKimlik ? [] : [{ id: 'workflow', label: 'İş Akışı ve Onay Kuralları', icon: ShieldCheck },
-        { id: 'findingPolicy', label: 'Bulgu Süreleri', icon: Clock },
-        { id: 'sampling', label: 'Denetim Sıklığı ve Kalite', icon: Layers }] as const),
-        { id: 'versions', label: `Sürüm Geçmişi (${versions.length})`, icon: History },
-        ...(yayimlar || yetkili('ADMIN:PARAM_EDIT') ? [{ id: 'diagnostics' as const, label: 'Kayıt Kontrolü', icon: Wrench }] : []),
-    ];
-
+function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: DenetimAkisi; onKimlik: (a: Partial<KurumKimligi>) => void; onAkis: (a: Partial<DenetimAkisi>) => void }) {
     return (
-        <div className="space-y-6">
-            {/* Top Status & Publish Bar */}
-            <SectionCard
-                title={`Yürürlükteki Sürüm: ${activeVersion?.versionNumber || 1}`}
-                subtitle="Kaydedilen değişiklik yeni sürüm olur; eski sürümlere dönülebilir"
-                icon={<Building2 size={16} />}
-                compact
-                actions={
-                    <>
-                        <Button
-                            yetki="DOCUMENT:MANAGE"
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Layers size={15} />}
-                            onClick={() => router.push('/audit/regulations')}
-                        >
-                            Mevzuat Dokümanı Yükle
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Download size={15} />}
-                            onClick={handleExportBundle}
-                        >
-                            Dosyaya Aktar
-                        </Button>
-                        <Button
-                            yetki="AUDIT:GOVERNANCE_PUBLISH"
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Upload size={14} />}
-                            onClick={() => {
-                                setPendingUploadFile(null);
-                                setUploadModalType('bundle');
-                            }}
-                        >
-                            Dosyadan Yükle
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant="primary"
-                            leftIcon={<Save size={15} />}
-                            disabled={saving}
-                            onClick={handlePublishConfig}
-                        >
-                            {saving ? 'Kaydediliyor...' : taslakKaydeder ? 'Taslak Olarak Kaydet' : 'Kaydet ve Yayınla'}
-                        </Button>
-                    </>
-                }
-            >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <FormInput
-                        label="Sürüm Başlığı (isteğe bağlı)"
-                        value={versionTitle}
-                        onChange={(e) => setVersionTitle(e.target.value)}
-                        placeholder="Örn: 2026 Prosedür Revizyonu"
-                    />
-                    <FormInput
-                        label="Değişiklik Gerekçesi"
-                        value={changeSummary}
-                        onChange={(e) => setChangeSummary(e.target.value)}
-                        placeholder="Örn: Kritik bulgu süresi güncellendi"
-                    />
+        <>
+            <SectionCard title="Teftiş Birimi" icon={<Users size={16} />} compact>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <FormInput label="Birimin Adı" required maxLength={150} helperText="Raporlarda ve resmî yazılarda yazar" value={kimlik.departmentName} onChange={e => onKimlik({ departmentName: e.target.value })} />
+                    <FormInput label="Yöneticinin Ünvanı" required maxLength={150} helperText="Belgelerin imza bölümünde yazar" value={kimlik.headTitle} onChange={e => onKimlik({ headTitle: e.target.value })} />
                 </div>
             </SectionCard>
-
-            {/* Section Tabs (Merkezi SegmentedTabs) */}
-            <SegmentedTabs
-                tabs={navItems}
-                activeTab={subTab}
-                onChange={(id) => setSubTab(id as SubSection)}
-            />
-
-            {/* 1. Identity & Reporting Standards */}
-            {subTab === 'identity' && (
-                <div className="space-y-6">
-                    <SectionCard
-                        title="Kurum Bilgileri ve Rapor Düzeni"
-                        icon={<Building2 size={16} />}
-                        compact
-                        bodyClassName="space-y-5"
-                    >
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {([
-                                ['companyFullName', 'Kurum Ünvanı', 'Rapor kapaklarında ve birimlere giden e-postalarda yazar'],
-                                ['departmentName', 'Teftiş Biriminin Adı', 'Raporlarda, resmî yazılarda ve e-postalarda yazar'],
-                                ['headTitle', 'Teftiş Birimi Yöneticisinin Ünvanı', 'Belgelerin imza bölümünde yazar'],
-                                ['confidentiality', 'Gizlilik İbaresi', 'Rapor kapağında ve her sayfanın altında yazar'],
-                            ] as const).map(([alan, ad, yer]) => (
-                                <FormInput key={alan} label={ad} helperText={yer} maxLength={150} value={identity[alan] || ''} onChange={e => setConfig({ ...config, identity: { ...identity, [alan]: e.target.value } })} />
-                            ))}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100 items-end">
-                            <CustomSelect
-                                label="Belge Yazı Tipi" value={identity.fontFamily || 'Arial'} options={BELGE_YAZI_TIPLERI}
-                                onChange={(val) => setConfig({ ...config, identity: { ...identity, fontFamily: val as string } })}
-                            />
-                            <FormInput
-                                label="Metin Boyutu (punto)" type="number" min={8} max={14} value={identity.bodyFontSizePt ?? 10}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, bodyFontSizePt: Number(e.target.value) || 10 } })}
-                            />
-                            <CustomSelect
-                                label="Paragraf Hizası" value={identity.textAlign || 'justify'} options={PARAGRAF_HIZALARI}
-                                onChange={(val) => setConfig({ ...config, identity: { ...identity, textAlign: val as string } })}
-                            />
-                            <Button variant="secondary" leftIcon={<Download size={16} />} isLoading={ornekIniyor} onClick={ornekIndir}>Örnek Belge</Button>
-                        </div>
-                        <p className="text-xs text-slate-500">Bütün PDF ve Word belgeleri bu biçimde hazırlanır. Örnek Belge, seçiminizi kaydetmeden gösterir.</p>
-
-                        <Switch
-                            checked={identity.celebrationsEnabled !== false} label="Doğum günü, kıdem yılı ve terfi kutlansın"
-                            onChange={acik => setConfig({ ...config, identity: { ...identity, celebrationsEnabled: acik } })}
-                        />
-
-                        <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100">
-                            <div className="text-xs text-slate-600">
-                                <strong>Aktif Logo Dosyası:</strong>{' '}
-                                <code className="bg-slate-100 px-2 py-0.5 rounded text-slate-800">{identity.logoFilePath || '/uploads/assets/logo.png'}</code>
-                            </div>
-                            <Button
-                                yetki={['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH']}
-                                size="sm"
-                                variant="secondary"
-                                leftIcon={<Upload size={14} />}
-                                disabled={uploadingLogo}
-                                onClick={() => {
-                                    setPendingUploadFile(null);
-                                    setUploadModalType('logo');
-                                }}
-                            >
-                                {uploadingLogo ? 'Yükleniyor...' : 'Kurum Logosu Yükle (.png / .jpg)'}
-                            </Button>
-                        </div>
-                    </SectionCard>
-
+            <SectionCard title="Bağımsızlık" icon={<ShieldCheck size={16} />} compact>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <SayiAlani ad="Eski Birimini Denetleme Yasağı" birim="yıl" enAz={2} enCok={10} aciklama="En az 2 yıl" deger={akis.coolingOffAssignmentYears} onDegis={coolingOffAssignmentYears => onAkis({ coolingOffAssignmentYears })} />
+                    <SayiAlani ad="Danışmanlık Verdiği Birimi Denetleme Yasağı" birim="yıl" enAz={1} enCok={10} aciklama="En az 1 yıl" deger={akis.coolingOffConsultingYears} onDegis={coolingOffConsultingYears => onAkis({ coolingOffConsultingYears })} />
                 </div>
-            )}
+                <div className="mt-4 divide-y divide-slate-100">
+                    <AyarSatiri ad="Saha çalışmasından önce bağımsızlık beyanı verilsin" acik={akis.requireIndependenceDeclaration} onDegis={requireIndependenceDeclaration => onAkis({ requireIndependenceDeclaration })} />
+                    <AyarSatiri ad="Çatışma bildirilmeyen beyanı da müdür onaylasın" acik={akis.requireApprovalForCleanDeclaration} onDegis={requireApprovalForCleanDeclaration => onAkis({ requireApprovalForCleanDeclaration })} />
+                </div>
+            </SectionCard>
+            <SectionCard title="Onaylar" icon={<ClipboardCheck size={16} />} compact>
+                <div className="max-w-md">
+                    <CustomSelect
+                        label="Kritik ve Yüksek Bulguyu Kim Kapatabilir?" value={akis.criticalHighCloseMinRole} onChange={v => onAkis({ criticalHighCloseMinRole: v as DenetimAkisi['criticalHighCloseMinRole'] })}
+                        options={[{ value: 'AUDIT_SUPERVISOR', label: 'Gözetim sorumlusu ve müdür' }, { value: 'AUDIT_MANAGER', label: 'Yalnızca müdür' }]}
+                    />
+                </div>
+                <div className="mt-4 divide-y divide-slate-100">
+                    {ONAYLAR.map(([alan, ad]) => <AyarSatiri key={alan} ad={ad} acik={Boolean(akis[alan])} onDegis={acik => onAkis({ [alan]: acik })} />)}
+                </div>
+            </SectionCard>
+        </>
+    );
+}
 
-            {/* 2. Workflow, Independence & Gatekeepers */}
-            {subTab === 'workflow' && (
-                <SectionCard
-                    title="İş Akışı ve Bağımsızlık Kuralları"
-                    icon={<ShieldCheck size={16} />}
-                    compact
-                    bodyClassName="space-y-5"
-                >
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <FormInput
-                            label="Eski Birimini Denetleme Yasağı (yıl, en az 2)"
-                            type="number"
-                            min={2}
-                            max={10}
-                            value={workflow.coolingOffAssignmentYears ?? 2}
-                            onChange={(e) => setConfig({ ...config, workflow: { ...workflow, coolingOffAssignmentYears: Math.max(2, Number(e.target.value) || 2) } })}
-                        />
-                        <FormInput
-                            label="Danışmanlık Verilen Birimi Denetleme Yasağı (yıl, en az 1)"
-                            type="number"
-                            min={1}
-                            max={10}
-                            value={workflow.coolingOffConsultingYears ?? 1}
-                            onChange={(e) => setConfig({ ...config, workflow: { ...workflow, coolingOffConsultingYears: Math.max(1, Number(e.target.value) || 1) } })}
-                        />
-                        <CustomSelect
-                            label="Kritik ve Yüksek Bulguyu Kapatabilecek Rol"
-                            value={workflow.criticalHighCloseMinRole || 'AUDIT_SUPERVISOR'}
-                            onChange={(val) => setConfig({ ...config, workflow: { ...workflow, criticalHighCloseMinRole: val as string } })}
-                            options={[
-                                { value: 'AUDIT_SUPERVISOR', label: 'Gözetim Sorumlusu ve Üstü' },
-                                { value: 'AUDIT_MANAGER', label: 'Yalnızca Kurul Müdürü' },
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Raporların İmzalanması"
-                            value={workflow.signatureMethod || 'SISTEM'}
-                            onChange={(val) => setConfig({ ...config, workflow: { ...workflow, signatureMethod: val as string } })}
-                            options={[
-                                { value: 'SISTEM', label: 'Sistemde, şifreyle' },
-                                { value: 'DISARIDA', label: 'Sistem dışında (ıslak ya da güvenli elektronik imza)' },
-                            ]}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                        {[
-                            { key: 'requireIndependenceDeclaration', label: 'Saha çalışmasından önce bağımsızlık beyanı aransın' },
-                            { key: 'requireApprovalForCleanDeclaration', label: 'Çatışma bildirilmeyen beyan da yönetici onayından geçsin' },
-                            { key: 'requireApprovedProgramForFieldwork', label: 'Saha çalışmasından önce denetim programı iki kademede onaylansın' },
-                            { key: 'requireWorkpaperSupervisorSignOff', label: 'Çalışma kâğıtlarında gözetim onayı aransın' },
-                            { key: 'requireManagerApprovalForNotification', label: 'Bulgu tebliğinden önce Kurul Müdürü onaylasın' },
-                            { key: 'requireJustificationOnStatusReturn', label: 'İade ve revizyonda gerekçe yazılsın' },
-                            { key: 'managerSignsAuditReport', label: 'Denetim raporunu birim yöneticisi de imzalasın' },
-                            { key: 'closingRequiresAllFindingsApproved', label: 'Denetim kapanmadan önce bütün bulgular onaylanmış olsun' },
-                        ].map((item) => (
-                            <div key={item.key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 gap-3">
-                                <span className="text-xs font-medium text-slate-700">{item.label}</span>
-                                <Switch
-                                    checked={Boolean(workflow[item.key])}
-                                    onChange={(checked) => setConfig({ ...config, workflow: { ...workflow, [item.key]: checked } })}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                </SectionCard>
-            )}
-
-            {/* 3. Finding Policy SLA Matrix & Year-End Blackout */}
-            {subTab === 'findingPolicy' && (
-                <SectionCard
-                    title="Bulgu Giderme Süreleri ve Yıl Sonu Kısıtı"
-                    icon={<Clock size={16} />}
-                    compact
-                    bodyClassName="space-y-5"
-                >
+const RISKLER = ['Yüksek', 'Orta', 'Düşük'];
+function Siklik({ deger: s, onDegis }: { deger: SiklikVeKalite; onDegis: (a: Partial<SiklikVeKalite>) => void }) {
+    const aralik = (risk: string, alan: 'hq' | 'branch', yil: number) => onDegis({ auditFrequencyYears: { ...s.auditFrequencyYears, [risk]: { ...s.auditFrequencyYears[risk], [alan]: yil } } });
+    return (
+        <>
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                <SectionCard title="Kaç Yılda Bir Denetlenir?" icon={<Clock size={16} />} compact>
                     <DataTable
-                        rowKey="risk"
-                        data={['Kritik', 'Yüksek', 'Orta', 'Düşük'].map((risk) => ({ risk }))}
+                        data={RISKLER.map(risk => ({ risk }))} rowKey="risk"
                         columns={[
-                            {
-                                key: 'risk',
-                                header: 'Risk Seviyesi',
-                                align: 'left',
-                                render: (row: { risk: string }) => (
-                                    <span className="font-semibold text-slate-800">{row.risk}</span>
-                                ),
-                            },
-                            ...solutionCategories.map((cat) => ({
-                                key: cat,
-                                header: `${cat} (Gün)`,
-                                align: 'center' as const,
-                                wrapHeader: true,
-                                render: (row: { risk: string }) => (
-                                    <div className="w-20 mx-auto">
-                                        <FormInput
-                                            type="number"
-                                            min={0}
-                                            inputClassName="h-[34px] px-2 py-1 text-xs tabular-nums text-center"
-                                            value={findingPolicy.maxDaysMatrix?.[row.risk]?.[cat] ?? 0}
-                                            onChange={(e) => {
-                                                const nextMatrix = { ...(findingPolicy.maxDaysMatrix || {}) };
-                                                nextMatrix[row.risk] = {
-                                                    ...(nextMatrix[row.risk] || {}),
-                                                    [cat]: Number(e.target.value) || 0,
-                                                };
-                                                setConfig({
-                                                    ...config,
-                                                    findingPolicy: { ...findingPolicy, maxDaysMatrix: nextMatrix },
-                                                });
-                                            }}
-                                        />
-                                    </div>
-                                ),
+                            { key: 'risk', header: 'Birimin Riski', sortable: false, align: 'left', render: r => <StatusBadge type="risk" value={r.risk} /> },
+                            ...([['hq', 'Genel Müdürlük'], ['branch', 'Şube']] as const).map(([alan, ad]) => ({
+                                key: alan, header: `${ad} (yıl)`, sortable: false,
+                                render: (r: { risk: string }) => <SayiAlani ad={`${r.risk}, ${ad}`} gizliAd enAz={1} enCok={20} className="mx-auto w-20" deger={s.auditFrequencyYears[r.risk][alan]} onDegis={yil => aralik(r.risk, alan, yil)} />,
                             })),
                         ]}
                     />
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
-                        <FormInput
-                            label="Şube Ek Termin Süresi (Gün)"
-                            type="number"
-                            min={0}
-                            value={findingPolicy.branchBonusDays ?? 0}
-                            onChange={(e) => setConfig({ ...config, findingPolicy: { ...findingPolicy, branchBonusDays: Number(e.target.value) || 0 } })}
-                        />
-                        <FormInput
-                            label="Birim Aksiyon Planı Yanıt Süresi (İş Günü)"
-                            type="number"
-                            min={1}
-                            value={findingPolicy.unitResponseDeadlineDays ?? 7}
-                            onChange={(e) => setConfig({ ...config, findingPolicy: { ...findingPolicy, unitResponseDeadlineDays: Number(e.target.value) || 7 } })}
-                        />
-                        <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
-                            <span className="text-xs font-medium text-slate-700">Yıl Sonu Termin Kısıtı (Blackout)</span>
-                            <Switch
-                                checked={Boolean(findingPolicy.yearEndBlackoutEnabled)}
-                                onChange={(checked) => setConfig({ ...config, findingPolicy: { ...findingPolicy, yearEndBlackoutEnabled: checked } })}
-                            />
-                        </div>
-                    </div>
-
-                    {findingPolicy.yearEndBlackoutEnabled && (
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                            <FormInput
-                                label="Başlangıç Ayı (1-12)"
-                                type="number"
-                                min={1}
-                                max={12}
-                                value={findingPolicy.yearEndBlackoutStartMonth ?? 12}
-                                onChange={(e) => setConfig({ ...config, findingPolicy: { ...findingPolicy, yearEndBlackoutStartMonth: Number(e.target.value) || 12 } })}
-                            />
-                            <FormInput
-                                label="Başlangıç Günü"
-                                type="number"
-                                min={1}
-                                max={31}
-                                value={findingPolicy.yearEndBlackoutStartDay ?? 1}
-                                onChange={(e) => setConfig({ ...config, findingPolicy: { ...findingPolicy, yearEndBlackoutStartDay: Number(e.target.value) || 1 } })}
-                            />
-                            <FormInput
-                                label="Bitiş Ayı (1-12)"
-                                type="number"
-                                min={1}
-                                max={12}
-                                value={findingPolicy.yearEndBlackoutEndMonth ?? 1}
-                                onChange={(e) => setConfig({ ...config, findingPolicy: { ...findingPolicy, yearEndBlackoutEndMonth: Number(e.target.value) || 1 } })}
-                            />
-                            <FormInput
-                                label="Bitiş Günü"
-                                type="number"
-                                min={1}
-                                max={31}
-                                value={findingPolicy.yearEndBlackoutEndDay ?? 15}
-                                onChange={(e) => setConfig({ ...config, findingPolicy: { ...findingPolicy, yearEndBlackoutEndDay: Number(e.target.value) || 15 } })}
-                            />
-                        </div>
-                    )}
                 </SectionCard>
-            )}
-
-            {/* 4. Sampling & Quality Review Periods */}
-            {subTab === 'sampling' && (
-                <SectionCard
-                    title="Denetim Sıklığı, Örnekleme Büyüklükleri ve Kalite Güvence Periyotları"
-                    icon={<Layers size={16} />}
-                    compact
-                    bodyClassName="space-y-5"
-                >
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <h5 className="text-xs font-semibold text-slate-700 mb-2">Risk Sınıfına Göre Denetim Periyodu (Yıl)</h5>
-                            <div className="space-y-2">
-                                {['Yüksek', 'Orta', 'Düşük'].map((r) => (
-                                    <div key={r} className="grid grid-cols-3 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
-                                        <span className="font-semibold text-slate-800">{r} Risk</span>
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="text-slate-500">Şube:</span>
-                                            <div className="w-16">
-                                                <FormInput
-                                                    type="number"
-                                                    min={1}
-                                                    inputClassName="px-2 py-1 text-xs"
-                                                    value={samplingAndRisk.auditFrequencyYears?.[r]?.branch ?? 1}
-                                                    onChange={(e) => {
-                                                        const nextFreq = { ...(samplingAndRisk.auditFrequencyYears || {}) };
-                                                        nextFreq[r] = { ...(nextFreq[r] || {}), branch: Number(e.target.value) || 1 };
-                                                        setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, auditFrequencyYears: nextFreq } });
-                                                    }}
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="text-slate-500">GM:</span>
-                                            <div className="w-16">
-                                                <FormInput
-                                                    type="number"
-                                                    min={1}
-                                                    inputClassName="px-2 py-1 text-xs"
-                                                    value={samplingAndRisk.auditFrequencyYears?.[r]?.hq ?? 1}
-                                                    onChange={(e) => {
-                                                        const nextFreq = { ...(samplingAndRisk.auditFrequencyYears || {}) };
-                                                        nextFreq[r] = { ...(nextFreq[r] || {}), hq: Number(e.target.value) || 1 };
-                                                        setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, auditFrequencyYears: nextFreq } });
-                                                    }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div>
-                            <h5 className="text-xs font-semibold text-slate-700 mb-2">Asgari Örnekleme Büyüklükleri</h5>
-                            <div className="grid grid-cols-2 gap-2">
-                                {Object.entries(samplingAndRisk.minSampleSizes || {}).map(([freq, count]: [string, any]) => (
-                                    <div key={freq} className="flex items-center justify-between bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
-                                        <span className="font-medium text-slate-700">{freq}</span>
-                                        <div className="w-16">
-                                            <FormInput
-                                                type="number"
-                                                min={1}
-                                                inputClassName="px-2 py-1 text-xs tabular-nums"
-                                                value={count}
-                                                onChange={(e) => {
-                                                    const nextSizes = { ...(samplingAndRisk.minSampleSizes || {}), [freq]: Number(e.target.value) || 1 };
-                                                    setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, minSampleSizes: nextSizes } });
-                                                }}
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
-                        <FormInput
-                            label="İç Kalite Değerlendirme Periyodu (Yıl)"
-                            type="number"
-                            min={1}
-                            value={samplingAndRisk.internalQualityReviewYears ?? 1}
-                            onChange={(e) => setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, internalQualityReviewYears: Number(e.target.value) || 1 } })}
-                        />
-                        <FormInput
-                            label="Dış Kalite Değerlendirme Periyodu (Yıl)"
-                            type="number"
-                            min={1}
-                            value={samplingAndRisk.externalQualityReviewYears ?? 5}
-                            onChange={(e) => setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, externalQualityReviewYears: Number(e.target.value) || 5 } })}
-                        />
-                        <FormInput
-                            label="Yıllık Mesleki Eğitim Hedefi (saat)"
-                            type="number"
-                            min={0}
-                            value={samplingAndRisk.annualCpeTargetHours ?? 40}
-                            onChange={(e) => setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, annualCpeTargetHours: Number(e.target.value) || 0 } })}
-                        />
-                    </div>
+                <SectionCard title="Kontrol Testinde En Az Örneklem" icon={<FileText size={16} />} compact>
+                    <DataTable
+                        data={Object.entries(s.minSampleSizes).map(([siklik, adet]) => ({ siklik, adet }))} rowKey="siklik"
+                        columns={[
+                            { key: 'siklik', header: 'Kontrolün Sıklığı', sortable: false, align: 'left', render: r => <span className="cell-title">{r.siklik}</span> },
+                            { key: 'adet', header: 'Kayıt Sayısı', sortable: false, render: r => <SayiAlani ad={r.siklik} gizliAd enAz={1} enCok={1000} className="mx-auto w-24" deger={r.adet} onDegis={adet => onDegis({ minSampleSizes: { ...s.minSampleSizes, [r.siklik]: adet } })} /> },
+                        ]}
+                    />
                 </SectionCard>
-            )}
+            </div>
+            <SectionCard title="Kalite ve Eğitim" icon={<GraduationCap size={16} />} compact>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <SayiAlani ad="İç Kalite Değerlendirmesi Aralığı" birim="yıl" enAz={1} enCok={10} deger={s.internalQualityReviewYears} onDegis={internalQualityReviewYears => onDegis({ internalQualityReviewYears })} />
+                    <SayiAlani ad="Dış Kalite Değerlendirmesi Aralığı" birim="yıl" enAz={1} enCok={10} deger={s.externalQualityReviewYears} onDegis={externalQualityReviewYears => onDegis({ externalQualityReviewYears })} />
+                    <SayiAlani ad="Kişi Başı Yıllık Eğitim" birim="saat" enAz={0} enCok={500} deger={s.annualCpeTargetHours} onDegis={annualCpeTargetHours => onDegis({ annualCpeTargetHours })} />
+                </div>
+            </SectionCard>
+        </>
+    );
+}
 
-            {/* 5. Version History & Rollback */}
-            {subTab === 'versions' && (
-                <SectionCard
-                    title="Sürüm Geçmişi"
-                    icon={<History size={16} />}
-                    compact
-                    actions={
-                        <Button size="sm" variant="secondary" leftIcon={<RefreshCw size={14} />} onClick={loadGovernanceData}>
-                            Yenile
-                        </Button>
-                    }
-                >
-                    <div className="divide-y divide-slate-100">
-                        {versions.map((v: any) => (
-                            <div key={v.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <span className="tabular-nums text-xs font-bold px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
-                                            v{v.versionNumber}
-                                        </span>
-                                        <span className="font-semibold text-sm text-slate-800">{v.title}</span>
-                                        <span className={`px-2 py-0.5 rounded-full text-2xs font-semibold ${
-                                            v.status === 'ACTIVE'
-                                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                : 'bg-slate-100 text-slate-600'
-                                        }`}>
-                                            {v.status === 'ACTIVE' ? 'Yürürlükte' : v.status === 'DRAFT' ? 'Taslak' : 'Arşiv'}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-500">
-                                        {v.changeSummary || 'Açıklama yok'} • Hazırlayan: {v.createdByName || 'Sistem'} •{' '}
-                                        {v.publishedAt ? <DateDisplay date={v.publishedAt} /> : 'Taslak'}
-                                    </p>
-                                </div>
-                                {v.status === 'DRAFT' && (
-                                    <Button
-                                        yetki="AUDIT:GOVERNANCE_PUBLISH"
-                                        size="sm"
-                                        disabled={saving}
-                                        onClick={() => handlePublishDraft(v.id, v.versionNumber)}
-                                    >
-                                        Yayımla
-                                    </Button>
-                                )}
-                                {v.status === 'ARCHIVED' && (
-                                    <Button
-                                        yetki="AUDIT:GOVERNANCE_PUBLISH"
-                                        size="sm"
-                                        variant="secondary"
-                                        leftIcon={<RotateCcw size={14} />}
-                                        disabled={saving}
-                                        onClick={() => handleRollbackVersion(v.id, v.versionNumber)}
-                                    >
-                                        Bu Sürüme Dön
-                                    </Button>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </SectionCard>
-            )}
-
-            {/* 6. System Integrity Diagnostics & Self-Heal */}
-            {subTab === 'diagnostics' && (
-                <SectionCard
-                    title="Kayıt Kontrolü ve Onarım"
-                    subtitle="İşlem kayıtlarının değiştirilmediğini, gözden geçirme tarihi dolan mevzuatı, denetim ekiplerini ve süresi geçen bulguları kontrol eder."
-                    icon={<Wrench size={16} />}
-                    compact
-                    bodyClassName="space-y-4"
-                    actions={
-                        <>
-                            <Button
-                                size="sm"
-                                variant="secondary"
-                                leftIcon={<RefreshCw size={14} />}
-                                disabled={runningDiagnostics || runningSelfHeal}
-                                onClick={handleRunDiagnostics}
-                            >
-                                {runningDiagnostics ? 'Taranıyor...' : 'Kontrol Et'}
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant="primary"
-                                leftIcon={<Wrench size={14} />}
-                                disabled={runningSelfHeal || runningDiagnostics}
-                                onClick={handleRunSelfHeal}
-                            >
-                                {runningSelfHeal ? 'Onarılıyor...' : 'Onar'}
-                            </Button>
-                        </>
-                    }
-                >
-
-                    {!diagnostics ? (
-                        <Alert
-                            variant="info"
-                            title="Henüz kontrol yapılmadı"
-                            description="Kayıtların tutarlılığını görmek için Kontrol Et düğmesine basın."
-                        />
-                    ) : (
-                        <div className="space-y-3">
-                            <div className="text-xs text-slate-600 flex items-center gap-4 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                                <span><strong>İşlem:</strong> {diagnostics.dryRun ? 'Yalnızca kontrol' : 'Onarım yapıldı'}</span>
-                                <span><strong>Toplam Tespit:</strong> {diagnostics.summary?.issuesFound ?? 0}</span>
-                                <span><strong>Onarılan Kayıt:</strong> {diagnostics.summary?.repaired ?? 0}</span>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                {(diagnostics.findings || []).map((chk: any, i: number) => (
-                                    <div key={chk.code || i} className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1.5">
-                                        <div className="flex items-center justify-between">
-                                            <span className="font-semibold text-xs text-slate-800">{chk.title}</span>
-                                            {chk.affectedCount === 0 ? (
-                                                <span className="inline-flex items-center gap-1 text-2xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                                    <CheckCircle2 size={12} /> Tutarlı
-                                                </span>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1 text-2xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
-                                                    <AlertTriangle size={12} /> {chk.affectedCount} Tespit / {chk.repairedCount} Onarıldı
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p className="text-xs text-slate-600">{chk.details}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </SectionCard>
-            )}
-
-            <Modal
-                isOpen={uploadModalType !== null}
-                onClose={() => {
-                    setUploadModalType(null);
-                    setPendingUploadFile(null);
-                }}
-                title={uploadModalType === 'bundle' ? 'Parametre Dosyası Yükle' : 'Kurum Logosu Yükle'}
-                size="md"
-                footer={<ModalFooter onCancel={() => {
-                                setUploadModalType(null);
-                                setPendingUploadFile(null);
-                            }} onSubmit={() => {
-                                if (!pendingUploadFile) return;
-                                if (uploadModalType === 'bundle') {
-                                    handleImportBundleFile(pendingUploadFile);
-                                } else {
-                                    handleUploadLogoFile(pendingUploadFile);
-                                }
-                            }} submitText="Yükle ve Uygula" loading={saving || uploadingLogo} disabled={!pendingUploadFile || saving || uploadingLogo} />}
-            >
-                <FileUpload
-                    multiple={false}
-                    accept={uploadModalType === 'bundle' ? '.json' : '.png,.jpg,.jpeg'}
-                    maxSizeMB={10}
-                    label={uploadModalType === 'bundle' ? 'Parametre dosyası (.json)' : 'Şirket Logosu (.png, .jpg)'}
-                    description={
-                        uploadModalType === 'bundle'
-                            ? 'Bu ekrandan indirilen parametre dosyasını sürükleyin veya seçin'
-                            : 'Rapor başlıklarında ve sol menüde kullanılacak kurumsal logoyu sürükleyin veya seçin'
-                    }
-                    onFileSelect={(files) => setPendingUploadFile(files?.[0] || null)}
-                />
-            </Modal>
-
-            <ConfirmModal
-                isOpen={!!rollbackTarget}
-                onClose={() => setRollbackTarget(null)}
-                onConfirm={confirmRollbackVersion}
-                title="Eski Sürüme Dön"
-                message={`${rollbackTarget?.versionNo}. sürüm yeniden yürürlüğe girsin mi?`}
-                confirmText="Yürürlüğe Al"
-                variant="warning"
-                isLoading={saving}
+function DenetimKurallari() {
+    const router = useRouter();
+    const [sekme, setSekme] = useUrlTab(SEKMELER, 'akis');
+    const { form, degis, degisiklik, vazgec } = useParametreFormu();
+    if (!form) return <LoadingState />;
+    return (
+        <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+            <SegmentedTabs
+                activeTab={sekme} onChange={id => setSekme(id as typeof sekme)}
+                tabs={[{ id: 'akis', label: 'İş Akışı', icon: ShieldCheck }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'siklik', label: 'Sıklık ve Kalite', icon: Layers }, { id: 'surumler', label: 'Sürümler', icon: History }]}
             />
+            <Button variant="secondary" yetki="DOCUMENT:VIEW" leftIcon={<BookOpen size={16} />} onClick={() => router.push('/audit/regulations')}>İç Mevzuat Takibi</Button>
+            </div>
+            {sekme === 'akis' && <Akis kimlik={form.identity} akis={form.workflow} onKimlik={a => degis('identity', a)} onAkis={a => degis('workflow', a)} />}
+            {sekme === 'sureler' && <BulguSureleriFormu deger={form.findingPolicy} onDegis={a => degis('findingPolicy', a)} />}
+            {sekme === 'siklik' && <Siklik deger={form.samplingAndRisk} onDegis={a => degis('samplingAndRisk', a)} />}
+            {sekme === 'surumler' && <Surumler kapsam="DENETIM" />}
+            <ParametreKaydi degisiklik={degisiklik} onVazgec={vazgec} />
         </div>
     );
 }
 
-export default function KurumParametreleriPage() {
-    return (
-        <KurumParametreleri />
-    );
+export default function DenetimKurallariSayfasi() {
+    return <Suspense fallback={<LoadingState />}><DenetimKurallari /></Suspense>;
 }

@@ -13,7 +13,7 @@ import { belgeKur, riskRengi } from '../common/belge/belge';
 import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { isYearEndBlackout, validateExtensionRequest, validateFindingDueDate } from './finding-policy.validator';
+import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu } from './bulgu-suresi';
 import { etkinYetkili } from '../auth/permission.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
@@ -185,21 +185,8 @@ export class FindingService {
 
             const kodOneki = audit.AuditableUnit?.code || audit.AuditableUnit?.name?.replace(/\s/g, '').slice(0, 3).toLocaleUpperCase('tr-TR');
 
-            // Bulgu Takip Prosedürü Termin ve Yıl Sonu Validasyonu
             if (data.dueDate) {
-                const isBranch = Boolean(
-                    audit.type?.toLowerCase().includes('şube') ||
-                    audit.type?.toLowerCase().includes('sube') ||
-                    data.department?.toLowerCase().includes('şube') ||
-                    data.department?.toLowerCase().includes('sube')
-                );
-                validateFindingDueDate({
-                    dueDate: data.dueDate,
-                    notificationDate: new Date(),
-                    risk: data.risk,
-                    category: data.solutionCategory || (Array.isArray(data.category) ? data.category[0] : data.category),
-                    isBranch
-                });
+                terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: subeMi(audit.type, audit.department, data.department) });
             }
 
             const effectiveDepartment = data.department || audit.department || user?.department || 'Genel';
@@ -285,20 +272,10 @@ export class FindingService {
     async updateFinding(id: string, data: any, user: any) {
         const finding = await this.gorulebilirOlmali(id, user);
 
-        // Bulgu Takip Prosedürü Süre ve Yıl Sonu Validasyonu
         if (data.dueDate && icerikDuzenlenebilir(finding)) {
-            const isBranch = Boolean(
-                finding.department?.toLowerCase().includes('şube') ||
-                finding.department?.toLowerCase().includes('sube') ||
-                data.department?.toLowerCase().includes('şube') ||
-                data.department?.toLowerCase().includes('sube')
-            );
-            validateFindingDueDate({
-                dueDate: data.dueDate,
-                notificationDate: finding.notificationDate || finding.created_at,
-                risk: data.risk || finding.risk,
-                category: data.solutionCategory || finding.solutionCategory || (data.category !== undefined ? (Array.isArray(data.category) ? data.category[0] : data.category) : finding.category),
-                isBranch
+            terminKontrolu({
+                termin: data.dueDate, baslangic: finding.notificationDate, risk: data.risk || finding.risk,
+                cozum: data.solutionCategory !== undefined ? data.solutionCategory : finding.solutionCategory, sube: subeMi(finding.department, data.department),
             });
         }
 
@@ -598,13 +575,12 @@ export class FindingService {
         if (!finding.dueDate) throw new BadRequestException('Termin tarihi olmayan bulgu için süre uzatma istenemez.');
         const yeni = new Date(data.requestedDeadline);
         if (isNaN(yeni.getTime()) || yeni <= new Date()) throw new BadRequestException('Bugünden sonraki bir tarih seçin.');
-        const eklenen = Math.ceil((yeni.getTime() - finding.dueDate.getTime()) / 86400000);
+        const eklenen = gunFarki(finding.dueDate, yeni);
         if (eklenen <= 0) throw new BadRequestException('Yeni tarih mevcut termin tarihinden sonra olmalı.');
-        if (isYearEndBlackout(yeni)) throw new BadRequestException('Yıl sonu raporlama dönemine termin verilemez. Başka bir tarih seçin.');
         const talepler = await this.prisma.extensionRequest.findMany({ where: { findingId: finding.id }, select: { status: true } });
         if (talepler.some(t => t.status === 'Beklemede')) throw new BadRequestException('Karar bekleyen bir süre uzatma talebi var.');
         const sira = talepler.filter(t => t.status === 'Onaylandı').length + 1;
-        validateExtensionRequest({ risk: finding.risk, extensionIndex: sira, addedDays: eklenen, isGMYApproved: data.gmyOnayi });
+        uzatmaKontrolu({ risk: finding.risk, sira, eklenen, yeniTermin: yeni, ustOnay: data.gmyOnayi });
 
         const gerekce = data.reason?.trim();
         if (!gerekce) throw new BadRequestException('Uzatma gerekçesi zorunludur.');

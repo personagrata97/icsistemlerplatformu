@@ -324,7 +324,7 @@ Teftiş modülü platformun en olgun bölümüdür; denetim evreni, risk esaslı
 - **Öncelik:** YÜKSEK
 - **Durum:** Birinci bölüm yapıldı (24.12.2026)
 - **Sorun:** Müdür denetimi sistemde onaylıyor, rapor ise boş "İmza ve Tarih" yerleriyle çıkıyor, elle imzalanıp taranarak geri yükleniyordu.
-- **Yapıldı:** Rapor onaylanınca metni dondurulur (`signed_document`, SHA-256 özeti) ve müfettişlerin imzasına açılır. Kişi şifresini yeniden girerek imzalar; PDF'te adı, ünvanı ve imza zamanı yazar. Denetim yeniden açılırsa imzalar geçersiz olur. Dönem raporları, bilgi notları ve İç Kontrol raporları aynı altyapıyı kullanır (`backend/src/imza`). Raporun sistemde mi, sistem dışında mı imzalanacağı Kurum Parametreleri'nden seçilir.
+- **Yapıldı:** Rapor onaylanınca metni dondurulur (`signed_document`, SHA-256 özeti) ve müfettişlerin imzasına açılır. Kişi şifresini yeniden girerek imzalar; PDF'te adı, ünvanı ve imza zamanı yazar. Denetim yeniden açılırsa imzalar geçersiz olur. Dönem raporları, bilgi notları ve İç Kontrol raporları aynı altyapıyı kullanır (`backend/src/imza`). Raporun sistemde mi, sistem dışında mı imzalanacağı Kurum Bilgileri'nden seçilir.
 - **Kalan:**
   1. **Güvenli elektronik imza:** Sistemdeki imza kurum içi onay kaydıdır, 5070 sayılı Kanun'daki güvenli elektronik imza değildir. Kurum isterse e-imza sağlayıcısının sunucu bileşeni `ImzaService.imzala` adımına bağlanır: PDF özeti sağlayıcıya gönderilir, imzalı PDF saklanır. Sağlayıcı ve sertifikalar kurumundur (IT). O güne kadar "Sistem dışında" seçilip imzalı PDF yüklenir.
   2. **Belge doğrulama:** PDF'in altına kısa doğrulama kodu yazılır; oturum açan kişi kodu girince belgenin imza kayıtlarını ve dosyanın değişip değişmediğini görür.

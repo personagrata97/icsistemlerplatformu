@@ -774,7 +774,7 @@ function UnitRcmPageContent() {
                 footer={<ModalFooter onCancel={() => setShowRiskModal(false)} onSubmit={handleSaveRisk} submitText="Kaydet" loading={saving} />}
             >
                 <div className="space-y-4">
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <FormInput
                                 label="Risk No"
@@ -843,7 +843,7 @@ function UnitRcmPageContent() {
                 footer={<ModalFooter onCancel={() => setShowControlModal(false)} onSubmit={handleSaveControl} submitText="Kaydet" loading={saving} />}
             >
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <FormInput
                                 label="Kontrol No"

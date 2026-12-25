@@ -11,7 +11,6 @@ import KutlamaSeridi from '@/components/shared/kutlama/KutlamaSeridi';
 import LoadingState from '@/components/ui/LoadingState';
 import ModuleHeader from './ModuleHeader';
 import ModuleSidebar from './ModuleSidebar';
-import '@/app/platform-shell.css';
 
 /** Bütün modüllerin ortak çerçevesi: menü, üst çubuk, sayfa yetkisi ve içerik alanı. */
 export default function ModuleShell({ modul, children }: { modul: ModulKodu; children: React.ReactNode }) {

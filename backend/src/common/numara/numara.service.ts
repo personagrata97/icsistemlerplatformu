@@ -40,11 +40,17 @@ export class NumaraService {
         }
     }
 
+    /** Kişi yalnızca düzenleyebildiği modüllerin satırlarını görür. */
     async liste(user: any) {
+        const gorunen = new Set(NUMARA_TURLERI.filter(t => this.duzenler(t, user)).map(t => t.anahtar));
+        return (await this.hepsi()).filter(s => gorunen.has(s.anahtar));
+    }
+
+    private async hepsi() {
         const ayarlar = new Map((await this.prisma.numaraDuzeni.findMany()).map(a => [a.anahtar, a])), yil = new Date().getFullYear();
         return NUMARA_TURLERI.map(t => {
             const duzen = this.duzeni(t, ayarlar.get(t.anahtar));
-            return { anahtar: t.anahtar, ad: t.ad, modul: t.modul, onekKaynagi: t.onekKaynagi ?? null, ...duzen, ornek: numaraYaz(duzen, yil, 1), duzenleyebilir: this.duzenler(t, user) };
+            return { anahtar: t.anahtar, ad: t.ad, modul: t.modul, onekKaynagi: t.onekKaynagi ?? null, ...duzen, ornek: numaraYaz(duzen, yil, 1) };
         });
     }
 
@@ -53,7 +59,7 @@ export class NumaraService {
     async guncelle(anahtar: string, dto: NumaraDuzeniDto, user: any) {
         const t = this.tur(anahtar);
         if (!this.duzenler(t, user)) throw new ForbiddenException('Bu kaydın numara düzenini ilgili modülün yöneticisi değiştirir.');
-        const satirlar = await this.liste(user), onceki = satirlar.find(s => s.anahtar === anahtar)!;
+        const satirlar = await this.hepsi(), onceki = satirlar.find(s => s.anahtar === anahtar)!;
         const onek = t.onekKaynagi ? t.onek : dto.onek.trim().toLocaleUpperCase('tr-TR');
         if (!/^[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]{1,4}$/.test(onek)) throw new BadRequestException('Kısaltma 2-5 harf ya da rakamdan oluşur ve harfle başlar.');
         const ayni = satirlar.find(s => s.anahtar !== anahtar && s.onek === onek);

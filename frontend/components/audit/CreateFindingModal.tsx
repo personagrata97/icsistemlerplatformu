@@ -16,7 +16,8 @@ import Alert from '@/components/ui/Alert';
 import Checkbox from '@/components/ui/Checkbox';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { FileUpload } from '@/components/ui/FileUpload';
-import { SOLUTION_CATEGORIES, MAX_DAYS_MATRIX, checkDueDateCompliance } from '@/lib/finding-policy';
+import { enGecTermin, terminHatasi } from '@/lib/bulgu-suresi';
+import { useParametreler } from '@/lib/parametre-api';
 import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { denetimKapali } from '@/lib/denetim-durumu';
@@ -350,17 +351,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         showToast(`"${rule.code}" şablonu bulgu alanlarına aktarıldı.`, 'info');
     };
 
-    const cozumKategorisiSec = (cat: string) => setForm(prev => {
-        const enFazla = MAX_DAYS_MATRIX[prev.risk]?.[cat];
-        let dueDate = prev.dueDate;
-        if (enFazla !== undefined && !dueDate) {
-            const d = new Date();
-            d.setDate(d.getDate() + enFazla);
-            dueDate = d.toISOString().split('T')[0];
-        }
-        return { ...prev, solutionCategory: cat, dueDate };
-    });
-
     const etiketEkle = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
@@ -374,24 +364,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         return safeAudits.find(a => String(a.id) === String(form.auditId));
     }, [audits, form.auditId]);
 
-    const isBranchAudit = useMemo(() => {
-        if (!selectedAudit) return false;
-        return Boolean(
-            (selectedAudit as any).type?.toLowerCase().includes('şube') ||
-            (selectedAudit as any).type?.toLowerCase().includes('sube') ||
-            selectedAudit.title?.toLowerCase().includes('şube') ||
-            selectedAudit.title?.toLowerCase().includes('sube')
-        );
-    }, [selectedAudit]);
-
-    const dueDateCompliance = useMemo(() => {
-        return checkDueDateCompliance({
-            dueDate: form.dueDate,
-            risk: form.risk,
-            solutionCategory: form.solutionCategory,
-            isBranch: isBranchAudit,
-        });
-    }, [form.dueDate, form.risk, form.solutionCategory, isBranchAudit]);
+    const sureler = useParametreler()?.findingPolicy;
+    const subeDenetimi = [selectedAudit?.type, selectedAudit?.department].some(m => /şube/.test((m ?? '').toLocaleLowerCase('tr-TR')));
+    // Tebliğ edilmiş bulguda süre tebliğ tarihinden sayılır.
+    const sureBasi = initialFinding?.notificationDate && editFindingId ? new Date(initialFinding.notificationDate) : undefined;
+    const terminUyarisi = sureler ? terminHatasi(sureler, form.dueDate, form.risk, form.solutionCategory, subeDenetimi, sureBasi) : null;
+    const enGec = sureler && form.solutionCategory ? enGecTermin(sureler, form.risk, form.solutionCategory, subeDenetimi, sureBasi) : null;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -404,8 +382,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 return;
             }
 
-            if (form.dueDate && !dueDateCompliance.isValid) {
-                showToast(dueDateCompliance.error || 'Seçilen termin tarihi prosedüre uygun değil.', 'error');
+            if (terminUyarisi) {
+                showToast(terminUyarisi, 'error');
                 setLoading(false);
                 return;
             }
@@ -483,7 +461,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             label="İlgili Denetim" required showSearch disabled={!!preSelectedAuditId} placeholder="Denetim seçin"
                             value={form.auditId}
                             onChange={val => setForm({ ...form, auditId: val as string, processId: '', riskId: '', controlId: '', workingPaperRef: '' })}
-                            options={audits.filter(a => !denetimKapali(a.status) || String(a.id) === form.auditId).map(a => ({ value: String(a.id), label: `${a.code ? `[${a.code}] ` : ''}${a.title}` }))}
+                            options={audits.filter(a => !denetimKapali(a.status) || String(a.id) === form.auditId).map(a => ({ value: String(a.id), label: `${a.auditCode ? `[${a.auditCode}] ` : ''}${a.title}` }))}
                         />
                         <CustomSelect
                             label="Kural Şablonu" showSearch
@@ -554,14 +532,16 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         </div>
                     </Kume>
 
-                    <Kume ad="Çözüm ve termin">
-                        <CustomSelect label="Çözüm Kategorisi" value={form.solutionCategory} onChange={val => cozumKategorisiSec(val as string)} options={secenek([...SOLUTION_CATEGORIES], 'Seçin')} />
-                        <DatePicker label="Termin Tarihi" value={form.dueDate} onChange={dueDate => setForm({ ...form, dueDate })} error={!dueDateCompliance.isValid} />
-                        {!dueDateCompliance.isValid && dueDateCompliance.error && <Alert size="sm" variant="error" title={dueDateCompliance.error} />}
-                        {dueDateCompliance.isValid && dueDateCompliance.warning && <Alert size="sm" variant="warning" title={dueDateCompliance.warning} />}
-                        {dueDateCompliance.maxAllowedDate && form.dueDate !== dueDateCompliance.maxAllowedDate && (
-                            <Button type="button" variant="ghost" size="sm" onClick={() => setForm(prev => ({ ...prev, dueDate: dueDateCompliance.maxAllowedDate || '' }))} className="!h-auto !px-0 !py-1 text-xs text-primary hover:!bg-transparent hover:underline">
-                                En geç tarihi yaz ({formatDate(dueDateCompliance.maxAllowedDate)})
+                    <Kume ad="Çözüm ve Termin">
+                        <CustomSelect
+                            label="Çözüm Kategorisi" value={form.solutionCategory} onChange={val => setForm(prev => ({ ...prev, solutionCategory: val as string }))}
+                            options={secenek(Array.from(new Set([...(sureler?.solutionCategories ?? []), form.solutionCategory].filter(Boolean))), 'Seçin')}
+                        />
+                        <DatePicker label="Termin Tarihi" value={form.dueDate} onChange={dueDate => setForm({ ...form, dueDate })} error={!!terminUyarisi} />
+                        {terminUyarisi && <Alert size="sm" variant="error" title={terminUyarisi} />}
+                        {enGec && form.dueDate !== enGec && (
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setForm(prev => ({ ...prev, dueDate: enGec }))} className="!h-auto !px-0 !py-1 text-xs text-primary hover:!bg-transparent hover:underline">
+                                En geç tarihi yaz ({formatDate(enGec)})
                             </Button>
                         )}
                     </Kume>

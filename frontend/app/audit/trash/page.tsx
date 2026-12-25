@@ -368,7 +368,7 @@ function TrashPageContent() {
                                 <StructuredText text={selectedItem.description} emptyText="Açıklama yok." />
                             </div>
                         </section>
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                             <section>
                                 <h4 className="text-sm font-semibold text-slate-900 mb-3">Kayıt Bilgileri</h4>
                                 <ul className="space-y-3">

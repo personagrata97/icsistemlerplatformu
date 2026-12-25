@@ -87,6 +87,9 @@ export interface DenetimToplantisi {
 }
 
 export interface Audit {
+    auditCode?: string | null;
+    type?: string;
+    department?: string;
     id: number | string;
     title: string;
     code?: string;
@@ -1504,64 +1507,6 @@ export const auditApi = {
         await yanitiIndir(res, fallbackName);
     },
 
-    // Air-Gapped Parametric Governance Engine API
-    getGovernanceConfig: async () => {
-        const res = await istek(`${API_BASE_URL}/governance/config`);
-        return handleResponse(res);
-    },
-    getGovernanceVersions: async () => {
-        const res = await istek(`${API_BASE_URL}/governance/versions`);
-        return handleResponse(res);
-    },
-    saveGovernanceConfig: async (payload: { config: any; title?: string; changeSummary?: string; sourceDocumentId?: string; publish?: boolean }) => {
-        const res = await istek(`${API_BASE_URL}/governance/config`, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-        });
-        return handleResponse(res);
-    },
-    publishGovernanceDraft: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/governance/versions/${id}/publish`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    rollbackGovernanceVersion: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/governance/versions/${id}/rollback`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    exportGovernanceBundle: async () => {
-        const res = await istek(`${API_BASE_URL}/governance/export`);
-        return handleResponse(res);
-    },
-    importGovernanceBundle: async (bundle: any) => {
-        const res = await istek(`${API_BASE_URL}/governance/import`, {
-            method: 'POST',
-            body: JSON.stringify(bundle),
-        });
-        return handleResponse(res);
-    },
-    uploadGovernanceLogo: async (file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        const res = await istek(`${API_BASE_URL}/governance/upload-logo`, {
-            method: 'POST',
-            body: formData,
-        });
-        return handleResponse(res);
-    },
-    runGovernanceDiagnostics: async () => {
-        const res = await istek(`${API_BASE_URL}/governance/diagnostics`);
-        return handleResponse(res);
-    },
-    runGovernanceSelfHeal: async () => {
-        const res = await istek(`${API_BASE_URL}/governance/self-heal`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
     getFindingCandidates: async (suzgec: { page: number; pageSize: number; kaynak?: string; durum?: string; ara?: string; sortBy?: string; sortDir?: string }): Promise<AdayListesi> => {
         const res = await istek(`${API_BASE_URL}/audit/finding-candidates?${sorguMetni(suzgec)}`);
         return handleResponse(res);

@@ -1,641 +1,204 @@
-import { TERMIN_IZLENEN } from '../audit/finding-workflow';
-import { Injectable, Logger, OnModuleInit, BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
+import type { GovernanceConfigVersion } from '@prisma/client';
+import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
+import { birlestir, DEFAULT_GOVERNANCE_CONFIG, getActiveGovernanceConfig, GovernanceConfig, setActiveGovernanceConfig } from './governance-config.types';
+import { AuditLogService } from './logs/audit-log.service';
+import { NotificationService } from './notification/notification.service';
+import { syncOrgFromGovernance } from './org-config';
+import { Kapsam, kapsamDegerleri, kapsami, ParametreFarki, parametreFarki } from './parametre-farki';
 import { PrismaService } from './prisma.service';
-import {
-    GovernanceConfig,
-    DEFAULT_GOVERNANCE_CONFIG,
-    RuleDiffProposal,
-    getActiveGovernanceConfig,
-    setActiveGovernanceConfig,
-    deepMergeConfig,
-} from './governance-config.types';
-import { LogCheckService } from './logs/log-check.service';
-import { ORG, syncOrgFromGovernance } from './org-config';
 
-const MONTHS_TR: Record<string, number> = {
-    'ocak': 1, 'şubat': 2, 'subat': 2, 'mart': 3, 'nisan': 4,
-    'mayıs': 5, 'mayis': 5, 'haziran': 6, 'temmuz': 7, 'ağustos': 8,
-    'agustos': 8, 'eylül': 9, 'eylul': 9, 'ekim': 10, 'kasım': 11, 'kasim': 11, 'aralık': 12, 'aralik': 12,
-};
+const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
+const AYIN_SON_GUNU = (ay: number) => new Date(Date.UTC(2024, ay, 0)).getUTCDate();
+const YAYIMLAYAN = 'AUDIT:GOVERNANCE_PUBLISH' as const;
+const ADLAR: Record<Kapsam, string> = { KURUM: 'Kurum bilgileri', DENETIM: 'Denetim kuralları' };
 
-import { YAZI_TIPLERI, yaziTipi } from './belge/yazi-tipleri';
-
+/**
+ * Kurum bilgilerini yalnızca sistem yöneticisi, denetim kurallarını yalnızca Teftiş Kurulu yönetimi değiştirir; ikisinin sürümleri ayrıdır.
+ * Denetim kurallarındaki değişikliği hazırlayandan başka bir yetkili onaylar. Yayımlama yetkisi tek kişideyse o kişi doğrudan yürürlüğe alır.
+ * Sürüm durumları: DRAFT onay bekler, ACTIVE yürürlüktedir, ARCHIVED eskisidir, REJECTED geri çevrilmiştir.
+ */
 @Injectable()
 export class GovernanceConfigService implements OnModuleInit {
     private readonly logger = new Logger(GovernanceConfigService.name);
 
-    constructor(private readonly prisma: PrismaService, private readonly kayitKontrolu: LogCheckService) {}
+    constructor(private readonly prisma: PrismaService, private readonly kayit: AuditLogService, private readonly bildirim: NotificationService) { }
+
+    private etkin = (kapsam: Kapsam) => this.prisma.governanceConfigVersion.findFirst({ where: { status: 'ACTIVE', kapsam }, orderBy: { versionNumber: 'desc' } });
+    /** Sürümün yalnızca kendi kapsamındaki değerleri kullanılır; öteki kapsam yürürlükteki hâliyle kalır. */
+    private oku = (s: { configJson: string; kapsam: string }, temel = getActiveGovernanceConfig()) =>
+        birlestir(temel, kapsamDegerleri(birlestir(DEFAULT_GOVERNANCE_CONFIG, JSON.parse(s.configJson)), s.kapsam as Kapsam));
+    private uygula(c: GovernanceConfig) {
+        setActiveGovernanceConfig(c);
+        syncOrgFromGovernance(getActiveGovernanceConfig().identity);
+    }
 
     async onModuleInit() {
-        await this.reloadActiveConfig();
-    }
-
-    private computeHash(config: GovernanceConfig): string {
-        return crypto.createHash('sha256').update(JSON.stringify(config)).digest('hex');
-    }
-
-    private validateConfig(config: GovernanceConfig): void {
-        if (!config.identity?.companyFullName?.trim()) {
-            throw new BadRequestException('Kurum ünvanını girin.');
+        const denetim = await this.etkin('DENETIM'), kurum = await this.etkin('KURUM');
+        let c = denetim ? birlestir(DEFAULT_GOVERNANCE_CONFIG, JSON.parse(denetim.configJson)) : DEFAULT_GOVERNANCE_CONFIG;
+        if (kurum) c = this.oku(kurum, c);
+        this.uygula(c);
+        for (const [kapsam, surum] of [['KURUM', kurum], ['DENETIM', denetim]] as const) {
+            if (surum) continue;
+            this.logger.log(`${ADLAR[kapsam]} ilk değerleriyle açıldı.`);
+            await this.surumAc(getActiveGovernanceConfig(), 'ACTIVE', { kapsam, gerekce: 'İlk kurulum', user: null });
         }
-        if (config.identity.bodyFontSizePt < 8 || config.identity.bodyFontSizePt > 14) {
-            throw new BadRequestException('Gövde yazı puntosu 8 ile 14 arasında olabilir.');
-        }
-        if (!(config.identity.fontFamily in YAZI_TIPLERI)) throw new BadRequestException('Listedeki yazı tiplerinden birini seçin.');
-        if (!['justify', 'left'].includes(config.identity.textAlign)) throw new BadRequestException('Paragraf hizasını listeden seçin.');
-        if (config.workflow.coolingOffAssignmentYears < 0 || config.workflow.coolingOffConsultingYears < 0) {
-            throw new BadRequestException('Bağımsızlık bekleme süreleri negatif olamaz.');
-        }
-
     }
 
-    private applyConfigToRuntime(config: GovernanceConfig): void {
-        setActiveGovernanceConfig(config);
-        const active = getActiveGovernanceConfig();
-        syncOrgFromGovernance(active.identity);
+    yururlukte = () => ({ config: getActiveGovernanceConfig() });
+
+    private yetkiAra(kapsam: Kapsam, user: any) {
+        if (kapsam === 'KURUM' && !yetkiliMi(user, 'ADMIN:PARAM_EDIT')) throw new ForbiddenException('Kurum bilgilerini sistem yöneticisi değiştirir.');
+        if (kapsam === 'DENETIM' && !yetkiliMi(user, YAYIMLAYAN) && !yetkiliMi(user, 'AUDIT:GOVERNANCE_EDIT')) throw new ForbiddenException('Denetim kurallarını Teftiş Kurulu yönetimi değiştirir.');
     }
 
-    async reloadActiveConfig(): Promise<GovernanceConfig> {
-        try {
-            const activeRow = await this.prisma.governanceConfigVersion.findFirst({
-                where: { status: 'ACTIVE' },
-                orderBy: { versionNumber: 'desc' },
-            });
+    /** Değişikliği onaylayabilecek başka biri var mı ya da kişinin yayımlama yetkisi yok mu? Kurum bilgileri onaya gitmez. */
+    private async onayGerekir(kapsam: Kapsam, user: any): Promise<boolean> {
+        if (kapsam === 'KURUM') return false;
+        return !yetkiliMi(user, YAYIMLAYAN) || !!(await this.prisma.user.count({ where: { AND: [etkinYetkili(YAYIMLAYAN), { id: { not: user.id } }] } }));
+    }
 
-            if (activeRow) {
-                const parsed = JSON.parse(activeRow.configJson);
-                delete parsed.reportTypes; // Numara düzeni ayrı tabloda tutulur
-                const merged = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, parsed);
-                this.applyConfigToRuntime(merged);
-                return merged;
-            }
+    /** Değişecek değerler ve kaydın hemen mi yürürlüğe gireceği */
+    async onizle(degisiklik: any, user: any): Promise<{ farklar: ParametreFarki[]; dogrudan: boolean }> {
+        const { farklar, kapsam } = this.hazirla(degisiklik, user);
+        return { farklar, dogrudan: !!kapsam && !(await this.onayGerekir(kapsam, user)) };
+    }
 
-            // İlk kurulumda varsayılan v1 aktif konfigürasyonu veritabanına seed et
-            const initialHash = this.computeHash(DEFAULT_GOVERNANCE_CONFIG);
-            await this.prisma.governanceConfigVersion.create({
+    private hazirla(degisiklik: any, user: any) {
+        const yeni = birlestir(getActiveGovernanceConfig(), degisiklik), farklar = parametreFarki(getActiveGovernanceConfig(), yeni);
+        const kapsamlar = [...new Set(farklar.map(f => kapsami(f.yol)))];
+        kapsamlar.forEach(k => this.yetkiAra(k, user));
+        if (kapsamlar.length > 1) throw new BadRequestException('Kurum bilgileri ile denetim kurallarını ayrı ayrı kaydedin.');
+        this.denetle(yeni);
+        return { yeni, farklar, kapsam: kapsamlar[0] as Kapsam | undefined };
+    }
+
+    /** Alanların tek başına bakılınca görülmeyen tutarsızlıkları */
+    private denetle({ findingPolicy: f }: GovernanceConfig) {
+        const kategoriler = f.solutionCategories.map(k => k.trim());
+        if (!kategoriler.length || kategoriler.some(k => !k)) throw new BadRequestException('En az bir çözüm kategorisi yazın; boş satır bırakmayın.');
+        if (new Set(kategoriler.map(k => k.toLocaleLowerCase('tr-TR'))).size !== kategoriler.length) throw new BadRequestException('Aynı çözüm kategorisi iki kez yazılmış.');
+        for (const risk of RISKLER) {
+            const eksik = f.solutionCategories.find(k => f.maxDaysMatrix[risk]?.[k] === undefined);
+            if (eksik) throw new BadRequestException(`${risk} riskli bulgular için "${eksik}" süresini girin.`);
+        }
+        for (const [gun, ay] of [[f.yearEndBlackoutStartDay, f.yearEndBlackoutStartMonth], [f.yearEndBlackoutEndDay, f.yearEndBlackoutEndMonth]]) {
+            if (gun > AYIN_SON_GUNU(ay)) throw new BadRequestException('Yıl sonu döneminin tarihini düzeltin; seçilen ayda bu gün yok.');
+        }
+    }
+
+    async kaydet({ config, gerekce, sourceDocumentId }: { config: any; gerekce: string; sourceDocumentId?: string }, user: any) {
+        const { yeni, farklar, kapsam } = this.hazirla(config, user);
+        if (!kapsam) throw new BadRequestException('Değiştirilmiş bir değer yok.');
+        const dogrudan = !(await this.onayGerekir(kapsam, user));
+        const surum = await this.surumAc(yeni, dogrudan ? 'ACTIVE' : 'DRAFT', { kapsam, gerekce, sourceDocumentId, user });
+        await this.logla(surum, `${ADLAR[kapsam]} ${dogrudan ? 'değiştirildi' : 'değişikliği onaya gönderildi'}`, `${farklar.map(f => `${f.ad}: ${f.eski} yerine ${f.yeni}`).join('; ')}. Gerekçe: ${gerekce}`);
+        if (dogrudan) this.uygula(yeni);
+        else await this.onaycilaraBildir(surum, user);
+        return { versionNumber: surum.versionNumber, dogrudan };
+    }
+
+    private async onaycilaraBildir(s: GovernanceConfigVersion, user: any) {
+        const kisiler = await this.prisma.user.findMany({ where: { AND: [etkinYetkili(YAYIMLAYAN), { id: { not: user.id } }] }, select: { id: true } });
+        await Promise.allSettled(kisiler.map(k => this.haberVer(k.id, 'Kural değişikliği onayınızı bekliyor', `${user.displayName || user.username}: ${s.changeSummary}`)));
+    }
+    private haberVer = (userId: string, title: string, description: string) =>
+        this.bildirim.create({ userId, title, description, type: 'info', category: 'Ayarlar', module: 'audit', link: '/settings/governance?tab=surumler' });
+
+    private async surumAc(config: GovernanceConfig, durum: 'ACTIVE' | 'DRAFT', { kapsam, gerekce, sourceDocumentId, user }: { kapsam: Kapsam; gerekce: string; sourceDocumentId?: string; user: any }) {
+        const ad = user ? user.displayName || user.username : 'Sistem', configJson = JSON.stringify(config), yururluk = durum === 'ACTIVE';
+        return this.prisma.$transaction(async tx => {
+            const no = ((await tx.governanceConfigVersion.aggregate({ where: { kapsam }, _max: { versionNumber: true } }))._max.versionNumber ?? 0) + 1;
+            if (yururluk) await tx.governanceConfigVersion.updateMany({ where: { status: 'ACTIVE', kapsam }, data: { status: 'ARCHIVED' } });
+            return tx.governanceConfigVersion.create({
                 data: {
-                    versionNumber: 1,
-                    title: 'Varsayılan Kurumsal Mevzuat Konfigürasyonu (v1.0)',
-                    status: 'ACTIVE',
-                    configJson: JSON.stringify(DEFAULT_GOVERNANCE_CONFIG),
-                    configHash: initialHash,
-                    changeSummary: 'Başlangıç mevzuat kuralları otomatik yüklendi (Bulgu Takip, Politika, Metodoloji).',
-                    createdByName: 'Sistem',
-                    publishedByName: 'Sistem',
-                    publishedAt: new Date(),
+                    kapsam, versionNumber: no, title: `Sürüm ${no}`, status: durum, configJson, configHash: crypto.createHash('sha256').update(configJson).digest('hex'),
+                    changeSummary: gerekce, sourceDocumentId: sourceDocumentId || null, createdById: user?.id ?? null, createdByName: ad,
+                    ...(yururluk && { publishedById: user?.id ?? null, publishedByName: ad, publishedAt: new Date() }),
                 },
             });
-            this.applyConfigToRuntime(DEFAULT_GOVERNANCE_CONFIG);
-            return DEFAULT_GOVERNANCE_CONFIG;
-        } catch (err: any) {
-            this.logger.warn(`Aktif yönetişim konfigürasyonu yüklenemedi, güvenli varsayılan kullanılıyor: ${err.message}`);
-            this.applyConfigToRuntime(DEFAULT_GOVERNANCE_CONFIG);
-            return DEFAULT_GOVERNANCE_CONFIG;
-        }
-    }
-
-    async getActiveConfigWithMeta() {
-        const activeRow = await this.prisma.governanceConfigVersion.findFirst({
-            where: { status: 'ACTIVE' },
-            orderBy: { versionNumber: 'desc' },
         });
-        return {
-            config: getActiveGovernanceConfig(),
-            meta: activeRow
-                ? {
-                      id: activeRow.id,
-                      versionNumber: activeRow.versionNumber,
-                      title: activeRow.title,
-                      status: activeRow.status,
-                      configHash: activeRow.configHash,
-                      sourceDocumentId: activeRow.sourceDocumentId,
-                      changeSummary: activeRow.changeSummary,
-                      publishedByName: activeRow.publishedByName,
-                      publishedAt: activeRow.publishedAt,
-                  }
-                : null,
-        };
     }
 
-    async getVersions() {
+    async surumler(kapsam: Kapsam, user: any) {
+        this.yetkiAra(kapsam, user);
         return this.prisma.governanceConfigVersion.findMany({
-            orderBy: { versionNumber: 'desc' },
-            take: 50,
-            select: {
-                id: true,
-                versionNumber: true,
-                title: true,
-                status: true,
-                configHash: true,
-                sourceDocumentId: true,
-                changeSummary: true,
-                createdByName: true,
-                publishedByName: true,
-                publishedAt: true,
-                createdAt: true,
-            },
+            where: { kapsam }, orderBy: { versionNumber: 'desc' }, take: 200,
+            select: { id: true, versionNumber: true, status: true, changeSummary: true, decisionNote: true, createdByName: true, createdAt: true, publishedByName: true, publishedAt: true },
         });
     }
 
-    async getVersionDetail(id: string) {
-        const row = await this.prisma.governanceConfigVersion.findUnique({ where: { id } });
-        if (!row) throw new NotFoundException('Konfigürasyon versiyonu bulunamadı.');
-        return { ...row, config: JSON.parse(row.configJson) };
+    private async bul(id: string, user: any) {
+        const s = await this.prisma.governanceConfigVersion.findUnique({ where: { id } });
+        if (!s) throw new NotFoundException('Sürüm bulunamadı.');
+        this.yetkiAra(s.kapsam as Kapsam, user);
+        return s;
     }
 
-    async saveOrPublishConfig(
-        payload: {
-            config: Partial<GovernanceConfig>;
-            title?: string;
-            changeSummary?: string;
-            sourceDocumentId?: string;
-            publish?: boolean;
-        },
-        user: any,
-    ) {
-        const current = getActiveGovernanceConfig();
-        const merged = deepMergeConfig(current, payload.config);
-        this.validateConfig(merged);
-
-        const maxVer = await this.prisma.governanceConfigVersion.aggregate({ _max: { versionNumber: true } });
-        const nextVersion = (maxVer._max.versionNumber || 0) + 1;
-        const hash = this.computeHash(merged);
-        const publishNow = payload.publish !== false;
-        const actorName = user?.displayName || user?.username || 'Yönetici';
-
-        const createOp = this.prisma.governanceConfigVersion.create({
-            data: {
-                versionNumber: nextVersion,
-                title: payload.title || `Kurumsal Parametre Güncellemesi v${nextVersion}`,
-                status: publishNow ? 'ACTIVE' : 'DRAFT',
-                configJson: JSON.stringify(merged),
-                configHash: hash,
-                sourceDocumentId: payload.sourceDocumentId || null,
-                changeSummary: payload.changeSummary || 'Yönetici tarafından güncellendi.',
-                createdById: user?.id || null,
-                createdByName: actorName,
-                ...(publishNow
-                    ? {
-                          publishedById: user?.id || null,
-                          publishedByName: actorName,
-                          publishedAt: new Date(),
-                      }
-                    : {}),
-            },
-        });
-
-        const txResults = publishNow
-            ? await this.prisma.$transaction([
-                  this.prisma.governanceConfigVersion.updateMany({
-                      where: { status: 'ACTIVE' },
-                      data: { status: 'ARCHIVED' },
-                  }),
-                  createOp,
-              ])
-            : [null, await createOp];
-        const created = txResults[txResults.length - 1] as any;
-
-        if (publishNow) {
-            this.applyConfigToRuntime(merged);
-        }
-
-        await this.prisma.auditLog.create({
-            data: {
-                user: actorName,
-                action: publishNow ? 'Yönetişim Parametreleri Yayınlandı' : 'Yönetişim Taslağı Oluşturuldu',
-                details: `Versiyon #${nextVersion}: ${created.title} (${created.changeSummary || ''})`,
-                targetType: 'GovernanceConfigVersion',
-                targetId: created.id,
-            },
-        });
-
-        return { version: created, config: merged };
-    }
-
-    async publishDraftOrRollback(versionId: string, user: any, isRollback = false) {
-        const target = await this.prisma.governanceConfigVersion.findUnique({ where: { id: versionId } });
-        if (!target) throw new NotFoundException('Hedef konfigürasyon versiyonu bulunamadı.');
-        if (!isRollback && target.status !== 'DRAFT') throw new BadRequestException('Yalnızca taslak sürüm yayımlanabilir.');
-
-        const parsed = JSON.parse(target.configJson);
-        const merged = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, parsed);
-        this.validateConfig(merged);
-
-        const actorName = user?.displayName || user?.username || 'Yönetici';
-
-        if (isRollback) {
-            // Rollback'i geçmiş silmeden yeni versiyon numarası ile yayınlayarak tam denetim izi tut
-            return this.saveOrPublishConfig(
-                {
-                    config: merged,
-                    title: `Geri Alma (v${target.versionNumber} Restorasyonu)`,
-                    changeSummary: `v${target.versionNumber} (${target.title}) konfigürasyonuna geri dönüldü.`,
-                    sourceDocumentId: target.sourceDocumentId || undefined,
-                    publish: true,
-                },
-                user,
-            );
-        }
-
-        await this.prisma.$transaction([
-            this.prisma.governanceConfigVersion.updateMany({
-                where: { status: 'ACTIVE' },
-                data: { status: 'ARCHIVED' },
-            }),
-            this.prisma.governanceConfigVersion.update({
-                where: { id: versionId },
-                data: {
-                    status: 'ACTIVE',
-                    publishedById: user?.id || null,
-                    publishedByName: actorName,
-                    publishedAt: new Date(),
-                },
-            }),
-        ]);
-
-        this.applyConfigToRuntime(merged);
-        await this.prisma.auditLog.create({
-            data: {
-                user: actorName,
-                action: 'Yönetişim Taslağı Yayınlandı',
-                details: `v${target.versionNumber} (${target.title}) canlıya alındı.`,
-                targetType: 'GovernanceConfigVersion',
-                targetId: versionId,
-            },
-        });
-
-        return { version: target, config: merged };
-    }
-
-    async exportConfigBundle() {
-        const { config, meta } = await this.getActiveConfigWithMeta();
-        const bundle = {
-            format: 'ICSISTEMLER_AIRGAPPED_GOVERNANCE_BUNDLE',
-            exportedAt: new Date().toISOString(),
-            schemaVersion: config.schemaVersion,
-            versionNumber: meta?.versionNumber || 1,
-            sha256: this.computeHash(config),
-            config,
-        };
-        return bundle;
-    }
-
-    async importConfigBundle(bundle: any, user: any) {
-        if (!bundle || !bundle.config) {
-            throw new BadRequestException('Geçersiz konfigürasyon paketi (.json): "config" alanı bulunamadı.');
-        }
-        const merged = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, bundle.config);
-        this.validateConfig(merged);
-
-        if (!bundle.sha256 || typeof bundle.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(bundle.sha256)) {
-            throw new BadRequestException('Konfigürasyon paketinde geçerli SHA-256 bütünlük özeti (sha256) zorunludur.');
-        }
-        const actualHash = crypto.createHash('sha256').update(JSON.stringify(bundle.config)).digest('hex');
-        if (actualHash !== bundle.sha256) {
-            throw new BadRequestException('Konfigürasyon paketi bütünlük doğrulaması (SHA-256) başarısız! Dosya değiştirilmiş veya bozulmuş olabilir.');
-        }
-
-        return this.saveOrPublishConfig(
-            {
-                config: merged,
-                title: `İçe Aktarılan Kurumsal Paket (v${bundle.versionNumber || '?'})`,
-                changeSummary: `Air-gapped JSON paketinden içe aktarıldı (${bundle.exportedAt || 'tarihsiz'}).`,
-                publish: true,
-            },
-            user,
-        );
-    }
-
-    // =========================================================================
-    // %100 ŞİRKET İÇİ (AIR-GAPPED) DETERMINİSTİK MEVZUAT DOKÜMANI AYRIŞTIRICI
-    // =========================================================================
-    // Dış internet, OpenAI, Anthropic, Gemini vb. HİÇBİR dış servise bağlanmaz.
-    // Yalnızca sunucu RAM'inde mammoth (.docx) ve pdf-parse (.pdf) kullanır.
-    // Tespit ettiği farkları öneri paketi (RuleDiffProposal[]) olarak döner.
-    // =========================================================================
-    async extractPlainTextLocal(buffer: Buffer, originalName: string): Promise<string> {
-        const ext = path.extname(originalName).toLowerCase();
-        if (ext === '.docx') {
-            const mammoth = require('mammoth');
-            const res = await mammoth.extractRawText({ buffer });
-            return res?.value || '';
-        }
-        if (ext === '.pdf') {
-            const pdfParseMod = require('pdf-parse');
-            if (typeof pdfParseMod === 'function') {
-                const res = await pdfParseMod(buffer);
-                return res?.text || '';
-            }
-            if (pdfParseMod?.PDFParse) {
-                const parser = new pdfParseMod.PDFParse({ data: buffer });
-                const res = await parser.getText();
-                return res?.text || '';
-            }
-            return '';
-        }
-        if (ext === '.txt' || ext === '.md') {
-            return buffer.toString('utf8');
-        }
-        throw new BadRequestException('Desteklenen doküman formatları: .docx, .pdf, .txt, .md');
-    }
-
-    analyzeProcedureTextDeterministically(rawText: string): {
-        extractedCharCount: number;
-        diffs: RuleDiffProposal[];
-        matchedSections: string[];
-    } {
-        const text = (rawText || '').replace(/\r/g, '\n').replace(/[ \t]+/g, ' ');
-        const current = getActiveGovernanceConfig();
-        const diffs: RuleDiffProposal[] = [];
-        const matchedSections: string[] = [];
-
-        // 1. Bağımsızlık Bekleme Süreleri
-        const assignMatch = text.match(/(?:görev\s+yaptığı|görevlendirildiği|çalıştığı)\s+birim[^.\n]{0,80}?(\d+)\s*yıl/i);
-        if (assignMatch) {
-            matchedSections.push('Bağımsızlık (Görev Bekleme Süresi)');
-            const val = parseInt(assignMatch[1], 10);
-            if (!isNaN(val) && val > 0 && val <= 10 && val !== current.workflow.coolingOffAssignmentYears) {
-                diffs.push({
-                    path: 'workflow.coolingOffAssignmentYears',
-                    section: 'İş Akışı & Bağımsızlık',
-                    label: 'Görev Yapılan Birimde Denetim Bekleme Süresi (Yıl)',
-                    currentValue: current.workflow.coolingOffAssignmentYears,
-                    proposedValue: val,
-                    evidenceSnippet: assignMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        const consultMatch = text.match(/danışmanlık[^.\n]{0,80}?(\d+)\s*yıl/i);
-        if (consultMatch) {
-            matchedSections.push('Bağımsızlık (Danışmanlık Bekleme Süresi)');
-            const val = parseInt(consultMatch[1], 10);
-            if (!isNaN(val) && val > 0 && val <= 10 && val !== current.workflow.coolingOffConsultingYears) {
-                diffs.push({
-                    path: 'workflow.coolingOffConsultingYears',
-                    section: 'İş Akışı & Bağımsızlık',
-                    label: 'Danışmanlık Sonrası Güvence Denetimi Bekleme Süresi (Yıl)',
-                    currentValue: current.workflow.coolingOffConsultingYears,
-                    proposedValue: val,
-                    evidenceSnippet: consultMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 2. Yıl Sonu Blackout Dönemi (örn: 1 Aralık - 15 Ocak)
-        const blackoutMatch = text.match(/(\d{1,2})\s*(Aralık|Kasım)\s*[-–—ila]+\s*(\d{1,2})\s*(Ocak|Şubat)/i);
-        if (blackoutMatch) {
-            matchedSections.push('Bulgu Takip (Yıl Sonu Raporlama Kısıtı)');
-            const sDay = parseInt(blackoutMatch[1], 10);
-            const sMonth = MONTHS_TR[blackoutMatch[2].toLocaleLowerCase('tr-TR')] || 12;
-            const eDay = parseInt(blackoutMatch[3], 10);
-            const eMonth = MONTHS_TR[blackoutMatch[4].toLocaleLowerCase('tr-TR')] || 1;
-            if (
-                sDay !== current.findingPolicy.yearEndBlackoutStartDay ||
-                sMonth !== current.findingPolicy.yearEndBlackoutStartMonth ||
-                eDay !== current.findingPolicy.yearEndBlackoutEndDay ||
-                eMonth !== current.findingPolicy.yearEndBlackoutEndMonth
-            ) {
-                diffs.push({
-                    path: 'findingPolicy.yearEndBlackout',
-                    section: 'Bulgu Takip Prosedürü',
-                    label: 'Yıl Sonu Aksiyon Tarihi Kısıt Dönemi',
-                    currentValue: `${current.findingPolicy.yearEndBlackoutStartDay}.${current.findingPolicy.yearEndBlackoutStartMonth} – ${current.findingPolicy.yearEndBlackoutEndDay}.${current.findingPolicy.yearEndBlackoutEndMonth}`,
-                    proposedValue: { yearEndBlackoutStartDay: sDay, yearEndBlackoutStartMonth: sMonth, yearEndBlackoutEndDay: eDay, yearEndBlackoutEndMonth: eMonth },
-                    evidenceSnippet: blackoutMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 3. Yazı Tipi / Punto (Arial 10)
-        const fontMatch = text.match(/\b(Arial|Calibri|Times New Roman|Verdana|Poppins)\b[^.\n]{0,40}?(\d{1,2})\s*(?:pt|punto)/i);
-        if (fontMatch) {
-            matchedSections.push('Raporlama Biçim Standardı (Yazı Tipi & Punto)');
-            const fontName = yaziTipi(Object.keys(YAZI_TIPLERI).find(a => a.toLowerCase() === fontMatch[1].toLowerCase()));
-            const fontSize = parseInt(fontMatch[2], 10);
-            if (fontName !== current.identity.fontFamily) {
-                diffs.push({
-                    path: 'identity.fontFamily',
-                    section: 'Kurumsal Rapor Standardı',
-                    label: 'Rapor Gövde Yazı Tipi',
-                    currentValue: current.identity.fontFamily,
-                    proposedValue: fontName,
-                    evidenceSnippet: fontMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-            if (fontSize >= 8 && fontSize <= 14 && fontSize !== current.identity.bodyFontSizePt) {
-                diffs.push({
-                    path: 'identity.bodyFontSizePt',
-                    section: 'Kurumsal Rapor Standardı',
-                    label: 'Rapor Gövde Punto Boyutu',
-                    currentValue: current.identity.bodyFontSizePt,
-                    proposedValue: fontSize,
-                    evidenceSnippet: fontMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 5. Kalite Güvence Periyotları (Dış değerlendirme X yıl)
-        const extQaMatch = text.match(/(?:dış\s+kalite|bağımsız\s+dış\s+değerlendirme)[^.\n]{0,80}?(\d+)\s*yıl/i);
-        if (extQaMatch) {
-            matchedSections.push('Kalite Güvence Periyodu');
-            const val = parseInt(extQaMatch[1], 10);
-            if (!isNaN(val) && val > 0 && val <= 10 && val !== current.samplingAndRisk.externalQualityReviewYears) {
-                diffs.push({
-                    path: 'samplingAndRisk.externalQualityReviewYears',
-                    section: 'Kalite Güvence',
-                    label: 'Dış Kalite Değerlendirme Periyodu (Yıl)',
-                    currentValue: current.samplingAndRisk.externalQualityReviewYears,
-                    proposedValue: val,
-                    evidenceSnippet: extQaMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 6. Birim Aksiyon Yanıt Süresi (iş günü / gün)
-        const respDaysMatch = text.match(/(?:aksiyon\s+plan[ıi]|mutabakat\s+yanıt)[^.\n]{0,80}?(\d+)\s*(?:iş\s*)?gün/i);
-        if (respDaysMatch) {
-            matchedSections.push('Mutabakat / Aksiyon Planı Süresi');
-            const val = parseInt(respDaysMatch[1], 10);
-            if (!isNaN(val) && val >= 1 && val <= 60 && val !== current.findingPolicy.unitResponseDeadlineDays) {
-                diffs.push({
-                    path: 'findingPolicy.unitResponseDeadlineDays',
-                    section: 'Bulgu Takip Prosedürü',
-                    label: 'Birim Yanıt / Aksiyon Planı Süresi (Gün)',
-                    currentValue: current.findingPolicy.unitResponseDeadlineDays,
-                    proposedValue: val,
-                    evidenceSnippet: respDaysMatch[0].trim(),
-                    confidence: 'MEDIUM',
-                });
-            }
-        }
-
-        // 7. İç Kalite Güvence Periyodu (Yıl)
-        const intQaMatch = text.match(/(?:iç\s+kalite|periyodik\s+iç\s+değerlendirme)[^.\n]{0,80}?(\d+)\s*yıl/i);
-        if (intQaMatch) {
-            matchedSections.push('İç Kalite Değerlendirme Periyodu');
-            const val = parseInt(intQaMatch[1], 10);
-            if (!isNaN(val) && val >= 1 && val <= 10 && val !== current.samplingAndRisk.internalQualityReviewYears) {
-                diffs.push({
-                    path: 'samplingAndRisk.internalQualityReviewYears',
-                    section: 'Kalite Güvence',
-                    label: 'İç Kalite Değerlendirme Periyodu (Yıl)',
-                    currentValue: current.samplingAndRisk.internalQualityReviewYears,
-                    proposedValue: val,
-                    evidenceSnippet: intQaMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 8. Yıllık Sürekli Eğitim (CPE) Hedefi (Saat)
-        const cpeMatch = text.match(/(?:sürekli\s+eğitim|CPE)[^.\n]{0,80}?(\d+)\s*saat/i);
-        if (cpeMatch) {
-            matchedSections.push('Yıllık Eğitim (CPE) Hedefi');
-            const val = parseInt(cpeMatch[1], 10);
-            if (!isNaN(val) && val >= 10 && val <= 200 && val !== current.samplingAndRisk.annualCpeTargetHours) {
-                diffs.push({
-                    path: 'samplingAndRisk.annualCpeTargetHours',
-                    section: 'Yetkinlik & Eğitim',
-                    label: 'Yıllık CPE Eğitim Hedefi (Saat)',
-                    currentValue: current.samplingAndRisk.annualCpeTargetHours,
-                    proposedValue: val,
-                    evidenceSnippet: cpeMatch[0].trim(),
-                    confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 9. Şube Denetimlerinde Azami Bulgu Süresi (60 + ek gün)
-        const branchMaxMatch = text.match(/şube\s+denetim[^.\n]{0,80}?(?:azami|en\s+fazla)\s*(\d+)\s*gün/i);
-        if (branchMaxMatch) {
-            matchedSections.push('Şube Bulgu Azami Süresi');
-            const totalDays = parseInt(branchMaxMatch[1], 10);
-            if (!isNaN(totalDays) && totalDays >= 60 && totalDays <= 180) {
-                const bonus = totalDays - 60;
-                if (bonus !== current.findingPolicy.branchBonusDays) {
-                    diffs.push({
-                        path: 'findingPolicy.branchBonusDays',
-                        section: 'Bulgu Takip Prosedürü',
-                        label: 'Şube Denetimi Ek Gün Payı (60 + Ek Gün)',
-                        currentValue: current.findingPolicy.branchBonusDays,
-                        proposedValue: bonus,
-                        evidenceSnippet: branchMaxMatch[0].trim(),
-                        confidence: 'MEDIUM',
-                    });
-                }
-            }
-        }
-
+    /** Sürümün neyi değiştirdiği: yürürlüğe girmiş sürüm kendinden öncekiyle, taslak yürürlükteki değerlerle karşılaştırılır. */
+    async surum(id: string, user: any) {
+        const s = await this.bul(id, user);
+        const onceki = s.publishedAt ? await this.prisma.governanceConfigVersion.findFirst({ where: { kapsam: s.kapsam, publishedAt: { lt: s.publishedAt } }, orderBy: { publishedAt: 'desc' } }) : null;
+        const temel = s.publishedAt ? onceki && this.oku(onceki) : getActiveGovernanceConfig();
         return {
-            extractedCharCount: text.length,
-            diffs,
-            matchedSections,
+            degisiklikler: temel ? parametreFarki(temel, this.oku(s)) : [],
+            /** Bu sürüme dönülürse değişecek değerler */
+            donuste: s.status === 'ARCHIVED' ? parametreFarki(getActiveGovernanceConfig(), this.eskiHali(s)) : [],
+            onaylayabilir: s.status === 'DRAFT' && yetkiliMi(user, YAYIMLAYAN) && (s.createdById !== user.id || !(await this.onayGerekir('DENETIM', user))),
+            geriCekebilir: s.status === 'DRAFT' && s.createdById === user.id,
         };
     }
 
-    // =========================================================================
-    // KENDİ KENDİNİ DENETLEYEN & ONARAN BÜTÜNLÜK MOTORU (SELF-HEALING WATCHDOG)
-    // =========================================================================
-    async runSystemIntegrityAuditAndRepair(dryRun: boolean, user: any) {
-        const findings: Array<{
-            code: string;
-            severity: 'CRITICAL' | 'WARNING' | 'INFO';
-            title: string;
-            affectedCount: number;
-            repairedCount: number;
-            details: string;
-        }> = [];
-        const actorName = user?.displayName || user?.username || 'Oto-Onarım Motoru';
-
-        // 1. İşlem kayıtları: yalnızca doğrulanır, hiçbir koşulda onarılmaz
-        const zincir = await this.kayitKontrolu.kontrolEt();
-        findings.push({
-            code: 'LOG_CHAIN_INTEGRITY',
-            severity: zincir.valid ? 'INFO' : 'CRITICAL',
-            title: 'İşlem kayıtlarının bütünlüğü',
-            affectedCount: zincir.brokenCount,
-            repairedCount: 0,
-            details: zincir.valid
-                ? `${zincir.totalChecked} kayıt doğrulandı.`
-                : `${zincir.brokenAt ? `Kayıtlar ${zincir.brokenAt.sequence}. sıradan başlayarak değiştirilmiş görünüyor (${zincir.brokenCount} kopukluk).` : 'Son kayıtlardan bir bölümü veritabanında yok.'} Kayıtlara dokunmadan bilgi güvenliği birimine haber verin.`,
+    async onayla(id: string, user: any) {
+        const s = await this.bul(id, user);
+        if (s.status !== 'DRAFT') throw new ConflictException('Bu değişiklik daha önce sonuçlandırılmış.');
+        if (s.createdById === user.id && await this.onayGerekir('DENETIM', user)) throw new ForbiddenException('Hazırladığınız değişikliği başka bir yetkili onaylar.');
+        const etkin = await this.etkin('DENETIM');
+        if (etkin?.publishedAt && etkin.publishedAt > s.createdAt) throw new ConflictException(`Bu değişiklik hazırlandıktan sonra ${etkin.versionNumber}. sürüm yürürlüğe girdi. Değişikliği geri çevirin, güncel değerler üzerinden yeniden hazırlansın.`);
+        const yeni = this.oku(s);
+        this.denetle(yeni);
+        await this.prisma.$transaction(async tx => {
+            const { count } = await tx.governanceConfigVersion.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'ACTIVE', publishedById: user.id, publishedByName: user.displayName || user.username, publishedAt: new Date() } });
+            if (!count) throw new ConflictException('Bu değişiklik daha önce sonuçlandırılmış.');
+            await tx.governanceConfigVersion.updateMany({ where: { kapsam: 'DENETIM', status: 'ACTIVE', id: { not: id } }, data: { status: 'ARCHIVED' } });
         });
-
-        // 2. Gözden Geçirme Süresi Geçen Şirket Mevzuat Dokümanlarını Revizyonda Olarak İşaretle
-        const activeDocs = await this.prisma.companyDocument.findMany({ where: { durum: 'Yürürlükte' } });
-        const now = new Date();
-        const expiredDocIds: string[] = [];
-        for (const d of activeDocs) {
-            const baseDate = d.sonGozdenGecirmeTarihi || d.yururlukTarihi;
-            const nextReview = new Date(baseDate);
-            nextReview.setMonth(nextReview.getMonth() + (d.gozdenGecirmePeriyodu || 12));
-            if (nextReview < now) expiredDocIds.push(d.id);
-        }
-        let repairedDocs = 0;
-        if (!dryRun && expiredDocIds.length > 0) {
-            const res = await this.prisma.companyDocument.updateMany({
-                where: { id: { in: expiredDocIds } },
-                data: { durum: 'Revizyonda' },
-            });
-            repairedDocs = res.count;
-        }
-        findings.push({
-            code: 'EXPIRED_COMPANY_DOCS',
-            severity: expiredDocIds.length > 0 ? 'WARNING' : 'INFO',
-            title: 'Gözden Geçirme Süresi Dolmuş Mevzuat Dokümanları',
-            affectedCount: expiredDocIds.length,
-            repairedCount: repairedDocs,
-            details: expiredDocIds.length > 0 ? `${expiredDocIds.length} dokümanın periyodik gözden geçirme tarihi geçmiş.` : 'Tüm yürürlükteki dokümanlar güncel.',
-        });
-
-        // 3. Termini geçen bulgular: durumlarını günlük takip görevi değiştirir, burada yalnızca sayılır
-        const overdueFindings = await this.prisma.finding.findMany({
-            where: {
-                isDeleted: false,
-                dueDate: { lt: now },
-                status: { in: TERMIN_IZLENEN },
-            },
-            select: { id: true },
-        });
-        findings.push({
-            code: 'OVERDUE_FINDINGS_SYNC',
-            severity: overdueFindings.length > 0 ? 'WARNING' : 'INFO',
-            title: 'Termini Geçen Bulgular',
-            affectedCount: overdueFindings.length,
-            repairedCount: 0,
-            details: overdueFindings.length > 0 ? `${overdueFindings.length} bulgunun termin tarihi geçti; durumları günlük bulgu takibinde güncellenir.` : 'Termini geçip durumu güncellenmemiş bulgu yok.',
-        });
-
-        if (!dryRun) {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: actorName,
-                    action: 'Kayıt kontrolü ve onarım çalıştırıldı',
-                    details: findings.filter(f => f.affectedCount > 0).map(f => `${f.title}: ${f.affectedCount} tespit, ${f.repairedCount} onarım`).join('; ') || 'Tutarsız kayıt bulunmadı.',
-                    targetType: 'System',
-                    targetId: 'GOVERNANCE_WATCHDOG',
-                },
-            });
-        }
-
-        return {
-            checkedAt: now.toISOString(),
-            dryRun,
-            summary: {
-                totalChecks: findings.length,
-                issuesFound: findings.reduce((s, f) => s + f.affectedCount, 0),
-                repaired: findings.reduce((s, f) => s + f.repairedCount, 0),
-            },
-            findings,
-        };
+        this.uygula(yeni);
+        await this.logla(s, 'Denetim kuralları değişikliği onaylandı', `${s.versionNumber}. sürüm yürürlüğe girdi. Hazırlayan: ${s.createdByName}.`);
+        if (s.createdById && s.createdById !== user.id) await this.haberVer(s.createdById, 'Kural değişikliğiniz onaylandı', `${s.versionNumber}. sürüm yürürlüğe girdi.`);
+        return { success: true };
     }
+
+    /** Onaylayan geri çevirir ya da hazırlayan geri çeker. */
+    async geriCevir(id: string, gerekce: string, user: any) {
+        const s = await this.bul(id, user), kendisi = s.createdById === user.id;
+        if (!kendisi && !yetkiliMi(user, YAYIMLAYAN)) throw new ForbiddenException('Bu değişikliği yalnızca hazırlayan ya da onaylayan kapatabilir.');
+        const { count } = await this.prisma.governanceConfigVersion.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'REJECTED', decisionNote: gerekce } });
+        if (!count) throw new ConflictException('Bu değişiklik daha önce sonuçlandırılmış.');
+        await this.logla(s, `Denetim kuralları değişikliği ${kendisi ? 'geri çekildi' : 'geri çevrildi'}`, `${s.versionNumber}. sürüm. Gerekçe: ${gerekce}`);
+        if (!kendisi && s.createdById) await this.haberVer(s.createdById, 'Kural değişikliğiniz geri çevrildi', gerekce);
+        return { success: true };
+    }
+
+    /** Eski sürümün değerleri; logo dosyası saklanmadığı için logo değişmez. */
+    private eskiHali(s: GovernanceConfigVersion): GovernanceConfig {
+        const c = this.oku(s);
+        return { ...c, identity: { ...c.identity, logoFilePath: getActiveGovernanceConfig().identity.logoFilePath } };
+    }
+
+    /** Eski sürüm yeni sürüm olarak kaydedilir; geçmiş değişmez. */
+    async geriDon(id: string, gerekce: string, user: any) {
+        const s = await this.bul(id, user);
+        if (s.status !== 'ARCHIVED') throw new ConflictException('Yalnızca eskiden yürürlükte olan bir sürüme dönülebilir.');
+        return this.kaydet({ config: this.eskiHali(s), gerekce: `${s.versionNumber}. sürüme dönüldü: ${gerekce}` }, user);
+    }
+
+    async logoDegisti(logoFilePath: string, user: any) {
+        const yeni = birlestir(getActiveGovernanceConfig(), { identity: { logoFilePath } });
+        const s = await this.surumAc(yeni, 'ACTIVE', { kapsam: 'KURUM', gerekce: 'Kurum logosu değiştirildi', user });
+        this.uygula(yeni);
+        await this.logla(s, 'Kurum logosu değiştirildi', `${s.versionNumber}. sürüm`);
+    }
+
+    private logla = (s: { id: string }, action: string, details: string) => this.kayit.createLog({ action, details, targetType: 'GovernanceConfigVersion', targetId: s.id });
 }

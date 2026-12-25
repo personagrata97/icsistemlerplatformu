@@ -187,7 +187,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                             </div>
                         )}
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="p-4 border border-slate-100 rounded-lg">
                                 <p className="text-xs font-semibold text-slate-500 mb-1">Yükleyen</p>
                                 <p className="text-sm text-slate-700 font-medium">{selectedAttachment.uploadedBy}</p>

@@ -1335,7 +1335,7 @@ function AuditUniversePageContent() {
                                 {/* Tab 0: Temel Bilgiler */}
                                 {activeTab === 0 && (
                                     <div className="space-y-4">
-                                        <div className="grid grid-cols-2 gap-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <FormField label="Birim Adı" required>
                                                 {(!newUnit.type || newUnit.type === 'Departman' || newUnit.type === 'Birim' || newUnit.type === 'Süreç') ? (
                                                     <div className="space-y-3">
@@ -1392,7 +1392,7 @@ function AuditUniversePageContent() {
                                 {/* Tab 1: Risk Değerlendirmesi */}
                                 {activeTab === 1 && (
                                     <div className="space-y-4">
-                                        <div className="grid grid-cols-2 gap-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div>
                                                 <CustomSelect
                                                     label="Dinamik Etki Skoru (1-5)"
@@ -1548,7 +1548,7 @@ function AuditUniversePageContent() {
                                             <div className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                                                 <TrendingUp size={16} className="text-primary" /> Risk ve Denetim Döngüsü Özeti
                                             </div>
-                                            <div className="grid grid-cols-3 gap-3">
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                                 {[
                                                     { label: 'Doğal Risk', score: Math.max(0, Math.min(100, Math.round(newUnit.riskScore || 0))), color: 'bg-primary' },
                                                     { label: 'Artık Risk', score: Math.max(0, Math.min(100, Math.round(calculateResidualRisk(newUnit)))), color: 'bg-amber-500' },

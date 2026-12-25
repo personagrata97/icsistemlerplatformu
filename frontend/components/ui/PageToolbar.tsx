@@ -31,7 +31,7 @@ interface PageToolbarProps {
 }
 
 const TarihSuzgeci = ({ tarih: { alan, bas, son, sec } }: { tarih: NonNullable<ListeCubugu['tarih']> }) => (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <DatePicker label={ALANLAR[alan]} value={bas} onChange={v => sec({ bas: v, son })} placeholder="Başlangıç" />
         <DatePicker label="&nbsp;" value={son} onChange={v => sec({ bas, son: v })} placeholder="Bitiş" />
     </div>

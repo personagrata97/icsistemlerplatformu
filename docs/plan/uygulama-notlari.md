@@ -47,7 +47,7 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
   - Hiçbir rol denetimi atlamaz. Sistem yöneticisi yalnızca Ayarlar modülünü açar; iç sistemler kayıtlarını görmez. Kodda rol adına göre karar verilmez, yalnızca yetkiye bakılır.
   - Menüde görünen sayfa ile açılabilen sayfa aynı kurala bağlıdır. Düğmeler `Button`, `TableActions` ve `PageToolbar` bileşenlerindeki `yetki` alanıyla gizlenir; asıl denetim sunucudadır.
   - Rol ve yetki ekranı Türkçe adlarla ve modül modül gösterilir. Rol silmek için gerekçe zorunludur ve saklanır. Kişi kendi rolünü değiştiremez; rol yönetebilen son kullanıcının yetkisi kaldırılamaz.
-  - Kurum Parametreleri: sistem yöneticisi yalnızca kurum bilgilerini, teftiş yönetimi denetim kurallarını değiştirir. Yayımlama yetkisi olmayan kişi taslak kaydeder.
+  - Kurum Bilgileri'ni (ünvan, logo, belge biçimi, imza yöntemi) yalnızca sistem yöneticisi, Denetim Kuralları'nı yalnızca Teftiş Kurulu yönetimi görür ve değiştirir. Yayımlama yetkisi olmayan kişinin değişikliği onaya gider.
   - Denetim planı: onaylayanı ve onay zamanını sunucu yazar; imzalı belge yoksa onaylanmaz; onaylı planı yalnızca onay yetkisi olan değiştirir veya siler.
   - İç kontrol eksikliğini yalnızca karar yetkisi olan kapatır.
   - Özgeçmiş ayrıntısı kişinin kendisine ve ekip yöneticilerine açıktır.
@@ -74,7 +74,7 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
   - Birim yanıtı, itiraz, aksiyon, süre uzatma ve yazışmalar bulgu sayfasında tek sekmededir.
   - Geçmişte adlandırılmış işlem ile onun veri değişikliği tek satırdır.
 - **Ortak form etiketi:** Etiketler ve zorunlu alan yıldızı `components/ui/FieldLabel.tsx` bileşenindedir.
-- **Koyu tema:** Zemin, yazı ve kenarlık renklerinin açık ve koyu karşılıkları `frontend/lib/theme-colors.ts` tablosundadır; Tailwind sınıfları bu tabloya bağlıdır, sayfada ayrıca koyu renk yazılmaz. Yazdırılan sayfalar ve `data-theme="light-lock"` alanları açık kalır. Bütün menü sayfaları iki temada yazı ve zemin karşıtlığı ölçülerek tarandı. Kurumsal yeşil düğmede beyaz yazının karşıtlığı 3,6'dır; renk kurum rengi olduğu için değiştirilmedi.
+- **Koyu tema:** Zemin, yazı ve kenarlık renklerinin açık ve koyu karşılıkları `frontend/lib/theme-colors.ts` tablosundadır; Tailwind sınıfları bu tabloya bağlıdır, sayfada ayrıca koyu renk yazılmaz. Yazdırılan sayfalar açık kalır. Bütün menü sayfaları iki temada yazı ve zemin karşıtlığı ölçülerek tarandı. Kurumsal yeşil düğmede beyaz yazının karşıtlığı 3,6'dır; renk kurum rengi olduğu için değiştirilmedi.
 - **Ana panel kartları:** Ortak bileşen `components/ui/ActionCards.tsx`. Kart, saydığı kayıtların listesini açar. İç kontrol kartlarının adları saydıkları kayıtlarla eşlendi.
 - **Bulgu aksiyonları (A-06e):** Aksiyonlar yalnızca `finding_action`, belgeleri yalnızca `evidence` tablosundadır (`kaynakTuru` `AKSIYON`); `audit_follow_up` ve `action_evidence` kaldırıldı, kayıtlar göçle taşındı. Durumlar, gecikme ve "vadesi yaklaşan" tanımı `audit/finding-action.ts` içindedir; ana panel, Aksiyon Takibi ve termin bildirimi aynı tanımı kullanır.
   - Aksiyonu ve belgesini birim portaldan bildirir. Takip aşamasındaki belge bir aksiyona bağlanır; belgesi olmayan aksiyon varken bulgu doğrulamaya gönderilemez. Takipteki bulguya birim yeni aksiyon ekleyebilir, termini bulgunun terminini geçemez.
@@ -270,7 +270,7 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 ## A-08 Belge motoru: bulgu düzeni ve rapor merkezi
 - Bütün PDF ve Word belgeleri sunucuda `backend/src/common/belge` ile çizilir. Bulgu tek biçimde `bulgu()` ile yazılır: başlık şeridinde numara, ad, risk ve durum; altında etiketi solda, metni sağda satırlar. Otuz uzun bulguluk rapor 21 sayfadır; `belge.spec.ts` sayfa sayısını denetler.
 - İçindekiler sayfasını motor kendisi ekler: yalnızca kapaklı ve altı sayfadan uzun raporda, bulguların sayfa numarasıyla.
-- Raporlar ve Resmî Raporlama ekranları `/audit/reports` altında birleşti. Rapor türlerinin tek listesi `backend/src/audit/rapor/rapor-turleri.ts`; adları Kurum Parametreleri'nden gelir.
+- Raporlar ve Resmî Raporlama ekranları `/audit/reports` altında birleşti. Rapor türlerinin tek listesi `backend/src/audit/rapor/rapor-turleri.ts`; adları `governance-config.types.ts` içindedir.
 - Rapor hazırlanırken PDF ve Word birlikte saklanır; sonradan indirilen dosya değişmez.
 - Dönem raporları bütün denetimleri kapsadığı için `AUDIT:PERIOD_REPORT` yetkisi ister (Müdür, Gözetim Sorumlusu). Müfettiş yalnızca kendi bilgi notlarını görür.
 - Kalite Güvence Raporu başka bir raporun içeriğini basıyordu; T-15 yazılana kadar listeden çıkarıldı.
@@ -297,7 +297,7 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 
 - Doğum günü, kıdem yılı ve terfi (`backend/src/profile/kutlama.ts`). Kişiye oturum açınca bir kez pencere açılır; aynı birimdekiler modülün ilk ekranında ve Çalışma Alanım'da görür, "Kutla" ile kendi yazdığı mesajı gönderir.
 - Doğum gününü kişi kendisi girer; yalnızca ay ve gün tutulur, yaş hesaplanmaz, işlem kaydında değeri görünmez. Kişi kutlamalarını ekibine kapatabilir.
-- Doğum günü ve kıdem yılı o gün ve izleyen üç gün, terfi bir hafta gösterilir. Kurum Parametreleri'nden tamamen kapatılabilir.
+- Doğum günü ve kıdem yılı o gün ve izleyen üç gün, terfi bir hafta gösterilir. Kurum Bilgileri'nden tamamen kapatılabilir.
 
 ## Dayanak Bul (24.12.2026)
 
@@ -312,5 +312,14 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Bütün numaralar `backend/src/common/numara` servisinden alınır (`numaralar.sonraki('BULGU', { onek })`). Yeni bir kayıt türü `NUMARA_TURLERI` listesine eklenir; ayar ekranı, sıra ve benzersizlik oradan çalışır.
 - Sıra `numara_sayaci` tablosunda tür ve yıl bazında tutulur: silinen kaydın numarası yeniden verilmez, aynı anda açılan kayıtlar çakışmaz.
 - Kısaltma, biçim ve hane sayısı Ayarlar > Kayıt Numaraları'ndan değişir. Her modülün satırını kendi yöneticisi ya da sistem yöneticisi düzenler. Eski kayıtların numarası değişmez.
-- Kurum Parametreleri'ndeki eski rapor kodları denetim numaralarını etkilemiyordu; kodda başka bir liste vardı. Yeni denetimlerde kurumun tanımlı kısaltmaları kullanılır: bilgi teknolojileri BİS (önceden BT), takip İZL (önceden TAK).
+- Eski ayar ekranındaki rapor kodları denetim numaralarını etkilemiyordu; kodda başka bir liste vardı. Yeni denetimlerde kurumun tanımlı kısaltmaları kullanılır: bilgi teknolojileri BİS (önceden BT), takip İZL (önceden TAK).
 - İç Kontrol raporunun numarası tarayıcıda değil sunucuda verilir.
+
+## Kurum Bilgileri ve Denetim Kuralları
+
+- Ayarlar iki kapsama ayrıldı (`common/parametre-farki.ts`): KURUM ve DENETIM. Her kapsamın sürüm numarası ayrıdır; bir kapsamın onayı ya da geri dönüşü ötekinin değerlerine dokunmaz.
+- Denetim kurallarında başka yayımlama yetkilisi varsa değişiklik onun onayıyla, yoksa doğrudan yürürlüğe girer. Gerekçe zorunludur; hazırlayan kendi değişikliğini onaylayamaz.
+- Bulgu süreleri, şube üst sınırı, kabul edilen pay, uzatma ve yıl sonu dönemi tek kaynaktan okunur: sunucuda `audit/bulgu-suresi.ts`, ekranda `lib/bulgu-suresi.ts`; ikisinin aynı sonucu verdiğini test denetler. Değerler değişmedi, yalnızca koddan ayara taşındı.
+- Kayıt Numaraları'nda kişi yalnızca kendi modülünün satırlarını görür.
+- Denetim sıklığı, en az örneklem ve kalite aralıkları ekranda tanımlanır; hesaplara bağlanması T-07, T-11 ve T-15 maddelerindedir.
+- `platform-shell.css` kaldırıldı; stiller `globals.css` ve `dark-mode.css` içindedir. Kart kendi altına boşluk koymaz, aralığı bulunduğu yer verir.

@@ -569,7 +569,7 @@ export default function DataTable<T>({
                                         return (
                                             <td
                                                 key={col.key}
-                                                className={`${isActionCol ? 'tbl-islem' : ''} ${col.grow ? 'max-w-0' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'}`}
+                                                className={`${isActionCol ? 'tbl-islem' : ''} ${col.grow ? 'max-w-0' : ''} ${col.align === 'right' ? 'whitespace-nowrap text-right' : col.align === 'left' ? 'text-left' : 'text-center'}`}
                                             >
                                                 {isActionCol ? (
                                                     <div className={`w-full flex items-center ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>

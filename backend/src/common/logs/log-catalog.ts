@@ -123,7 +123,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     Holiday: h('Resmî tatil', 'settings'),
     NumaraDuzeni: h('Numara düzeni', 'settings'),
     AuditParameter: h('Sistem parametresi', 'settings'),
-    GovernanceConfigVersion: h('Kurum parametreleri', 'settings', 'audit'),
+    GovernanceConfigVersion: h('Kurum ve denetim ayarları', 'settings', 'audit'),
     DataRetentionPolicy: h('Veri saklama politikası', 'settings'),
     DataSubjectRequest: h('Kişisel veri başvurusu', 'settings'),
     System: h('Sistem', 'settings'),
@@ -139,6 +139,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'DocumentChunk', 'GunlukRiskOzet',
     'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
     'KutlamaKaydi', 'NumaraSayaci',
+    'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
