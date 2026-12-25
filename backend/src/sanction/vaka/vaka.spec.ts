@@ -41,7 +41,8 @@ const engeller = (d: BildirimDosyasi, o = {}) => dosyaSorunlari(d, { ...kosul, .
 describe('Bildirim dosyası', () => {
     it('Kod listeleri eksiksizdir, senaryolar var olan tiplere bağlıdır', () => {
         expect(Object.keys(SUPHE_KATEGORILERI)).toHaveLength(41);
-        expect(ISLEM_TIPLERI).toHaveLength(109);
+        // 16 müşteri profili, 35 sektöre özgü, 41 terör, riskli ülke ve öteki tipler
+        expect(ISLEM_TIPLERI).toHaveLength(92);
         const kodlar = ISLEM_TIPLERI.map(t => t.kod);
         for (const s of Object.values(SENARYOLAR)) for (const t of s.tipler) expect(kodlar).toContain(t);
     });

@@ -39,7 +39,7 @@ export default function YaptirimListesi({ kod, numaraAdi }: Ozellik) {
                 data={veri?.items ?? []} rowKey="id" onRowClick={setSecili}
                 columns={[
                     { key: 'kararNo', header: numaraAdi, width: '170px', align: 'left', type: 'code' },
-                    { key: 'adSoyad', header: 'Ad', width: '300px', align: 'left', sortable: true, render: k => <span className="block min-w-[220px] text-sm font-semibold text-slate-900">{k.adSoyad}</span> },
+                    { key: 'adSoyad', header: 'Ad', baslik: true, width: '300px', align: 'left', sortable: true, render: k => <span className="block min-w-[220px] text-sm font-semibold text-slate-900">{k.adSoyad}</span> },
                     { key: 'tur', header: 'Tür', width: '130px', sortable: true, render: k => <span className="whitespace-nowrap text-sm text-slate-600">{KAYIT_TURU[k.tur] ?? k.tur}</span> },
                     { key: 'aciklama', header: 'Açıklama', grow: true, align: 'left', render: k => <span className="text-sm text-slate-600 line-clamp-2">{k.aciklama || '-'}</span> },
                     { key: 'listeyeGirisTarihi', header: 'Listeye Giriş', width: '140px', sortable: true, render: k => <span className="text-sm tabular-nums text-slate-600">{formatDate(k.listeyeGirisTarihi)}</span> },

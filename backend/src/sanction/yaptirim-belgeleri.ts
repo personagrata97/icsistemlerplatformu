@@ -5,6 +5,7 @@ import { belgeKur, type Renk } from '../common/belge/belge';
 import { belgeyiGonder } from '../common/belge/gonder';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
+import { belgedekiBirim } from '../common/modul-birimi';
 import { ESLESME_SURUYOR } from './eslesme/eslesme-akisi';
 import { tarihSaatYaz, tarihYaz } from '../common/tarih';
 
@@ -24,7 +25,7 @@ export class YaptirimBelgeleriService {
         });
         if (!t) throw new NotFoundException('Tarama bulunamadı.');
         const kararVeren = new Map((await this.prisma.user.findMany({ where: { id: { in: t.matches.flatMap(m => m.kararVerenId ?? []) } }, select: { id: true, displayName: true } })).map(k => [k.id, k.displayName]));
-        const birim = (await this.prisma.orgUnit.findUnique({ where: { code: 'UYUM_BIRIMI' }, select: { name: true } }))?.name ?? 'Uyum';
+        const birim = await belgedekiBirim(this.prisma, 'sanction');
         const listeler = await this.prisma.sanctionList.findMany({ orderBy: { ad: 'asc' }, include: { _count: { select: { entities: { where: { cikarilmaTarihi: null } } } } } });
         const ad = 'Yaptırım Taraması Raporu', b = belgeKur({ ad, kayit: tarihSaatYaz(t.baslangic) ?? undefined, birim, hazirlayan: t.calistiran });
         b.belgeBasligi(ad, tarihSaatYaz(t.baslangic));

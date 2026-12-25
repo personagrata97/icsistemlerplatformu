@@ -171,9 +171,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /notifications | Oturum yeterli | Evet |
 | GET /notifications/unread-count | Oturum yeterli | Evet |
 | GET /numaralar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
-| GET /organization/titles | Oturum yeterli |  |
-| GET /organization/tree | Oturum yeterli |  |
-| GET /organization/units | Oturum yeterli |  |
+| GET /organization/kisiler | ADMIN:ORG_MANAGE |  |
+| GET /organization/titles | ADMIN:ORG_MANAGE |  |
+| GET /organization/titles/yonetim | ADMIN:ORG_MANAGE |  |
+| GET /organization/units | ADMIN:ORG_MANAGE |  |
+| GET /organization/yonetim | ADMIN:ORG_MANAGE |  |
 | GET /ozluk/:kisi | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /portal/assessments | CONTROL:UNIT_RESPOND | Evet |
 | GET /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
@@ -347,7 +349,16 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /logs/aktarim | Oturum yeterli | Evet |
 | POST /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | POST /organization | ADMIN:ORG_MANAGE |  |
+| POST /organization/:id/etkin | ADMIN:ORG_MANAGE |  |
+| POST /organization/:id/pasif | ADMIN:ORG_MANAGE |  |
+| POST /organization/:id/sira | ADMIN:ORG_MANAGE |  |
+| POST /organization/bagla | ADMIN:ORG_MANAGE |  |
+| POST /organization/ornek | ADMIN:ORG_MANAGE |  |
 | POST /organization/titles | ADMIN:ORG_MANAGE |  |
+| POST /organization/titles/:id/durum | ADMIN:ORG_MANAGE |  |
+| POST /organization/titles/:id/sira | ADMIN:ORG_MANAGE |  |
+| POST /organization/titles/bagla | ADMIN:ORG_MANAGE |  |
+| POST /organization/titles/ornek | ADMIN:ORG_MANAGE |  |
 | POST /ozluk/:kisi/deneyimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/egitimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/fotograf | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |

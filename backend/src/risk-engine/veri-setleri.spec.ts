@@ -53,6 +53,19 @@ describe('Veri kümeleri', () => {
         expect(oku([['Ürün', 'Adet'], ['Kalem', 3]]).rapor).toMatchObject({ tur: null, yuklenebilir: false });
     });
 
+    it('müşteri dosyası tanınır; telefon ve ülke kodu tek biçime çevrilir', () => {
+        const B = ['TCKN', 'Ad Soyad', 'Uyruk', 'Cep Telefonu', 'Aylık Gelir (TL)'], m = (tel: string, uyruk = 'tr') => oku([B, ['10000000146', 'Çiğdem Işık', uyruk, tel, 50000]]);
+        for (const tel of ['0532 123 45 67', '+90 (532) 123-45-67', '5321234567', '0090 532 123 45 67']) expect(m(tel).kayitlar[0]).toMatchObject({ telefon: '5321234567', uyruk: 'TR', aylikGelir: 50000 });
+        expect(m('0532 123 45 67').rapor.tur).toBe('MUSTERI');
+        expect([m('12').rapor.hatalar[0].neden, m('5321234567', 'Türkiye').rapor.hatalar[0].neden]).toEqual(['Telefon geçerli bir numara değil.', 'Uyruk için iki harfli ülke kodu yazın (örneğin TR).']);
+    });
+
+    it('bir sözleşmenin ayrı günlerdeki devirleri kabul edilir, aynı günkü ikincisi edilmez', () => {
+        const B = ['Sözleşme No', 'Devir Tarihi', 'Devreden', 'Devralan'], d = (t: string) => ['S-1', t, 'Ali Can', 'Veli Er'];
+        const { rapor } = oku([B, d('01.02.2026'), d('01.03.2026'), d('01.02.2026')]);
+        expect([rapor.tur, rapor.kabul, rapor.hatalar]).toEqual(['DEVIR', 2, [{ satir: 4, neden: 'Sözleşme No ve Devir Tarihi 2. satırda da var.' }]]);
+    });
+
     it('kimlik ve vergi numarasının denetim hanesine bakılır', () => {
         expect(['10000000146', '1234567890', '10000000145', '0123456780', '1234567891', '12345'].map(kimlikGecerli)).toEqual([true, true, false, false, false, false]);
     });

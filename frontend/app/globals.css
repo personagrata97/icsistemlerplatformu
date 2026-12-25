@@ -203,6 +203,50 @@ h1, h2, h3, h4, h5, h6 {
     }
 }
 
+/* Kayıt sayfalarının ana kartı; telefonda kenar boşlukları daralır, yazıya yer kalır */
+.kayit-karti {
+    border: 1px solid rgb(226 232 240 / 0.8);
+    border-radius: 1rem;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    padding: 1.5rem;
+}
+
+@media (max-width: 639px) {
+    .content-area,
+    .kayit-karti {
+        padding: 1rem;
+    }
+
+    /* İki sütunlu sayı kartlarında tek kalan son kart satırı doldurur */
+    .sayi-karti:last-child:nth-child(odd):not(:only-child) {
+        grid-column: 1 / -1;
+    }
+
+    .grid:has(> .sayi-karti) {
+        grid-auto-rows: 1fr;
+        gap: 0.75rem;
+    }
+
+    .sayi-karti .text-kart {
+        hyphens: auto;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* Sekme şeridi taştığı kenarda silikleşir; kesik sekme yanda devamı olduğunu gösterir */
+.sekme-seridi[data-sag='1'] {
+    mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+}
+
+.sekme-seridi[data-sol='1'] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+}
+
+.sekme-seridi[data-sol='1'][data-sag='1'] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+
 /* Tablolar: bütün listeler DataTable bileşeninden geçer, ölçü ve renkleri burada durur */
 .data-table {
     width: 100%;
@@ -313,6 +357,10 @@ h1, h2, h3, h4, h5, h6 {
         font-size: 0.8125rem;
     }
 
+    /* Kart başlığı sütun sırası ne olursa olsun kodun altında durur */
+    .tbl-row td[data-kart='kod'] { order: -2; }
+    .tbl-row td[data-kart='ad'] { order: -1; }
+
     .tbl-row td::before {
         content: attr(data-baslik);
         flex-shrink: 0;
@@ -339,6 +387,7 @@ h1, h2, h3, h4, h5, h6 {
     }
 
     .tbl-row td[data-kart='bos'],
+    .tbl-row td:is([data-kart='kod'], [data-kart='alan']):has(> .hucre > [data-bos]:only-child),
     .tbl-row td[data-kart='ad']::before,
     .tbl-row td[data-kart='kod']::before,
     .tbl-row td[data-kart='secim']::before,
@@ -374,10 +423,45 @@ h1, h2, h3, h4, h5, h6 {
         right: 1rem;
     }
 
+    .tbl-row td .truncate {
+        overflow: visible;
+        white-space: normal;
+    }
+
     .data-table .tbl-islem {
         position: static;
         justify-content: flex-end;
         margin-top: 0.25rem;
+    }
+
+    /* Üç nokta menüsü kartın sağ üst köşesinde durur, altta boş satır açmaz */
+    .tbl-row:not(:has(td[data-kart='secim'])) .tbl-islem:has([aria-haspopup='menu']) {
+        position: absolute;
+        top: 0.625rem;
+        right: 0.75rem;
+        margin-top: 0;
+    }
+
+    .tbl-row:not(:has(td[data-kart='secim'])):has(.tbl-islem [aria-haspopup='menu']) td:is([data-kart='kod'], [data-kart='ad']) {
+        padding-right: 2.75rem;
+    }
+
+    /* Kodun yanındaki boşluğa tek düğme sığar; düğme için ayrı satır açılmaz */
+    .tbl-row:has(td[data-kart='kod']):not(:has(td[data-kart='secim'])) .tbl-islem:not(:has([aria-haspopup='menu'])) {
+        position: absolute;
+        top: 0.75rem;
+        right: 1rem;
+        margin-top: 0;
+    }
+
+    .tbl-row:has(.tbl-islem) td[data-kart='kod'] {
+        min-height: 1.75rem;
+        align-items: center;
+        padding-right: 7rem;
+    }
+
+    .data-table {
+        --girinti: 0.75rem;
     }
 }
 

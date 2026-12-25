@@ -17,22 +17,16 @@
 | Kurum adı | Koda ya da `.env` dosyasına yazılı; e-posta metinleri Ayarlar'daki adı okumuyor | `org-config.ts`, `email.service.ts`, `finding.service.ts` |
 | Birim adı ve ünvan listeleri | Yaklaşık 85 yerde koda yazılı | `control-coso.util.ts`, `terminology.ts`, `control/reports`, `PartialCopyModal` ve diğerleri |
 
-## Y-01 — Kişi ve kayıtların birime kimlikle bağlanması
-- **Öncelik:** KRİTİK
-- **Sorun:** Yetki ve tebliğ, birim adının harfi harfine aynı yazılmasına bağlı. Ad değişince birim kendi bulgusunu göremez, tebliğ kimseye gitmez.
-- **Yapılacak:**
-  1. `User`, `Audit`, `Finding`, `ControlItem`, `ControlDeficiency`, `RiskKpi`, risk uyarısı ve `CompanyDocument` kayıtlarına `orgUnitId` eklenir. Var olan metinler ada göre eşlenir; eşleşmeyenler raporlanır, tahmin edilmez.
-  2. Yetki ve alıcı sorguları `orgUnitId` ile yapılır. Metin alanı, kaydın o günkü birim adı olarak kalır (geçmiş belge değişmez).
-  3. Birim birleşir ya da kapanırsa açık kayıtlar seçilen birime devredilir; sonuçlanmış kayıtlar eski birimle kalır. Kullanıcısı ya da açık kaydı olan birim devredilmeden pasifleştirilemez.
-- **Kabul ölçütü:** Birimin adı değiştirildikten sonra birim kullanıcısı eski bulgusunu görür, yeni tebliği alır.
+## Y-01 — Birim ve kayıtların bağı
+- **Durum:** YAPILDI (25.12.2026). Kod: `backend/src/organization/`, ekran `settings/organization`.
+- Birim adı kurumda tektir ve kayıtlarda anahtar olarak durur. Ad değişince kişi, denetim, bulgu, kontrol, eksiklik, uyarı ve belge kayıtlarının hepsi aynı işlemde değişir (`birim-adlari.ts`). Yeni bir tabloya birim adı eklenirse bu listeye de girer.
+- Şemada olmayan adlar ekranda listelenir, var olan birime bağlanır ya da şemaya eklenir; tahmin yürütülmez.
+- Kişisi, süren işi ya da yürüttüğü modül olan birim, devralacak birim seçilmeden pasife alınamaz. Tamamlanmış kayıtlar eski adla kalır.
+- Hiç kullanılmamış birim silinir, kullanılmış olan yalnızca pasife alınır.
 
-## Y-02 — Birim kartı: sorumlu, vekil, e-posta, bilgi verilecekler
-- **Öncelik:** KRİTİK
-- **Yapılacak:**
-  1. `OrgUnit` alanları: sorumlu kişi, vekil, birim e-postası, bilgi verilecek kişiler. "Denetim Döngüsü" ve "Mevcut Risk Skoru" formdan kaldırılır; bunlar denetim evrenindedir.
-  2. Bulgu tebliği, açılış ve kapanış toplantısı, bilgi ve belge talebi, hatırlatma ve üst makama bildirim alıcılarını tek hizmet belirler: sorumlu, izindeyse vekili, bilgi olarak birim e-postası ve kartta seçilenler. Gönderim penceresinde alıcılar görünür ve değiştirilebilir.
-  3. Alıcısı bulunmayan birime tebliğ yapılamaz; ekran eksik bilgiyi ve düzeltileceği yeri söyler.
-- **Kabul ölçütü:** Kodda e-posta adresi kalmaz (`@` araması yalnızca testlerde sonuç verir).
+## Y-02 — Birim kartı ve ünvanlar
+- **Durum:** YAPILDI. Kartta sorumlu, vekil, birim e-postası, bilgi verilecek adresler ve yürüttüğü modüller var; bir birim birden çok modülü yürütebilir. Ünvanlar sıralı listededir, adı değişince kişilerde de değişir.
+- **Kalan (T-16 ile):** Tebliğ, toplantı ve hatırlatma alıcılarını karttan okuyan tek hizmet; alıcısı olmayan birimde eksik bilgiyi söyleyen uyarı. Şubenin birim türünden anlaşılması.
 
 ## Y-03 — Kullanıcılar ekranı
 - **Öncelik:** YÜKSEK

@@ -9,6 +9,7 @@ import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
+import { modulBirimi, ModulKodu } from '../common/modul-birimi';
 import { EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
 import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
 
@@ -180,7 +181,7 @@ export class EkipService {
         ]);
         if (mevcut) throw new ConflictException('Bu kullanıcı adı kayıtlı. Kişiyi ekibinize almak için sistem yöneticisinden rol tanımlamasını isteyin.');
         const u = await this.prisma.user.create({
-            data: { ...this.alanlar(dto), username, department: yonetici.department, isAdUser: this.ldap.etkin, roles: { create: { roleId: role.id } } }, select: { id: true },
+            data: { ...this.alanlar(dto), username, department: (await modulBirimi(this.prisma, modul.toLowerCase() as ModulKodu)) ?? yonetici.department, isAdUser: this.ldap.etkin, roles: { create: { roleId: role.id } } }, select: { id: true },
         });
         await this.kayitlar.createLog({ action: 'Personel eklendi', details: `${ad}: ${dto.displayName} (${username}), ${role.name} rolüyle eklendi.`, targetType: 'Staff', targetId: u.id });
         return u;

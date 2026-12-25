@@ -18,6 +18,8 @@ import type { TaramaAyari } from '@/lib/yaptirim';
 
 const GRUPLAR = { lists: { kod: 'YAPTIRIM', ad: 'Yaptırım Taraması' }, scenarios: { kod: 'SENARYO', ad: 'Şüpheli İşlem Taraması' }, risk: { kod: 'RISK', ad: 'Müşteri Riski' }, report: { kod: 'BILDIRIM', ad: 'MASAK Bildirimi' } } as const;
 type Sekme = keyof typeof GRUPLAR;
+/** Senaryonun açma kapama satırının altında içerlek duran eşiği */
+const esik = (k: TaramaAyari) => k.grup === 'SENARYO' && k.birim !== 'EVET_HAYIR';
 
 export default function UyumKurallari() {
     const { showToast } = useToast();
@@ -38,20 +40,24 @@ export default function UyumKurallari() {
         }
     }, [showToast, vakaGorur]);
     useEffect(() => { oku(); }, [oku]);
+    const gorunen = (kurallar ?? []).filter(k => k.grup === GRUPLAR[sekme].kod), bolumler = gorunen.length ? [...new Set(gorunen.map(k => k.bolum))] : [undefined];
     const bekleyen = (kod: string) => kurallar?.filter(k => k.grup === kod && k.oneri).length || undefined;
 
     return (
         <div className="space-y-6">
             <SegmentedTabs activeTab={sekme} onChange={s => setSekme(s as Sekme)} tabs={Object.entries(GRUPLAR).map(([id, g]) => ({ id, label: g.ad, count: bekleyen(g.kod) }))} />
-            <DataTable<TaramaAyari>
-                data={(kurallar ?? []).filter(k => k.grup === GRUPLAR[sekme].kod)} rowKey="kod" loading={!kurallar} emptyIcon={SlidersHorizontal} onRowClick={setSecili}
-                columns={[
-                    { key: 'ad', header: 'Kural', sortable: false, grow: true, align: 'left', render: k => <div className="min-w-[220px] text-sm"><span className="mr-2 font-semibold text-slate-900">{k.ad}</span>{k.oneri && <StatusBadge size="sm" value="Onay Bekliyor" />}{k.aciklama && <span className="block text-slate-600">{k.aciklama}</span>}</div> },
-                    { key: 'deger', header: 'Değer', sortable: false, width: '200px', align: 'right', render: k => <div className="ml-auto max-w-[200px] text-sm font-semibold tabular-nums text-slate-800">{kuralDegeri(k)}{k.oneri && <span className="block text-xs font-normal text-amber-700">Önerilen: {kuralDegeri(k, k.oneri.deger)}</span>}</div> },
-                    { key: 'updated_at', header: 'Son Değişiklik', sortable: false, width: '200px', align: 'left', render: k => (k.guncelleyen ? <div className="whitespace-nowrap text-sm text-slate-700">{k.guncelleyen}<span className="block text-xs text-slate-500">{formatDateTime(k.updated_at)}</span></div> : '-') },
-                    { key: 'actions', render: k => <TableActions items={[k.oneri && !k.oneri.benim ? { islem: 'degerlendir', onClick: () => setSecili(k) } : { islem: 'duzenle', onClick: () => setSecili(k) }]} /> },
-                ]}
-            />
+            {bolumler.map(b => (
+                <DataTable<TaramaAyari>
+                    key={b ?? sekme} title={b}
+                    data={gorunen.filter(k => k.bolum === b)} rowKey="kod" loading={!kurallar} emptyIcon={SlidersHorizontal} onRowClick={setSecili}
+                    columns={[
+                        { key: 'ad', header: 'Kural', sortable: false, grow: true, align: 'left', render: k => <div className={`min-w-[220px] text-sm ${esik(k) ? 'sm:pl-6' : ''}`}><span className={`mr-2 ${esik(k) ? 'font-medium text-slate-700' : 'font-semibold text-slate-900'}`}>{k.ad}</span>{k.oneri && <StatusBadge size="sm" value="Onay Bekliyor" />}{k.aciklama && <span className="block text-slate-600">{k.aciklama}</span>}</div> },
+                        { key: 'deger', header: 'Değer', sortable: false, width: '200px', align: 'right', render: k => <div className="ml-auto max-w-[200px] whitespace-normal text-sm font-semibold tabular-nums text-slate-800">{kuralDegeri(k)}{k.oneri && <span className="block text-xs font-normal text-amber-700">Önerilen: {kuralDegeri(k, k.oneri.deger)}</span>}</div> },
+                        { key: 'updated_at', header: 'Son Değişiklik', sortable: false, width: '200px', align: 'left', render: k => (k.guncelleyen ? <div className="whitespace-nowrap text-sm text-slate-700">{k.guncelleyen}<span className="block text-xs text-slate-500">{formatDateTime(k.updated_at)}</span></div> : '-') },
+                        { key: 'actions', render: k => <TableActions items={[k.oneri && !k.oneri.benim ? { islem: 'degerlendir', onClick: () => setSecili(k) } : { islem: 'duzenle', onClick: () => setSecili(k) }]} /> },
+                    ]}
+                />
+            ))}
             {sekme === 'scenarios' && senaryolar && (
                 <section className="space-y-3">
                     <p className="text-sm font-bold text-slate-800">Senaryoların Sonuçları</p>

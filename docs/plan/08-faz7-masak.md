@@ -1,6 +1,6 @@
 # Faz 7 — MASAK Uyum
 
-**Dayanak:** Şüpheli İşlem Bildirim Rehberi (Finansal Kiralama, Faktoring ve Finansman Şirketleri), sürüm 2.0, 12.09.2025 sonrası bildirimler. Rehberin tanımı tasarruf finansman şirketlerini de sayar. Bankalar ayrı rehber kullanır; form alanları ve işlem tipleri kurum türüne göre seçilen bir tanımdan okunur, koda yazılmaz.
+**Dayanak:** Tasarruf Finansman Şirketleri Şüpheli İşlem Bildirim Rehberi (MSK-RHB-ŞİB-028-1, sürüm 1.0, 12.09.2025). Finansal kiralama, faktoring ve finansman şirketlerinin rehberi ayrıdır, kullanılmaz. Bankaların rehberi de ayrıdır; form alanları ve işlem tipleri kurum türüne göre seçilecek (M-07).
 
 **Sınır:** Bildirim MASAK.Online üzerinden, yetkili kişinin girişiyle yapılır. Rehberde sistemden sisteme gönderim tarif edilmiyor. Pharos bildirimi MASAK'a göndermez; hazırlar, onaylatır, takip eder ve saklar. "MASAK.Online Kullanım Kılavuzu" okunduğunda dosya yükleme imkânı görülürse M-06'ya eklenir.
 
@@ -70,15 +70,19 @@
 - Qlik Sense ve diğer dış sistemlere ŞİB verisi verilmez.
 
 ## M-06 — Senaryolar
-- **Öncelik:** YÜKSEK
-- Eşik, süre, işlem sayısı ve ülke listesi ekrandan yönetilir; değişiklik ikinci kişinin onayıyla geçerli olur. Değişiklik kaydedilmeden önce geçmiş veride kaç uyarı üreteceği gösterilir.
-- Senaryolar rehberdeki şüpheli işlem tiplerine (T-020) bağlanır. Uyruk tek başına vaka açmaz, müşterinin risk puanını artırır.
-- Her senaryonun açılan vaka ve bildirime dönüşen vaka sayısı izlenir; sonuç vermeyen senaryo böyle görülür.
-- Bildirilmeyen vakalardan dönemsel örnek seçilip başka bir kişi tarafından yeniden incelenir.
+- **Durum:** YAPILDI (25.12.2026). Kod: `sanction/vaka/senaryolar.ts`, eşikler `sanction/tarama-ayarlari.ts`. Her senaryo ayrı açılıp kapatılır, eşiği ekrandan değişir, sonucu (uyarı, vaka, bildirim) izlenir.
 
-- Her senaryo ayrı ayrı açılıp kapatılır; kurum kendi ürününe uymayan senaryoyu kapatır.
-- Yaptırım eşleşmesi, müşteri incelemesi ve uyum kuralları ikinci yetkilinin onayıyla sonuçlanır. Modülde tek yetkili varsa kararı kendisi verir.
-- Müşteri risk puanı bütün müşteriler için her gece ve her veri yüklemesinden sonra hesaplanır; yüksek riskliye inceleme kendiliğinden açılır.
+| Konu | Senaryolar |
+|---|---|
+| Ödeme | Yüksek tutar, parçalı ödeme, nakit ödeme, farklı kişilerin ödemesi, yurt dışından ödeme, gelirle uyumsuz ödeme |
+| Tahsisat | Tahsisattan önce toplu ödeme, tahsisattan kısa süre sonra erken kapama, tahsisatın satıcı dışında birine ödenmesi |
+| Devir | Tahsisata yakın devir, sözleşmeden kısa süre sonra devir, tekrarlanan devir |
+| Fesih | Erken fesih, tekrarlanan fesih |
+| Müşteri | Çok sayıda sözleşme, ortak iletişim bilgisi, riskli ülke |
+
+- **Devir:** Asıl risk tahsisata yakın devirdir; sırası gelen sözleşme bedelle el değiştirir. Yakınlık gerçekleşen, yoksa hak kazanılan, o da yoksa planlanan tahsisat tarihine göre ölçülür.
+- **Veriden bulunamayanlar:** Taşınmazın değeri, satıcıyla ilişki ve belgenin gerçekliği gibi tipleri uzman vakada elle seçer.
+- "Erken kapama" rehberde adıyla geçmez; genel tipe bağlanır.
 
 ## M-07 — Bankada kullanım
 - **Öncelik:** ORTA. Ağırlık tasarruf finansman şirketindedir; aşağıdakiler onun akışını değiştirmez.
@@ -88,7 +92,7 @@
 | Yaptırım taraması, müşteri incelemesi, vaka akışı, gizlilik, süreler | Var | Aynısı kullanılır |
 | Senaryolar | Peşinat, taksit, tahsisat, devir, fesih, çok sayıda sözleşme | Sözleşme senaryoları kapatılabilir; hesap hareketi senaryoları (nakit yatırma ve çekme, gelen paranın hemen çıkması, uyuyan hesabın hareketlenmesi, yurt dışı transfer) yapılacak |
 | Veri | Sözleşme ve ödeme hareketi | Hesap ve hesap hareketi veri seti yapılacak (D-01) |
-| Bildirim rehberi | Finansal Kiralama, Faktoring ve Finansman Şirketleri rehberi | Banka rehberinin işlem tipleri ve form alanları yapılacak; kurum türü Uyum Kuralları'ndan seçilir |
+| Bildirim rehberi | Tasarruf Finansman Şirketleri rehberi | Banka rehberinin işlem tipleri ve form alanları yapılacak; kurum türü Uyum Kuralları'ndan seçilir |
 
 ## Kullanıcının onayı beklenen noktalar
-Senaryoların açık ya da kapalı olması, müşteri risk etkenlerinin puanları, inceleme aralığı (12 ay). Ülke listesi, 500.000 TL eşiği, parçalı işlem için 7 gün ve 3 işlem, erken devir için 60 gün, erken fesih için 90 gün.
+Senaryoların açık ya da kapalı olması, müşteri risk etkenlerinin puanları, inceleme aralığı (12 ay), riskli ülke listesi. Eşikler: yüksek tutar 500.000 TL; parçalı ödeme 7 gün, 3 işlem; nakit 30 günde 200.000 TL; farklı kişiler 30 günde 3 kişi; gelirin %100'ü; tahsisattan önceki 60 günde tutarın %25'i; tahsisattan sonraki 180 günde %40; tahsisata yakın devir 90 gün; açılıştan sonra devir 60 gün; tekrarlanan devir ve fesih 2; erken fesih 90 gün; 180 günde 3 sözleşme; ortak iletişim 3 müşteri.

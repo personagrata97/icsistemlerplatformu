@@ -509,8 +509,8 @@ function UnitRcmPageContent() {
     return (
         <div className="space-y-6">
             {/* HEADER */}
-            <div className="flex items-center gap-4">
-                <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-4">
+                <div className="min-w-0 flex-1 basis-60">
                     <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Activity className="text-primary" size={24} />
                         {unit.name}
@@ -539,7 +539,7 @@ function UnitRcmPageContent() {
             {/* PROCESS LIST */}
             <div className="space-y-4">
                 {processes.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 text-center py-12">
+                    <div className="kayit-karti text-center py-12">
                         <Activity size={48} className="mx-auto mb-4 text-slate-300" />
                         <p className="text-slate-500 mb-4">Henüz tanımlanmış bir süreç yok.</p>
                         {canManage && (
@@ -553,7 +553,7 @@ function UnitRcmPageContent() {
                         <div key={proc.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                             {/* Process Header */}
                             <div
-                                className="flex items-center justify-between p-4 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors"
+                                className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors"
                                 onClick={() => handleExpandProcess(proc.id)}
                             >
                                 <div className="flex items-center gap-3">

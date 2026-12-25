@@ -22,24 +22,24 @@ export default function DetailMetaGrid({
 }: DetailMetaGridProps) {
     const colClass =
         columns === 4
-            ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
+            ? 'grid-cols-2 md:grid-cols-4'
             : columns === 3
-            ? 'grid-cols-1 sm:grid-cols-3'
-            : 'grid-cols-1 sm:grid-cols-2';
+            ? 'grid-cols-2 sm:grid-cols-3'
+            : 'grid-cols-2';
 
     return (
         <div className={clsx('grid gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200', colClass, className)}>
             {items.map((item, idx) => (
                 <div
                     key={`${item.label}-${idx}`}
-                    className={clsx('flex flex-col gap-1 min-w-0', item.colSpan === 2 && 'sm:col-span-2')}
+                    className={clsx('flex flex-col gap-1 min-w-0', item.colSpan === 2 && 'col-span-2')}
                 >
                     <span className="text-2xs font-semibold text-slate-500">{item.label}</span>
-                    <div className="text-xs font-medium text-slate-800 flex items-center gap-1.5 flex-wrap">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-slate-800 [overflow-wrap:anywhere]">
                         {item.value !== undefined && item.value !== null && item.value !== '' ? (
                             item.value
                         ) : (
-                            <span className="text-slate-400">Belirtilmedi</span>
+                            <span className="text-slate-400">-</span>
                         )}
                     </div>
                 </div>

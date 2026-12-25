@@ -66,9 +66,9 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
     return (
         <>
         <div className="overflow-x-auto">
-            <div className="min-w-[760px]">
+            <div className="sm:min-w-[760px]">
                 <div className="flex border-b border-slate-200">
-                    <div className="w-56 shrink-0" />
+                    <div className="w-56 shrink-0 max-sm:hidden" />
                     <div className="relative flex-1 h-8">
                         {aylar.map(a => (
                             <span key={a} className="absolute top-2 text-2xs font-semibold text-slate-500 text-center truncate" style={{ left: `${yer(a)}%`, width: `${yer(ayBasi(a, 1)) - yer(a)}%` }}>
@@ -81,12 +81,12 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
                     const parcalar = s.parcalar ?? (s.ilk && s.son ? [{ ad: '', ilk: s.ilk, son: s.son, ton: s.ton ?? 'plan' }] : []);
                     const sirali = siralar(parcalar);
                     return (
-                        <div key={s.id} className={clsx('flex items-center border-b border-slate-100 last:border-0', s.onClick && 'cursor-pointer hover:bg-slate-50')} onClick={s.onClick}>
-                            <div className="w-56 shrink-0 pr-4 py-2 min-w-0">
+                        <div key={s.id} className={clsx('flex items-center max-sm:flex-col max-sm:items-stretch border-b border-slate-100 last:border-0', s.onClick && 'cursor-pointer hover:bg-slate-50')} onClick={s.onClick}>
+                            <div className="w-56 min-w-0 shrink-0 py-2 pr-4 max-sm:w-full max-sm:pb-0">
                                 <OverflowTooltip content={s.ad} className="text-xs font-semibold text-slate-800 block truncate">{s.ad}</OverflowTooltip>
                                 {s.alt && <span className="text-2xs text-slate-500 block truncate">{s.alt}</span>}
                             </div>
-                            <div className="relative flex-1 self-stretch min-h-[44px]">
+                            <div className="relative min-h-[44px] flex-1 self-stretch max-sm:min-h-[32px]">
                                 {aylar.slice(1).map(a => <span key={a} className="absolute inset-y-0 w-px bg-slate-100" style={{ left: `${yer(a)}%` }} />)}
                                 {bugun >= bas && bugun < son && <span className="absolute inset-y-0 w-px bg-red-400" style={{ left: `${yer(bugun)}%` }} />}
                                 {sirali.length ? (

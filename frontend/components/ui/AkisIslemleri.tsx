@@ -117,8 +117,8 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
 
     return (
         <>
-            <div className="ml-auto flex flex-col items-end gap-1.5">
-                <div className="flex flex-wrap justify-end gap-2">
+            <div className="ml-auto flex flex-col items-end gap-1.5 max-sm:w-full">
+                <div className="flex flex-wrap justify-end gap-2 max-sm:w-full max-sm:[&>button:not([aria-haspopup])]:flex-1">
                     {menude.length > 0 && (
                         <IslemMenusu
                             gorunum="dugme"

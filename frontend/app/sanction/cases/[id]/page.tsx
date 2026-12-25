@@ -88,7 +88,7 @@ export default function VakaSayfasi() {
 
     return (
         <div className="space-y-6">
-            <div className="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+            <div className="kayit-karti space-y-6">
                 <WorkflowStepper steps={adimlar.map(a => VAKA_ADI[a])} currentIndex={adimlar.indexOf(v.durum)} />
 
                 <div className="flex flex-wrap items-start justify-between gap-4 border-t border-slate-100 pt-5">

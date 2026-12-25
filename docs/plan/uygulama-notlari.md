@@ -340,3 +340,9 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Gönderim:** Bildirim MASAK.Online'dan elle yapılır; Pharos dosyayı hazırlar, denetler, tarih, kayıt numarası ve alındıyı saklar. Bildirim kaydedilince PDF nüshası dondurulur.
 - **Numara:** Vaka numarası VKA ile başlar; vaka bildirilmeden de kapanabildiği için ŞİB kısaltması kullanılmadı.
 - **Deneme hesabı:** `npm run demo:roller`, uyum uzmanı rolündeki `uyum_uzmani` hesabını ekler.
+
+## Telefon görünümü
+
+- Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.
+- Kayıt sayfalarının kartı `.kayit-karti`, sayı kartları `StatCard`, sekmeler `SegmentedTabs` ile çizilir; ölçü bu bileşenlerde değişir.
+- Ekran ekran telefon kontrolü bütün modüller bittikten sonra yapılacak.

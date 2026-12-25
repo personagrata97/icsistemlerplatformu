@@ -31,13 +31,13 @@ export default function Alert({
     const IconComponent = icon || <Simge size={isSm ? 16 : 20} />;
 
     return (
-        <div className={`border flex items-center justify-between shadow-sm ${renk.zemin} ${renk.kenar} ${className} ${isSm ? 'rounded-lg p-2.5' : 'rounded-xl p-3.5'}`}>
-            <div className={`flex items-center ${isSm ? 'gap-2.5' : 'gap-3'}`}>
+        <div className={`border flex flex-wrap items-center justify-between gap-3 shadow-sm ${renk.zemin} ${renk.kenar} ${className} ${isSm ? 'rounded-lg p-2.5' : 'rounded-xl p-3.5'}`}>
+            <div className={`flex min-w-0 flex-1 basis-60 ${description ? 'items-start' : 'items-center'} ${isSm ? 'gap-2.5' : 'gap-3'}`}>
                 <div className={`bg-white rounded-lg shadow-sm shrink-0 flex items-center justify-center ${renk.yazi} ${isSm ? 'p-1.5' : 'p-2'}`}>
                     {IconComponent}
                 </div>
                 <div>
-                    <h3 className={`${isSm ? 'text-sm font-semibold' : 'text-base font-bold'} ${renk.yazi}`}>{title}</h3>
+                    <h3 className={`${isSm ? 'text-sm font-semibold' : 'text-sm font-bold sm:text-base'} ${renk.yazi}`}>{title}</h3>
                     {description && (
                         <div className={`${isSm ? 'text-xs' : 'text-sm'} mt-0.5 text-slate-700`}>
                             {description}
@@ -46,7 +46,7 @@ export default function Alert({
                 </div>
             </div>
             {action && (
-                <div className="shrink-0 ml-4">
+                <div className="ml-auto shrink-0">
                     {action}
                 </div>
             )}

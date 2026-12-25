@@ -18,7 +18,7 @@ import { musteriKunyesi } from '../musteri-kunyesi';
 import { acik } from '../yaptirim-tarama.service';
 import { bildirimBelgesi } from './bildirim-belgesi';
 import { BildirimDosyasi, BOS_DOSYA, COKLU_ISLEM, dosyaSorunlari, dosyayiTemizle, ERTELEME, Satir, TEK_ISLEM } from './bildirim-formu';
-import { Senaryo, SENARYOLAR, tutarYaz } from './senaryolar';
+import { ODEME_UYARILARI, Senaryo, SENARYOLAR, tutarYaz } from './senaryolar';
 import { KARAR, KARAR_ADI, VAKA, VAKA_ACIK, VAKA_ADI, VAKA_ISLEMLERI, vakaAkisi, VakaBaglami, VakaIslemi } from './vaka-akisi';
 import { BildirimDto, BildirimDuzeltmeDto, DosyaDto, gecerliTipler, OneriDto, SupheDto, VakaBilgisiDto, VakaIslemDto, VakaKarariDto, VakaListesiDto } from './vaka.dto';
 
@@ -251,7 +251,7 @@ export class VakaService implements OnModuleInit {
     /** Açıklamaya eklenebilecek, yalnızca kayıtlardaki olguları sıralayan metin. Yorum ve sonuç içermez; onu inceleyen yazar. */
     private olgular(v: MasakVaka, uyarilar: MasakUyari[], m: Awaited<ReturnType<typeof musteriKunyesi>>): string {
         const satirlar = [...uyarilar].reverse().map(u => `- ${[tarihYaz(u.islemTarihi), sifreCoz(u.aciklama)].filter(Boolean).join(': ')}`);
-        const sozlesmeler = (m?.sozlesmeler ?? []).map(s => `- ${s.sozlesme_id}: ${tarihYaz(s.baslangic_tarihi)} tarihinde ${tutarYaz(s.toplam_tutar)}${s.fesihTalepTarihi ? `, fesih talebi ${tarihYaz(s.fesihTalepTarihi)}` : ''}${s.devirTarihi ? `, devir ${tarihYaz(s.devirTarihi)}` : ''}`);
+        const sozlesmeler = (m?.sozlesmeler ?? []).map(s => `- ${s.sozlesme_id}: ${tarihYaz(s.baslangic_tarihi)} tarihinde ${tutarYaz(s.toplam_tutar)}${s.fesihTalepTarihi ? `, fesih talebi ${tarihYaz(s.fesihTalepTarihi)}` : ''}${s.teslim_tarihi_gerceklesen ? `, tahsisat ${tarihYaz(s.teslim_tarihi_gerceklesen)}` : ''}${s.devirler.map(d => `, devir ${tarihYaz(d.tarih)} (${d.devredenAd ?? 'bildirilmemiş'} → ${d.devralanAd ?? 'bildirilmemiş'})`).join('')}`);
         return [`Hakkında bildirimde bulunulan: ${v.konu}`, sozlesmeler.length ? `Sözleşmeleri:\n${sozlesmeler.join('\n')}` : null, satirlar.length ? `Tespitler:\n${satirlar.join('\n')}` : null].filter(Boolean).join('\n\n');
     }
 
@@ -265,9 +265,10 @@ export class VakaService implements OnModuleInit {
             tckn: turk ? m.tckn : null, vkn: m.vergiNo, yabanciKimlikNo: turk ? null : m.pasaportNo ?? m.tckn, dogumTarihi: gun(m.dogumTarihi),
         }];
         const kuruluslar: Satir[] = eski.kuruluslar.length || m?.musteriTuru !== 'TUZEL' ? eski.kuruluslar : [{ unvan: v.konu, vkn: m.vergiNo }];
-        const gorulen = new Set<string>();
-        const islemler: Satir[] = uyarilar.filter(u => ['YUKSEK_TUTAR', 'UCUNCU_KISI', 'PARCALI_ODEME'].includes(u.senaryo ?? '') && !gorulen.has(u.kaynakAnahtari.replace('IBAN-', '')) && gorulen.add(u.kaynakAnahtari.replace('IBAN-', ''))).map(u => {
-            const coklu = u.senaryo === 'PARCALI_ODEME', tutar = Number(u.tutar);
+        // Aynı ödeme birden çok nedenle uyarı üretmiş olabilir; forma bir kez girer.
+        const gorulen = new Set<string>(), hareketNo = (u: MasakUyari) => (ODEME_UYARILARI[u.senaryo as Senaryo] === 'TEK' ? u.kaynakAnahtari.replace(/^(IBAN|YABANCI)-/, '') : u.kaynakAnahtari);
+        const islemler: Satir[] = uyarilar.filter(u => ODEME_UYARILARI[u.senaryo as Senaryo] && !gorulen.has(hareketNo(u)) && gorulen.add(hareketNo(u))).map(u => {
+            const coklu = ODEME_UYARILARI[u.senaryo as Senaryo] === 'TOPLAM', tutar = Number(u.tutar);
             return { durum: 'Gerçekleşmiş', cesit: coklu ? COKLU_ISLEM : TEK_ISLEM, tarih: coklu ? null : gun(u.islemTarihi), bitis: coklu ? gun(u.islemTarihi) : null, paraBirimi: 'TRY', tutar, tutarTl: tutar };
         });
         return dosyayiTemizle({ genel: { kategori: eski.genel.kategori, orgut: eski.genel.orgut }, kisiler, kuruluslar, islemler, kategoriler: eski.kategoriler, aciklama: '' });

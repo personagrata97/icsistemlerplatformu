@@ -22,6 +22,12 @@ model Musteri {
   vergiNo     String?         // Şifreli saklanır
   musteriTuru String          @default("GERCEK") // GERCEK | TUZEL
   risk_grubu_kodu String?     // Eş, çocuk ve ortaklıkları birleştiren kod; kaynak sistemden gelir
+  telefon      String?        // Şifreli saklanır
+  telefonOzeti String?        // Aynı telefonu bildiren müşteriler bununla bulunur
+  adres        String?        // Şifreli saklanır
+  adresOzeti   String?
+  meslek       String?
+  aylikGelir   Decimal?       // Müşterinin beyanı
   created_at  DateTime        @default(now())
   sozlesmeler Sozlesme[]
   matches     SanctionMatch[]
@@ -29,6 +35,8 @@ model Musteri {
   incelemeler MusteriIncelemesi[]
 
   @@index([kimlikOzeti])
+  @@index([telefonOzeti])
+  @@index([adresOzeti])
   @@map("musteri")
 }
 
@@ -163,10 +171,7 @@ model Sozlesme {
   iptal_nedeni              String?
   fesihTalepTarihi          DateTime?
   fesihTalepEden            String?
-  devirVarMi                Boolean         @default(false)
-  devirTarihi               DateTime?
-  devralanTckn              String?
-  devralanAdSoyad           String?
+  sube                      String?         // Sözleşmenin yapıldığı şube; müşterininkinden farklı olabilir
   // Mevzuat kural denetiminin girdileri. Boş alan "bilgi yok" demektir; kural sonucu tahmin edilmez.
   finansman_konusu          String?         // KONUT | CATILI_IS_YERI | TASIT
   plan_turu                 String?         // CEKILISLI | MUSTERI_BAZLI
@@ -184,12 +189,33 @@ model Sozlesme {
   odeme_hareketleri         OdemeHareketi[]
   musteri                   Musteri         @relation(fields: [musteri_id], references: [musteri_id])
   teslimatlar               Teslimat[]
+  devirler                  SozlesmeDevri[]
 
   @@index([musteri_id])
   @@index([durum])
   @@index([teslim_tarihi_planlanan])
   @@index([gecikme_gun])
   @@map("sozlesme")
+}
+
+/// Sözleşmenin el değiştirmesi. Bir sözleşme birden çok kez devredilebilir.
+model SozlesmeDevri {
+  id             String   @id @default(cuid())
+  sozlesme_id    String
+  tarih          DateTime
+  devredenAd     String?
+  devredenKimlik String?  // Şifreli saklanır
+  devredenOzeti  String?
+  devralanAd     String?
+  devralanKimlik String?  // Şifreli saklanır
+  devralanOzeti  String?
+  yakinlik       String?  // Devreden ile devralanın bildirdiği bağ
+  created_at     DateTime @default(now())
+  sozlesme       Sozlesme @relation(fields: [sozlesme_id], references: [sozlesme_id], onDelete: Cascade)
+
+  @@unique([sozlesme_id, tarih])
+  @@index([tarih])
+  @@map("sozlesme_devri")
 }
 
 model OdemeHareketi {
@@ -205,6 +231,10 @@ model OdemeHareketi {
   alacakliIban            String?
   ibanSahipligiDogrulandi Boolean  @default(false)
   yonlendirmeGerekcesi    String?
+  kanal                   String?  // NAKIT | HAVALE_EFT | KART | DIGER
+  odeyenAdSoyad           String?  // Parayı yatıran; boşsa kaynak bildirmemiştir
+  odeyenKimlik            String?  // Şifreli saklanır
+  odeyenOzeti             String?
   created_at              DateTime @default(now())
   sozlesme    Sozlesme @relation(fields: [sozlesme_id], references: [sozlesme_id])
 
@@ -1317,6 +1347,8 @@ model User {
   leaves              UserLeave[]               @relation("UserLeaves")
   proxyLeaves         UserLeave[]               @relation("ProxyLeaves")
   bulguAdayiKararlari BulguAdayiKarari[]
+  sorumluBirimler     OrgUnit[]                 @relation("BirimSorumlusu")
+  vekilBirimler       OrgUnit[]                 @relation("BirimVekili")
 
   createdFindingActions   FindingAction[]        @relation("ActionCreator")
   submittedObjections     FindingObjection[]     @relation("ObjectionSubmitter")
@@ -2489,22 +2521,30 @@ model AuditParameter {
 }
 
 model OrgUnit {
-  id             String          @id @default(cuid())
-  code           String          @unique
-  name           String
-  type           String
-  parentId       String?
-  level          Int             @default(1)
-  isActive       Boolean         @default(true)
-  sortOrder      Int             @default(0)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String   @unique // Kayıtlar birimi adıyla tutar; ad değişince hepsi birlikte değişir (organization/birim-adlari.ts)
+  type            String
+  parentId        String?
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0) // aynı üst birime bağlı olanlar arasındaki sıra
+  moduller        String   @default("") // bu birimin yürüttüğü modüller, virgülle: "control,sanction"
+  sorumluId       String?
+  vekilId         String?
+  eposta          String?
+  bilgiEpostalari String?  // birime gönderilen yazıların bilgi için iletildiği adresler (JSON dizi)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   parent         OrgUnit?        @relation("OrgUnitHierarchy", fields: [parentId], references: [id])
   children       OrgUnit[]       @relation("OrgUnitHierarchy")
-  jobTitles      JobTitle[]
+  sorumlu        User?           @relation("BirimSorumlusu", fields: [sorumluId], references: [id])
+  vekil          User?           @relation("BirimVekili", fields: [vekilId], references: [id])
   auditableUnits AuditableUnit[]
 
+  @@index([parentId])
+  @@index([sorumluId])
+  @@index([vekilId])
   @@map("org_unit")
 }
 
@@ -2552,15 +2592,12 @@ model SutunSecimi {
 
 model JobTitle {
   id        String   @id @default(cuid())
-  name      String
-  module    String
-  cadre     Int      @default(1)
-  unitId    String?
+  name      String   @unique
+  module    String   // audit, control, risk, sanction; genel: bütün birimler
+  cadre     Int      @default(1) // modül içindeki kademe, 1 en alt
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  unit      OrgUnit? @relation(fields: [unitId], references: [id])
 
   @@map("job_title")
 }

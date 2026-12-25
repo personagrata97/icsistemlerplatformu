@@ -70,7 +70,7 @@ export default function DegerlendirmeDetaySayfasi() {
 
     return (
         <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
+            <div className="kayit-karti space-y-6">
                 <div className="flex flex-wrap justify-between items-start gap-4">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <StatusBadge value={DEGERLENDIRME_ADI[d.status]} />

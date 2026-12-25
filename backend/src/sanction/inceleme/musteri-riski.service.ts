@@ -48,15 +48,14 @@ export class MusteriRiskiService {
             const musteriler = await this.prisma.musteri.findMany({
                 where: { musteri_id: secilenler ? { in: secilenler.slice(i, i + PARCA) } : { gt: son } }, orderBy: { musteri_id: 'asc' }, take: PARCA,
                 select: {
-                    musteri_id: true, musteriTuru: true, uyruk: true, matches: { select: { durum: true } }, sozlesmeler: { select: { toplam_tutar: true, durum: true, devirVarMi: true, fesihTalepTarihi: true } },
+                    musteri_id: true, musteriTuru: true, uyruk: true, matches: { select: { durum: true } }, sozlesmeler: { select: { toplam_tutar: true, durum: true, fesihTalepTarihi: true, _count: { select: { devirler: true } } } },
                     incelemeler: { where: { durum: INCELEME.SONUCLANDI }, orderBy: { kararTarihi: 'desc' }, take: 1, select: { sonuc: true } },
                 },
             });
             if (!musteriler.length) { if (secilenler) continue; return; }
             son = musteriler[musteriler.length - 1].musteri_id;
-            // Tahsisat ödemesi olağan akışta satıcıya yapılır; üçüncü kişiye ödeme sayılmaz.
             const odemeler = await this.prisma.odemeHareketi.findMany({
-                where: { alacakliTuru: 'UCUNCU_TARAF', tip: { not: 'TAHSISAT_ODEMESI' }, tarih: { gte: new Date(Date.now() - BIR_YIL) }, sozlesme: { musteri_id: { in: musteriler.map(m => m.musteri_id) } } },
+                where: { alacakliTuru: 'UCUNCU_TARAF', tarih: { gte: new Date(Date.now() - BIR_YIL) }, sozlesme: { musteri_id: { in: musteriler.map(m => m.musteri_id) } } },
                 select: { sozlesme: { select: { musteri_id: true } } },
             });
             const ucuncu = new Map<string, number>();
@@ -66,7 +65,7 @@ export class MusteriRiskiService {
                 ...riskPuani({
                     musteriTuru: m.musteriTuru, uyruk: m.uyruk, tutar: m.sozlesmeler.filter(s => s.durum === 'AKTIF').reduce((t, s) => t + (Number(s.toplam_tutar) || 0), 0),
                     dogrulananEslesme: m.matches.some(e => e.durum === ESLESME.DOGRULANDI), acikEslesme: m.matches.some(e => ESLESME_SURUYOR.includes(e.durum)),
-                    devirFesih: m.sozlesmeler.filter(s => s.devirVarMi || s.fesihTalepTarihi).length, ucuncuKisiOdemesi: ucuncu.get(m.musteri_id) ?? 0,
+                    devirFesih: m.sozlesmeler.filter(s => s._count.devirler || s.fesihTalepTarihi).length, ucuncuKisiOdemesi: ucuncu.get(m.musteri_id) ?? 0,
                     tedbirli: ['TEDBIRLI', 'SONLANDIR'].includes(m.incelemeler[0]?.sonuc ?? ''),
                 }, ayar),
             })));

@@ -29,11 +29,25 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
         const kap = serit.current, secili = kap?.querySelector<HTMLElement>('[aria-pressed="true"]');
         if (kap && secili) kap.scrollLeft = secili.offsetLeft - (kap.clientWidth - secili.offsetWidth) / 2;
     }, [activeTab]);
+    useEffect(() => {
+        const kap = serit.current;
+        if (!kap) return;
+        const kenar = () => {
+            const kalan = kap.scrollWidth - kap.clientWidth;
+            kap.dataset.sol = kap.scrollLeft > 4 ? '1' : '';
+            kap.dataset.sag = kalan - kap.scrollLeft > 4 ? '1' : '';
+        };
+        kenar();
+        const olcum = new ResizeObserver(kenar);
+        olcum.observe(kap);
+        kap.addEventListener('scroll', kenar, { passive: true });
+        return () => { olcum.disconnect(); kap.removeEventListener('scroll', kenar); };
+    }, [activeTab, tabs.length]);
 
     return (
         <div
             ref={serit}
-            className={`kaydirma-gizli relative bg-slate-100 p-1 rounded-xl flex overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-1 w-fit max-w-full ${className}`}
+            className={`sekme-seridi kaydirma-gizli relative bg-slate-100 p-1 rounded-xl flex overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-1 w-fit max-w-full max-sm:w-full ${className}`}
         >
             {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -49,7 +63,7 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                         aria-pressed={isActive}
                         className={`
                             ${isDense ? 'px-2.5 py-1.5 text-xs gap-1.5' : 'px-3 py-1.5 text-kart gap-1.5'}
-                            shrink-0 font-semibold rounded-lg transition-all flex items-center whitespace-nowrap
+                            shrink-0 max-sm:min-h-[36px] max-sm:grow justify-center font-semibold rounded-lg transition-all flex items-center whitespace-nowrap
                             ${isActive
                                 ? 'bg-white text-primary shadow-sm ring-1 ring-black/5'
                                 : tab.disabled

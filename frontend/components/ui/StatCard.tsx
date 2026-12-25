@@ -35,7 +35,7 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
 
     const kart = (
         <div
-            className={`relative h-full overflow-hidden rounded-xl border bg-white p-3 sm:p-4 shadow-sm transition-shadow group ${renk.kenar} ${onClick || href ? `cursor-pointer select-none hover:shadow-md ${renk.halka}` : ''} ${active ? renk.secili : ''}`}
+            className={`${href ? '' : 'sayi-karti '}relative h-full overflow-hidden rounded-xl border bg-white p-3 sm:p-4 shadow-sm transition-shadow group ${renk.kenar} ${onClick || href ? `cursor-pointer select-none hover:shadow-md ${renk.halka}` : ''} ${active ? renk.secili : ''}`}
             onClick={onClick}
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
@@ -69,6 +69,6 @@ export default function StatCard({ title, value, icon, tone = 'info', risk, href
     );
 
     return href
-        ? <Link href={href} className="block h-full rounded-xl no-underline outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{kart}</Link>
+        ? <Link href={href} className="sayi-karti block h-full rounded-xl no-underline outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{kart}</Link>
         : kart;
 }

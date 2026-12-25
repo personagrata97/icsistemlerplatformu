@@ -57,7 +57,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
     /** Aranacak ve süzülecek bir şey yoksa kart çizilmez, düğmeler tek satırda durur */
     const sade = noSearch && !cubuk && !filters;
     return (
-        <div className={`relative z-20 flex items-center justify-between ${sade ? 'mb-4 gap-3' : 'mb-6 flex-col gap-4 rounded-xl border border-slate-100 bg-white/60 p-4 shadow-sm backdrop-blur-sm md:flex-row'}`}>
+        <div className={`relative z-20 flex items-center justify-between ${sade ? `mb-4 gap-3 ${leftActions && (rightActions || showAddButton) ? 'max-sm:flex-col max-sm:items-stretch' : ''}` : 'mb-6 flex-col gap-4 rounded-xl border border-slate-100 bg-white/60 p-4 shadow-sm backdrop-blur-sm md:flex-row'}`}>
             {/* Left Side: Search & Primary Filters */}
             <div className={`flex flex-1 items-center gap-3 ${sade ? "" : "w-full md:w-auto"}`}>
                 {!noSearch && (

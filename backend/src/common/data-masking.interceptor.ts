@@ -33,6 +33,7 @@ const SENSITIVE_PII_FIELDS = new Set([
     'salary',
     'iban',
     'alacakliIban',
+    'aylikGelir',
     'vergiNo',
     'pasaportNo',
     'secret',

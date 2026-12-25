@@ -102,22 +102,19 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
 
                     {!rapor && !inceleniyor && setler.length > 0 && (
                         <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <SegmentedTabs tabs={setler.map(s => ({ id: s.tur, label: s.ad }))} activeTab={secili} onChange={setSecili} />
-                                <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => riskApi.downloadTemplate(secili).catch(e => showToast(getUserErrorMessage(e, 'Şablon indirilemedi.'), 'error'))}>Şablonu İndir</Button>
+                            <SegmentedTabs tabs={setler.map(s => ({ id: s.tur, label: s.ad }))} activeTab={secili} onChange={setSecili} />
+                            <div className="flex items-start justify-between gap-4">
+                                <p className="text-sm text-slate-600">{set?.aciklama} Dosyanın türü sütun adlarından anlaşılır.</p>
+                                <Button variant="secondary" size="sm" className="shrink-0" leftIcon={<Download size={14} />} onClick={() => riskApi.downloadTemplate(secili).catch(e => showToast(getUserErrorMessage(e, 'Şablon indirilemedi.'), 'error'))}>Şablonu İndir</Button>
                             </div>
                             {set && (
-                                <>
-                                    <p className="text-sm text-slate-600">{set.aciklama} Dosyanın türü sütun adlarından anlaşılır.</p>
-                                    <DataTable
-                                        data={set.sutunlar} rowKey="ad"
-                                        columns={[
-                                            { key: 'ad', header: 'Sütun', sortable: false, width: '260px', align: 'left', render: s => <span className="text-sm font-medium text-slate-800">{s.ad}</span> },
-                                            { key: 'zorunlu', header: 'Zorunlu', sortable: false, width: '110px', align: 'center', render: s => (s.zorunlu ? <Badge size="sm" variant="info">Zorunlu</Badge> : <span className="text-slate-400">-</span>) },
-                                            { key: 'aciklama', header: 'Açıklama', sortable: false, grow: true, align: 'left', render: s => <span className="whitespace-normal text-sm text-slate-600">{s.aciklama}</span> },
-                                        ]}
-                                    />
-                                </>
+                                <DataTable
+                                    data={set.sutunlar} rowKey="ad"
+                                    columns={[
+                                        { key: 'ad', header: 'Sütun', sortable: false, align: 'left', render: s => <span className="flex min-w-[240px] flex-wrap items-center gap-2 text-sm font-medium text-slate-800">{s.ad}{s.zorunlu && <Badge size="sm" variant="info">Zorunlu</Badge>}</span> },
+                                        { key: 'aciklama', header: 'Açıklama', sortable: false, grow: true, align: 'left', render: s => (s.aciklama ? <span className="whitespace-normal text-sm text-slate-600">{s.aciklama}</span> : '-') },
+                                    ]}
+                                />
                             )}
                         </div>
                     )}

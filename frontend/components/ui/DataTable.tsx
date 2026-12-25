@@ -30,9 +30,15 @@ export interface Column<T> {
     wrapHeader?: boolean;
     /** Kalan genişliği alır; uzun metin tabloyu taşırmaz, kısaltılır */
     grow?: boolean;
+    /** Kaydın adı ilk iki sütunda değilse telefondaki kartın başlığı bu sütundur */
+    baslik?: boolean;
 }
 
 const ISLEM_SUTUNU = 'actions';
+
+/** Hücrede yalnızca boş değer işareti var mı */
+const bosIcerik = (n: React.ReactNode): boolean => n === null || n === undefined || n === false || n === '' || n === '-'
+    || (Array.isArray(n) ? n.every(bosIcerik) : React.isValidElement(n) && typeof n.type === 'string' && bosIcerik((n.props as { children?: React.ReactNode }).children));
 
 const RISK_SORT_ORDER: Record<string, number> = {
     CRITICAL: 4,
@@ -141,6 +147,7 @@ interface DataTableProps<T> {
     emptyIcon?: LucideIcon;
     emptyTitle?: string;
     emptyDescription?: string;
+    emptyAction?: { label: string; onClick: () => void };
     onRowClick?: (item: T) => void;
     rowKey: keyof T | ((item: T) => string);
     className?: string;
@@ -182,6 +189,7 @@ export default function DataTable<T>({
     emptyIcon,
     emptyTitle = 'Kayıt yok',
     emptyDescription,
+    emptyAction,
     onRowClick,
     rowKey,
     className = '',
@@ -263,7 +271,7 @@ export default function DataTable<T>({
     /** Kaydın adını taşıyan sütun koyu yazılır, kalan metin sütunları düz kalır */
     const baslikSutunu = (columns.find(c => c.grow) ?? columns.find(c => !c.type && c.key !== ISLEM_SUTUNU))?.key;
     /** Telefondaki kartın başlığı: ad ilk iki sütundan birindeyse o, değilse ilk sütun */
-    const kartBasligi = columns.slice(0, 2).some(c => c.key === baslikSutunu) ? baslikSutunu : columns[0]?.key;
+    const kartBasligi = columns.find(c => c.baslik)?.key ?? (columns.slice(0, 2).some(c => c.key === baslikSutunu) ? baslikSutunu : columns[0]?.key);
     /** Sıralama oku yalnızca kayıtta karşılaştırılacak değeri olan sütunda çıkar */
     const siralanan = React.useMemo(
         () => new Set(columns.filter(col => col.key !== ISLEM_SUTUNU && (onSort ? col.sortable : col.sortable !== false
@@ -481,7 +489,7 @@ export default function DataTable<T>({
         return (
             <div className={`card !p-0 overflow-hidden ${className}`}>
                 {renderTableHeader()}
-                <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
+                <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} action={emptyAction} />
             </div>
         );
     }
@@ -575,8 +583,8 @@ export default function DataTable<T>({
                                             : renderCellContent(item, col);
                                         const isActionCol = col.key === ISLEM_SUTUNU;
                                         // Telefonda satır karta dönüşür: kod ve ad üstte, boş alan gizli, kalanlar başlığıyla alt alta
-                                        const bos = rendered === null || rendered === undefined || rendered === '' || rendered === '-' || (!col.render && [null, undefined, ''].includes((item as any)[col.key]));
-                                        const kart = isActionCol ? 'islem' : col.key === kartBasligi ? 'ad' : col === columns[0] && col.header ? 'kod' : bos ? 'bos' : 'alan';
+                                        const bos = bosIcerik(rendered) || (!col.render && [null, undefined, ''].includes((item as any)[col.key]));
+                                        const kart = isActionCol ? 'islem' : col.key === kartBasligi ? 'ad' : bos ? 'bos' : col === columns[0] && col.header ? 'kod' : 'alan';
                                         return (
                                             <td
                                                 key={col.key}

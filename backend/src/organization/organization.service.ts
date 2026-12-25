@@ -1,244 +1,193 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { OrgUnit, Prisma } from '@prisma/client';
+import { sade } from '../audit/bagimsizlik';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
+import { acikKayitlariDevret, birimAdiniDegistir, birimKayitlari, BirimKayitlari } from './birim-adlari';
+import { BirimDto, BirimPasifDto } from './organizasyon.dto';
+import { altBirimler, kodUret, semaSirasi } from './sema';
+import { ornekBirimleriKur } from './varsayilan-yapi';
 
+const KOD = /^[A-ZÇĞİÖŞÜ0-9]+(-[A-ZÇĞİÖŞÜ0-9]+)*$/;
+const KISI = { select: { id: true, displayName: true, isActive: true, isDeleted: true } } as const;
+const kisi = (u: { id: string; displayName: string; isActive: boolean; isDeleted: boolean } | null) => u && { id: u.id, ad: u.displayName, aktif: u.isActive && !u.isDeleted };
+const liste = (s: string | null) => (s ? s.split(',') : []);
+const adresler = (s: string | null): string[] => (s ? JSON.parse(s) : []);
+/** Sistem yöneticisi iş kayıtlarını görmez; ekranda yalnızca sayıları okur. */
+const ozet = (k?: BirimKayitlari) => ({
+    personel: k?.acik.find(a => a.ad === 'personel')?.sayi ?? 0,
+    surenIs: k?.acik.filter(a => a.ad !== 'personel').reduce((t, a) => t + a.sayi, 0) ?? 0,
+    toplam: k?.toplam ?? 0,
+});
+const SURE = { timeout: 60_000 };
+
+/** Kurumun organizasyon yapısı. Kayıtlar birimi adıyla tuttuğu için ad değişikliği ve devir bütün kayıtlarda birlikte yapılır. */
 @Injectable()
-export class OrganizationService implements OnModuleInit {
-    private readonly logger = new Logger(OrganizationService.name);
+export class OrganizationService {
+    constructor(private prisma: PrismaService, private kayitlar: AuditLogService) { }
 
-    constructor(private prisma: PrismaService) { }
-
-    async onModuleInit() {
-        await this.seedInitialOrgUnits();
-        await this.seedInitialJobTitles();
+    /** Seçim listelerinin okuduğu birimler, ağaç sırasıyla */
+    async birimler() {
+        const satirlar = await this.prisma.orgUnit.findMany({ select: { id: true, code: true, name: true, type: true, parentId: true, isActive: true, moduller: true, sortOrder: true } });
+        return semaSirasi(satirlar).map(({ sortOrder: _, ...b }) => ({ ...b, moduller: liste(b.moduller) }));
     }
 
-    private async seedInitialOrgUnits() {
-        const count = await this.prisma.orgUnit.count();
-        if (count > 0) return;
-
-        this.logger.log('Seeding initial OrgUnits...');
-        const yk = await this.prisma.orgUnit.create({
-            data: { code: 'YK', name: 'Yönetim Kurulu', type: 'Genel Müdürlük', level: 1, sortOrder: 1 }
-        });
-
-        await this.prisma.orgUnit.create({
-            data: { code: 'TEFTIS', name: 'Teftiş Kurulu Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 1 }
-        });
-        const icKontrol = await this.prisma.orgUnit.create({
-            data: { code: 'IC_KONTROL', name: 'İç Kontrol ve Uyum Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 2 }
-        });
-        await this.prisma.orgUnit.create({
-            data: { code: 'UYUM_BIRIMI', name: 'Uyum Birimi', type: 'Birim', parentId: icKontrol.id, level: 3, sortOrder: 1 }
-        });
-        await this.prisma.orgUnit.create({
-            data: { code: 'RISK_YONETIMI', name: 'Risk Yönetimi Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 3 }
-        });
-
-        const gm = await this.prisma.orgUnit.create({
-            data: { code: 'GM', name: 'Genel Müdürlük', type: 'Genel Müdürlük', level: 1, sortOrder: 2 }
-        });
-
-        const hazine = await this.prisma.orgUnit.create({
-            data: { code: 'HAZINE_GMY', name: 'Hazine ve Mali İşler Genel Müdür Yardımcılığı', type: 'Direktörlük', parentId: gm.id, level: 2, sortOrder: 1 }
-        });
-
-        const mali = await this.prisma.orgUnit.create({
-            data: { code: 'MALI_DIR', name: 'Mali İşler Direktörlüğü', type: 'Direktörlük', parentId: hazine.id, level: 3, sortOrder: 1 }
-        });
-
-        await this.prisma.orgUnit.createMany({
-            data: [
-                { code: 'MUHASEBE_SRV', name: 'Muhasebe Servisi', type: 'Servis', parentId: mali.id, level: 4, sortOrder: 1 },
-                { code: 'BUTCE_SRV', name: 'Bütçe ve Raporlama Servisi', type: 'Servis', parentId: mali.id, level: 4, sortOrder: 2 },
-                { code: 'FINANS_SRV', name: 'Finans Servisi', type: 'Servis', parentId: mali.id, level: 4, sortOrder: 3 },
-            ]
-        });
-
-        const ops = await this.prisma.orgUnit.create({
-            data: { code: 'OPS_GMY', name: 'Operasyon Genel Müdür Yardımcılığı', type: 'Direktörlük', parentId: gm.id, level: 2, sortOrder: 2 }
-        });
-
-        await this.prisma.orgUnit.createMany({
-            data: [
-                { code: 'OPS_SRV', name: 'Operasyon Servisi', type: 'Servis', parentId: ops.id, level: 3, sortOrder: 1 },
-                { code: 'TAHSISAT_SRV', name: 'Tahsisat Servisi', type: 'Servis', parentId: ops.id, level: 3, sortOrder: 2 },
-            ]
-        });
-
-        const bt = await this.prisma.orgUnit.create({
-            data: { code: 'BT_MUD', name: 'Bilgi Teknolojileri Müdürlüğü', type: 'Müdürlük', parentId: gm.id, level: 2, sortOrder: 3 }
-        });
-
-        await this.prisma.orgUnit.create({
-            data: { code: 'BT_SRV', name: 'Bilgi Teknolojileri Servisi', type: 'Servis', parentId: bt.id, level: 3, sortOrder: 1 }
-        });
+    /** Ayarlar ekranı: birimler, sorumluları, iletişim adresleri ve kayıt sayıları; bir de şemada karşılığı olmayan birim adları */
+    async yonetim() {
+        const [satirlar, kayitlar] = await Promise.all([this.prisma.orgUnit.findMany({ include: { sorumlu: KISI, vekil: KISI } }), birimKayitlari(this.prisma)]);
+        const adlar = new Set(satirlar.map(b => b.name));
+        return {
+            birimler: semaSirasi(satirlar).map(b => ({
+                id: b.id, code: b.code, name: b.name, type: b.type, parentId: b.parentId, isActive: b.isActive, derinlik: b.derinlik, moduller: liste(b.moduller),
+                sorumlu: kisi(b.sorumlu), vekil: kisi(b.vekil), eposta: b.eposta, bilgiEpostalari: adresler(b.bilgiEpostalari), kayit: ozet(kayitlar.get(b.name)),
+            })),
+            tanimsiz: [...kayitlar].filter(([ad]) => !adlar.has(ad)).map(([ad, k]) => ({ ad, ...ozet(k) })).sort((a, b) => b.toplam - a.toplam || a.ad.localeCompare(b.ad, 'tr')),
+        };
     }
 
-    /** Yalnızca boş kurulumda çalışır; ekrandan pasifleştirilen ya da sırası değişen ünvana dokunmaz. */
-    private async seedInitialJobTitles() {
-        if (await this.prisma.jobTitle.count()) return;
-        const auditTitles = [
-            { name: 'Müfettiş Yardımcısı', module: 'audit', cadre: 1 },
-            { name: 'Yetkili Müfettiş Yardımcısı', module: 'audit', cadre: 2 },
-            { name: 'Müfettiş', module: 'audit', cadre: 3 },
-            { name: 'Kıdemli Müfettiş', module: 'audit', cadre: 4 },
-            { name: 'Başmüfettiş', module: 'audit', cadre: 5 },
-            { name: 'Teftiş Kurulu Müdürü', module: 'audit', cadre: 6 },
-        ];
-
-        this.logger.log('Seeding initial JobTitles...');
-        await this.prisma.jobTitle.createMany({
-            data: [
-                ...auditTitles,
-                // Control
-                { name: 'Denetçi Yardımcısı', module: 'control', cadre: 1 },
-                { name: 'Yetkili Denetçi Yardımcısı', module: 'control', cadre: 2 },
-                { name: 'Denetçi', module: 'control', cadre: 3 },
-                { name: 'Başdenetçi', module: 'control', cadre: 4 },
-                { name: 'İç Kontrol Müdürü', module: 'control', cadre: 5 },
-                // Risk
-                { name: 'Risk Yönetimi Uzman Yardımcısı', module: 'risk', cadre: 1 },
-                { name: 'Risk Yönetimi Uzmanı', module: 'risk', cadre: 2 },
-                { name: 'Risk Yönetimi Yönetmen Yardımcısı', module: 'risk', cadre: 3 },
-                { name: 'Risk Yönetimi Yönetmeni', module: 'risk', cadre: 4 },
-                { name: 'Risk Yönetimi Müdürü', module: 'risk', cadre: 5 },
-                // Sanction / Uyum
-                { name: 'Uyum Uzman Yardımcısı', module: 'sanction', cadre: 1 },
-                { name: 'Uyum Uzmanı', module: 'sanction', cadre: 2 },
-                { name: 'Uyum Görevlisi / Müdürü', module: 'sanction', cadre: 3 },
-                // Genel
-                { name: 'Uzman Yardımcısı', module: 'genel', cadre: 1 },
-                { name: 'Uzman', module: 'genel', cadre: 2 },
-                { name: 'Yönetmen', module: 'genel', cadre: 3 },
-                { name: 'Müdür', module: 'genel', cadre: 4 },
-                { name: 'Direktör', module: 'genel', cadre: 5 },
-                { name: 'Genel Müdür Yardımcısı', module: 'genel', cadre: 6 },
-            ]
-        });
+    /** Birim sorumlusu ve vekil seçimi için çalışanlar */
+    async kisiler() {
+        const l = await this.prisma.user.findMany({ where: { isActive: true, isDeleted: false }, select: { id: true, displayName: true, title: true, department: true }, orderBy: { displayName: 'asc' } });
+        return l.map(k => ({ id: k.id, ad: k.displayName, unvan: k.title, birim: k.department }));
     }
 
-    // --- OrgUnit methods ---
-    async getTree() {
-        const units = await this.prisma.orgUnit.findMany({
-            orderBy: [{ level: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }]
-        });
+    async ekle(dto: BirimDto) {
+        return this.prisma.$transaction(async tx => {
+            const { veri } = await this.denetle(tx, null, dto);
+            return tx.orgUnit.create({ data: { ...veri, sortOrder: await this.sonSira(tx, veri.parentId) }, select: { id: true } });
+        }, SURE);
+    }
 
-        const nodeMap = new Map<string, any>();
-        const roots: any[] = [];
+    async guncelle(id: string, dto: BirimDto) {
+        return this.prisma.$transaction(async tx => {
+            const { veri, eski } = await this.denetle(tx, id, dto);
+            const tasindi = veri.parentId !== eski!.parentId;
+            await tx.orgUnit.update({ where: { id }, data: { ...veri, ...(tasindi && { sortOrder: await this.sonSira(tx, veri.parentId) }) } });
+            if (veri.name === eski!.name) return { id, degisenKayit: 0 };
+            const degisenKayit = await birimAdiniDegistir(tx, eski!.name, veri.name);
+            await tx.auditableUnit.updateMany({ where: { orgUnitId: id, name: eski!.name }, data: { name: veri.name } });
+            await this.kayitlar.createLog({ action: 'Birim adı değiştirildi', details: `${eski!.name} yerine ${veri.name}. ${degisenKayit} kayıtta değişti.`, targetType: 'OrgUnit', targetId: id });
+            return { id, degisenKayit };
+        }, SURE);
+    }
 
-        for (const unit of units) {
-            nodeMap.set(unit.id, {
-                ...unit,
-                title: unit.name,
-                children: []
+    /** Pasife alınan birimin personeli, süren işleri ve yürüttüğü modüller devralan birime geçer; sonuçlanmış kayıtlar eski adıyla kalır. */
+    async pasifeAl(id: string, { gerekce, devirId }: BirimPasifDto) {
+        return this.prisma.$transaction(async tx => {
+            const hepsi = await tx.orgUnit.findMany(), b = this.bul(hepsi, id);
+            if (!b.isActive) throw new ConflictException('Bu birim pasif.');
+            const alt = hepsi.filter(x => x.parentId === id && x.isActive);
+            if (alt.length) throw new ConflictException(`Önce bu birime bağlı birimleri başka birime bağlayın ya da pasife alın: ${alt.map(x => x.name).join(', ')}.`);
+            const k = ozet((await birimKayitlari(tx)).get(b.name));
+            const devir = devirId ? this.bul(hepsi, devirId) : null;
+            if (devir && (devir.id === id || !devir.isActive)) throw new BadRequestException('Devralacak birim aktif ve başka bir birim olmalı.');
+            if (!devir && (k.personel || k.surenIs || b.moduller)) throw new BadRequestException('Bu birimde personel, süren iş ya da yürütülen modül var. Devralacak birimi seçin.');
+            if (devir) {
+                await this.personeliTasi(tx, b.name, devir.name);
+                await acikKayitlariDevret(tx, b.name, devir.name);
+                if (b.moduller) await tx.orgUnit.update({ where: { id: devir.id }, data: { moduller: [...new Set([...liste(devir.moduller), ...liste(b.moduller)])].join(',') } });
+            }
+            await tx.orgUnit.update({ where: { id }, data: { isActive: false, moduller: '' } });
+            await this.kayitlar.createLog({
+                action: 'Birim pasife alındı', targetType: 'OrgUnit', targetId: id,
+                details: `${b.name}. ${devir ? `Devralan: ${devir.name} (${k.personel} kişi, ${k.surenIs} süren iş). ` : ''}Gerekçe: ${gerekce}`,
             });
+            return { id };
+        }, SURE);
+    }
+
+    async etkinlestir(id: string) {
+        const hepsi = await this.prisma.orgUnit.findMany(), b = this.bul(hepsi, id), ust = hepsi.find(x => x.id === b.parentId);
+        if (b.isActive) throw new ConflictException('Bu birim zaten aktif.');
+        if (ust && !ust.isActive) throw new ConflictException(`Önce bağlı olduğu birimi etkinleştirin: ${ust.name}.`);
+        await this.prisma.orgUnit.update({ where: { id }, data: { isActive: true } });
+        return { id };
+    }
+
+    /** Yalnızca hiç kullanılmamış birim silinir; kullanılmış birim pasife alınır. */
+    async sil(id: string) {
+        return this.prisma.$transaction(async tx => {
+            const b = this.bul(await tx.orgUnit.findMany(), id);
+            const [alt, evren] = await Promise.all([tx.orgUnit.count({ where: { parentId: id } }), tx.auditableUnit.count({ where: { orgUnitId: id } })]);
+            if (alt) throw new ConflictException('Bu birime bağlı birimler var; önce onları taşıyın.');
+            if (evren || ozet((await birimKayitlari(tx)).get(b.name)).toplam) throw new ConflictException('Bu birimin kayıtları var; silinmez, pasife alınır.');
+            await tx.orgUnit.delete({ where: { id } });
+            return { id };
+        }, SURE);
+    }
+
+    /** Birimin, aynı yere bağlı birimler arasındaki yerini bir basamak değiştirir. */
+    async sirala(id: string, yon: 'yukari' | 'asagi') {
+        return this.prisma.$transaction(async tx => {
+            const hepsi = await tx.orgUnit.findMany(), b = this.bul(hepsi, id);
+            const kardesler = semaSirasi(hepsi.filter(x => x.parentId === b.parentId).map(x => ({ ...x, parentId: null })));
+            const yer = kardesler.findIndex(x => x.id === id), hedef = yer + (yon === 'yukari' ? -1 : 1);
+            if (!kardesler[hedef]) return { id };
+            [kardesler[yer], kardesler[hedef]] = [kardesler[hedef], kardesler[yer]];
+            for (const [i, x] of kardesler.entries()) if (x.sortOrder !== i + 1) await tx.orgUnit.update({ where: { id: x.id }, data: { sortOrder: i + 1 } });
+            return { id };
+        }, SURE);
+    }
+
+    /** Kayıtlarda geçen ama şemada olmayan bir adı şemadaki birime bağlar. */
+    async bagla(ad: string, birimId: string) {
+        return this.prisma.$transaction(async tx => {
+            const hepsi = await tx.orgUnit.findMany(), b = this.bul(hepsi, birimId);
+            if (hepsi.some(x => x.name === ad)) throw new ConflictException(`${ad} şemada kayıtlı bir birim.`);
+            const degisenKayit = await birimAdiniDegistir(tx, ad, b.name);
+            if (!degisenKayit) throw new NotFoundException('Bu adla kayıt kalmamış.');
+            await this.kayitlar.createLog({ action: 'Birim adı eşleştirildi', details: `${ad} adı ${b.name} birimine bağlandı. ${degisenKayit} kayıtta değişti.`, targetType: 'OrgUnit', targetId: birimId });
+            return { degisenKayit };
+        }, SURE);
+    }
+
+    async ornek() {
+        return this.prisma.$transaction(async tx => {
+            if (await tx.orgUnit.count()) throw new ConflictException('Örnek yapı yalnızca hiç birim yokken eklenir.');
+            return { eklenen: await ornekBirimleriKur(tx) };
+        }, SURE);
+    }
+
+    private bul(hepsi: OrgUnit[], id: string): OrgUnit {
+        const b = hepsi.find(x => x.id === id);
+        if (!b) throw new NotFoundException('Birim bulunamadı.');
+        return b;
+    }
+
+    private async sonSira(tx: Prisma.TransactionClient, parentId: string | null) {
+        return ((await tx.orgUnit.aggregate({ where: { parentId }, _max: { sortOrder: true } }))._max.sortOrder ?? 0) + 1;
+    }
+
+    /** Birim değişikliği özlük geçmişine yazılır; bağımsızlık kuralı kişinin önceki birimini buradan bilir. */
+    private async personeliTasi(tx: Prisma.TransactionClient, eski: string, yeni: string) {
+        const kisiler = await tx.user.findMany({ where: { department: eski, isActive: true, isDeleted: false }, select: { id: true, title: true } });
+        if (kisiler.length) await tx.userPromotion.createMany({
+            data: kisiler.map(k => ({ userId: k.id, title: k.title ?? '', previousTitle: k.title, department: yeni, previousDepartment: eski, type: 'Atama', promotionDate: new Date(), notes: `${eski} pasife alındı.` })),
+        });
+    }
+
+    private async denetle(tx: Prisma.TransactionClient, id: string | null, dto: BirimDto) {
+        const hepsi = await tx.orgUnit.findMany(), eski = id ? this.bul(hepsi, id) : null, oteki = hepsi.filter(x => x.id !== id);
+        const name = dto.name.replace(/\s+/g, ' '), parentId = dto.parentId || null, ust = parentId ? this.bul(hepsi, parentId) : null;
+        if (oteki.some(x => sade(x.name) === sade(name))) throw new ConflictException(`${name} adında bir birim var.`);
+        if (id && parentId && altBirimler(id, hepsi).has(parentId)) throw new BadRequestException('Birim kendisine ya da altındaki bir birime bağlanamaz.');
+        if (ust && !ust.isActive && ust.id !== eski?.parentId) throw new BadRequestException(`${ust.name} pasif; aktif bir birim seçin.`);
+        const code = (dto.code || '').toLocaleUpperCase('tr-TR') || eski?.code || kodUret(name, dto.type, hepsi.map(x => x.code));
+        if (code.length < 2 || !KOD.test(code)) throw new BadRequestException('Birim kodu 2-20 karakter olur; harf, rakam ve kısa çizgi kullanın.');
+        const ayni = oteki.find(x => x.code === code);
+        if (ayni) throw new ConflictException(`${code} kodu ${ayni.name} biriminde kullanılıyor.`);
+        const moduller = [...new Set(dto.moduller ?? [])];
+        if (moduller.length && eski && !eski.isActive) throw new BadRequestException('Pasif birim modül yürütemez.');
+        for (const m of moduller) {
+            const yuruten = oteki.find(x => x.isActive && liste(x.moduller).includes(m));
+            if (yuruten) throw new ConflictException(`Seçtiğiniz modülü ${yuruten.name} yürütüyor; önce o birimden kaldırın.`);
         }
-
-        for (const unit of units) {
-            const node = nodeMap.get(unit.id);
-            if (unit.parentId && nodeMap.has(unit.parentId)) {
-                nodeMap.get(unit.parentId).children.push(node);
-            } else {
-                roots.push(node);
-            }
-        }
-
-        return roots;
-    }
-
-    async getUnits() {
-        return this.prisma.orgUnit.findMany({
-            orderBy: [{ level: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }]
-        });
-    }
-
-    async createNode(data: any) {
-        const code = data.code || `ORG_${Date.now()}`;
-        let level = 1;
-        if (data.parentId) {
-            const parent = await this.prisma.orgUnit.findUnique({ where: { id: data.parentId } });
-            if (parent) level = parent.level + 1;
-        }
-
-        return this.prisma.orgUnit.create({
-            data: {
-                code,
-                name: data.name,
-                type: data.type || 'Müdürlük',
-                parentId: data.parentId || null,
-                level,
-                sortOrder: data.sortOrder ? parseInt(data.sortOrder) : 0,
-                isActive: data.isActive !== false,
-            }
-        });
-    }
-
-    async updateNode(id: string, data: any) {
-        let level = data.level;
-        if (data.parentId) {
-            const parent = await this.prisma.orgUnit.findUnique({ where: { id: data.parentId } });
-            if (parent) level = parent.level + 1;
-        }
-
-        return this.prisma.orgUnit.update({
-            where: { id },
-            data: {
-                ...(data.name && { name: data.name }),
-                ...(data.code && { code: data.code }),
-                ...(data.type && { type: data.type }),
-                ...(data.parentId !== undefined && { parentId: data.parentId || null }),
-                ...(level !== undefined && { level }),
-                ...(data.sortOrder !== undefined && { sortOrder: parseInt(data.sortOrder) }),
-                ...(data.isActive !== undefined && { isActive: data.isActive }),
-            }
-        });
-    }
-
-    async deleteNode(id: string) {
-        return this.prisma.orgUnit.update({
-            where: { id },
-            data: { isActive: false }
-        });
-    }
-
-    // --- JobTitle methods ---
-    async getJobTitles(module?: string) {
-        return this.prisma.jobTitle.findMany({
-            where: module ? { module } : undefined,
-            orderBy: [{ module: 'asc' }, { cadre: 'asc' }, { name: 'asc' }],
-            include: { unit: true }
-        });
-    }
-
-    async createJobTitle(data: any) {
-        return this.prisma.jobTitle.create({
-            data: {
-                name: data.name,
-                module: data.module || 'genel',
-                cadre: data.cadre ? parseInt(data.cadre) : 1,
-                unitId: data.unitId || null,
-                isActive: data.isActive !== false,
-            }
-        });
-    }
-
-    async updateJobTitle(id: string, data: any) {
-        return this.prisma.jobTitle.update({
-            where: { id },
-            data: {
-                ...(data.name && { name: data.name }),
-                ...(data.module && { module: data.module }),
-                ...(data.cadre !== undefined && { cadre: parseInt(data.cadre) }),
-                ...(data.unitId !== undefined && { unitId: data.unitId || null }),
-                ...(data.isActive !== undefined && { isActive: data.isActive }),
-            }
-        });
-    }
-
-    async deleteJobTitle(id: string) {
-        return this.prisma.jobTitle.update({
-            where: { id },
-            data: { isActive: false }
-        });
+        const sorumluId = dto.sorumluId || null, vekilId = dto.vekilId || null;
+        if (vekilId && !sorumluId) throw new BadRequestException('Vekil seçmek için önce birim sorumlusunu seçin.');
+        if (vekilId && vekilId === sorumluId) throw new BadRequestException('Birim sorumlusu ile vekil aynı kişi olamaz.');
+        const yeniKisiler = [sorumluId, vekilId].filter((k): k is string => !!k && k !== eski?.sorumluId && k !== eski?.vekilId);
+        if (yeniKisiler.length !== await tx.user.count({ where: { id: { in: yeniKisiler }, isActive: true, isDeleted: false } })) throw new BadRequestException('Seçilen kişi artık çalışmıyor.');
+        const bilgi = [...new Set((dto.bilgiEpostalari ?? []).map(e => e.trim()).filter(Boolean))];
+        return { eski, veri: { name, code, type: dto.type, parentId, moduller: moduller.join(','), sorumluId, vekilId, eposta: dto.eposta || null, bilgiEpostalari: bilgi.length ? JSON.stringify(bilgi) : null } };
     }
 }

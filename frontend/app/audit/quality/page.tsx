@@ -784,7 +784,7 @@ function QualityAssurancePageContent() {
 
                     {/* Gecikmiş Aksiyonlar Uyarısı */}
                     {overdueActions.length > 0 && (
-                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 border-l-4 border-l-red-500">
+                        <div className="kayit-karti border-l-4 border-l-red-500">
                             <h3 className="font-semibold flex items-center gap-2 mb-3 text-red-700">
                                 <Clock size={20} />
                                 Gecikmiş İyileştirme Aksiyonları ({overdueActions.length})

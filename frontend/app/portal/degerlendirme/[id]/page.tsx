@@ -66,7 +66,7 @@ export default function PortalDegerlendirmeSayfasi() {
 
     return (
         <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-3">
+            <div className="kayit-karti space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="text-xl font-bold text-slate-900">{d.donem}</p>
                     <StatusBadge value={acik ? 'Yanıt Bekliyor' : d.status === 'ONAYLANDI' ? 'Onaylandı' : 'Gönderildi'} />
@@ -78,7 +78,7 @@ export default function PortalDegerlendirmeSayfasi() {
             </div>
 
             {satirlar.map(s => (
-                <section key={s.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">
+                <section key={s.id} className="kayit-karti space-y-4">
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2"><CodeBadge code={s.control.code} /><p className="text-base font-bold text-slate-900">{s.control.title}</p></div>
                         {s.control.description && <p className="text-sm text-slate-600 whitespace-pre-line">{s.control.description}</p>}

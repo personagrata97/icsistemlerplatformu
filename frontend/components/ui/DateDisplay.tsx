@@ -14,6 +14,6 @@ export default function DateDisplay({ date, value, endDate, className = '', form
     const yaz = format === 'datetime' ? formatDateTime : formatDate;
     const [bas, son] = [yaz(date !== undefined ? date : value), yaz(endDate)];
     return bas === '-'
-        ? <span className={`text-slate-400 tabular-nums ${className}`}>-</span>
+        ? <span data-bos="" className={`text-slate-400 tabular-nums ${className}`}>-</span>
         : <span className={`whitespace-nowrap tabular-nums ${className}`}>{son === '-' ? bas : `${bas} - ${son}`}</span>;
 }

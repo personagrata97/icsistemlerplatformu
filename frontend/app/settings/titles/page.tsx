@@ -1,347 +1,134 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { Briefcase, Plus, CheckCircle, XCircle } from 'lucide-react';
+
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { Briefcase } from 'lucide-react';
+import EslestirmePenceresi from '@/components/settings/EslestirmePenceresi';
 import { useToast } from '@/components/Toast';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import CustomSelect from '@/components/ui/CustomSelect';
+import DataTable from '@/components/ui/DataTable';
 import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import CustomSelect from '@/components/ui/CustomSelect';
-import Checkbox from '@/components/ui/Checkbox';
-import Button from '@/components/ui/Button';
-import Badge from '@/components/ui/Badge';
-import TableActions from '@/components/ui/TableActions';
-import ConfirmModal from '@/components/ConfirmModal';
-import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import { organizationApi } from '@/lib/organization-api';
-import { getUserErrorMessage } from '@/lib/error-utils';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
-import { secenekler } from '@/lib/alanlar';
+import useUrlTab from '@/hooks/useUrlTab';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { modulAdi, kadroApi, YURUTULEN_MODULLER, type KadroSatiri } from '@/lib/organization-api';
 
-interface JobTitleItem {
-    id: string;
-    name: string;
-    module: string;
-    cadre: number;
-    unitId?: string;
-    isActive: boolean;
-    unit?: { id: string; name: string };
+const GRUPLAR = [...YURUTULEN_MODULLER, 'genel'] as const;
+type Grup = (typeof GRUPLAR)[number];
+interface Form { id: string | null; name: string; module: string; ilkAd: string; kisi: number }
+
+export default function KadroVeUnvanlar() {
+    return <Suspense><Icerik /></Suspense>;
 }
 
-const MODULE_OPTIONS = [
-    { value: 'audit', label: 'Teftiş Kurulu Müdürlüğü' },
-    { value: 'control', label: 'İç Kontrol ve Uyum Müdürlüğü' },
-    { value: 'risk', label: 'Risk Yönetimi Müdürlüğü' },
-    { value: 'sanction', label: 'Uyum Birimi' },
-    { value: 'genel', label: 'Genel Kurumsal Kadrolar' }
-];
-
-function JobTitlesPageContent() {
+function Icerik() {
     const { showToast } = useToast();
-    const [titles, setTitles] = useState<JobTitleItem[]>([]);
-    const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
-    const [selectedModule, setSelectedModule] = useState<string>('all');
-    const [isLoading, setIsLoading] = useState(true);
+    const [veri, setVeri] = useState<{ kadro: KadroSatiri[]; tanimsiz: { ad: string; kisi: number }[] } | null>(null);
+    const [grup, setGrup] = useUrlTab([...GRUPLAR] as Grup[], 'audit');
+    const [form, setForm] = useState<Form | null>(null);
+    const [silinecek, setSilinecek] = useState<KadroSatiri | null>(null);
+    const [baglanan, setBaglanan] = useState<{ ad: string; kisi: number } | null>(null);
+    const [suruyor, setSuruyor] = useState(false);
 
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
-    const [editingId, setEditingId] = useState<string | null>(null);
-    const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-
-    const [formData, setFormData] = useState({
-        name: '',
-        module: 'audit',
-        cadre: '1',
-        unitId: '',
-        isActive: true
-    });
-
-    useEffect(() => {
-        loadData();
-    }, [selectedModule]);
-
-    const loadData = async () => {
-        setIsLoading(true);
+    const yukle = useCallback(async () => {
         try {
-            const [titlesData, unitsData] = await Promise.all([
-                organizationApi.getTitles(selectedModule === 'all' ? undefined : selectedModule),
-                organizationApi.getUnits()
-            ]);
-            setTitles(titlesData || []);
-            setUnits(unitsData || []);
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Kadro ve ünvan verileri yüklenemedi.'), 'error');
+            setVeri(await kadroApi.yonetim());
+        } catch (e) {
+            setVeri(v => v ?? { kadro: [], tanimsiz: [] });
+            showToast(getUserErrorMessage(e, 'Ünvanlar okunamadı.'), 'error');
+        }
+    }, [showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
+    const uygula = async (islem: () => Promise<unknown>, ileti?: string) => {
+        setSuruyor(true);
+        try {
+            await islem();
+            await yukle();
+            setForm(null);
+            setSilinecek(null);
+            if (ileti) showToast(ileti, 'success');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'İşlem yapılamadı.'), 'error');
         } finally {
-            setIsLoading(false);
+            setSuruyor(false);
         }
     };
 
-    const handleOpenCreate = () => {
-        setModalMode('create');
-        setEditingId(null);
-        const currentTitles = selectedModule === 'all' ? titles : titles.filter(t => t.module === selectedModule);
-        const nextCadre = currentTitles.length + 1;
-        setFormData({
-            name: '',
-            module: selectedModule === 'all' ? 'audit' : selectedModule,
-            cadre: String(nextCadre),
-            unitId: '',
-            isActive: true
-        });
-        setIsModalOpen(true);
-    };
-
-    const handleOpenEdit = (title: JobTitleItem) => {
-        setModalMode('edit');
-        setEditingId(title.id);
-        setFormData({
-            name: title.name,
-            module: title.module,
-            cadre: String(title.cadre),
-            unitId: title.unitId || '',
-            isActive: title.isActive
-        });
-        setIsModalOpen(true);
-    };
-
-    const handleSave = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formData.name.trim()) {
-            showToast('Ünvan adı boş bırakılamaz.', 'error');
-            return;
-        }
-
-        try {
-            const payload = {
-                name: formData.name.trim(),
-                module: formData.module,
-                cadre: parseInt(formData.cadre) || 1,
-                unitId: formData.unitId || undefined,
-                isActive: formData.isActive
-            };
-
-            if (modalMode === 'create') {
-                await organizationApi.createTitle(payload);
-                showToast('Yeni ünvan kadrosu oluşturuldu.', 'success');
-            } else if (editingId) {
-                await organizationApi.updateTitle(editingId, payload);
-                showToast('Ünvan kadrosu güncellendi.', 'success');
-            }
-
-            setIsModalOpen(false);
-            loadData();
-        } catch (error: any) {
-            showToast(error.message || 'İşlem tamamlanamadı.', 'error');
-        }
-    };
-
-    const handleToggleActive = async (title: JobTitleItem) => {
-        try {
-            await organizationApi.updateTitle(title.id, { isActive: !title.isActive });
-            showToast(`Ünvan durumu ${!title.isActive ? 'Aktif' : 'Pasif'} yapıldı.`, 'info');
-            loadData();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Durum güncellenemedi.'), 'error');
-        }
-    };
-
-    const confirmDelete = async () => {
-        if (!deleteConfirm) return;
-        try {
-            await organizationApi.deleteTitle(deleteConfirm);
-            showToast('Ünvan pasifleştirildi/silindi.', 'success');
-            loadData();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'İşlem tamamlanamadı.'), 'error');
-        } finally {
-            setDeleteConfirm(null);
-        }
-    };
-
-    const liste = useListe(titles, {
-        ara: { unvan: t => t.name, birim: t => t.unit?.name },
-        suzgec: { durum: { deger: t => (t.isActive ? 'Aktif' : 'Pasif'), secenekler: secenekler(['Aktif', 'Pasif']) } },
-        yenile: () => loadData(),
-    });
+    const hepsi = veri?.kadro ?? [];
+    // En üst kademe en üstte görünür.
+    const kadro = hepsi.filter(u => u.module === grup).sort((a, b) => b.cadre - a.cadre);
+    const liste = useListe(kadro, { ara: { unvan: u => u.name }, yenile: yukle });
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 p-6 md:p-10">
-            {/* Action Bar & Module Filter */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <SegmentedTabs
-                    tabs={[
-                        { id: 'all', label: 'Tüm Modüller' },
-                        ...MODULE_OPTIONS.map((mod) => ({ id: mod.value, label: mod.label })),
+        <div className="space-y-6">
+            <SegmentedTabs activeTab={grup} onChange={g => setGrup(g as Grup)} tabs={GRUPLAR.map(g => ({ id: g, label: modulAdi(g) }))} />
+            {hepsi.length > 0 && !!veri?.tanimsiz.length && (
+                <DataTable
+                    title="Listede Olmayan Ünvanlar" description="Kişilerin kaydında geçen bu ünvanları listedeki bir ünvana bağlayın ya da listeye ekleyin."
+                    data={veri.tanimsiz} rowKey="ad" paginated itemsPerPage={5} itemUnit="ünvan"
+                    columns={[
+                        { key: 'ad', header: 'Kişilerdeki Ünvan', grow: true, align: 'left' }, { key: 'kisi', header: 'Kişi', width: '110px', align: 'right' },
+                        { key: 'actions', render: t => <TableActions items={[{ islem: 'kadroyaBagla', onClick: () => setBaglanan(t) }, { islem: 'listeyeEkle', onClick: () => setForm({ id: null, name: t.ad, module: grup, ilkAd: '', kisi: 0 }) }]} /> },
                     ]}
-                    activeTab={selectedModule}
-                    onChange={(id) => setSelectedModule(id)}
-                />
-
-                <Button onClick={handleOpenCreate} leftIcon={<Plus size={16} />} className="whitespace-nowrap shrink-0">
-                    Yeni Ünvan
-                </Button>
-            </div>
-
-            <PageToolbar cubuk={liste.cubuk} />
-
-            {/* Content Table - Centralized DataTable */}
-            <DataTable
-                data={liste.satirlar}
-                rowKey="id"
-                loading={isLoading}
-                emptyIcon={Briefcase}
-                emptyTitle="Ünvan yok"
-                columns={[
-                    {
-                        key: 'cadre',
-                        header: 'Kademe',
-                        sortable: true,
-                        width: '130px',
-                        render: (title: JobTitleItem) => (
-                            <span className="tabular-nums font-bold text-emerald-700">Seviye #{title.cadre}</span>
-                        )
-                    },
-                    {
-                        key: 'name',
-                        header: 'Ünvan Adı',
-                        sortable: true,
-                        render: (title: JobTitleItem) => (
-                            <span className="font-bold text-slate-900">{title.name}</span>
-                        )
-                    },
-                    {
-                        key: 'module',
-                        header: 'Modül',
-                        sortable: true,
-                        render: (title: JobTitleItem) => {
-                            const modObj = MODULE_OPTIONS.find(m => m.value === title.module);
-                            return (
-                                <span className="inline-flex items-center whitespace-nowrap px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg font-medium text-slate-700 text-xs">
-                                    {modObj ? modObj.label : title.module}
-                                </span>
-                            );
-                        }
-                    },
-                    {
-                        key: 'unit',
-                        header: 'İlgili Birim',
-                        render: (title: JobTitleItem) => (
-                            <span className="text-slate-600">{title.unit?.name || '—'}</span>
-                        )
-                    },
-                    {
-                        key: 'isActive',
-                        header: 'Durum',
-                        sortable: true,
-                        render: (title: JobTitleItem) => (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleToggleActive(title)}
-                                className="!p-0 !h-auto hover:!bg-transparent"
-                            >
-                                <Badge variant={title.isActive ? 'success' : 'danger'} size="md" className="gap-1.5 cursor-pointer">
-                                    {title.isActive ? <CheckCircle size={12} /> : <XCircle size={12} />}
-                                    {title.isActive ? 'Aktif Kadro' : 'Pasif Kadro'}
-                                </Badge>
-                            </Button>
-                        )
-                    },
-                    {
-                        key: 'actions',
-                        render: (title: JobTitleItem) => (
-                            <TableActions
-                                items={[
-                                    { islem: 'duzenle', onClick: () => handleOpenEdit(title) },
-                                    { islem: 'pasifeAl', onClick: () => setDeleteConfirm(title.id) }
-                                ]}
-                            />
-                        )
-                    }
-                ]}
-                paginated
-                itemsPerPage={10}
-                {...liste.tablo}
-            />
-
-            {/* Modal for Add / Edit */}
-            <Modal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                title={modalMode === 'create' ? 'Yeni Ünvan' : 'Ünvanı Düzenle'}
-                footer={
-                    <ModalFooter
-                        onCancel={() => setIsModalOpen(false)}
-                        submitText="Kaydet"
-                        submitType="submit"
-                        submitForm="job-title-form"
-                    />
-                }
-            >
-                <form id="job-title-form" onSubmit={handleSave} className="space-y-4 pt-2">
-                    <FormInput
-                        label="Ünvan Adı *"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        placeholder="Örn: Kıdemli Başmüfettiş"
-                        required
-                    />
-
-                    <CustomSelect
-                        label="Modül *"
-                        value={formData.module}
-                        onChange={(val) => setFormData({ ...formData, module: val as string })}
-                        options={MODULE_OPTIONS}
-                    />
-
-                    <FormInput
-                        label="Kademe Sıra Numarası *"
-                        type="number"
-                        min="1"
-                        value={formData.cadre}
-                        onChange={(e) => setFormData({ ...formData, cadre: e.target.value })}
-                        placeholder="Örn: 1 (En alt kıdem) - 5 (Yönetici kademesi)"
-                    />
-
-                    <CustomSelect
-                        label="Bağlı Olduğu Resmî Birim (Opsiyonel)"
-                        value={formData.unitId}
-                        onChange={(val) => setFormData({ ...formData, unitId: val as string })}
-                        options={[
-                            { value: '', label: 'Genel / Tüm Birimler' },
-                            ...units.map(u => ({ value: u.id, label: u.name }))
-                        ]}
-                    />
-
-                    <div className="pt-2">
-                        <Checkbox
-                            id="isActive"
-                            checked={formData.isActive}
-                            onChange={(checked) => setFormData({ ...formData, isActive: checked })}
-                            label="Kadro Aktif Kullanımda"
-                        />
-                    </div>
-                </form>
-            </Modal>
-
-            {/* Confirm Modal */}
-            {deleteConfirm && (
-                <ConfirmModal
-                    isOpen={!!deleteConfirm}
-                    onClose={() => setDeleteConfirm(null)}
-                    onConfirm={confirmDelete}
-                    title="Ünvanı Pasifleştir"
-                    message="Bu kadro ünvanı pasif konuma getirilecek. Devam etmek istiyor musunuz?"
                 />
             )}
+            <div>
+                <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Yeni Ünvan" onAddClick={() => setForm({ id: null, name: '', module: grup, ilkAd: '', kisi: 0 })} />
+                <DataTable<KadroSatiri>
+                    data={liste.satirlar} rowKey="id" loading={!veri} emptyIcon={Briefcase} emptyTitle="Ünvan yok" emptyDescription={hepsi.length ? 'Bu bölüme henüz ünvan eklenmedi.' : 'Ünvanları tek tek ekleyin ya da örnek listeyle başlayıp düzenleyin.'}
+                    {...liste.tablo}
+                    {...(!liste.suzulu && !hepsi.length && { emptyAction: { label: 'Örnek Listeyi Ekle', onClick: () => uygula(kadroApi.ornek, 'Örnek ünvanlar eklendi.') } })}
+                    columns={[
+                        { key: 'name', header: 'Ünvan', sortable: false, grow: true, align: 'left' },
+                        { key: 'cadre', header: 'Kademe', sortable: false, width: '120px', align: 'right', infoTooltip: '1 en alt kademedir', render: u => kadro.length - kadro.indexOf(u) },
+                        { key: 'kisi', header: 'Kişi', sortable: false, width: '100px', align: 'right' },
+                        { key: 'isActive', header: 'Durum', sortable: false, width: '130px', render: u => <StatusBadge value={u.isActive ? 'Aktif' : 'Pasif'} /> },
+                        {
+                            key: 'actions', render: u => {
+                                const yer = kadro.indexOf(u);
+                                return (
+                                    <TableActions items={[
+                                        { islem: 'duzenle', onClick: () => setForm({ id: u.id, name: u.name, module: u.module, ilkAd: u.name, kisi: u.kisi }) },
+                                        { islem: 'yukariAl', hidden: liste.suzulu || yer === 0, onClick: () => uygula(() => kadroApi.sirala(u.id, 'yukari')) },
+                                        { islem: 'asagiAl', hidden: liste.suzulu || yer === kadro.length - 1, onClick: () => uygula(() => kadroApi.sirala(u.id, 'asagi')) },
+                                        { islem: 'etkinlestir', hidden: u.isActive, onClick: () => uygula(() => kadroApi.durum(u.id, true), 'Ünvan yeniden seçilebilir.') },
+                                        { islem: 'pasifeAl', hidden: !u.isActive, onClick: () => uygula(() => kadroApi.durum(u.id, false), 'Ünvan pasife alındı. Yeni kayıtlarda seçilemez, taşıyan kişilerde kalır.') },
+                                        { islem: 'sil', hidden: u.kisi > 0, onClick: () => setSilinecek(u) },
+                                    ]} />
+                                );
+                            },
+                        },
+                    ]}
+                />
+            </div>
+            {form && (
+                <Modal
+                    isOpen size="md" onClose={() => setForm(null)} title={form.id ? 'Ünvanı Düzenle' : 'Yeni Ünvan'} altBaslik={form.ilkAd || undefined} isBusy={suruyor}
+                    footer={<ModalFooter onCancel={() => setForm(null)} submitText="Kaydet" loading={suruyor} disabled={form.name.trim().length < 2} onSubmit={() => uygula(() => kadroApi.kaydet(form.id, { name: form.name.trim(), module: form.module }), form.id ? 'Ünvan güncellendi.' : 'Ünvan en üst kademeye eklendi.')} />}
+                >
+                    <div className="space-y-4">
+                        <FormInput label="Ünvan" required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Örnek: Kıdemli Müfettiş" helperText={form.id && form.kisi && form.name.trim() !== form.ilkAd ? `Bu ünvanı taşıyan ${form.kisi.toLocaleString('tr-TR')} kişide de değişir.` : undefined} />
+                        <CustomSelect label="Kullanıldığı yer" required value={form.module} onChange={v => setForm({ ...form, module: String(v) })} options={GRUPLAR.map(g => ({ value: g, label: modulAdi(g) }))} />
+                    </div>
+                </Modal>
+            )}
+            {baglanan && (
+                <EslestirmePenceresi
+                    baslik="Ünvana Bağla" ad={baglanan.ad} alan="Ünvan" aciklama={`Bu ünvanı taşıyan ${baglanan.kisi.toLocaleString('tr-TR')} kişiye seçtiğiniz ünvan yazılır.`}
+                    secenekler={hepsi.filter(u => u.isActive).map(u => ({ value: u.id, label: u.name, subtitle: modulAdi(u.module) }))}
+                    uygula={async id => `${(await kadroApi.bagla(baglanan.ad, id)).degisen.toLocaleString('tr-TR')} kişinin ünvanı güncellendi.`} onClose={() => setBaglanan(null)} onBitti={() => { setBaglanan(null); yukle(); }}
+                />
+            )}
+            <ConfirmModal
+                isOpen={!!silinecek} onClose={() => setSilinecek(null)} isLoading={suruyor} title="Ünvanı Sil" confirmText="Sil" message={`${silinecek?.name} listeden silinecek. Bu ünvanı taşıyan kişi yok.`}
+                onConfirm={() => silinecek && uygula(() => kadroApi.sil(silinecek.id), 'Ünvan silindi.')}
+            />
         </div>
-    );
-}
-
-export default function JobTitlesPage() {
-    return (
-        <JobTitlesPageContent />
     );
 }

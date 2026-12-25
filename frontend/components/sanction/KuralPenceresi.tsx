@@ -15,7 +15,7 @@ import { sanctionApi } from '@/lib/sanction-api';
 import type { AyarEtkisi, TaramaAyari } from '@/lib/yaptirim';
 
 const BIRIM: Record<string, string> = { PUAN: 'puan', GUN: 'gün', IS_GUNU: 'iş günü', AY: 'ay', ADET: 'adet', TL: 'TL' };
-export const kuralDegeri = (a: TaramaAyari, deger = a.deger) => (a.birim === 'METIN' ? deger || 'Girilmedi' : a.birim === 'EVET_HAYIR' ? (deger === '1' ? 'Açık' : 'Kapalı') : `${Number(deger).toLocaleString('tr-TR')} ${BIRIM[a.birim] ?? ''}`);
+export const kuralDegeri = (a: TaramaAyari, deger = a.deger) => (a.birim === 'METIN' ? deger || 'Girilmedi' : a.birim === 'EVET_HAYIR' ? (deger === '1' ? 'Açık' : 'Kapalı') : a.birim === 'YUZDE' ? `%${Number(deger).toLocaleString('tr-TR')}` : `${Number(deger).toLocaleString('tr-TR')} ${BIRIM[a.birim] ?? ''}`);
 const EN_AZ = 10;
 
 /** Kuralı değiştirme önerisi ya da bekleyen önerinin onayı. Değişikliğin eldeki veriye etkisi kaydetmeden görülür. */

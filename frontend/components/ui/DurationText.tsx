@@ -8,7 +8,7 @@ export interface DurationTextProps {
 }
 
 export const DurationText: React.FC<DurationTextProps> = ({ days, mode = 'plain', className = '' }) => {
-    if (days === undefined || days === null) return <span className="text-slate-400">-</span>;
+    if (days === undefined || days === null) return <span data-bos="" className="text-slate-400">-</span>;
 
     if (mode === 'plain') {
         return <span className={`text-slate-700 ${className}`}>{days} gün</span>;

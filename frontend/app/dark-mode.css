@@ -80,6 +80,11 @@
         color: #64748b;
     }
 
+    html.dark .kayit-karti {
+        background-color: #111827;
+        border-color: #1e293b;
+    }
+
     html.dark .tbl-header {
         background-color: #162032;
         color: #94a3b8;

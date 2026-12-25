@@ -78,7 +78,7 @@ export default function KontrolDetaySayfasi() {
 
     return (
         <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
+            <div className="kayit-karti space-y-6">
                 <div className="flex flex-wrap justify-between items-start gap-4">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +90,7 @@ export default function KontrolDetaySayfasi() {
                         {k.description && <p className="text-sm text-slate-600 whitespace-pre-line">{k.description}</p>}
                         {k.status === 'Pasif' && k.statusReason && <p className="text-sm text-slate-600">Yürürlükten kaldırma gerekçesi: {k.statusReason}</p>}
                     </div>
-                    <div className="ml-auto flex flex-wrap items-start justify-end gap-2">
+                    <div className="ml-auto flex flex-wrap items-start justify-end gap-2 max-sm:w-full max-sm:[&>button]:w-full">
                         <AkisIslemleri<KontrolIslemi, KontrolDetayi>
                             kayit={`${k.code} ${k.title}`} surum={JSON.stringify([k.id, k.status, k.islemler])} oku={async () => k} basarili={BASARILI} silmeAciklamasi=""
                             uygula={(islem, not) => kontrolApi.kontrolIslemi(id, islem, not).then(() => { silindi.current = islem === 'SIL'; })}

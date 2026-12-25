@@ -1,413 +1,182 @@
 'use client';
 
-
-import { useState, useEffect } from 'react';
-import { Settings, Plus, Edit2, Trash2, Network, ChevronRight, ChevronDown } from 'lucide-react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, MailX, Network, UserX, XCircle } from 'lucide-react';
+import BirimPasifPenceresi from '@/components/settings/BirimPasifPenceresi';
+import BirimPenceresi, { type BirimBaslangici } from '@/components/settings/BirimPenceresi';
+import EslestirmePenceresi from '@/components/settings/EslestirmePenceresi';
 import { useToast } from '@/components/Toast';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import { organizationApi } from '@/lib/organization-api';
-import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
-import CustomSelect from '@/components/ui/CustomSelect';
-import Tooltip from '@/components/ui/Tooltip';
-import EmptyState from '@/components/ui/EmptyState';
-import ConfirmModal from '@/components/ConfirmModal';
-import LoadingState from '@/components/ui/LoadingState';
-import SectionCard from '@/components/ui/SectionCard';
+import Button from '@/components/ui/Button';
+import CodeBadge from '@/components/ui/CodeBadge';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import DataTable from '@/components/ui/DataTable';
+import PageToolbar from '@/components/ui/PageToolbar';
+import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { BIRIM_TURLERI, modulAdi, organizationApi, type Calisan, type TanimsizBirim, type YonetilenBirim } from '@/lib/organization-api';
 
-// Utility for tree manipulation
-const generateId = () => Math.random().toString(36).substring(2, 9);
+const VAR = 'Girilmiş', YOK = 'Girilmemiş', AKTIF = 'Aktif', PASIF = 'Pasif';
+const sayi = (n: number) => n.toLocaleString('tr-TR');
+/** Ayrılmış kişi sorumlu sayılmaz; yerine yenisi seçilir. */
+const eksik = (b: YonetilenBirim) => b.isActive && !b.sorumlu?.aktif;
+const epostasiz = (b: YonetilenBirim) => b.isActive && !b.eposta;
 
-interface OrgNode {
-    id: string;
-    name: string;
-    type: string;
-    manager?: string;
-    auditCycle?: string;
-    riskScore?: number;
-    isActive: boolean;
-    children?: OrgNode[];
+export default function OrganizasyonYapisi() {
+    return <Suspense><Icerik /></Suspense>;
 }
 
-function OrganizationSettingsPageContent() {
+function Icerik() {
     const { showToast } = useToast();
+    const [veri, setVeri] = useState<{ birimler: YonetilenBirim[]; tanimsiz: TanimsizBirim[] } | null>(null);
+    const [kisiler, setKisiler] = useState<Calisan[]>([]);
+    const [kapaliDallar, setKapaliDallar] = useState<ReadonlySet<string>>(new Set());
+    const [form, setForm] = useState<BirimBaslangici | null>(null);
+    const [pasifAlinan, setPasifAlinan] = useState<YonetilenBirim | null>(null);
+    const [silinecek, setSilinecek] = useState<YonetilenBirim | null>(null);
+    const [baglanan, setBaglanan] = useState<TanimsizBirim | null>(null);
+    const [suruyor, setSuruyor] = useState(false);
 
-    const [hierarchy, setHierarchy] = useState<OrgNode[]>([]);
-    const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
-    const [isLoading, setIsLoading] = useState(true);
-
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
-    const [editingNode, setEditingNode] = useState<OrgNode | null>(null);
-    const [parentNodeId, setParentNodeId] = useState<string | null>(null);
-    const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-    const [formData, setFormData] = useState({
-        name: '',
-        code: '', // Yeni alan: Birim Kodu
-        type: 'Departman',
-        manager: '',
-        riskScore: '',
-        auditCycle: '1 Yıl',
-        description: '' // Yeni alan: Açıklama
-    });
-
-    useEffect(() => {
-        fetchHierarchy();
-    }, []);
-
-    const fetchHierarchy = async () => {
-        setIsLoading(true);
+    const yukle = useCallback(async () => {
         try {
-            const data = await organizationApi.getTree();
-            const safeData = Array.isArray(data) ? data : [];
-            setHierarchy(safeData);
-            // Expand all root nodes initially
-            const rootIds = safeData.map((node: any) => node.id);
-            setExpandedNodes(new Set(rootIds));
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Organizasyon yapısı yüklenemedi.'), 'error');
+            const [v, k] = await Promise.all([organizationApi.yonetim(), organizationApi.kisiler()]);
+            setVeri(v);
+            setKisiler(k);
+        } catch (e) {
+            setVeri(v => v ?? { birimler: [], tanimsiz: [] });
+            showToast(getUserErrorMessage(e, 'Organizasyon yapısı okunamadı.'), 'error');
+        }
+    }, [showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
+    const uygula = async (islem: () => Promise<unknown>, ileti?: string) => {
+        setSuruyor(true);
+        try {
+            await islem();
+            await yukle();
+            setSilinecek(null);
+            if (ileti) showToast(ileti, 'success');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'İşlem yapılamadı.'), 'error');
         } finally {
-            setIsLoading(false);
+            setSuruyor(false);
         }
     };
+    const kapatVeYenile = () => { setForm(null); setPasifAlinan(null); setBaglanan(null); yukle(); };
 
-    const toggleExpand = (id: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        const newExpanded = new Set(expandedNodes);
-        if (newExpanded.has(id)) {
-            newExpanded.delete(id);
-        } else {
-            newExpanded.add(id);
-        }
-        setExpandedNodes(newExpanded);
-    };
-
-    const handleCreateRoot = () => {
-        setModalMode('create');
-        setParentNodeId(null);
-        setEditingNode(null);
-        setFormData({ name: '', code: '', type: 'Genel Müdürlük', manager: '', riskScore: '', auditCycle: '1 Yıl', description: '' });
-        setIsModalOpen(true);
-    };
-
-    const handleAddChild = (parentId: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        setModalMode('create');
-        setParentNodeId(parentId);
-        setEditingNode(null);
-        setFormData({ name: '', code: '', type: 'Servis', manager: '', riskScore: '', auditCycle: '1 Yıl', description: '' });
-
-        // Auto expand parent when adding child
-        if (!expandedNodes.has(parentId)) {
-            const newExpanded = new Set(expandedNodes);
-            newExpanded.add(parentId);
-            setExpandedNodes(newExpanded);
-        }
-
-        setIsModalOpen(true);
-    };
-
-    const handleEdit = (node: OrgNode, e: React.MouseEvent) => {
-        e.stopPropagation();
-        setModalMode('edit');
-        setEditingNode(node);
-        setFormData({
-            name: node.name,
-            code: (node as any).code || '',
-            type: node.type || 'Servis',
-            manager: node.manager || '',
-            riskScore: node.riskScore ? String(node.riskScore) : '',
-            auditCycle: node.auditCycle || '1 Yıl',
-            description: (node as any).description || ''
+    const birimler = useMemo(() => veri?.birimler ?? [], [veri]), tanimsiz = veri?.tanimsiz ?? [];
+    const altiOlan = useMemo(() => new Set(birimler.map(b => b.parentId)), [birimler]);
+    const kardesler = (b: YonetilenBirim) => birimler.filter(x => x.parentId === b.parentId);
+    const liste = useListe(birimler, {
+        ara: { birim: b => b.name, birimKodu: b => b.code, sorumlu: b => b.sorumlu?.ad, ePosta: b => b.eposta },
+        suzgec: {
+            birimTuru: { deger: b => b.type, secenekler: BIRIM_TURLERI.map(t => ({ value: t, label: t })) },
+            sorumlu: { deger: b => (eksik(b) ? YOK : VAR) }, ePosta: { deger: b => (epostasiz(b) ? YOK : VAR) }, durum: { deger: b => (b.isActive ? AKTIF : PASIF) },
+        },
+        yenile: yukle,
+    });
+    // Süzülmüş listede ağaç bozulacağı için birimler düz yazılır, bağlı olduğu birim altında görünür.
+    const gorunen = useMemo(() => {
+        if (liste.suzulu) return liste.satirlar;
+        const gizli = new Set<string>();
+        return liste.satirlar.filter(b => {
+            const saklanir = !!b.parentId && (kapaliDallar.has(b.parentId) || gizli.has(b.parentId));
+            if (saklanir) gizli.add(b.id);
+            return !saklanir;
         });
-        setIsModalOpen(true);
-    };
-
-    const confirmDelete = async () => {
-        if (deleteConfirm) {
-            try {
-                await organizationApi.deleteNode(deleteConfirm);
-                showToast('Birim silindi.', 'success');
-                fetchHierarchy();
-            } catch (err) {
-                showToast(getUserErrorMessage(err, 'Birim silinemedi.'), 'error');
-            } finally {
-                setDeleteConfirm(null);
-            }
-        }
-    };
-
-    const handleDelete = (id: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        setDeleteConfirm(id);
-    };
-
-    const handleSave = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        try {
-            const payload = {
-                name: formData.name.trim(),
-                code: formData.code.trim(),
-                type: formData.type,
-                parentId: parentNodeId || undefined,
-                manager: formData.manager,
-                riskScore: formData.riskScore ? parseFloat(formData.riskScore) : undefined,
-                auditCycle: formData.auditCycle,
-                description: formData.description.trim()
-            };
-
-            if (modalMode === 'create') {
-                await organizationApi.createNode(payload);
-                showToast(parentNodeId ? 'Alt birim eklendi' : 'Ana birim eklendi', 'success');
-            } else if (modalMode === 'edit' && editingNode) {
-                // Ignore parent id for updating since we just edit properties from list view
-                const { parentId, ...updatePayload } = payload;
-                await organizationApi.updateNode(editingNode.id, updatePayload);
-                showToast('Birim güncellendi', 'success');
-            }
-            fetchHierarchy();
-            setIsModalOpen(false);
-        } catch (err: any) {
-            showToast(err.message || 'İşlem tamamlanamadı.', 'error');
-        }
-    };
-
-    const renderTree = (nodes: OrgNode[], level = 0) => {
-        return (
-            <div className={`space-y-2 ${level > 0 ? 'mt-2 ml-6 pl-4 border-l-2 border-slate-100' : ''}`}>
-                {nodes.map(node => {
-                    const hasChildren = node.children && node.children.length > 0;
-                    const isExpanded = expandedNodes.has(node.id);
-
-                    return (
-                        <div key={node.id} className="animate-in fade-in zoom-in-95 duration-200">
-                            <div
-                                className={`flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:shadow-sm transition-all group ${hasChildren ? 'cursor-pointer' : ''}`}
-                                onClick={hasChildren ? (e) => toggleExpand(node.id, e) : undefined}
-                            >
-                                <div className="flex items-center gap-3">
-                                    {hasChildren ? (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="!w-6 !h-6 !p-0 bg-slate-50 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                                            aria-label={isExpanded ? 'Daralt' : 'Genişlet'}
-                                        >
-                                            {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                                        </Button>
-                                    ) : (
-                                        <div className="w-6 h-6" /> // Spacer
-                                    )}
-                                    <div className="flex flex-col">
-                                        <div className="flex items-center gap-2">
-                                            <Network size={16} className={level === 0 ? "text-primary" : "text-slate-400"} />
-                                            <span className={`font-medium ${node.isActive === false ? 'text-slate-400 line-through' : level === 0 ? 'text-slate-900' : 'text-slate-700'}`}>
-                                                {node.name}
-                                            </span>
-                                            <Badge variant="gray" size="sm">
-                                                {node.type}
-                                            </Badge>
-                                            {node.isActive === false && (
-                                                <Badge variant="danger" size="sm">
-                                                    Pasif
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        {node.manager && (
-                                            <div className="text-xs text-slate-500 ml-6 flex gap-3 mt-1">
-                                                <span>Yönetici: {node.manager}</span>
-                                                {node.riskScore && <span>• Risk: {node.riskScore}</span>}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Tooltip content="Yeni Alt Birim">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={(e) => handleAddChild(node.id, e)}
-                                            className="!px-2 !h-7 text-blue-600 hover:!bg-blue-50 hover:!text-blue-700"
-                                            aria-label="Yeni Alt Birim"
-                                        >
-                                            <Plus size={16} />
-                                        </Button>
-                                    </Tooltip>
-                                    <Tooltip content="Düzenle">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={(e) => handleEdit(node, e)}
-                                            className="!px-2 !h-7 text-slate-600 hover:!bg-slate-100"
-                                            aria-label="Düzenle"
-                                        >
-                                            <Edit2 size={16} />
-                                        </Button>
-                                    </Tooltip>
-                                    <Tooltip content="Sil">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={(e) => handleDelete(node.id, e)}
-                                            className="!px-2 !h-7 text-red-600 hover:!bg-red-50 hover:!text-red-700"
-                                            aria-label="Sil"
-                                        >
-                                            <Trash2 size={16} />
-                                        </Button>
-                                    </Tooltip>
-                                </div>
-                            </div>
-
-                            {hasChildren && isExpanded && (
-                                renderTree(node.children!, level + 1)
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    };
+    }, [liste.satirlar, liste.suzulu, kapaliDallar]);
+    const dal = (id: string) => setKapaliDallar(k => { const y = new Set(k); if (!y.delete(id)) y.add(id); return y; });
+    const ustAdi = (b: YonetilenBirim) => birimler.find(x => x.id === b.parentId)?.name;
 
     return (
         <div className="space-y-6">
-            <SectionCard
-                title="Birimler"
-                subtitle="Yetki devirleri, tebliğler ve kullanıcı atamaları bu yapıya göre çalışır."
-                icon={<Network size={16} />}
-                compact
-                actions={<Button onClick={handleCreateRoot} leftIcon={<Plus size={18} />}>Yeni Ana Birim</Button>}
-            >
-                <div className="bg-slate-50/50 rounded-xl p-5 border border-slate-100">
-                    {isLoading ? (
-                        <LoadingState message="Organizasyon yapısı yükleniyor..." />
-                    ) : hierarchy.length === 0 ? (
-                        <EmptyState
-                            title="Henüz birim eklenmedi"
-                            description="Önce en üstteki birimi, sonra ona bağlı birimleri ekleyin"
-                            icon={Network}
-                            action={{
-                                label: "İlk Birimi Ekle",
-                                onClick: handleCreateRoot
-                            }}
-                        />
-                    ) : (
-                        renderTree(hierarchy)
-                    )}
-                </div>
-            </SectionCard>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <StatCard title="Aktif Birim" value={veri ? birimler.filter(b => b.isActive).length : '-'} icon={Network} tone="success" {...liste.kart('durum', [AKTIF])} />
+                <StatCard title="Sorumlusu Olmayan" value={veri ? birimler.filter(eksik).length : '-'} icon={UserX} tone="warning" infoTooltip="Sorumlusu seçilmemiş ya da sorumlusu görevden ayrılmış aktif birimler" {...liste.kart('sorumlu', [YOK])} />
+                <StatCard title="E-postası Olmayan" value={veri ? birimler.filter(epostasiz).length : '-'} icon={MailX} tone="warning" infoTooltip="Pasif birimler sayılmaz" {...liste.kart('ePosta', [YOK])} />
+                <StatCard title="Pasif Birim" value={veri ? birimler.filter(b => !b.isActive).length : '-'} icon={XCircle} tone="neutral" {...liste.kart('durum', [PASIF])} />
+            </div>
 
-            {/* Modal */}
-            <Modal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                title={modalMode === 'create' ? (parentNodeId ? 'Yeni Alt Birim' : 'Yeni Ana Birim') : 'Birimi Düzenle'}
-                footer={
-                    <ModalFooter
-                        onCancel={() => setIsModalOpen(false)}
-                        submitText="Kaydet"
-                        submitType="submit"
-                        submitForm="org-unit-form"
-                    />
-                }
-            >
-                <form id="org-unit-form" onSubmit={handleSave} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormInput
-                            label="Birim Kodu"
-                            required
-                            placeholder="Örn: BT-001"
-                            value={formData.code}
-                            onChange={e => setFormData({ ...formData, code: e.target.value })}
-                        />
+            {tanimsiz.length > 0 && birimler.length > 0 && (
+                <DataTable<TanimsizBirim>
+                    title="Şemada Olmayan Birim Adları" description="Kayıtlarda geçen bu adları bir birime bağlayın ya da birim olarak ekleyin."
+                    data={tanimsiz} rowKey="ad" paginated itemsPerPage={5} itemUnit="ad"
+                    columns={[
+                        { key: 'ad', header: 'Kayıtlardaki Ad', grow: true, align: 'left' },
+                        { key: 'personel', header: 'Kişi', width: '110px', align: 'right' }, { key: 'toplam', header: 'Kayıt', width: '110px', align: 'right' },
+                        { key: 'actions', render: t => <TableActions items={[{ islem: 'birimeBagla', onClick: () => setBaglanan(t) }, { islem: 'listeyeEkle', onClick: () => setForm({ ad: t.ad }) }]} /> },
+                    ]}
+                />
+            )}
 
-                        <FormInput
-                            label="Birim Adı"
-                            required
-                            placeholder="Örn: Bilgi Teknolojileri Servisi"
-                            value={formData.name}
-                            onChange={e => setFormData({ ...formData, name: e.target.value })}
-                        />
+            <div>
+                <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Yeni Birim" onAddClick={() => setForm({})} />
+                <DataTable<YonetilenBirim>
+                    data={gorunen} rowKey="id" loading={!veri} emptyIcon={Network} emptyTitle="Birim yok" emptyDescription="Birimleri tek tek ekleyin ya da örnek yapıyla başlayıp kurumunuza göre düzenleyin."
+                    onRowClick={b => setForm({ birim: b })}
+                    {...liste.tablo}
+                    {...(!liste.suzulu && { emptyAction: { label: 'Örnek Yapıyı Ekle', onClick: () => uygula(organizationApi.ornek, 'Örnek yapı eklendi.') } })}
+                    columns={[
+                        {
+                            key: 'name', header: 'Birim', sortable: false, grow: true, align: 'left', render: b => {
+                                const acilir = altiOlan.has(b.id) && !liste.suzulu, kapali = kapaliDallar.has(b.id), Ok = kapali ? ChevronRight : ChevronDown;
+                                return (
+                                    <div className="flex min-w-[260px] items-start gap-1.5" style={liste.suzulu ? undefined : { paddingLeft: `calc(var(--girinti, 1.5rem) * ${b.derinlik})` }}>
+                                        {!liste.suzulu && (acilir
+                                            ? <Button variant="ghost" size="sm" className="!h-6 !w-6 shrink-0 !p-0" aria-label={kapali ? 'Bağlı birimleri göster' : 'Bağlı birimleri gizle'} aria-expanded={!kapali} onClick={e => { e.stopPropagation(); dal(b.id); }}><Ok size={16} /></Button>
+                                            : <span className="w-6 shrink-0" />)}
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span className={`cell-title ${b.isActive ? '' : 'text-slate-500'}`}>{b.name}</span>
+                                                <span className="shrink-0"><CodeBadge code={b.code} /></span>
+                                                {b.moduller.map(m => <Badge key={m} size="sm" variant="info">{modulAdi(m)}</Badge>)}
+                                            </div>
+                                            {liste.suzulu && ustAdi(b) && <span className="cell-subtitle block">{ustAdi(b)}</span>}
+                                        </div>
+                                    </div>
+                                );
+                            },
+                        },
+                        { key: 'type', header: 'Tür', sortable: false, width: '190px', align: 'left' },
+                        { key: 'sorumlu', header: 'Sorumlu', sortable: false, width: '190px', align: 'left', render: b => (b.sorumlu ? <div className="whitespace-nowrap text-sm text-slate-800">{b.sorumlu.ad}<span className="block text-xs text-slate-600">{b.sorumlu.aktif ? b.vekil && `Vekil: ${b.vekil.ad}` : 'Görevden ayrıldı'}</span></div> : '-') },
+                        { key: 'eposta', header: 'E-posta', sortable: false, width: '200px', align: 'left', render: b => b.eposta ?? '-' },
+                        { key: 'personel', header: 'Kişi', sortable: false, width: '80px', align: 'right', render: b => sayi(b.kayit.personel) },
+                        { key: 'durum', header: 'Durum', sortable: false, width: '110px', render: b => <StatusBadge value={b.isActive ? AKTIF : PASIF} /> },
+                        {
+                            key: 'actions', render: b => {
+                                const k = kardesler(b), yer = k.indexOf(b);
+                                return (
+                                    <TableActions items={[
+                                        { islem: 'duzenle', onClick: () => setForm({ birim: b }) },
+                                        { islem: 'altBirimEkle', hidden: !b.isActive, onClick: () => setForm({ ustId: b.id }) },
+                                        { islem: 'yukariAl', hidden: liste.suzulu || yer === 0, onClick: () => uygula(() => organizationApi.sirala(b.id, 'yukari')) },
+                                        { islem: 'asagiAl', hidden: liste.suzulu || yer === k.length - 1, onClick: () => uygula(() => organizationApi.sirala(b.id, 'asagi')) },
+                                        { islem: 'etkinlestir', hidden: b.isActive, onClick: () => uygula(() => organizationApi.etkinlestir(b.id), 'Birim etkinleştirildi.') },
+                                        { islem: 'pasifeAl', hidden: !b.isActive, onClick: () => setPasifAlinan(b) },
+                                        { islem: 'sil', hidden: b.kayit.toplam > 0 || altiOlan.has(b.id), onClick: () => setSilinecek(b) },
+                                    ]} />
+                                );
+                            },
+                        },
+                    ]}
+                />
+            </div>
 
-                        <div>
-                            <CustomSelect
-                                label="Birim Tipi"
-                                value={formData.type}
-                                onChange={(val) => setFormData({ ...formData, type: String(val) })}
-                                options={[
-                                    { value: 'Genel Müdürlük', label: 'Genel Müdürlük' },
-                                    { value: 'Direktörlük', label: 'Direktörlük' },
-                                    { value: 'Departman', label: 'Departman' },
-                                    { value: 'Müdürlük', label: 'Müdürlük' },
-                                    { value: 'Birim', label: 'Birim' },
-                                    { value: 'Şube', label: 'Şube' },
-                                    { value: 'Servis', label: 'Servis' }
-                                ]}
-                            />
-                        </div>
-
-                        <div>
-                            <CustomSelect
-                                label="Denetim Döngüsü"
-                                value={formData.auditCycle}
-                                onChange={(val) => setFormData({ ...formData, auditCycle: String(val) })}
-                                options={[
-                                    { value: '6 Ay', label: 'Her 6 Ayda Bir' },
-                                    { value: '1 Yıl', label: 'Her Yıl Düzenli' },
-                                    { value: '2 Yıl', label: '2 Yılda Bir' },
-                                    { value: '3 Yıl', label: '3 Yılda Bir' },
-                                ]}
-                            />
-                        </div>
-
-                        <FormInput
-                            label="Mevcut Risk Skoru"
-                            type="number"
-                            step="0.1"
-                            placeholder="Örn: 8.5"
-                            value={formData.riskScore}
-                            onChange={e => setFormData({ ...formData, riskScore: e.target.value })}
-                        />
-
-                        <div className="md:col-span-2">
-                            <FormTextarea
-                                label="Görev Tanımı (isteğe bağlı)"
-                                rows={3}
-                                placeholder="Birimin görev alanını ve sorumluluklarını kısaca açıklayın..."
-                                value={formData.description}
-                                onChange={e => setFormData({ ...formData, description: e.target.value })}
-                            />
-                        </div>
-                    </div>
-                </form>
-            </Modal>
-
+            {form && <BirimPenceresi baslangic={form} birimler={birimler} kisiler={kisiler} onClose={() => setForm(null)} onKaydedildi={kapatVeYenile} />}
+            {pasifAlinan && <BirimPasifPenceresi birim={pasifAlinan} birimler={birimler} onClose={() => setPasifAlinan(null)} onBitti={kapatVeYenile} />}
+            {baglanan && (
+                <EslestirmePenceresi
+                    baslik="Birime Bağla" ad={baglanan.ad} alan="Birim" aciklama={`Bu adın geçtiği ${sayi(baglanan.toplam)} kayda seçtiğiniz birimin adı yazılır.`}
+                    secenekler={birimler.filter(b => b.isActive).map(b => ({ value: b.id, label: b.name, subtitle: ustAdi(b) }))}
+                    uygula={async id => `${sayi((await organizationApi.bagla(baglanan.ad, id)).degisenKayit)} kayıt güncellendi.`} onClose={() => setBaglanan(null)} onBitti={kapatVeYenile}
+                />
+            )}
             <ConfirmModal
-                isOpen={!!deleteConfirm}
-                onClose={() => setDeleteConfirm(null)}
-                onConfirm={confirmDelete}
-                title="Birimi Sil"
-                message="Bu birimi ve ona bağlı tüm alt birimleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Sil"
-                type="danger"
+                isOpen={!!silinecek} onClose={() => setSilinecek(null)} isLoading={suruyor} title="Birimi Sil" confirmText="Sil" message={`${silinecek?.name} silinecek. Hiçbir kayıtta kullanılmamış.`}
+                onConfirm={() => silinecek && uygula(() => organizationApi.sil(silinecek.id), 'Birim silindi.')}
             />
-
         </div>
-    );
-}
-
-
-export default function OrganizationSettingsPage() {
-    return (
-        <OrganizationSettingsPageContent />
     );
 }

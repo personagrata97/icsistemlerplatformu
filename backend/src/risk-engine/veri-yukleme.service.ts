@@ -48,7 +48,7 @@ export interface YuklemeSonucu extends DosyaRaporu {
     uyarilar: string[];
 }
 
-/** Sözleşme, ödeme, likidite ve bilanço verisinin dosyadan yüklenmesi */
+/** Müşteri, sözleşme, devir, ödeme, likidite ve bilanço verisinin dosyadan yüklenmesi */
 @Injectable()
 export class VeriYuklemeService implements OnModuleInit {
     private readonly logger = new Logger(VeriYuklemeService.name);
@@ -89,18 +89,18 @@ export class VeriYuklemeService implements OnModuleInit {
         const cozum = dosyayiCozumle(tabloSatirlariniOku(file.buffer, ad, baslikPuani), {
             tur: secim.tur ?? undefined, secilen: secimleriCoz(secim.sutunlar), kayitli: await this.prisma.sutunSecimi.findMany({ select: { tur: true, baslik: true, alan: true } }),
         });
-        return { ad, ...(cozum.rapor.tur === 'ODEME' ? await this.odemeleriEle(cozum) : cozum) };
+        return { ad, ...(cozum.rapor.tur === 'ODEME' || cozum.rapor.tur === 'DEVIR' ? await this.sozlesmesizleriEle(cozum) : cozum) };
     }
 
     /** Sözleşmesi bulunmayan ya da başka sözleşmede kayıtlı hareket yüklenmez. */
-    private async odemeleriEle(cozum: Cozum): Promise<Cozum> {
+    private async sozlesmesizleriEle(cozum: Cozum): Promise<Cozum> {
         const bulunanlar = new Set<string>();
         const kayitli = new Map<string, string>();
         for (let i = 0; i < cozum.kayitlar.length; i += PARCA) {
             const parca = cozum.kayitlar.slice(i, i + PARCA);
             const [sozlesmeler, hareketler] = await Promise.all([
                 this.prisma.sozlesme.findMany({ where: { sozlesme_id: { in: [...new Set(parca.map(k => k.sozlesmeNo))] } }, select: { sozlesme_id: true } }),
-                this.prisma.odemeHareketi.findMany({ where: { hareket_id: { in: parca.map(k => k.hareketNo) } }, select: { hareket_id: true, sozlesme_id: true } }),
+                this.prisma.odemeHareketi.findMany({ where: { hareket_id: { in: parca.map(k => k.hareketNo).filter(Boolean) } }, select: { hareket_id: true, sozlesme_id: true } }),
             ]);
             sozlesmeler.forEach(s => bulunanlar.add(s.sozlesme_id));
             hareketler.forEach(h => kayitli.set(h.hareket_id, h.sozlesme_id));
@@ -149,7 +149,7 @@ export class VeriYuklemeService implements OnModuleInit {
                     uyarilar.push(e instanceof BadRequestException ? e.message : 'Yaptırım taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
                 }
             }
-            if (rapor.tur === 'SOZLESME' || rapor.tur === 'ODEME') {
+            if (['MUSTERI', 'SOZLESME', 'DEVIR', 'ODEME'].includes(rapor.tur)) {
                 adim(80, 'Uyum kontrolleri yapılıyor');
                 try {
                     await this.masak.tara({ baslatanId: kullanici.id, oncekiHareket });
@@ -158,7 +158,7 @@ export class VeriYuklemeService implements OnModuleInit {
                     await this.masak.taramaHatasiniBildir();
                 }
             }
-            if (['MUSTERI', 'SOZLESME', 'ODEME'].includes(rapor.tur)) {
+            if (['MUSTERI', 'SOZLESME', 'DEVIR', 'ODEME'].includes(rapor.tur)) {
                 try {
                     await this.incelemeler.puanlariYenile();
                 } catch (e) {
@@ -209,6 +209,8 @@ export class VeriYuklemeService implements OnModuleInit {
             try {
                 await this.prisma.$transaction(async tx => {
                     if (rapor.tur === 'ODEME') await this.odemeleriYaz(tx, parca);
+                    else if (rapor.tur === 'DEVIR') await this.devirleriYaz(tx, parca);
+                    else if (rapor.tur === 'MUSTERI') for (const k of parca) musteriler.add(await this.musteriYaz(tx, k));
                     else for (const k of parca) musteriler.add(await this.sozlesmeYaz(tx, k));
                 }, { timeout: 60000, maxWait: 10000 });
             } catch (e) {
@@ -225,31 +227,51 @@ export class VeriYuklemeService implements OnModuleInit {
             hareket_id: k.hareketNo as string, sozlesme_id: k.sozlesmeNo as string, tarih: gunBasi(k.tarih), tutar: k.tutar as number, tip: k.tip as string,
             odemeYonu: CIKIS_TURLERI.includes(k.tip) ? 'CIKIS' : 'GIRIS', alacakliTuru: (k.alacakliTuru as string) ?? 'MUSTERI',
             alacakliAdSoyad: k.alacakliAd ?? null, alacakliVknTckn: sifrele(k.alacakliKimlik), alacakliIban: sifrele(k.iban), ibanSahipligiDogrulandi: k.ibanDogrulandi === true, yonlendirmeGerekcesi: k.gerekce ?? null,
+            kanal: k.kanal ?? null, odeyenAdSoyad: k.odeyenAd ?? null, odeyenKimlik: sifrele(k.odeyenKimlik), odeyenOzeti: k.odeyenKimlik ? kimlikOzeti(k.odeyenKimlik) : null,
         }));
         const eskiler = new Set((await tx.odemeHareketi.findMany({ where: { hareket_id: { in: veri.map(v => v.hareket_id) } }, select: { hareket_id: true } })).map(h => h.hareket_id));
         await tx.odemeHareketi.createMany({ data: veri.filter(v => !eskiler.has(v.hareket_id)) });
         for (const v of veri.filter(x => eskiler.has(x.hareket_id))) await tx.odemeHareketi.update({ where: { hareket_id: v.hareket_id }, data: v });
     }
 
+    private async devirleriYaz(tx: Prisma.TransactionClient, parca: Satir[]) {
+        for (const k of parca) {
+            const anahtar = { sozlesme_id: k.sozlesmeNo as string, tarih: gunBasi(k.tarih) };
+            const veri = {
+                devredenAd: k.devredenAd, devredenKimlik: sifrele(k.devredenKimlik), devredenOzeti: k.devredenKimlik ? kimlikOzeti(k.devredenKimlik) : null,
+                devralanAd: k.devralanAd, devralanKimlik: sifrele(k.devralanKimlik), devralanOzeti: k.devralanKimlik ? kimlikOzeti(k.devralanKimlik) : null, yakinlik: k.yakinlik ?? null,
+            };
+            await tx.sozlesmeDevri.upsert({ where: { sozlesme_id_tarih: anahtar }, create: { ...anahtar, ...veri }, update: veri });
+        }
+    }
+
+    /** Kimlik numarası, sözleşmeden ya da müşteri dosyasından gelen kayıtta aynı müşteriyi bulur; yoksa ekler. */
+    private async musteriyiYaz(tx: Prisma.TransactionClient, k: Satir, ek: object = {}, eskiId: string | null = null): Promise<string> {
+        const tuzel = k.kimlikNo.length === 10, ozet = kimlikOzeti(k.kimlikNo);
+        const veri = { ad_soyad: k.adSoyad, kimlikOzeti: ozet, tckn: tuzel ? null : sifrele(k.kimlikNo), vergiNo: tuzel ? sifrele(k.kimlikNo) : null, musteriTuru: tuzel ? 'TUZEL' : 'GERCEK', ...ek };
+        const bulunan = (await tx.musteri.findFirst({ where: { kimlikOzeti: ozet }, select: { musteri_id: true } }))?.musteri_id ?? eskiId;
+        return bulunan
+            ? (await tx.musteri.update({ where: { musteri_id: bulunan }, data: veri })).musteri_id
+            : (await tx.musteri.create({ data: { segment: tuzel ? 'Kurumsal' : 'Bireysel', bolge: '', sube: '', ...veri } })).musteri_id;
+    }
+
+    private musteriYaz(tx: Prisma.TransactionClient, k: Satir) {
+        return this.musteriyiYaz(tx, k, dolular({
+            uyruk: k.uyruk, dogumTarihi: gun(k.dogumTarihi), telefon: sifrele(k.telefon), telefonOzeti: k.telefon ? anahtarliOzet('musteri-telefon', k.telefon) : null,
+            adres: sifrele(k.adres), adresOzeti: k.adres ? anahtarliOzet('musteri-adres', sade(k.adres)) : null, meslek: k.meslek, aylikGelir: k.aylikGelir,
+        }));
+    }
+
     private async sozlesmeYaz(tx: Prisma.TransactionClient, k: Satir): Promise<string> {
         const mevcut = await tx.sozlesme.findUnique({ where: { sozlesme_id: k.sozlesmeNo }, select: { musteri_id: true, durum: true, musteri: { select: { kimlikOzeti: true } } } });
-        const tuzel = k.kimlikNo.length === 10;
-        const ozet = kimlikOzeti(k.kimlikNo);
-        const musteri = {
-            ad_soyad: k.adSoyad, kimlikOzeti: ozet, tckn: tuzel ? null : sifrele(k.kimlikNo), vergiNo: tuzel ? sifrele(k.kimlikNo) : null, musteriTuru: tuzel ? 'TUZEL' : 'GERCEK',
-            ...dolular({ bolge: k.bolge, sube: k.sube, risk_grubu_kodu: k.riskGrubu }),
-        };
         // Kimliği hiç girilmemiş eski müşteri, sözleşmesi üzerinden tamamlanır; müşteri adıyla eşleştirme yapılmaz.
-        const bulunan = (await tx.musteri.findFirst({ where: { kimlikOzeti: ozet }, select: { musteri_id: true } }))?.musteri_id ?? (mevcut && !mevcut.musteri.kimlikOzeti ? mevcut.musteri_id : null);
-        const musteri_id = bulunan
-            ? (await tx.musteri.update({ where: { musteri_id: bulunan }, data: musteri })).musteri_id
-            : (await tx.musteri.create({ data: { segment: tuzel ? 'Kurumsal' : 'Bireysel', ...musteri, bolge: k.bolge ?? '', sube: k.sube ?? '' } })).musteri_id;
+        const musteri_id = await this.musteriyiYaz(tx, k, dolular({ bolge: k.bolge, sube: k.sube, risk_grubu_kodu: k.riskGrubu }), mevcut && !mevcut.musteri.kimlikOzeti ? mevcut.musteri_id : null);
 
         const iptal = k.durum === 'IPTAL';
         const zorunlular = { musteri_id, toplam_tutar: k.tutar, vade: k.vade, baslangic_tarihi: gunBasi(k.baslangic), durum: k.durum, iptal_durumu: iptal };
         const digerleri = {
             ...dolular({
-                taksit_tutari: k.taksit, gecikme_gun: k.gecikmeGun, geciken_tutar: k.gecikenTutar, teslim_tarihi_planlanan: gun(k.planlananTeslim), teslim_tarihi_gerceklesen: gun(k.gerceklesenTeslim), fesihTalepTarihi: gun(k.fesihTalepTarihi),
+                sube: k.sube, taksit_tutari: k.taksit, gecikme_gun: k.gecikmeGun, geciken_tutar: k.gecikenTutar, teslim_tarihi_planlanan: gun(k.planlananTeslim), teslim_tarihi_gerceklesen: gun(k.gerceklesenTeslim), fesihTalepTarihi: gun(k.fesihTalepTarihi),
                 finansman_konusu: k.finansmanKonusu, plan_turu: k.planTuru, grup_no: k.grupNo, grup_tasarruf_ay_sayisi: k.grupAy, cekiliste_adi_okundu: k.cekilisteAdiOkundu,
                 finansman_vadesi: k.finansmanVadesi, en_dusuk_taksit: k.enDusukTaksit, en_yuksek_taksit: k.enYuksekTaksit, organizasyon_ucreti: k.organizasyonUcreti,
                 tahsisat_hakedis_tarihi: gun(k.hakedisTarihi), konu_degisikligi_sayisi: k.konuDegisikligi, teminat_tesis_tarihi: gun(k.teminatTarihi),

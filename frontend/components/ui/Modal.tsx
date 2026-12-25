@@ -160,7 +160,7 @@ export default function Modal({
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
+                <div className="flex items-center justify-between px-4 py-4 sm:px-6 border-b border-slate-100 shrink-0">
                     <div className="min-w-0 pr-4">
                         <h3 id={`${kimlik}-baslik`} className="text-xl font-bold text-slate-800 truncate">{title}</h3>
                         {altBaslik && <div className="text-sm text-slate-500 mt-0.5 break-words">{altBaslik}</div>}
@@ -185,12 +185,12 @@ export default function Modal({
                 </div>
 
                 {/* Body */}
-                <div ref={govde} className="flex-1 overflow-y-auto py-4 pl-4 pr-2 sm:py-6 sm:pl-6 sm:pr-4 [scrollbar-gutter:stable]">
+                <div ref={govde} className="flex-1 overflow-y-auto p-4 max-sm:[scrollbar-width:none] sm:py-6 sm:pl-6 sm:pr-4 sm:[scrollbar-gutter:stable]">
                     {children}
                 </div>
 
                 {kapatmaSoruluyor ? (
-                    <div role="alertdialog" aria-label="Kaydedilmemiş bilgiler" className="px-6 py-4 border-t border-amber-200 bg-amber-50 flex flex-wrap items-center justify-between gap-3 shrink-0 rounded-b-xl">
+                    <div role="alertdialog" aria-label="Kaydedilmemiş bilgiler" className="px-4 py-4 sm:px-6 border-t border-amber-200 bg-amber-50 flex flex-wrap items-center justify-between gap-3 shrink-0 rounded-b-xl">
                         <p className="text-sm font-semibold text-amber-900">Yazdıklarınız henüz kaydedilmedi.</p>
                         <div className="flex items-center gap-2.5 ml-auto">
                             <Button type="button" variant="secondary" onClick={onClose}>Kaydetmeden Kapat</Button>
@@ -198,7 +198,7 @@ export default function Modal({
                         </div>
                     </div>
                 ) : footer && (
-                    <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center shrink-0 rounded-b-xl">
+                    <div className="px-4 py-4 sm:px-6 border-t border-slate-100 bg-slate-50 flex items-center shrink-0 rounded-b-xl">
                         {footer}
                     </div>
                 )}

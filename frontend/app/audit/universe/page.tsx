@@ -1055,7 +1055,7 @@ function AuditUniversePageContent() {
                         }).length;
                         const coveragePercent = filteredUnits.length > 0 ? Math.round((audited / filteredUnits.length) * 100) : 0;
                         return (
-                            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
+                            <div className="kayit-karti">
                                 <div className="flex items-center justify-between mb-3">
                                     <h3 className="font-semibold text-slate-800">Denetim Kapsama Özeti</h3>
                                     <span className="text-2xl font-bold text-primary">%{coveragePercent}</span>

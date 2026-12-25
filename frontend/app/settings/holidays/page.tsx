@@ -92,7 +92,7 @@ export default function ResmiTatillerSayfasi() {
                 columns={[
                     { key: 'gun', header: 'Tarih', type: 'date', sortable: true, width: '140px' },
                     { key: 'haftaGunu', header: 'Gün', width: '140px', render: (t: Tatil) => gunAdi(t.gun) },
-                    { key: 'ad', header: 'Tatil', sortable: true, render: (t: Tatil) => <span className="font-semibold text-slate-900">{t.ad}</span> },
+                    { key: 'ad', header: 'Tatil', baslik: true, sortable: true, render: (t: Tatil) => <span className="font-semibold text-slate-900">{t.ad}</span> },
                     { key: 'tur', header: 'Tür', sortable: true, render: (t: Tatil) => turAdi(t.tur) },
                     { key: 'herYil', header: 'Yinelenme', width: '140px', render: (t: Tatil) => (t.herYil ? 'Her yıl' : t.hesaplandi ? <Badge variant="info">Hesaplandı</Badge> : 'Yalnızca bu yıl') },
                     {

@@ -18,7 +18,7 @@ const LIMIT_DURUMU: Record<string, string> = { RED: 'Limit Aşımı', YELLOW: 'E
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ value, type = 'status', className = '', size = 'md' }) => {
     const ham = value === null || value === undefined ? '' : String(value).trim();
-    if (!ham) return <span className="text-slate-400">-</span>;
+    if (!ham) return <span data-bos="" className="text-slate-400">-</span>;
 
     const metin = LIMIT_DURUMU[ham] ?? ham;
     const seviye = type === 'risk' && !(ham in LIMIT_DURUMU) ? normalizeRiskLevel(metin) : null;

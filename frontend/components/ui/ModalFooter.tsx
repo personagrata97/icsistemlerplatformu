@@ -42,8 +42,8 @@ export default function ModalFooter({
 }: ModalFooterProps) {
     return (
         <div className={clsx('w-full flex flex-wrap items-center justify-between gap-3', className)}>
-            <div className="flex items-center gap-2">{extraLeft}</div>
-            <div className="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
+            <div className="flex items-center gap-2 empty:hidden">{extraLeft}</div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 ml-auto max-sm:w-full max-sm:[&>button]:flex-1">
                 {!hideCancel && onCancel && (
                     <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
                         {cancelText ?? (submitText || React.Children.toArray(children).length > 0 ? 'Vazgeç' : 'Kapat')}

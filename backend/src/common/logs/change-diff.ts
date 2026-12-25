@@ -90,7 +90,7 @@ export function degisiklikMetni(degisiklik: Record<string, any>): string | null 
 export function kayitAdi(model: string, kayit: any): string {
     if (!kayit || icerigiGizli(model)) return '';
     const kod = kayit.code ?? kayit.kod ?? kayit.kpi_kodu ?? kayit.senaryo_kodu;
-    const ad = kayit.title ?? kayit.name ?? kayit.baslik ?? kayit.ad ?? kayit.displayName ?? kayit.fileName;
+    const ad = kayit.displayName ?? kayit.title ?? kayit.name ?? kayit.baslik ?? kayit.ad ?? kayit.fileName;
     const metin = [kod, ad].filter(v => typeof v === 'string' && v.trim()).join(' - ');
     return metin.length > 120 ? `${metin.slice(0, 120)}…` : metin;
 }

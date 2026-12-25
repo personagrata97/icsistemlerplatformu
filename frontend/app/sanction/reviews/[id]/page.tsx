@@ -74,7 +74,7 @@ export default function MusteriIncelemesiSayfasi() {
     const kisi = (k: { displayName: string } | null, tarih: string | null) => (k ? kimNeZaman(k.displayName, tarih) : '-');
 
     return (
-        <div className="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="kayit-karti space-y-6">
             <WorkflowStepper steps={ADIMLAR.map(a => INCELEME_ADI[a])} currentIndex={ADIMLAR.indexOf(i.durum)} />
 
             <div className="flex flex-wrap items-start justify-between gap-4 border-t border-slate-100 pt-5">

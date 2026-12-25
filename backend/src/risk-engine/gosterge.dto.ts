@@ -1,8 +1,9 @@
 import { Kimlik, Liste, Metin, Sayi, Secenek, Tarih } from '../common/alanlar';
+import { VERI_SETLERI } from './veri-setleri';
 
 /** Ön incelemede yapılan seçimler dosyayla aynı formda metin olarak gelir. */
 export class DosyaEslesmesiDto {
-    @Secenek('Veri türü', ['SOZLESME', 'ODEME', 'LIKIDITE', 'BILANCO']) tur?: string;
+    @Secenek('Veri türü', VERI_SETLERI.map(s => s.tur)) tur?: string;
     @Metin('Sütun seçimleri', { enFazla: 50000 }) sutunlar?: string;
 }
 

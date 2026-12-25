@@ -37,7 +37,7 @@ export default function SectionHeader({ title, subtitle, icon, hideIcon = false,
                     {subtitle && <p className="mt-0.5 text-xs font-medium leading-relaxed text-slate-500">{subtitle}</p>}
                 </div>
             </div>
-            {rightContent && <div className="flex max-w-full flex-wrap items-center gap-2">{rightContent}</div>}
+            {rightContent && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{rightContent}</div>}
         </div>
     );
 }

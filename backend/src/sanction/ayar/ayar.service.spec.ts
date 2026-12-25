@@ -51,7 +51,7 @@ describe('MASAK Uyum ayarları', () => {
         '%s için "%s" kabul edilmez', (kod, deger, ileti) => expect(kur().servis.degistir(kod, { deger, gerekce }, ali)).rejects.toThrow(ileti));
 
     it('senaryo eşiğinin eldeki veride kaç uyarı üreteceği kaydetmeden görülür', async () => {
-        expect(await kur().servis.etki('yuksekTutarEsigi', '750000')).toMatchObject({ satirlar: [{ ad: 'Yüksek Tutarlı İşlem', simdi: 5, yeni: 2 }] });
+        expect(await kur().servis.etki('yuksekTutarEsigi', '750000')).toMatchObject({ satirlar: [{ ad: 'Yüksek Tutarlı Ödeme', simdi: 5, yeni: 2 }] });
         expect(await kur().servis.etki('bildirimSuresi', '5')).toBeNull();
     });
 });

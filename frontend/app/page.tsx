@@ -58,7 +58,7 @@ export default function Home() {
             <KutlamaPenceresi />
 
             <div className="max-w-6xl mx-auto pt-6 px-4 pb-6">
-                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-1.5">
+                <h1 className="text-2xl font-extrabold sm:text-3xl text-slate-900 tracking-tight mb-1.5">
                     Hoş Geldiniz, {user?.displayName || user?.username || 'Kullanıcı'}
                 </h1>
                 <p className="text-slate-600 font-medium mb-6">

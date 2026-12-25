@@ -155,7 +155,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
-    'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
+    'Musteri', 'Sozlesme', 'SozlesmeDevri', 'OdemeHareketi', 'Teslimat',
     'SanctionScreening', 'SanctionScanResult', 'SanctionEntity', 'SanctionListUpdate', 'Evidence',
 ]);
 

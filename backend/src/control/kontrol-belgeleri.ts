@@ -11,6 +11,7 @@ import { wordKur, type BelgeYazici } from '../common/belge/word';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NumaraService } from '../common/numara/numara.service';
 import { PrismaService } from '../common/prisma.service';
+import { belgedekiBirim } from '../common/modul-birimi';
 import { saklananDosya } from '../common/yuklenen-dosya';
 import { yetkiliMi } from '../auth/permission.util';
 import { IMZA, ImzaService, type ImzaciTanimi } from '../imza/imza.service';
@@ -133,7 +134,7 @@ export class KontrolBelgeleriService implements OnApplicationBootstrap {
     }
 
     private async taslak({ baslik, no, bas, son, ozet, hazirlayan, taslak }: { baslik: string; no?: string; bas?: string; son?: string; ozet?: string; hazirlayan?: string; taslak: boolean }) {
-        const birim = (await this.prisma.orgUnit.findUnique({ where: { code: 'IC_KONTROL' }, select: { name: true } }))?.name ?? 'İç Kontrol';
+        const birim = await belgedekiBirim(this.prisma, 'control');
         const donem = [tarihYaz(bas), tarihYaz(son)].filter(Boolean).join(' - ') || null;
         const ayar = {
             ad: baslik, kayit: [no, donem].filter(Boolean).join(' · ') || undefined, birim, hazirlayan, filigran: taslak && 'TASLAK' as const,

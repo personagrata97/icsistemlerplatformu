@@ -119,7 +119,7 @@ export class AyarService {
     }
 
     private fark(a: TaramaAyari, eski: string, yeni: string) {
-        const yaz = (d: string) => (a.birim === 'EVET_HAYIR' ? (d === '1' ? 'Açık' : 'Kapalı') : a.birim === 'METIN' ? d || 'boş' : Number(d).toLocaleString('tr-TR'));
+        const yaz = (d: string) => (a.birim === 'EVET_HAYIR' ? (d === '1' ? 'Açık' : 'Kapalı') : a.birim === 'METIN' ? d || 'boş' : `${a.birim === 'YUZDE' ? '%' : ''}${Number(d).toLocaleString('tr-TR')}`);
         return `${a.ad}: ${yaz(eski)} yerine ${yaz(yeni)}.`;
     }
     private async gunluk(action: string, kod: string, details: string) {

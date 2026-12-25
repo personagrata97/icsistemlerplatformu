@@ -1,6 +1,6 @@
 import {
-    ActivitySquare, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
-    Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
+    ActivitySquare, ArrowDown, ArrowUp, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
+    Link2, Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, Plus, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
 } from 'lucide-react';
 
 export type IslemTonu = 'default' | 'success' | 'warning' | 'danger';
@@ -45,6 +45,12 @@ export const ISLEMLER = {
     surumYukle: i('Yeni Sürüm Yükle', FileUp),
     guncelle: i('Güncelle', RefreshCw),
     komiteyeGonder: i('Komiteye Gönder', Send),
+    altBirimEkle: i('Alt Birim Ekle', Plus),
+    birimeBagla: i('Birime Bağla', Link2),
+    kadroyaBagla: i('Ünvana Bağla', Link2),
+    listeyeEkle: i('Listeye Ekle', Plus),
+    yukariAl: i('Yukarı Al', ArrowUp),
+    asagiAl: i('Aşağı Al', ArrowDown),
     // Dışarı alma
     indir: i('İndir', Download),
     pdfIndir: i('PDF İndir', Download),

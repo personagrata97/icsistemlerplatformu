@@ -17,7 +17,7 @@ export default function ActionLink({
     className = '',
     variant = 'primary'
 }: ActionLinkProps) {
-    const baseClasses = "group inline-flex items-center font-semibold transition-all duration-200 text-sm";
+    const baseClasses = "group -my-1.5 inline-flex items-center py-1.5 font-semibold transition-all duration-200 text-sm";
     const variantClasses = {
         primary: "text-primary hover:text-primary-hover",
         secondary: "text-slate-600 hover:text-slate-900"

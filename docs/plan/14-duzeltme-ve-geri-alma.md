@@ -37,6 +37,7 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | İzin, efor, eğitim, özlük | Kişi düzenler | Yetkili karar verir | Gerekçeyle iptal ya da düzeltme |
 | Personel | Düzenle | - | Gerekçeyle pasife alınır, silinmez |
 | Belge (Bilgi Bankası) | Yeni sürüm | - | Gerekçeyle silinir; imzalı rapor silinmez |
+| Organizasyon birimi, ünvan | Düzenle (ad bütün kayıtlarda değişir), kullanılmamışsa Sil | - | Gerekçeyle pasife alınır, işleri devredilir; Etkinleştir |
 | Denetim kuralları, kurum bilgileri | Gerekçeli değişiklik | İkinci yetkili onaylar | Eski sürüme dönülür |
 
 ## Kuralın henüz uygulanmadığı kayıtlar
@@ -47,5 +48,4 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | Kalite değerlendirmesi | T-15 |
 | Kurum içi mevzuat | T-17 |
 | Denetim evreni kaydı | T-07 |
-| Organizasyon birimi, ünvan | Y-01, Y-02 |
 | Kullanıcı ve rol | Y-03, G-18 |

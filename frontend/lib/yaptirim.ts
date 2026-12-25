@@ -25,8 +25,9 @@ export interface Eslesme {
 }
 export interface MusteriKaydi {
     musteri_id: string; ad_soyad: string; musteriTuru: string; sube: string | null; segment: string | null; uyruk: string | null; dogumTarihi: string | null; pasaportNo: string | null; tckn: string | null; vergiNo: string | null;
-    sozlesmeler: { sozlesme_id: string; toplam_tutar: number; baslangic_tarihi: string; durum: string; devirVarMi: boolean; devirTarihi: string | null; devralanAdSoyad: string | null; fesihTalepTarihi: string | null }[];
-    hareketler: { hareket_id: string; sozlesme_id: string; tarih: string; tutar: number; tip: string; odemeYonu: string | null; alacakliAdSoyad: string | null; alacakliIban: string | null }[];
+    telefon: string | null; adres: string | null; meslek: string | null; aylikGelir: number | null;
+    sozlesmeler: { sozlesme_id: string; toplam_tutar: number; baslangic_tarihi: string; durum: string; sube: string | null; fesihTalepTarihi: string | null; tahsisat_hakedis_tarihi: string | null; teslim_tarihi_planlanan: string | null; teslim_tarihi_gerceklesen: string | null; devirler: { id: string; tarih: string; devredenAd: string | null; devralanAd: string | null; yakinlik: string | null }[] }[];
+    hareketler: { hareket_id: string; sozlesme_id: string; tarih: string; tutar: number; tip: string; kanal: string | null; odeyenAdSoyad: string | null; alacakliAdSoyad: string | null; alacakliIban: string | null }[];
     eslesmeler: { id: string; durum: string; skor: number; eslesenAd: string | null; entity: { adSoyad: string; list: { ad: string } } }[];
 }
 export type EslesmeSonucu = 'DOGRULANDI' | 'YANLIS_ESLESME';
@@ -34,7 +35,7 @@ export type EslesmeIslemi = 'KARAR' | 'GERI_CEK' | 'IADE_ET' | 'ONAYLA' | 'YENID
 export interface UyumNotu { id: string; islem: string | null; metin: string; yazan: string | null; created_at: string }
 export interface EslesmeDetayi extends Eslesme { notlar: UyumNotu[]; islemler: AkisIslemi<EslesmeIslemi>[]; onayGerekir: Record<EslesmeSonucu, boolean> }
 export interface TaramaKaydi { id: string; tetikleyici: string; tarananKayitSayisi: number; eslesmeSayisi: number; baslangic: string; bitis: string | null; calistiran: string }
-export interface TaramaAyari { kod: string; ad: string; aciklama: string; deger: string; varsayilan: string; birim: string; grup: 'YAPTIRIM' | 'SENARYO' | 'RISK' | 'BILDIRIM'; minVal: number | null; maxVal: number | null; updated_at: string | null; guncelleyen: string; oneri: AyarOnerisi | null }
+export interface TaramaAyari { kod: string; ad: string; aciklama: string; deger: string; varsayilan: string; birim: string; grup: 'YAPTIRIM' | 'SENARYO' | 'RISK' | 'BILDIRIM'; bolum?: string; minVal: number | null; maxVal: number | null; updated_at: string | null; guncelleyen: string; oneri: AyarOnerisi | null }
 export interface AyarOnerisi { deger: string; gerekce: string; oneren: string | null; tarih: string; benim: boolean }
 export interface AyarEtkisi { baslik: string; satirlar: { ad: string; simdi: number; yeni: number }[] }
 

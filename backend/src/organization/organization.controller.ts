@@ -1,63 +1,34 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query } from '@nestjs/common';
-import { OrganizationService } from './organization.service';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { BirimBaglaDto, BirimDto, BirimPasifDto, SiraDto, KadroBaglaDto, KadroDto, KadroDurumDto } from './organizasyon.dto';
+import { OrganizationService } from './organization.service';
+import { KadroService } from './kadro.service';
 
 @Controller('organization')
+@RequirePermissions('ADMIN:ORG_MANAGE')
 export class OrganizationController {
-    constructor(private readonly organizationService: OrganizationService) { }
+    constructor(private readonly birimler: OrganizationService, private readonly kadro: KadroService) { }
 
-    @Get('tree')
-    @OturumYeterli()
-    getTree() {
-        return this.organizationService.getTree();
-    }
+    @Get('units') @OturumYeterli() liste() { return this.birimler.birimler(); }
+    @Get('yonetim') yonetim() { return this.birimler.yonetim(); }
+    @Get('kisiler') kisiler() { return this.birimler.kisiler(); }
 
-    @Get('units')
-    @OturumYeterli()
-    getUnits() {
-        return this.organizationService.getUnits();
-    }
+    @Get('titles') @OturumYeterli() kadroListesi(@Query('module') modul?: string) { return this.kadro.secilebilir(modul); }
+    @Get('titles/yonetim') kadroYonetim() { return this.kadro.yonetim(); }
+    @Post('titles') kadroEkle(@Body() dto: KadroDto) { return this.kadro.ekle(dto); }
+    @Post('titles/bagla') kadroBagla(@Body() dto: KadroBaglaDto) { return this.kadro.bagla(dto.ad, dto.kadroId); }
+    @Post('titles/ornek') kadroOrnek() { return this.kadro.ornek(); }
+    @Put('titles/:id') kadroGuncelle(@Param('id') id: string, @Body() dto: KadroDto) { return this.kadro.guncelle(id, dto); }
+    @Post('titles/:id/sira') kadroSirala(@Param('id') id: string, @Body() dto: SiraDto) { return this.kadro.sirala(id, dto.yon); }
+    @Post('titles/:id/durum') kadroDurum(@Param('id') id: string, @Body() dto: KadroDurumDto) { return this.kadro.durum(id, dto.aktif); }
+    @Delete('titles/:id') kadroSil(@Param('id') id: string) { return this.kadro.sil(id); }
 
-    @Post()
-    @RequirePermissions('ADMIN:ORG_MANAGE')
-    createNode(@Body() data: any) {
-        return this.organizationService.createNode(data);
-    }
-
-    @Put(':id')
-    @RequirePermissions('ADMIN:ORG_MANAGE')
-    updateNode(@Param('id') id: string, @Body() data: any) {
-        return this.organizationService.updateNode(id, data);
-    }
-
-    @Delete(':id')
-    @RequirePermissions('ADMIN:ORG_MANAGE')
-    deleteNode(@Param('id') id: string) {
-        return this.organizationService.deleteNode(id);
-    }
-
-    // --- JobTitles API ---
-    @Get('titles')
-    @OturumYeterli()
-    getJobTitles(@Query('module') module?: string) {
-        return this.organizationService.getJobTitles(module);
-    }
-
-    @Post('titles')
-    @RequirePermissions('ADMIN:ORG_MANAGE')
-    createJobTitle(@Body() data: any) {
-        return this.organizationService.createJobTitle(data);
-    }
-
-    @Put('titles/:id')
-    @RequirePermissions('ADMIN:ORG_MANAGE')
-    updateJobTitle(@Param('id') id: string, @Body() data: any) {
-        return this.organizationService.updateJobTitle(id, data);
-    }
-
-    @Delete('titles/:id')
-    @RequirePermissions('ADMIN:ORG_MANAGE')
-    deleteJobTitle(@Param('id') id: string) {
-        return this.organizationService.deleteJobTitle(id);
-    }
+    @Post() ekle(@Body() dto: BirimDto) { return this.birimler.ekle(dto); }
+    @Post('bagla') bagla(@Body() dto: BirimBaglaDto) { return this.birimler.bagla(dto.ad, dto.birimId); }
+    @Post('ornek') ornek() { return this.birimler.ornek(); }
+    @Put(':id') guncelle(@Param('id') id: string, @Body() dto: BirimDto) { return this.birimler.guncelle(id, dto); }
+    @Post(':id/pasif') pasifeAl(@Param('id') id: string, @Body() dto: BirimPasifDto) { return this.birimler.pasifeAl(id, dto); }
+    @Post(':id/etkin') etkinlestir(@Param('id') id: string) { return this.birimler.etkinlestir(id); }
+    @Post(':id/sira') sirala(@Param('id') id: string, @Body() dto: SiraDto) { return this.birimler.sirala(id, dto.yon); }
+    @Delete(':id') sil(@Param('id') id: string) { return this.birimler.sil(id); }
 }

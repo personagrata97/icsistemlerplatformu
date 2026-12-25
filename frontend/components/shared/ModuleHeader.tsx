@@ -51,16 +51,16 @@ export default function ModuleHeader({
                     <Tooltip content="Menüyü Aç/Kapat" position="bottom">
                         <button
                             onClick={onToggleSidebar}
-                            className="mr-1 sm:mr-4 p-2 text-slate-600 hover:text-primary rounded-lg transition-colors"
+                            className="p-2 sm:mr-4 text-slate-600 hover:text-primary rounded-lg transition-colors"
                         >
                             <Menu size={24} />
                         </button>
                     </Tooltip>
                 )}
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     {geri ? (
                         <Tooltip content={`${sayfaBul(geri)?.ad} sayfasına dön`} position="bottom">
-                            <Link href={geri} aria-label="Geri" className="flex w-10 h-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary">
+                            <Link href={geri} aria-label="Geri" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border sm:h-10 sm:w-10 border-slate-200 bg-white text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary">
                                 <ArrowLeft size={20} />
                             </Link>
                         </Tooltip>
@@ -85,7 +85,7 @@ export default function ModuleHeader({
                 <Tooltip content="Modül Seçimi" position="bottom">
                     <Link
                         href="/"
-                        className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                        className={`rounded-lg p-2 text-slate-400 transition-colors hover:bg-primary/5 hover:text-primary ${geri ? 'max-sm:hidden' : ''}`}
                     >
                         <Home size={20} />
                     </Link>

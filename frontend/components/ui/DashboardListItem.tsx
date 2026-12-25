@@ -35,7 +35,7 @@ export default function DashboardListItem({
             <div className="flex w-full min-w-0 flex-1 items-center gap-3">
                 {icon && <div className="shrink-0">{icon}</div>}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <OverflowTooltip content={title} className={`text-sm font-medium text-slate-700 transition-colors ${href || onClick ? 'group-hover:text-primary' : ''}`}>
+                    <OverflowTooltip content={title} className={`text-sm font-medium text-slate-700 max-sm:!whitespace-normal transition-colors ${href || onClick ? 'group-hover:text-primary' : ''}`}>
                         {title}
                     </OverflowTooltip>
                     {(code || subtitle) && (

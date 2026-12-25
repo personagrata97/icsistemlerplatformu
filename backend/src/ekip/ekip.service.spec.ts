@@ -18,6 +18,7 @@ describe('Modül ekibi', () => {
                 findFirst: jest.fn(async () => uye), findUnique: jest.fn(async () => null), findUniqueOrThrow: jest.fn(async () => ({ department: 'Risk Yönetimi' })),
                 update: jest.fn(async () => ({ id: 'u1' })), create: jest.fn(async () => ({ id: 'yeni' })), count: jest.fn(async () => 1),
             },
+            orgUnit: { findFirst: jest.fn(async () => ({ name: 'Risk Yönetimi' })) },
             role: { findFirst: jest.fn(async () => ({ id: 'r1', name: 'Risk Uzmanı' })) },
         };
         servis = new EkipService(prisma, kayitlar as any, { etkin: true } as any);
@@ -43,7 +44,7 @@ describe('Modül ekibi', () => {
         await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' }, 'm1')).resolves.toEqual({ id: 'u1' });
     });
 
-    it('yeni kişi yöneticinin birimine ve uzman rolüne eklenir, kayıtlı kullanıcı adı değiştirilmez', async () => {
+    it('yeni kişi modülü yürüten birime ve uzman rolüne eklenir, kayıtlı kullanıcı adı değiştirilmez', async () => {
         await servis.ekle('RISK', { displayName: 'Ali Can', username: 'Ali.Can' }, 'm1');
         expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({ username: 'ali.can', department: 'Risk Yönetimi', isAdUser: true, email: null });
         expect(prisma.role.findFirst.mock.calls[0][0].where.code).toBe(ROL.RISK_UZMANI);
