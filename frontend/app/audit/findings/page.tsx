@@ -116,7 +116,7 @@ function FindingsPageInner() {
         <>
             <PageTabs sekmeler="bulgular" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 mb-6">
                 <StatCard
                     title="Toplam" value={Object.values(ozet?.risk ?? {}).reduce((t, n) => t + n, 0)}
                     active={!liste.suzgec.riskSeviyesi.length && !liste.suzgec.durum.length} onClick={() => { suz('riskSeviyesi', []); suz('durum', []); }}

@@ -20,7 +20,7 @@ export default function EthicsDashboard({ stats, say, onAc }: {
     const kart = (alan: 'gecikme' | 'sonuc', deger: string) => ({ value: say(alan, [deger]), onClick: () => onAc(alan, deger) });
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Geciken" {...kart('gecikme', 'Geciken')} icon={<AlertCircle size={20} />} tone="danger" infoTooltip="İnceleme süresi dolmuş, kapatılmamış bildirimler" />
                 <StatCard title="Disiplin Süreci" {...kart('sonuc', 'Disiplin Süreci')} icon={<Gavel size={20} />} />
                 <StatCard title="Soruşturma ya da Bulgu" {...kart('sonuc', 'Soruşturma ya da Bulgu')} icon={<FileText size={20} />} />

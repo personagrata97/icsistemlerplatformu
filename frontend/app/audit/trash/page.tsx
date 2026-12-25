@@ -198,7 +198,7 @@ function TrashPageContent() {
     return (
         <div className="space-y-6">
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-2">
                 <StatCard
                     title="Toplam Silinen"
                     value={silinenler.length}

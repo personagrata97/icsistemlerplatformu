@@ -128,7 +128,7 @@ export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
     const ozet = veri.summary;
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Toplam Kayıt" value={ozet.total.toLocaleString('tr-TR')} icon={Database} active={!liste.suzulu} onClick={liste.temizle} />
                 <StatCard title="Bugünkü İşlem" value={ozet.today.toLocaleString('tr-TR')} icon={Clock} active={bugunSecili} onClick={() => liste.tarihSec(bugunSecili ? TARIHSIZ : { bas: bugun, son: bugun })} />
                 <StatCard title="Silme ve Yetki İşlemleri" value={ozet.critical.toLocaleString('tr-TR')} icon={AlertCircle} tone="warning" {...liste.kart('islemGrubu', ['Silme ve Yetki'])} />

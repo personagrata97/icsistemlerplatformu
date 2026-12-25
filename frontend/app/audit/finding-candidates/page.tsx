@@ -24,7 +24,7 @@ export default function BulguAdaylariPage() {
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                 <StatCard title="Değerlendirme Bekleyenler" value={ozet?.bekleyen ?? '-'} icon={Lightbulb} tone="warning" infoTooltip="Limitini aşan risk göstergeleri ile önemi yüksek ya da süresi geçmiş kontrol eksiklikleri" {...liste.kart('durum', ['BEKLIYOR'])} />
                 <StatCard title="Bulgu Açılanlar" value={ozet?.bulguAcilan ?? '-'} icon={FileText} {...liste.kart('durum', ['BULGU'])} />
                 <StatCard title="Gerek Görülmeyenler" value={ozet?.gerekGorulmeyen ?? '-'} icon={MinusCircle} tone="neutral" {...liste.kart('durum', ['GEREK_GORULMEDI'])} />

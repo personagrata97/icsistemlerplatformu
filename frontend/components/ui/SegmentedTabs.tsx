@@ -1,4 +1,6 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect, useRef } from 'react';
 import { LucideIcon } from 'lucide-react';
 import Tooltip from './Tooltip';
 
@@ -21,10 +23,17 @@ interface SegmentedTabsProps {
 
 export default function SegmentedTabs({ tabs, activeTab, onChange, className = '' }: SegmentedTabsProps) {
     const isDense = tabs.length > 5;
+    const serit = useRef<HTMLDivElement>(null);
+    // Telefonda sekmeler tek satırda kayar; seçili sekme görünür yere gelir.
+    useEffect(() => {
+        const kap = serit.current, secili = kap?.querySelector<HTMLElement>('[aria-pressed="true"]');
+        if (kap && secili) kap.scrollLeft = secili.offsetLeft - (kap.clientWidth - secili.offsetWidth) / 2;
+    }, [activeTab]);
 
     return (
         <div
-            className={`bg-slate-100 p-1 rounded-xl flex flex-wrap items-center gap-1 w-fit max-w-full ${className}`}
+            ref={serit}
+            className={`kaydirma-gizli relative bg-slate-100 p-1 rounded-xl flex overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-1 w-fit max-w-full ${className}`}
         >
             {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -40,7 +49,7 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                         aria-pressed={isActive}
                         className={`
                             ${isDense ? 'px-2.5 py-1.5 text-xs gap-1.5' : 'px-3 py-1.5 text-kart gap-1.5'}
-                            font-semibold rounded-lg transition-all flex items-center whitespace-nowrap
+                            shrink-0 font-semibold rounded-lg transition-all flex items-center whitespace-nowrap
                             ${isActive
                                 ? 'bg-white text-primary shadow-sm ring-1 ring-black/5'
                                 : tab.disabled

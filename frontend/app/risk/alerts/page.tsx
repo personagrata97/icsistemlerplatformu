@@ -26,7 +26,7 @@ export default function RiskAlertsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Birime Atanacaklar" value={ozet?.yeni ?? '-'} icon={AlertTriangle} tone="danger" infoTooltip="Yeni oluşan, henüz bir birime atanmamış uyarılar" {...liste.kart('durum', ['OPEN'])} />
                 <StatCard title="Yanıtı Beklenenler" value={ozet?.yanitBekleyen ?? '-'} icon={Clock} tone="warning" infoTooltip="Birime atanmış, birimin yanıtı beklenen uyarılar" {...liste.kart('durum', ['ASSIGNED'])} />
                 <StatCard title="Yanıtlananlar" value={ozet?.yanitlanan ?? '-'} icon={MessageSquare} infoTooltip="Birimin yanıtladığı, değerlendirmenizi bekleyen uyarılar" {...liste.kart('durum', ['RESPONSE_SUBMITTED'])} />

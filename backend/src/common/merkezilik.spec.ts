@@ -39,6 +39,11 @@ describe('Ortak bileşenler', () => {
         expect(tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y))).toEqual([]);
     });
 
+    it('sayı kartları telefonda da yan yana durur', () => {
+        const desen = /grid-cols-1[^"\n]*"[^\n]*\n(?:[^\n]*\n)?[^\n]*<StatCard/;
+        expect(tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y))).toEqual([]);
+    });
+
     it('tarayıcı ipucu kullanılmaz; ipucu Tooltip ile verilir', () => {
         const desen = /<(?!iframe)[a-z][a-z0-9]*\b(?:[^>{]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*?\stitle=/;
         const bulunan = tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y));

@@ -100,6 +100,16 @@
         color: #cbd5e1;
     }
 
+    @media (max-width: 639px) {
+        html.dark .tbl-row {
+            border-bottom-color: #1e293b;
+        }
+
+        html.dark .tbl-row td::before {
+            color: #94a3b8;
+        }
+    }
+
     html.dark .cell-title {
         color: #f1f5f9;
     }

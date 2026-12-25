@@ -90,7 +90,7 @@ export default function useSunucuListesi<T, K extends Alan>(oku: (istek: ListeIs
             loading: yukleniyor && !veri,
             sortColumn: sira.sutun,
             sortDirection: sira.yon,
-            onSort: (sutun: string) => { setSira(s => ({ sutun, yon: s.sutun === sutun && s.yon === 'asc' ? 'desc' : 'asc' })); setSayfa(1); },
+            onSort: (sutun: string, yon?: 'asc' | 'desc') => { setSira(s => ({ sutun, yon: yon ?? (s.sutun === sutun && s.yon === 'asc' ? 'desc' : 'asc') })); setSayfa(1); },
             searchTerm: aranan,
             hasActiveFilters: suzulu,
             onClearFilters: temizle,

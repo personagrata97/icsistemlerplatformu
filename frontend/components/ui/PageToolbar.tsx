@@ -70,10 +70,12 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
                     </div>
                 )}
                 {leftActions}
+                {/* Telefonda yenileme aramanın yanında durur */}
+                {onRefresh && !noSearch && <RefreshButton onClick={onRefresh} className="shrink-0 sm:hidden" />}
             </div>
 
             {/* Right Side: Actions & Global Tools */}
-            <div className={`flex flex-wrap items-center justify-end gap-2 ${sade ? "" : "w-full md:w-auto"}`}>
+            <div className={`flex flex-wrap items-center justify-end gap-2 ${sade ? "" : "w-full max-sm:[&>*]:grow max-sm:[&>*>button]:w-full md:w-auto"}`}>
                 {!!(cubuk?.suzgecler.length || cubuk?.tarih) && (
                     <DataFilterPanel
                         data={[]} onClear={cubuk.temizle}
@@ -108,7 +110,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
                     </Button>
                 )}
 
-                {onRefresh && <RefreshButton onClick={onRefresh} />}
+                {onRefresh && <RefreshButton onClick={onRefresh} className={noSearch ? 'max-sm:!w-9 max-sm:!grow-0' : 'max-sm:hidden'} />}
             </div>
         </div>
     );

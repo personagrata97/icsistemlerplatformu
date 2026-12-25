@@ -14,7 +14,7 @@ export default function EgitimBolumu({ kanca, hedefli }: { kanca: OzlukKancasi; 
     const o = ozluk?.egitimOzeti;
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <StatCard olcu title={`${o?.yil ?? ''} Yılı Eğitim Saati`} value={o ? (hedefli ? `${o.tamamlanan} / ${o.hedef}` : o.tamamlanan) : '-'} tone="success" icon={CheckCircle2} infoTooltip="Bu yıl tamamlanan eğitimlerin toplamı; eğitim, bittiği yıla sayılır." />
                 <StatCard olcu title="Planlanan Eğitim Saati" value={o?.planlanan} tone="neutral" icon={Clock} />
             </div>

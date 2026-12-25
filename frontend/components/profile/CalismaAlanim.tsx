@@ -81,7 +81,7 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
 
             {sekme === 'overview' && (
                 <>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
                         <StatCard title="Süren Kaydım" value={suren.length} icon={Briefcase} onClick={kayitlara()} />
                         <StatCard title="Termini Geçen" value={sayi('Termini Geçen')} tone="danger" icon={AlertTriangle} onClick={kayitlara('Termini Geçen')} />
                         <StatCard title="30 Gün İçinde Dolacak" value={sayi('30 Gün İçinde Dolacak')} tone="warning" icon={CalendarClock} onClick={kayitlara('30 Gün İçinde Dolacak')} />

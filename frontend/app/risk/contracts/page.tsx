@@ -56,7 +56,7 @@ export default function SozlesmePortfoyu() {
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Aktif" value={say('AKTIF')} icon={FileText} {...liste.kart('durum', ['AKTIF'])} />
                 <StatCard title="Takipte" value={say('TAKIPTE')} icon={AlertTriangle} tone="danger" {...liste.kart('durum', ['TAKIPTE'])} />
                 <StatCard title="Tamamlandı" value={say('TAMAMLANDI')} icon={CheckCircle2} tone="success" {...liste.kart('durum', ['TAMAMLANDI'])} />

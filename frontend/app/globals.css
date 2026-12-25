@@ -261,6 +261,126 @@ h1, h2, h3, h4, h5, h6 {
     border-left: 1px solid var(--border);
 }
 
+.hucre {
+    display: contents;
+}
+
+.kaydirma-gizli {
+    scrollbar-width: none;
+}
+
+.kaydirma-gizli::-webkit-scrollbar {
+    display: none;
+}
+
+/* Telefonda satır karta dönüşür: üstte kod ve ad, altında başlığıyla alanlar, sonda işlemler */
+@media (max-width: 639px) {
+    .data-table,
+    .data-table tbody {
+        display: block;
+    }
+
+    .data-table thead {
+        display: none;
+    }
+
+    .tbl-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        position: relative;
+        padding: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .tbl-row:last-child {
+        border-bottom: none;
+    }
+
+    .tbl-row td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        max-width: none;
+        padding: 0;
+        border: none;
+        text-align: right;
+        white-space: normal;
+    }
+
+    .tbl-row td {
+        font-size: 0.8125rem;
+    }
+
+    .tbl-row td::before {
+        content: attr(data-baslik);
+        flex-shrink: 0;
+        font-size: 0.75rem;
+        color: #64748b;
+    }
+
+    .hucre {
+        display: block;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .hucre > * {
+        min-width: 0;
+        max-width: 100%;
+        margin-left: auto;
+        margin-right: 0;
+        text-align: inherit;
+    }
+
+    .hucre > .flex {
+        justify-content: flex-end;
+    }
+
+    .tbl-row td[data-kart='bos'],
+    .tbl-row td[data-kart='ad']::before,
+    .tbl-row td[data-kart='kod']::before,
+    .tbl-row td[data-kart='secim']::before,
+    .tbl-row td[data-kart='islem']::before {
+        display: none;
+    }
+
+    .tbl-row td[data-kart='kod'],
+    .tbl-row td[data-kart='ad'] {
+        justify-content: flex-start;
+        text-align: left;
+    }
+
+    .tbl-row td[data-kart='ad'] {
+        margin-bottom: 0.25rem;
+    }
+
+    .tbl-row td[data-kart='ad'] .hucre {
+        width: 100%;
+    }
+
+    .tbl-row td:is([data-kart='kod'], [data-kart='ad']) .hucre > * {
+        margin-left: 0;
+    }
+
+    .tbl-row td:is([data-kart='kod'], [data-kart='ad']) .hucre > .flex {
+        justify-content: flex-start;
+    }
+
+    .tbl-row td[data-kart='secim'] {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+    }
+
+    .data-table .tbl-islem {
+        position: static;
+        justify-content: flex-end;
+        margin-top: 0.25rem;
+    }
+}
+
 /* Hücre içindeki ana satır, alt satır ve tarih */
 .cell-title {
     font-weight: 600;

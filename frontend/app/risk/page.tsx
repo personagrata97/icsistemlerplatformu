@@ -101,7 +101,7 @@ export default function RiskPanosu() {
                 />
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Limiti Aşanlar" value={say('RED')} icon={AlertTriangle} tone="danger" {...kart('RED')} />
                 <StatCard title="Erken Uyarıdakiler" value={say('YELLOW')} icon={Gauge} tone="warning" infoTooltip="Erken uyarı eşiğini geçen, limitini henüz aşmayan göstergeler" {...kart('YELLOW')} />
                 <StatCard title="Hesaplanamayanlar" value={say(VERISIZ)} icon={HelpCircle} tone="neutral" infoTooltip="Verisi eksik olduğu için değeri bulunmayan göstergeler" {...kart(VERISIZ)} />

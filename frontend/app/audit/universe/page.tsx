@@ -450,8 +450,9 @@ function AuditUniversePageContent() {
         showToast('Risk ve kontrol tablosu dışa aktarıldı.', 'success');
     };
 
-    const handleSort = (col: string) => {
-        if (sortColumn === col) { setSortDir(d => d === 'asc' ? 'desc' : 'asc'); }
+    const handleSort = (col: string, yon?: 'asc' | 'desc') => {
+        if (yon) { setSortColumn(col); setSortDir(yon); }
+        else if (sortColumn === col) { setSortDir(d => d === 'asc' ? 'desc' : 'asc'); }
         else { setSortColumn(col); setSortDir('desc'); }
     };
 
@@ -786,7 +787,7 @@ function AuditUniversePageContent() {
             </div>
 
             {/* Toplam Gösterge Kartları */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard
                     title="Toplam Birim"
                     value={statsCounts.total}

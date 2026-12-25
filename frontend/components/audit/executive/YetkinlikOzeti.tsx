@@ -25,7 +25,7 @@ export default function YetkinlikOzeti() {
     return (
         <DashboardWidget widgetType="skills" title="Ekibin Yetkinlik Düzeyi" icon={Target} infoTooltip="Yetkinlik Matrisi'ndeki puanların 4 üzerinden ortalaması" actionHref="/audit/staff/skills" actionLabel="Yetkinlik Matrisi">
             {!alanlar.length ? <EmptyState variant="minimal" icon={Target} title="Değerlendirme yok" description="Ekip değerlendirildiğinde ortalamalar burada görünür." /> : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
                     {alanlar.map((a, i) => (
                         <StatCard olcu key={a.ad} title={a.ad} value={`${puanYaz(a.puan)} / 4`} subtext={farkli && i === 0 ? 'Geliştirilecek alan' : farkli && i === alanlar.length - 1 ? 'En güçlü alan' : `${a.kisi} kişi değerlendirildi`} tone="info" />
                     ))}

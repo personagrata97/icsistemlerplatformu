@@ -53,7 +53,7 @@ export default function EkipTakvimi({ modul, sekmeler }: { modul: YetkinlikModul
     return (
         <div className="space-y-6">
             <PageTabs sekmeler={sekmeler} />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard olcu title="Ekip" value={veri ? ekip.length : '-'} icon={Users} subtext={veri ? `${topla('calisilabilirGun')} çalışılabilir gün` : undefined} infoTooltip="Çalışılabilir gün: üç aydaki iş günlerinden izin ve eğitim günleri çıkarılır." />
                 <StatCard olcu title="Görevli Gün" value={veri ? topla('gorevGunu') : '-'} icon={Briefcase} subtext={veri && topla('calisilabilirGun') ? `Doluluk %${Math.round((topla('gorevGunu') / topla('calisilabilirGun')) * 100)}` : undefined} infoTooltip="Aynı güne denk gelen görevler bir gün sayılır." />
                 <StatCard olcu title="İzin Günü" value={veri ? topla('izinGunu') : '-'} icon={CalendarDays} />

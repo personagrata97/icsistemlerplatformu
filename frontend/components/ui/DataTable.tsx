@@ -1,5 +1,6 @@
 'use client';
 import Checkbox from '@/components/ui/Checkbox';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 import React from 'react';
 import LoadingState from './LoadingState';
@@ -163,7 +164,7 @@ interface DataTableProps<T> {
     // Sorting
     sortColumn?: string;
     sortDirection?: 'asc' | 'desc';
-    onSort?: (columnKey: string) => void;
+    onSort?: (columnKey: string, yon?: 'asc' | 'desc') => void;
     // Header
     title?: string;
     description?: string;
@@ -233,6 +234,14 @@ export default function DataTable<T>({
         }
     };
 
+    /** Telefonda başlık satırı yoktur; sıralama listeden seçilir */
+    const sirala = (secim: string) => {
+        const i = secim.lastIndexOf(':'), sutun = secim.slice(0, i), yon = secim.slice(i + 1) as 'asc' | 'desc';
+        if (onSort) return onSort(sutun, yon);
+        setInternalSortCol(sutun);
+        setInternalSortDir(yon);
+    };
+
     // Tablo kabına sığmıyorsa sabit İşlemler sütunu çizgiyle ayrılır
     const [tasiyor, setTasiyor] = React.useState(false);
     const gozlemci = React.useRef<ResizeObserver>();
@@ -253,6 +262,8 @@ export default function DataTable<T>({
     const growVar = columns.some(c => c.grow);
     /** Kaydın adını taşıyan sütun koyu yazılır, kalan metin sütunları düz kalır */
     const baslikSutunu = (columns.find(c => c.grow) ?? columns.find(c => !c.type && c.key !== ISLEM_SUTUNU))?.key;
+    /** Telefondaki kartın başlığı: ad ilk iki sütundan birindeyse o, değilse ilk sütun */
+    const kartBasligi = columns.slice(0, 2).some(c => c.key === baslikSutunu) ? baslikSutunu : columns[0]?.key;
     /** Sıralama oku yalnızca kayıtta karşılaştırılacak değeri olan sütunda çıkar */
     const siralanan = React.useMemo(
         () => new Set(columns.filter(col => col.key !== ISLEM_SUTUNU && (onSort ? col.sortable : col.sortable !== false
@@ -478,6 +489,16 @@ export default function DataTable<T>({
     return (
         <div className={`card !p-0 overflow-hidden ${className}`}>
             {renderTableHeader()}
+            {siralanan.size > 0 && safeData.length > 1 && (
+                <div className="border-b border-slate-100 px-4 py-3 sm:hidden">
+                    <CustomSelect
+                        size="sm" ariaLabel="Sıralama" placeholder="Sırala"
+                        value={activeSortCol && activeSortDir && siralanan.has(activeSortCol) ? `${activeSortCol}:${activeSortDir}` : ''}
+                        onChange={v => sirala(v as string)}
+                        options={columns.filter(c => siralanan.has(c.key)).flatMap(c => [{ value: `${c.key}:asc`, label: `${c.header}, artan` }, { value: `${c.key}:desc`, label: `${c.header}, azalan` }])}
+                    />
+                </div>
+            )}
             <div ref={kaydirma} className={`overflow-x-auto ${tasiyor ? 'tasan' : ''}`}>
                 <table className="data-table">
                     <thead className={`${stickyHeader ? 'sticky top-0 z-10' : ''}`}>
@@ -538,7 +559,7 @@ export default function DataTable<T>({
                                     `}
                                 >
                                     {selectable && (
-                                        <td>
+                                        <td data-kart="secim">
                                             <div className="flex items-center justify-center">
                                                 <Checkbox
                                                     checked={isSelected}
@@ -553,19 +574,24 @@ export default function DataTable<T>({
                                             ? col.render(item, startIndex + index)
                                             : renderCellContent(item, col);
                                         const isActionCol = col.key === ISLEM_SUTUNU;
+                                        // Telefonda satır karta dönüşür: kod ve ad üstte, boş alan gizli, kalanlar başlığıyla alt alta
+                                        const bos = rendered === null || rendered === undefined || rendered === '' || rendered === '-' || (!col.render && [null, undefined, ''].includes((item as any)[col.key]));
+                                        const kart = isActionCol ? 'islem' : col.key === kartBasligi ? 'ad' : col === columns[0] && col.header ? 'kod' : bos ? 'bos' : 'alan';
                                         return (
                                             <td
                                                 key={col.key}
+                                                data-kart={kart}
+                                                data-baslik={col.header}
                                                 className={`${isActionCol ? 'tbl-islem' : ''} ${col.grow ? 'max-w-0' : ''} ${col.align === 'right' ? 'whitespace-nowrap text-right' : col.align === 'left' ? 'text-left' : 'text-center'}`}
                                             >
-                                                {isActionCol ? (
+                                                <div className="hucre">{isActionCol ? (
                                                     <div className={`w-full flex items-center ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
                                                         {rendered}
                                                     </div>
                                                 ) : growVar && !col.grow && typeof rendered === 'string' && rendered.length > 14 ? (
                                                     /* Genişleyen sütun uzun metni tek kelimeye sıkıştırmasın */
                                                     <span className="block min-w-[8.5rem]">{rendered}</span>
-                                                ) : rendered}
+                                                ) : rendered}</div>
                                             </td>
                                         );
                                     })}

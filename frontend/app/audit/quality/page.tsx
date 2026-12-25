@@ -454,7 +454,7 @@ function QualityAssurancePageContent() {
             />
 
             {/* 2. Stat Cards (her zaman görünür) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-2">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 mb-2">
                 <StatCard title="İyi Performans" value={metrics.filter(m => m.status === 'İyi').length} tone="success" icon={<CheckCircle size={20} />}
                     infoTooltip="Hedefine ulaşan veya hedefini aşan metriklerin sayısıdır."
                     active={activeTab === 'metrics' && filterStatus.includes('İyi')}
@@ -674,7 +674,7 @@ function QualityAssurancePageContent() {
                                     description={`${annualAssurance.year} yılı kapsamında ${annualAssurance.metrics?.completedAudits ?? 0}/${annualAssurance.metrics?.totalAudits ?? 0} denetim tamamlandı, ${annualAssurance.metrics?.openCriticalFindings ?? 0} açık kritik bulgu, ${annualAssurance.metrics?.recurringFindings ?? 0} tekerrür eden bulgu mevcuttur. QAIP dosya gözden geçirme yeterlilik oranı: %${annualAssurance.metrics?.qaipPassRate ?? 100}.`}
                                 />
 
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                                     <StatCard olcu
                                         title="Tamamlanan Denetim"
                                         value={`${annualAssurance.metrics?.completedAudits ?? 0} / ${annualAssurance.metrics?.totalAudits ?? 0}`}

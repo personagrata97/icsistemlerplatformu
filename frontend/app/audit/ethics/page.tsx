@@ -212,7 +212,7 @@ function EthicsPageContent() {
                 /* List View Content */
                 <div className="space-y-6">
                     {/* Basic KPI Cards for List View - DYNAMIC & INTERACTIVE */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-2">
                         <StatCard
                             title="Açık (Yeni)"
                             value={liste.say('durum', ['Yeni'])}

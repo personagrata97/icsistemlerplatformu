@@ -88,7 +88,7 @@ export default function LikiditeSekmesi() {
             {haftaDurumu && hafta.durum !== 'UYUMLU' && <Alert variant={haftaDurumu.seviye === 'RED' ? 'error' : 'warning'} title={`Son haftanın ortalaması: ${haftaDurumu.ad}`} description={haftaDurumu.aciklama} />}
             {izleme?.gerekceBildirimi && <Alert variant="warning" title="Gerekçe bildirimi gerekiyor" description={`Haftalık ortalama ${izleme.ardisikErkenUyari} haftadır %${veri!.esikler.ERKEN_UYARI}'ün altında. Gerekçesini BDDK'ya bildirin.`} />}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard olcu title="Haftalık Ortalama" value={oranYaz(hafta?.ortalama)} icon={Gauge} tone={haftaDurumu ? KART[haftaDurumu.seviye] : 'neutral'} subtext={hafta ? `${formatDate(hafta.baslangic)} - ${formatDate(hafta.bitis)}` : undefined} infoTooltip="Son pozisyon gününde biten yedi günün ortalaması" />
                 <StatCard olcu title="Son Günlük Oran" value={oranYaz(son?.oran)} icon={Droplets} subtext={son ? formatDate(son.tarih) : undefined} infoTooltip="Nakit girişlerinin nakit çıkışlarına oranı" />
                 <StatCard olcu title="%200 Altında Geçen Hafta" value={izleme ? `${izleme.ardisikErkenUyari} / ${veri!.esikler.ARDISIK_HAFTA}` : '-'} icon={CalendarDays} tone="warning" infoTooltip="Üst üste %200'ün altında kalan hafta sayısı; altı haftaya ulaşınca gerekçe bildirilir" />

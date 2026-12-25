@@ -117,7 +117,7 @@ function SamplingPageContent() {
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Toplam Örneklem" value={ozet.total} icon={<Layers size={20} />} active={!liste.suzgec.durum.length && !liste.suzgec.kanaat.length} onClick={() => sec([], [])} />
                 <StatCard title="Sonuç Bekleyen" value={ozet.selected} tone="warning" icon={<Target size={20} />} active={liste.suzgec.durum.includes('Seçildi')} onClick={() => sec(['Seçildi'], [])} />
                 <StatCard title="Tamamlanan" value={ozet.completed} tone="success" icon={<CheckCircle size={20} />} active={liste.suzgec.durum.includes('Tamamlandı')} onClick={() => sec(['Tamamlandı'], [])} />
