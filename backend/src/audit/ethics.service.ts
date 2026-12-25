@@ -12,7 +12,7 @@ import { sifrele, sifreCoz, sifreliMi, SIFRE_COZULEMEDI } from '../common/field-
 import { TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './ethics-code.util';
 import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { yetkiliMi } from '../auth/permission.util';
+import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
 import { aramaKosulu } from '../common/arama';
 import { tarihYaz } from '../common/tarih';
 
@@ -292,6 +292,10 @@ export class EthicsService implements OnModuleInit {
 
     async assignReport(id: string, assigneeId: string, conflictDeclared: boolean, userId: string) {
         // Atamayı yönetici yapar; çıkar çatışması beyanını atanan müfettiş kendisi verir.
+        if (!(await this.prisma.user.count({ where: { AND: [etkinYetkili('ETHICS:INVESTIGATE'), { id: assigneeId || '' }] } }))) throw new BadRequestException('Seçilen kişi etik bildirim inceleyemez.');
+        const mevcut = await this.prisma.ethicsReport.findUnique({ where: { id }, select: { closedAt: true } });
+        if (!mevcut) throw new NotFoundException('Bildirim bulunamadı.');
+        if (mevcut.closedAt) throw new BadRequestException('Kapanan bildirim atanamaz. Önce yeniden açın.');
 
         const report = await this.prisma.ethicsReport.update({
             where: { id },

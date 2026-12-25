@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Award, UserMinus, UserCheck, Users } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
+import IsDevriPenceresi from '@/components/shared/IsDevriPenceresi';
 import PersonelPenceresi from '@/components/shared/PersonelPenceresi';
 import { useToast } from '@/components/Toast';
 import Badge from '@/components/ui/Badge';
@@ -15,6 +16,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
 import useListe from '@/hooks/useListe';
+import { devirApi } from '@/lib/devir-api';
 import { EKIP_YONETICISI, ekipApi, type EkipModulu, type EkipUyesi } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatPhone, getPhotoUrl } from '@/lib/format-utils';
@@ -24,7 +26,7 @@ const durumu = (u: EkipUyesi) => (u.isActive ? 'Aktif' : 'Pasif');
 /** Modülün ekibi; dört iç sistem modülü aynı listeyi kullanır. */
 export default function EkipListesi({ modul }: { modul: EkipModulu }) {
     const { showToast } = useToast();
-    const { user } = useAuth();
+    const { user, yetkili } = useAuth();
     const router = useRouter();
     const yonetim = EKIP_YONETICISI[modul];
     const [ekip, setEkip] = useState<EkipUyesi[]>([]);
@@ -32,6 +34,8 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
     const [duzenlenen, setDuzenlenen] = useState<EkipUyesi | 'yeni' | null>(null);
     const [durumuDegisen, setDurumuDegisen] = useState<EkipUyesi | null>(null);
     const [gerekce, setGerekce] = useState('');
+    // Bildirimden gelen bağlantı, işi devredilecek kişiyi adreste taşır. Kişi ekipte değil, birimde de olabilir.
+    const adres = useSearchParams(), [devredilen, setDevredilen] = useState(adres.get('devir'));
     const [mesgul, setMesgul] = useState(false);
 
     const oku = useCallback(async () => {
@@ -40,6 +44,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
     useEffect(() => { oku(); }, [oku]);
 
     const ac = (u: EkipUyesi) => router.push(u.id === user?.id ? `/${modul}/profile` : `/${modul}/staff/${u.id}`);
+    const devirKapat = () => { setDevredilen(null); if (adres.get('devir')) router.replace(`/${modul}/staff`); };
     const durumDegistir = async () => {
         if (!durumuDegisen) return;
         setMesgul(true);
@@ -48,6 +53,8 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
             showToast(durumuDegisen.isActive ? 'Personel pasife alındı.' : 'Personel yeniden etkinleştirildi.', 'success');
             setDurumuDegisen(null);
             await oku();
+            // Ayrılan kişinin işi varsa devir penceresi kendiliğinden açılır.
+            if (durumuDegisen.isActive && (await devirApi.oku(modul, durumuDegisen.id)).gruplar.length) setDevredilen(durumuDegisen.id);
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Personelin durumu değiştirilemedi.'), 'error');
         } finally {
@@ -87,6 +94,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
                             <TableActions items={[
                                 { islem: 'incele', onClick: () => ac(u) },
                                 { islem: 'duzenle', yetki: yonetim, hidden: !u.duzenlenebilir, onClick: () => setDuzenlenen(u) },
+                                { islem: 'isleriDevret', yetki: yonetim, onClick: () => setDevredilen(u.id) },
                                 { islem: u.isActive ? 'pasifeAl' : 'etkinlestir', yetki: yonetim, hidden: !u.duzenlenebilir || u.id === user?.id, onClick: () => { setGerekce(''); setDurumuDegisen(u); } },
                             ]} />
                         ),
@@ -96,6 +104,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
             />
 
             {duzenlenen && <PersonelPenceresi modul={modul} uye={duzenlenen === 'yeni' ? null : duzenlenen} onKapat={() => setDuzenlenen(null)} onKaydedildi={oku} />}
+            {devredilen && yetkili(yonetim) && <IsDevriPenceresi modul={modul} kisiId={devredilen} onKapat={devirKapat} />}
             <ConfirmModal
                 isOpen={!!durumuDegisen} onClose={() => setDurumuDegisen(null)} onConfirm={durumDegistir} isLoading={mesgul} requireReason={durumuDegisen?.isActive} reason={gerekce} onReasonChange={setGerekce}
                 title={durumuDegisen?.isActive ? 'Personeli Pasife Al' : 'Personeli Etkinleştir'} confirmText={durumuDegisen?.isActive ? 'Pasife Al' : 'Etkinleştir'} variant={durumuDegisen?.isActive ? 'danger' : 'info'}

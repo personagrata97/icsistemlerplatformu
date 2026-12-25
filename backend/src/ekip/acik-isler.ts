@@ -1,25 +1,26 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { DENETIM_ETKIN, DENETIM } from '../audit/denetim-durumu';
-import { BULGU } from '../audit/finding-workflow';
+import { SONUCLANMIS } from '../audit/finding-workflow';
 import { ADIM } from '../audit/program/program-akisi';
 import { YetkiKodu } from '../auth/permission-catalog';
 import { NotificationService } from '../common/notification/notification.service';
 import { EKSIKLIK_ACIK } from '../control/eksiklik-akisi';
+import { TEST } from '../control/test-akisi';
 import { INCELEME } from '../sanction/inceleme/inceleme-akisi';
 import { VAKA_ACIK } from '../sanction/vaka/vaka-akisi';
 
 export interface AcikIs { modul: 'AUDIT' | 'CONTROL' | 'RISK' | 'SANCTION' | 'ETHICS' | 'ADMIN'; ad: string; sayi: number }
-const BULGU_BITTI: string[] = [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI];
 
 /** Kişinin üzerinde duran, tamamlanmamış işlerin sayısı. Kayıtların kendisi verilmez; sistem yöneticisi modül kayıtlarını göremez. */
-export async function acikIsler(prisma: Pick<PrismaClient, 'audit' | 'finding' | 'auditTest' | 'controlItem' | 'controlDeficiency' | 'uyari' | 'masakVaka' | 'musteriIncelemesi' | 'ethicsReport' | 'orgUnit'>, id: string): Promise<AcikIs[]> {
+export async function acikIsler(prisma: Pick<PrismaClient, 'audit' | 'finding' | 'auditTest' | 'controlItem' | 'controlTest' | 'controlDeficiency' | 'uyari' | 'masakVaka' | 'musteriIncelemesi' | 'ethicsReport' | 'orgUnit'>, id: string): Promise<AcikIs[]> {
     const denetim: Prisma.AuditWhereInput = { isDeleted: false, status: { in: [DENETIM.TASLAK, ...DENETIM_ETKIN] } };
     const isler: [AcikIs['modul'], string, Promise<number>][] = [
         ['AUDIT', 'denetim görevi', prisma.audit.count({ where: { ...denetim, OR: [{ supervisorId: id }, { teamMembers: { some: { userId: id, aktif: true } } }] } })],
         ['AUDIT', 'test adımı', prisma.auditTest.count({ where: { assigneeId: id, status: { not: ADIM.ONAYLANDI }, program: { audit: denetim } } })],
-        ['AUDIT', 'bulgu takibi', prisma.finding.count({ where: { assignedUserId: id, isDeleted: false, status: { notIn: BULGU_BITTI } } })],
+        ['AUDIT', 'bulgu takibi', prisma.finding.count({ where: { assignedUserId: id, isDeleted: false, status: { notIn: SONUCLANMIS } } })],
         ['CONTROL', 'kontrol sorumluluğu', prisma.controlItem.count({ where: { ownerId: id, status: 'Aktif' } })],
+        ['CONTROL', 'tamamlanmamış test', prisma.controlTest.count({ where: { testerId: id, status: { in: [TEST.TASLAK, TEST.IADE] } } })],
         ['CONTROL', 'eksiklik sorumluluğu', prisma.controlDeficiency.count({ where: { responsibleUserId: id, status: { in: EKSIKLIK_ACIK } } })],
         ['RISK', 'risk uyarısı', prisma.uyari.count({ where: { atananId: id, durum: { notIn: UYARI_BITTI } } })],
         ['SANCTION', 'uyum incelemesi', Promise.all([
@@ -35,15 +36,16 @@ export async function acikIsler(prisma: Pick<PrismaClient, 'audit' | 'finding' |
 
 const YONETICI: Record<AcikIs['modul'], [YetkiKodu, string]> = {
     AUDIT: ['AUDIT:STAFF_MANAGE', 'audit'], CONTROL: ['CONTROL:STAFF_MANAGE', 'control'], RISK: ['RISK:STAFF_MANAGE', 'risk'],
-    SANCTION: ['SANCTION:CASE_DECIDE', 'sanction'], ETHICS: ['ETHICS:ASSIGN', 'audit'], ADMIN: ['ADMIN:ORG_MANAGE', 'settings'],
+    SANCTION: ['SANCTION:MATCH_APPROVE', 'sanction'], ETHICS: ['ETHICS:ASSIGN', 'audit'], ADMIN: ['ADMIN:ORG_MANAGE', 'settings'],
 };
 /** Hesabı kapanan kişinin işleri sahipsiz kalmasın diye her modülün yöneticisine kendi modülündeki sayı yazılır. */
-export async function devirBildir(bildirimler: Pick<NotificationService, 'notifyByPermission'>, ad: string, isler: AcikIs[]) {
+export async function devirBildir(bildirimler: Pick<NotificationService, 'notifyByPermission'>, kisi: { id: string; ad: string }, isler: AcikIs[]) {
     for (const modul of new Set(isler.map(i => i.modul))) {
         const [yetki, module] = YONETICI[modul];
         await bildirimler.notifyByPermission(yetki, {
             title: 'Devredilecek iş var', type: 'warning', category: 'Personel', module,
-            description: `${ad} pasife alındı. Üzerinde ${isler.filter(i => i.modul === modul).map(i => `${i.sayi} ${i.ad}`).join(', ')} var.`,
+            link: modul === 'ADMIN' ? '/settings/organization' : `/${module}/staff?devir=${kisi.id}`,
+            description: `${kisi.ad} pasife alındı. Üzerinde ${isler.filter(i => i.modul === modul).map(i => `${i.sayi} ${i.ad}`).join(', ')} var.`,
         });
     }
 }

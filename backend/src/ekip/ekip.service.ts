@@ -227,7 +227,7 @@ export class EkipService {
         await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id });
         if (!aktif) {
             await this.hesaplar.oturumlariKapat(id);
-            await devirBildir(this.bildirimler, u.displayName, await acikIsler(this.prisma, id));
+            await devirBildir(this.bildirimler, { id, ad: u.displayName }, await acikIsler(this.prisma, id));
         }
         return { id };
     }

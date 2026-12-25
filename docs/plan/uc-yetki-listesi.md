@@ -150,6 +150,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /control/tests | CONTROL:VIEW |  |
 | GET /control/tests/:id | CONTROL:VIEW |  |
 | GET /control/units | CONTROL:DEFICIENCY_DECIDE |  |
+| GET /devir/:modul/:kisiId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /documents | DOCUMENT:VIEW |  |
 | GET /documents/:id/dosya | DOCUMENT:VIEW |  |
 | GET /documents/:id/surumler | DOCUMENT:VIEW |  |
@@ -346,6 +347,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /control/tests | CONTROL:TEST_EXECUTE |  |
 | POST /control/tests/:id/evidence | CONTROL:TEST_EXECUTE |  |
 | POST /control/tests/:id/workflow | CONTROL:TEST_EXECUTE veya CONTROL:TEST_APPROVE |  |
+| POST /devir/:modul/:kisiId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /documents | DOCUMENT:MANAGE |  |
 | POST /documents/:id/surumler | DOCUMENT:MANAGE |  |
 | POST /documents/dayanak | DOCUMENT:VIEW |  |

@@ -361,6 +361,13 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Yerel hesap:** Geçici şifre bir kez gösterilir, 72 saat geçerlidir, ilk girişte değiştirilir (en az 12 karakter).
 - **Tablo genişliği:** `grow` verilen sütun kalan yeri alır; öteki sütunlar kendi `width` değerini korur.
 
+## İş devri (25.12.2026)
+
+- **Ekran:** Ekip listesinde "İşleri Devret". Kişi pasife alınınca açık işi varsa pencere kendiliğinden açılır; yöneticiye giden bildirim aynı pencereyi açar (`/{modül}/staff?devir={kişi}`). Birimlerde çalışan ve ekipte görünmeyen kişinin işi de buradan devredilir.
+- **Sunucu:** `backend/src/devir`. Yeni bir iş türü eklenince `turler` tablosuna ve `ekip/acik-isler.ts` sayımına eklenir.
+- **Kural:** Denetimde bağımsızlık kuralı aranır; gözetim sorumlusu aynı denetimin çalışmasını, ekipteki kişi aynı denetimin gözetimini devralamaz. Sonucu onaya gitmiş test adımı hazırlayanın üzerinde kalır. Birimin sorumluluğu aynı birimdeki birine geçer. Etik bildirimi yalnızca atama yetkisi olan devreder.
+- **Sonuç:** Devredilemeyen iş yerinde kalır, nedeni kaydın altında yazar.
+
 ## Telefon görünümü
 
 - Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.

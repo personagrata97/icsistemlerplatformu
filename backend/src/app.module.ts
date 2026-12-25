@@ -15,6 +15,7 @@ import { PrismaService } from './common/prisma.service'; // Keeping original imp
 import { CommonModule } from './common/common.module';
 import { RiskEngineModule } from './risk-engine/risk-engine.module';
 import { AlertSystemModule } from './alert-system/alert-system.module';
+import { DevirModule } from './devir/devir.module';
 import { EkipModule } from './ekip/ekip.module';
 import { AuditModule } from './audit/audit.module';
 import { ControlModule } from './control/control.module';
@@ -45,6 +46,7 @@ import { HealthController } from './health.controller';
         AlertSystemModule,
         EkipModule,
         AuditModule,
+        DevirModule,
         ControlModule,
         SanctionModule,
         AuthModule,

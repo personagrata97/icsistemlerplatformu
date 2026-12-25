@@ -4,15 +4,17 @@ import { useState } from 'react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
+import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import DateDisplay from '@/components/ui/DateDisplay';
 import EmptyState from '@/components/ui/EmptyState';
+import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
-import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { auditApi } from '@/lib/audit-api';
+import { devirApi } from '@/lib/devir-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { EkipKisisi, GorevKaydi } from '@/lib/panel';
 
@@ -22,10 +24,13 @@ export const cakisanlar = (gorevler: GorevKaydi[]) => gorevler.filter(a => gorev
 /** Kişinin süren denetimleri; görev buradan devredilir ya da kişi ekipten çıkarılır. */
 export default function GorevTakvimi({ kisi, ekip, onKapat, onDegisti }: { kisi: EkipKisisi; ekip: EkipKisisi[]; onKapat: () => void; onDegisti: () => void }) {
     const { showToast } = useToast();
-    const cakisma = useCakismaOnayi();
+    const [cakisma, setCakisma] = useState(false);
+    const [cakismaKabul, setCakismaKabul] = useState(false);
+    const [engel, setEngel] = useState('');
     const [cikarilan, setCikarilan] = useState<GorevKaydi | null>(null);
     const [devredilen, setDevredilen] = useState<GorevKaydi | null>(null);
     const [yeniKisi, setYeniKisi] = useState('');
+    const [gerekce, setGerekce] = useState('');
     const [mesgul, setMesgul] = useState(false);
     const cakisan = cakisanlar(kisi.gorevler);
 
@@ -49,11 +54,11 @@ export default function GorevTakvimi({ kisi, ekip, onKapat, onDegisti }: { kisi:
         return auditApi.removeTeamMember(cikarilan.auditId, uye.id);
     }, 'Kişi denetim ekibinden çıkarıldı.');
     const devret = () => devredilen && yeniKisi && yap(async () => {
-        const { auditId, gozetim } = devredilen;
-        if (gozetim) return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { supervisorId: yeniKisi, ...kabul }));
-        const { members } = await auditApi.getAuditTeam(auditId);
-        const auditors = members.filter((m: any) => m.rol !== 'GOZETIM').map((m: any) => (m.userId === kisi.id ? yeniKisi : m.userId));
-        return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { auditors: [...new Set(auditors)], ...kabul }));
+        const { kalan } = await devirApi.devret('audit', kisi.id, { isler: [{ tur: 'DENETIM', id: devredilen.auditId, devralanId: yeniKisi }], gerekce: gerekce.trim(), cakismaKabul });
+        if (!kalan.length) return true;
+        setCakisma(kalan[0].cakisma);
+        setEngel(kalan[0].neden);
+        return false;
     }, 'Görev devredildi.');
 
     return (
@@ -68,7 +73,7 @@ export default function GorevTakvimi({ kisi, ekip, onKapat, onDegisti }: { kisi:
                                     key={g.auditId} href={`/audit/audits/${g.auditId}`} title={g.title}
                                     subtitle={<>{g.role} · {g.startDate && g.endDate ? <DateDisplay value={g.startDate} endDate={g.endDate} /> : 'Tarih girilmedi'}</>}
                                     status={cakisan.includes(g) ? 'Tarihi Çakışıyor' : undefined}
-                                    rightContent={<TableActions items={[{ islem: 'devret', onClick: () => setDevredilen(g) }, { islem: 'cikar', hidden: g.gozetim, onClick: () => setCikarilan(g) }]} />}
+                                    rightContent={<TableActions items={[{ islem: 'devret', yetki: 'AUDIT:STAFF_MANAGE', onClick: () => { setEngel(''); setCakisma(false); setCakismaKabul(false); setGerekce(''); setYeniKisi(''); setDevredilen(g); } }, { islem: 'cikar', hidden: g.gozetim, onClick: () => setCikarilan(g) }]} />}
                                 />
                             ))}
                         </div>
@@ -81,14 +86,17 @@ export default function GorevTakvimi({ kisi, ekip, onKapat, onDegisti }: { kisi:
             />
             <Modal
                 isOpen={!!devredilen} onClose={() => setDevredilen(null)} isBusy={mesgul} title="Görevi Devret" altBaslik={devredilen?.title} size="md"
-                footer={<ModalFooter onCancel={() => setDevredilen(null)} onSubmit={devret} submitText="Devret" loading={mesgul} disabled={!yeniKisi} />}
+                footer={<ModalFooter onCancel={() => setDevredilen(null)} onSubmit={devret} submitText="Devret" loading={mesgul} disabled={!yeniKisi || gerekce.trim().length < 10} />}
             >
+                <div className="space-y-4">
+                {engel && <Alert variant="warning" title={engel} description={cakisma ? <Checkbox checked={cakismaKabul} onChange={setCakismaKabul} label="Takvim çakışması olsa da devret" /> : undefined} />}
                 <CustomSelect
                     label={devredilen?.gozetim ? 'Yeni Gözetim Sorumlusu' : 'Görevi Devralacak Kişi'} required value={yeniKisi} onChange={v => setYeniKisi(String(v))} placeholder="Kişi seçin"
                     options={ekip.filter(k => k.id !== kisi.id).sort((a, b) => a.gorevler.length - b.gorevler.length).map(k => ({ value: k.id, label: k.displayName, subtitle: [k.title, `${k.gorevler.length} süren görev`, k.izinli && 'bugün izinli'].filter(Boolean).join(' · ') }))}
                 />
+                <FormTextarea label="Gerekçe" required rows={2} maxLength={500} helperText="En az 10 karakter" value={gerekce} onChange={e => setGerekce(e.target.value)} />
+                </div>
             </Modal>
-            {cakisma.pencere}
         </>
     );
 }

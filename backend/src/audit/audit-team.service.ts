@@ -11,6 +11,7 @@ import { BagimsizlikService, type BagimsizlikHedefi } from './bagimsizlik.servic
 import { icerikDegisebilir, planlayabilir } from './denetim-akisi';
 import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
 import { EKIP_ROLU, EKIP_ROLU_ADI, EkipRolu } from './denetim-ekibi';
+import { PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { tarihYaz } from '../common/tarih';
 
 const KISI = { id: true, displayName: true, title: true, department: true, email: true } as const;
@@ -90,6 +91,47 @@ export class AuditTeamService {
         });
         await this.kaydet(denetim, 'Denetim ekibinden üye çıkarıldı', uye.user.displayName ?? '');
         return { success: true };
+    }
+
+    /**
+     * Ekipteki kişinin yerine başkasını geçirir: rolü, planlanan günü ve sonucu onaya gitmemiş test adımları yeni kişiye geçer.
+     * Onaya gönderilmiş adım hazırlayanın üzerinde kalır; yeni kişi onu onaylarken hazırlayan sayılmaz.
+     */
+    async devret(auditId: string, eskiId: string, yeniId: string, cakismaKabul: boolean | undefined, user: any) {
+        const denetim = await this.degistirilebilir(auditId, user);
+        const satirlar = await this.prisma.auditTeamMember.findMany({ where: { auditId, userId: { in: [eskiId, yeniId] } } });
+        const eski = satirlar.find(s => s.userId === eskiId && s.aktif), yeni = satirlar.find(s => s.userId === yeniId);
+        if (!eski) throw new ConflictException('Kişi artık bu denetimin ekibinde değil.');
+        const gozetim = eski.rol === EKIP_ROLU.GOZETIM;
+        if (yeni?.aktif && gozetim) throw new BadRequestException('Seçilen kişi bu denetimin ekibinde; aynı denetimin gözetimini üstlenemez.');
+        if (yeni?.aktif && yeni.rol === EKIP_ROLU.GOZETIM) throw new BadRequestException('Seçilen kişi bu denetimin gözetim sorumlusu; çalışmasını devralamaz.');
+        if (!yeni?.aktif) await this.atanabilir([yeniId], this.hedef(denetim), cakismaKabul);
+
+        await this.prisma.$transaction(async tx => {
+            await tx.auditTeamMember.update({ where: { id: eski.id }, data: { aktif: false } });
+            const rol = yeni?.aktif && eski.rol === EKIP_ROLU.UYE ? yeni.rol : eski.rol, planlananGun = eski.planlananGun + (yeni?.aktif ? yeni.planlananGun : 0);
+            if (yeni) await tx.auditTeamMember.update({ where: { id: yeni.id }, data: { rol, planlananGun, ...(!yeni.aktif && { aktif: true, atanmaTarihi: new Date() }) } });
+            else await tx.auditTeamMember.create({ data: { auditId, userId: yeniId, rol, planlananGun } });
+            if (gozetim) await tx.audit.update({ where: { id: auditId }, data: { supervisorId: yeniId, supervisor: null } });
+            else {
+                await tx.auditProgram.updateMany({ where: { auditId, sorumluId: eskiId, onayDurumu: { not: PROGRAM.ONAYLANDI } }, data: { sorumluId: yeniId } });
+                await tx.auditTest.updateMany({ where: { assigneeId: eskiId, status: { in: SONUCA_ACIK }, program: { auditId } }, data: { assigneeId: yeniId } });
+            }
+        });
+        if (!yeni?.aktif) await this.gorevlendirmeBildir(denetim, [yeniId], user);
+    }
+
+    /** Süren denetimin bulgusunu ekipteki biri izler; tamamlanan denetimde bağımsızlık kuralı aranır. */
+    async bulguDevralabilir(auditId: string, kisiId: string) {
+        const denetim = await this.prisma.audit.findUniqueOrThrow({ where: { id: auditId } });
+        if (denetim.status !== DENETIM.TAMAMLANDI) {
+            const ekipte = denetim.supervisorId === kisiId || await this.prisma.auditTeamMember.count({ where: { auditId, userId: kisiId, aktif: true } });
+            if (!ekipte) throw new BadRequestException('Seçilen kişi bu denetimin ekibinde değil. Önce denetim görevini devredin.');
+            return;
+        }
+        // Takip bugün yapılacağı için bağımsızlık bugüne göre aranır.
+        const engel = (await this.bagimsizlik.engeller([kisiId], { ...this.hedef(denetim), baslangic: null, bitis: null })).get(kisiId);
+        if (engel) throw new ForbiddenException(`Seçilen kişi bu bulguyu izleyemez: ${engel}.`);
     }
 
     /**

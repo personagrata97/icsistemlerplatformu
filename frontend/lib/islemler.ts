@@ -36,7 +36,8 @@ export const ISLEMLER = {
     duzenle: i('Düzenle', Edit2),
     limitDuzenle: i('Limitleri Düzenle', SlidersHorizontal),
     ata: i('Birime Ata', UserCheck),
-    devret: i('Görevi Devret', Users),
+    devret: i('Görevi Devret', Users), // tek denetim görevi
+    isleriDevret: i('İşleri Devret', Users), // kişinin modüldeki bütün açık işleri
     rolDegistir: i('Rolleri Değiştir', UserCog),
     adDegistir: i('Kullanıcı Adını Değiştir', Edit2),
     sifreSifirla: i('Şifre Sıfırla', KeyRound),

@@ -198,7 +198,7 @@ export class KullaniciService {
         if (!aktif) {
             await this.hesaplar.oturumlariKapat(id);
             await this.talepler.kapat({ hedefKullaniciId: id }, 'Kullanıcı pasife alındı.', user.id);
-            await devirBildir(this.bildirimler, u.displayName, await acikIsler(this.prisma, id));
+            await devirBildir(this.bildirimler, { id, ad: u.displayName }, await acikIsler(this.prisma, id));
         }
         return { id };
     }
