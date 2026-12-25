@@ -1,34 +1,29 @@
 import { BadRequestException } from '@nestjs/common';
 import { sayiCoz, TabloSatiri, tarihCoz } from '../../common/spreadsheet.util';
+import type { OrneklemeYontemi } from './yontemler';
 import { karistir, Rng } from './sampling-math';
-
-export const ORNEKLEME_YONTEMLERI = ['Rastgele', 'Sistematik', 'Tabakalı', 'Küme', 'Parasal Birim', 'Yargısal'] as const;
-export type OrneklemeYontemi = typeof ORNEKLEME_YONTEMLERI[number];
-
-/** Sapma oranı evrene yalnızca bu yöntemlerle seçilmiş örneklemden genellenebilir. */
-export const ISTATISTIKSEL_YONTEMLER: readonly string[] = ['Rastgele', 'Sistematik', 'Tabakalı'];
-
-const YONTEM_ESDEGERLERI: Record<string, OrneklemeYontemi> = { 'Katmanlı': 'Tabakalı', MUS: 'Parasal Birim' };
-
-export function yontemCoz(yontem: unknown): OrneklemeYontemi {
-    const ad = String(yontem ?? '').trim();
-    const bulunan = YONTEM_ESDEGERLERI[ad] ?? ORNEKLEME_YONTEMLERI.find(y => y === ad);
-    if (!bulunan) throw new BadRequestException(`Geçersiz örnekleme yöntemi: "${ad}".`);
-    return bulunan;
-}
 
 export interface SecimKurali {
     type: 'filter' | 'sort';
     column: string;
     operator?: string;
-    value?: string | string[];
+    value?: string | null;
+    /** Listeden seçilen değerler ("=" ve "!=") */
+    degerler?: string[] | null;
+    enAz?: string | null;
+    enCok?: string | null;
     direction?: 'asc' | 'desc';
 }
 
 export interface SecimSonucu<T> {
     secilen: T[];
     aciklama: string;
+    /** Parasal birim: doğrudan alınan kayıtlar listenin başındadır, kalanlar bu aralıkla seçilir. */
+    kesin?: number;
+    aralik?: number;
 }
+
+const adet = (n: number) => n.toLocaleString('tr-TR');
 
 function karsilastir(a: unknown, b: unknown): number {
     const [sa, sb] = [sayiCoz(a), sayiCoz(b)];
@@ -51,9 +46,8 @@ function filtreUygun(satir: TabloSatiri, kural: SecimKurali): boolean {
     if (deger === undefined || deger === null || deger === '') return false;
     const metin = String(deger);
 
-    if (Array.isArray(kural.value)) {
-        if (kural.value.length === 0) return true;
-        const secili = kural.value.includes(metin);
+    if (kural.degerler?.length) {
+        const secili = kural.degerler.includes(metin);
         return kural.operator === '!=' ? !secili : secili;
     }
     const aranan = String(kural.value ?? '').trim();
@@ -64,8 +58,7 @@ function filtreUygun(satir: TabloSatiri, kural: SecimKurali): boolean {
         case '!=': return metin !== aranan && farkAl(deger, aranan) !== 0;
         case 'contains': return metin.toLocaleLowerCase('tr-TR').includes(aranan.toLocaleLowerCase('tr-TR'));
         case 'between': {
-            const [enAz, enCok] = aranan.split('-').map(p => p.trim());
-            if (!enAz && !enCok) return true;
+            const { enAz, enCok } = kural;
             if (enAz) { const f = farkAl(deger, enAz); if (f === null || f < 0) return false; }
             if (enCok) { const f = farkAl(deger, enCok); if (f === null || f > 0) return false; }
             return true;
@@ -80,7 +73,7 @@ export function kurallariUygula(satirlar: TabloSatiri[], kurallar: SecimKurali[]
     const kolonlar = new Set(satirlar.length > 0 ? Object.keys(satirlar[0]) : []);
     for (const k of kurallar) {
         if (!kolonlar.has(k.column)) {
-            throw new BadRequestException(`"${k.column}" kolonu veri setinde bulunmuyor. Kuralı düzeltin veya kaldırın.`);
+            throw new BadRequestException(`"${k.column}" sütunu kayıtlarda yok. Filtreyi düzeltin ya da kaldırın.`);
         }
     }
     const filtreler = kurallar.filter(k => k.type === 'filter');
@@ -96,7 +89,7 @@ export function kurallariUygula(satirlar: TabloSatiri[], kurallar: SecimKurali[]
 export function rastgeleSec<T>(evren: T[], n: number, rng: Rng): SecimSonucu<T> {
     return {
         secilen: karistir(evren, rng).slice(0, n),
-        aciklama: `${evren.length} kayıt arasından, her kaydın seçilme olasılığı eşit olacak şekilde ${n} kayıt seçildi.`,
+        aciklama: `${adet(evren.length)} kayıttan ${adet(n)} kayıt kurayla seçildi; her kaydın seçilme şansı eşitti.`,
     };
 }
 
@@ -106,13 +99,13 @@ export function sistematikSec<T>(evren: T[], n: number, rng: Rng): SecimSonucu<T
     const secilen = Array.from({ length: n }, (_, i) => evren[Math.min(evren.length - 1, Math.floor(baslangic + i * aralik))]);
     return {
         secilen,
-        aciklama: `Rastgele belirlenen ${Math.floor(baslangic) + 1}. kayıttan başlanarak ${aralik.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} aralıkla ${n} kayıt seçildi.`,
+        aciklama: `Kurayla belirlenen ${adet(Math.floor(baslangic) + 1)}. kayıttan başlandı, her ${aralik.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} kayıtta bir seçilerek ${adet(n)} kayda ulaşıldı.`,
     };
 }
 
 function grupla(evren: TabloSatiri[], kolon: string | undefined, yontem: string): Map<string, TabloSatiri[]> {
     if (!kolon) throw new BadRequestException(`${yontem} seçim için gruplama sütununu seçin.`);
-    if (!(kolon in evren[0])) throw new BadRequestException(`"${kolon}" kolonu veri setinde bulunmuyor.`);
+    if (!(kolon in evren[0])) throw new BadRequestException(`"${kolon}" sütunu kayıtlarda yok.`);
     const gruplar = new Map<string, TabloSatiri[]>();
     for (const satir of evren) {
         const anahtar = String(satir[kolon] ?? '').trim() || 'Belirtilmemiş';
@@ -137,20 +130,20 @@ export function tabakaliSec(evren: TabloSatiri[], n: number, kolon: string | und
     const temsilsiz = paylar.filter(p => p.pay === 0).length;
     return {
         secilen: paylar.flatMap(p => karistir(p.satirlar, rng).slice(0, p.pay)),
-        aciklama: `Evren "${kolon}" kolonuna göre ${paylar.length} tabakaya ayrıldı, ${n} kayıt tabakaların evrendeki payıyla orantılı dağıtıldı.`
-            + (temsilsiz > 0 ? ` ${temsilsiz} tabaka küçük olduğu için örnekleme girmedi; bu tabakaların da temsil edilmesi gerekiyorsa örneklem büyüklüğünü artırın.` : ''),
+        aciklama: `Kayıtlar "${kolon}" sütununa göre ${paylar.length} gruba ayrıldı, ${adet(n)} kayıt grupların payına göre dağıtılıp kurayla seçildi.`
+            + (temsilsiz > 0 ? ` ${temsilsiz} grup küçük olduğu için örnekleme girmedi; onlardan da kayıt istiyorsanız örneklemi büyütün.` : ''),
     };
 }
 
 /** Küme seçiminde sonuç, seçilen kümelerin tüm kayıtlarıdır; kayıt sayısı n'den farklı olabilir. */
 export function kumeSec(evren: TabloSatiri[], n: number, kolon: string | undefined, rng: Rng): SecimSonucu<TabloSatiri> {
     const gruplar = grupla(evren, kolon, 'Küme');
-    const adet = Math.min(gruplar.size, Math.max(1, Math.round((n * gruplar.size) / evren.length)));
-    const adlar = karistir([...gruplar.keys()], rng).slice(0, adet);
+    const kumeSayisi = Math.min(gruplar.size, Math.max(1, Math.round((n * gruplar.size) / evren.length)));
+    const adlar = karistir([...gruplar.keys()], rng).slice(0, kumeSayisi);
     const secilen = adlar.flatMap(a => gruplar.get(a) as TabloSatiri[]);
     return {
         secilen,
-        aciklama: `"${kolon}" kolonundaki ${gruplar.size} kümeden ${adet} küme rastgele seçildi (${adlar.join(', ')}) ve bu kümelerin ${secilen.length} kaydının tamamı alındı.`,
+        aciklama: `"${kolon}" sütunundaki ${gruplar.size} gruptan ${kumeSayisi} grup kurayla seçildi (${adlar.slice(0, 20).join(', ')}${adlar.length > 20 ? ' ve diğerleri' : ''}), bu grupların ${adet(secilen.length)} kaydının tamamı alındı.`,
     };
 }
 
@@ -160,14 +153,14 @@ export function kumeSec(evren: TabloSatiri[], n: number, kolon: string | undefin
  */
 export function parasalBirimSec(evren: TabloSatiri[], n: number, kolon: string | undefined, rng: Rng): SecimSonucu<TabloSatiri> {
     if (!kolon) throw new BadRequestException('Parasal birim örneklemesi için tutar sütununu seçin.');
-    if (!(kolon in evren[0])) throw new BadRequestException(`"${kolon}" kolonu veri setinde bulunmuyor.`);
+    if (!(kolon in evren[0])) throw new BadRequestException(`"${kolon}" sütunu kayıtlarda yok.`);
 
     const tumu = evren.map(satir => ({ satir, tutar: sayiCoz(satir[kolon]) }));
     const okunamayan = tumu.filter(k => k.tutar === null).length;
-    if (okunamayan === tumu.length) throw new BadRequestException(`"${kolon}" kolonunda sayısal tutar bulunamadı.`);
+    if (okunamayan === tumu.length) throw new BadRequestException(`"${kolon}" sütununda tutar bulunamadı.`);
     let kalan = tumu.filter(k => k.tutar !== null && k.tutar > 0) as { satir: TabloSatiri; tutar: number }[];
     const disarida = tumu.length - kalan.length;
-    if (kalan.length === 0) throw new BadRequestException(`"${kolon}" kolonunda sıfırdan büyük tutar bulunamadı.`);
+    if (kalan.length === 0) throw new BadRequestException(`"${kolon}" sütununda sıfırdan büyük tutar bulunamadı.`);
 
     const kesin: TabloSatiri[] = [];
     let hedef = Math.min(n, kalan.length);
@@ -192,9 +185,9 @@ export function parasalBirimSec(evren: TabloSatiri[], n: number, kolon: string |
         }
     }
     return {
-        secilen: [...kesin, ...secilen],
-        aciklama: `Kayıtlar "${kolon}" kolonundaki tutarla orantılı olasılıkla seçildi. Tutarı seçim aralığına ulaşan ${kesin.length} kayıt doğrudan, ${secilen.length} kayıt sabit aralıkla alındı.`
-            + (disarida > 0 ? ` Tutarı sıfır, negatif veya okunamayan ${disarida} kayıt seçime girmedi; bunları ayrıca inceleyin.` : ''),
+        secilen: [...kesin, ...secilen], kesin: kesin.length, aralik,
+        aciklama: `Kayıtlar "${kolon}" sütunundaki tutara göre seçildi. En yüksek tutarlı ${adet(kesin.length)} kayıt doğrudan, ${adet(secilen.length)} kayıt her ${adet(Math.round(aralik))} TL'de bir alındı.`
+            + (disarida > 0 ? ` Tutarı sıfır, eksi ya da okunamayan ${adet(disarida)} kayıt seçime girmedi; bunları ayrıca inceleyin.` : ''),
     };
 }
 
@@ -202,14 +195,14 @@ export function parasalBirimSec(evren: TabloSatiri[], n: number, kolon: string |
 export function yargisalSec<T>(evren: T[], n: number, siralamaVar: boolean): SecimSonucu<T> {
     if (n < evren.length && !siralamaVar) {
         throw new BadRequestException(
-            `Kurallara uyan ${evren.length} kayıt var, ${n} kayıt istendi. Yargısal seçimde hangi kayıtların öne alınacağını belirlemek için bir sıralama kuralı ekleyin.`,
+            `Filtreye uyan ${adet(evren.length)} kayıttan ${adet(n)} tanesi seçilecek. Hangilerinin öne alınacağını belirlemek için bir sıralama ekleyin.`,
         );
     }
     return {
         secilen: evren.slice(0, n),
         aciklama: n < evren.length
-            ? `Müfettişin belirlediği filtre ve sıralamaya göre ilk ${n} kayıt seçildi.`
-            : `Müfettişin belirlediği kurallara uyan ${n} kaydın tamamı seçildi.`,
+            ? `Müfettişin belirlediği filtre ve sıralamaya göre baştaki ${adet(n)} kayıt alındı.`
+            : `Müfettişin belirlediği filtreye uyan ${adet(n)} kaydın tamamı alındı.`,
     };
 }
 

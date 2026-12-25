@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { ROL } from '../src/auth/permission-catalog';
 import { yetkileriEsitle } from '../src/auth/permission-sync';
+import { birimAdiniDegistir } from '../src/organization/birim-adlari';
 
 /**
  * İlk sürümün örnek verisi bazı deneme kullanıcılarına adıyla uyuşmayan rol vermişti: "mudur" sistem yöneticisiydi ve
@@ -11,6 +12,9 @@ const DUZELTILECEK = [
     { username: 'mudur', eski: ROL.SISTEM_YONETICISI, yeni: ROL.TEFTIS_MUDURU },
     { username: 'gozetmen', eski: ROL.TEFTIS_MUDURU, yeni: ROL.GOZETIM },
 ];
+
+/** Örnek verinin şemada karşılığı olmayan eski birim adları */
+const ESKI_BIRIM_ADLARI = { 'Bilgi Teknolojileri': 'Bilgi Teknolojileri Müdürlüğü', 'Risk Yönetimi': 'Risk Yönetimi Müdürlüğü', Uyum: 'Uyum Birimi', Operasyon: 'Operasyon Servisi' };
 
 export async function demoRolleri(prisma: PrismaClient) {
     await yetkileriEsitle(prisma);
@@ -29,11 +33,15 @@ export async function demoRolleri(prisma: PrismaClient) {
         const rol = await prisma.role.findUniqueOrThrow({ where: { code: ROL.UYUM_UZMANI }, select: { id: true } });
         await prisma.user.create({
             data: {
-                username: 'uyum_uzmani', email: 'uyum.uzmani@emlakkatilimtfs.com.tr', passwordHash: await bcrypt.hash('Test1234!', 10), displayName: 'Derya Polat', department: 'Uyum',
+                username: 'uyum_uzmani', email: 'uyum.uzmani@emlakkatilimtfs.com.tr', passwordHash: await bcrypt.hash('Test1234!', 10), displayName: 'Derya Polat', department: 'Uyum Birimi',
                 title: 'Uyum Uzmanı', isActive: true, isAdUser: false, roles: { create: { roleId: rol.id } },
             },
         });
         console.log('Deneme kullanıcısı "uyum_uzmani" eklendi.');
+    }
+    for (const [eski, yeni] of Object.entries(ESKI_BIRIM_ADLARI)) {
+        const adlar = (await prisma.orgUnit.findMany({ where: { name: { in: [eski, yeni] } }, select: { name: true } })).map(b => b.name);
+        if (adlar.length === 1 && adlar[0] === yeni) await prisma.$transaction(tx => birimAdiniDegistir(tx, eski, yeni));
     }
     // Örnek denetimin eski adı raporun başlığında anlaşılmıyordu.
     await prisma.audit.updateMany({ where: { auditCode: 'DEN-2024-001', title: 'Bilgi Teknolojileri Genel Kontrolleri' }, data: { title: 'Bilgi Sistemleri Denetimi' } });

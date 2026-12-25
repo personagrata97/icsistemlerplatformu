@@ -1339,6 +1339,7 @@ model User {
 
   EthicsInvestigationNote EthicsInvestigationNote[]
   createdSamples          AuditSample[]             @relation("SampleCreator")
+  orneklemIncelemeleri    OrneklemIncelemesi[]      @relation("OrneklemInceleyen")
   auditExtRequests        AuditExtensionRequest[]   @relation("AuditExtRequester")
   auditExtReviews         AuditExtensionRequest[]   @relation("AuditExtReviewer")
 
@@ -1685,32 +1686,22 @@ model AuditSample {
   confidenceLevel   Decimal?
   errorRate         Decimal?
   expectedErrorRate Decimal? // Beklenen hata oranı (denetçi tahmini)
-  status            String   @default("Planlandı")
-  samplingDate      DateTime @default(now())
+  status            String   @default("İnceleniyor")
 
-  // Selection results
-  selectedItems String? // JSON array of selected item IDs or descriptions
+  selectedItems String? // JSON: seçilen kayıtlar, seçim sırasıyla
 
-  // Test results
-  testResult      String?
-  deviationsFound Int?    @default(0)
-  conclusions     String?
-  notes           String?
+  testResult        String? // Müfettişin değerlendirmesi
+  deviationsFound   Int      @default(0) // İncelemede aykırı bulunan ya da incelenemeyen kayıt
+  incelenen         Int      @default(0)
+  conclusions       String? // Kabul, Şartlı Kabul, Red
+  notes             String? // Seçimin nasıl yapıldığı
 
-  // İstatistiksel Değerlendirme Sonuçları
-  observedDeviationRate     Decimal? // Gözlemlenen sapma oranı (bulunan sapma / örneklem)
-  upperDeviationRate        Decimal? // Üst sapma oranı
-  precisionRate             Decimal? // Kesinlik (hassasiyet)
-  confidenceIntervalLower   Decimal? // Güven aralığı alt sınır
-  confidenceIntervalUpper   Decimal? // Güven aralığı üst sınır
-  projectedPopulationErrors Int? // Popülasyona projekte edilen tahmini hata sayısı
-  sampleAdequacy            String? // Örneklem yeterliliği: Yeterli / Yetersiz
-  findingId                 String? // BRIDGE: Sample to Finding
-  populationWorkpaperId     String? // LINK: Population source file
+  findingId                 String?
+  populationWorkpaperId     String? // Evren dosyası
   ruleId                    String? // Denetlenen mevzuat kuralı (savings-finance-rules)
   tohum                     Int? // Rastgele seçimin tohumu; seçimi yeniden üretmek için
   evrenOzeti                String? // Evren kayıtlarının SHA-256 özeti
-  secimParametreleri        String? // JSON: kurallar, gruplama/tutar kolonu, istenen büyüklük
+  secimParametreleri        String? // JSON: filtre, gruplama ve tutar sütunu, tutar sınırları, seçim aralığı, sistem taraması
 
   audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
 
@@ -1720,10 +1711,28 @@ model AuditSample {
   creatorId   String?
   creatorName String?
 
-  tests   AuditTest[]
+  tests        AuditTest[]
+  incelemeler  OrneklemIncelemesi[]
   creator User? @relation("SampleCreator", fields: [creatorId], references: [id])
 
   @@map("audit_sample")
+}
+
+/// Örneklemdeki bir kaydın inceleme sonucu. Henüz incelenmemiş kaydın satırı yoktur.
+model OrneklemIncelemesi {
+  orneklemId    String
+  sira          Int // selectedItems içindeki sıra, 1'den başlar
+  sonuc         String // UYGUN, AYKIRI, INCELENEMEDI
+  aciklama      String?
+  hataliTutar   Decimal? // Parasal birim örneklemesinde tutarın hatalı kısmı
+  inceleyenId   String? // Boşsa sonucu sistem taraması verdi
+  incelemeAni   DateTime
+
+  orneklem  AuditSample @relation(fields: [orneklemId], references: [id], onDelete: Cascade)
+  inceleyen User?       @relation("OrneklemInceleyen", fields: [inceleyenId], references: [id])
+
+  @@id([orneklemId, sira])
+  @@map("orneklem_incelemesi")
 }
 
 model EthicsReport {

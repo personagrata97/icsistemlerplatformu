@@ -79,6 +79,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         digerSayfalar: {
             '/audit/knowledge-base': bilgiBankasi('Mevzuat, denetim rehberleri, prosedürler ve şablonlar'),
             '/audit/logs': islemKayitlari('AUDIT:LOG_VIEW'),
+            '/audit/sampling/[id]': { ad: 'Örneklem Detayı', simge: Layers, aciklama: 'Seçilen kayıtlar, incelemeleri ve sonuç' },
             '/audit/trash': geriDonusum('AUDIT:DELETE_APPROVE'),
             '/audit/notifications': bildirimler(['AUDIT:VIEW', ...ETIK]),
             ...ekipSayfalari('/audit/staff', { sure: ['AUDIT:STAFF_MANAGE'], beyan: ['AUDIT:INDEPENDENCE_REVIEW'] }),
@@ -108,7 +109,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Denetim İşlemleri',
                 ogeler: [
                     { href: '/audit/audits', ad: 'Denetimler', simge: ClipboardCheck, aciklama: 'Planlanan, devam eden ve tamamlanan denetimler' },
-                    { href: '/audit/sampling', ad: 'Örnekleme', simge: Layers, aciklama: 'Örneklem seçimi, test sonuçları ve değerlendirme' },
+                    { href: '/audit/sampling', ad: 'Örnekleme', simge: Layers, aciklama: 'Örneklem seçimi, kayıtların incelenmesi ve sonuç' },
                     { href: '/audit/findings', ad: 'Bulgular ve Aksiyonlar', simge: AlertCircle, aciklama: 'Bütün bulgular ve durumları', altYollar: ['/audit/conciliation', '/audit/follow-up'] },
                     { href: '/audit/finding-candidates', ad: 'Bulgu Adayları', simge: Lightbulb, aciklama: 'Risk ve iç kontrolden bulgu olabilecek kayıtlar', yetki: ['AUDIT:CREATE'] },
                 ],

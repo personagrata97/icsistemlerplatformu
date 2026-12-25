@@ -3,6 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { gunAnahtari } from '../src/common/is-gunu';
 import { ROL } from '../src/auth/permission-catalog';
 import { yetkileriEsitle } from '../src/auth/permission-sync';
+import { ornekBirimleriKur, ornekKadroyuKur } from '../src/organization/varsayilan-yapi';
 import { GOSTERGELER } from '../src/risk-engine/gostergeler';
 import { GERCEKLESEN } from '../src/risk-engine/senaryo';
 import { demoBirimVerisi } from './demo-birim';
@@ -40,6 +41,10 @@ async function main() {
     await yetkileriEsitle(prisma);
     const rolId = async (kod: string) => ({ roleId: (await prisma.role.findUniqueOrThrow({ where: { code: kod } })).id });
 
+    // Organizasyon yapısı ve ünvanlar
+    if (!(await prisma.orgUnit.count())) await prisma.$transaction(tx => ornekBirimleriKur(tx));
+    if (!(await prisma.jobTitle.count())) await prisma.$transaction(tx => ornekKadroyuKur(tx));
+
     // Kullanıcılar
     console.log('👥 Kullanıcılar oluşturuluyor...');
     const defaultPassword = await bcrypt.hash('Test1234!', 10);
@@ -50,7 +55,7 @@ async function main() {
             email: 'admin@emlakkatilimtfs.com.tr',
             passwordHash: defaultPassword,
             displayName: 'Deniz Aksoy',
-            department: 'Bilgi Teknolojileri',
+            department: 'Bilgi Teknolojileri Müdürlüğü',
             isActive: true,
             isAdUser: false,
             roles: {
@@ -129,7 +134,7 @@ async function main() {
             email: 'risk@emlakkatilimtfs.com.tr',
             passwordHash: defaultPassword,
             displayName: 'Can Özdemir',
-            department: 'Risk Yönetimi',
+            department: 'Risk Yönetimi Müdürlüğü',
             isActive: true,
             isAdUser: false,
             roles: {
@@ -144,7 +149,7 @@ async function main() {
             email: 'compliance@emlakkatilimtfs.com.tr',
             passwordHash: defaultPassword,
             displayName: 'Zeynep Arslan',
-            department: 'Uyum',
+            department: 'Uyum Birimi',
             isActive: true,
             isAdUser: false,
             roles: {
@@ -304,7 +309,7 @@ async function main() {
             supervisorId: gozetmenUser.id,
             teamMembers: { create: ekip },
             progress: 45,
-            department: 'Bilgi Teknolojileri',
+            department: 'Bilgi Teknolojileri Müdürlüğü',
             creatorId: adminUser.id
         }
     });
@@ -322,7 +327,7 @@ async function main() {
             supervisorId: gozetmenUser.id,
             teamMembers: { create: ekip },
             progress: 0,
-            department: 'Operasyon',
+            department: 'Operasyon Servisi',
             creatorId: adminUser.id
         }
     });
@@ -336,7 +341,7 @@ async function main() {
                 status: 'Tebliğe Hazır',
                 dueDate: new Date('2024-06-01T00:00:00Z'),
                 description: 'Sistemlerde karmaşık parola politikası zorunlu tutulmamaktadır.',
-                department: 'Bilgi Teknolojileri',
+                department: 'Bilgi Teknolojileri Müdürlüğü',
                 assignedUserId: mufettisUser.id // mufettis'e atandı
             },
             {
@@ -346,7 +351,7 @@ async function main() {
                 status: 'Tamamlandı',
                 dueDate: new Date('2024-03-01T00:00:00Z'),
                 description: 'Kritik sistemlerin yedekleme testleri düzenli yapılmamaktadır.',
-                department: 'Bilgi Teknolojileri',
+                department: 'Bilgi Teknolojileri Müdürlüğü',
                 assignedUserId: adminUser.id // admin'e atandı
             },
             {
@@ -356,7 +361,7 @@ async function main() {
                 status: 'Tebliğe Hazır',
                 dueDate: new Date('2024-04-01T00:00:00Z'),
                 description: 'Günlük kasa mutabakatlarında açıklanamayan farklar tespit edilmiştir.',
-                department: 'Operasyon',
+                department: 'Operasyon Servisi',
                 assignedUserId: mufettisUser.id // mufettis'e atandı
             }
         ]

@@ -156,6 +156,8 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
     'Musteri', 'Sozlesme', 'SozlesmeDevri', 'OdemeHareketi', 'Teslimat',
+    // Kayıt incelemeleri örneklemin geçmişine toplu yazılır
+    'OrneklemIncelemesi',
     'SanctionScreening', 'SanctionScanResult', 'SanctionEntity', 'SanctionListUpdate', 'Evidence',
 ]);
 

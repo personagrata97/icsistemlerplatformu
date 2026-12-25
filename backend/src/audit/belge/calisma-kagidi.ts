@@ -4,7 +4,7 @@ import type { BelgeYazici } from '../../common/belge/word';
 import { tarihSaatYaz } from '../../common/tarih';
 import { gorulebilirBulgu } from '../audit-access.util';
 import { ADIM } from '../program/program-akisi';
-import { sapma, yontemAdi } from './orneklem-belgesi';
+import { aykiri, kanaatAdi, yontemAdi } from './orneklem-belgesi';
 
 export const CALISMA_KAGIDI = 'Çalışma Kâğıdı';
 export const KISI = { select: { displayName: true, title: true } } as const;
@@ -12,7 +12,7 @@ export const KISI = { select: { displayName: true, title: true } } as const;
 export const testAdimiIliskileri = (user: any) => ({
     program: { select: { auditId: true, sira: true, baslik: true } }, testedBy: KISI, reviewer: KISI,
     control: { select: { code: true, name: true, description: true, type: true, frequency: true, risk: { select: { name: true, level: true, process: { select: { name: true } } } } } },
-    sample: { select: { title: true, method: true, status: true, secimParametreleri: true, sampleSize: true, populationSize: true, deviationsFound: true } },
+    sample: { select: { title: true, method: true, status: true, sampleSize: true, populationSize: true, incelenen: true, deviationsFound: true, conclusions: true, testResult: true } },
     findings: { where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }, select: { code: true, title: true, risk: true, status: true } },
 }) satisfies Prisma.AuditTestInclude;
 export type YazilacakAdim = Prisma.AuditTestGetPayload<{ include: ReturnType<typeof testAdimiIliskileri> }> & {
@@ -40,7 +40,7 @@ export function testAdiminiYaz(b: BelgeYazici, a: YazilacakAdim, altta = false) 
     if (a.procedure) { bolum('Yapılacak Çalışma'); b.paragraf(a.procedure); }
     if (o) {
         bolum('Örneklem');
-        b.bilgi([['Örneklem', o.title], ['Seçim Yöntemi', yontemAdi(o.method)], ['Kayıt Sayısı', o.populationSize], ['Seçilen', o.sampleSize], ['Bulunan Sapma', sapma(o)]]);
+        b.bilgi([['Örneklem', o.title], ['Seçim Yöntemi', yontemAdi(o.method)], ['Evrendeki Kayıt', o.populationSize], ['Seçilen Kayıt', o.sampleSize], ['Aykırı Kayıt', aykiri(o)], ['Kanaat', kanaatAdi(o.conclusions)], ['Değerlendirme', o.testResult]]);
     }
     bolum('Yapılan Çalışma ve Sonuç');
     b.bilgi([['Test Sonucu', a.testResult, durumRengi(a.testResult ?? '')], ['Tasarım Etkinliği', a.designEffectiveness, durumRengi(a.designEffectiveness ?? '')], ['İşleyiş Etkinliği', a.operatingEffectiveness, durumRengi(a.operatingEffectiveness ?? '')], ['İncelenen Kayıt', o ? null : a.sampleSize]]);

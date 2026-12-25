@@ -18,7 +18,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/quality/metrics/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/raporlar/:id | AUDIT:EXPORT |  |
 | DELETE /audit/risks/:id | AUDIT:UNIVERSE_MANAGE |  |
-| DELETE /audit/sampling/:id | AUDIT:EDIT |  |
 | DELETE /audit/trash/audits/:id/permanent | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/empty | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/findings/:id/permanent | AUDIT:DELETE_APPROVE |  |
@@ -121,8 +120,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/risks/:riskId/controls | AUDIT:VIEW |  |
 | GET /audit/sampling | AUDIT:VIEW |  |
 | GET /audit/sampling/:id | AUDIT:VIEW |  |
-| GET /audit/sampling/rules | AUDIT:VIEW |  |
-| GET /audit/sampling/stats/summary | AUDIT:VIEW |  |
+| GET /audit/sampling/hazirlik | AUDIT:EDIT |  |
+| GET /audit/sampling/kurallar | AUDIT:VIEW |  |
 | GET /audit/trash/audits | AUDIT:DELETE_APPROVE |  |
 | GET /audit/trash/findings | AUDIT:DELETE_APPROVE |  |
 | GET /audit/units | AUDIT:VIEW |  |
@@ -300,11 +299,13 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/raporlar/:id/geri-yukle | AUDIT:DELETE_APPROVE |  |
 | POST /audit/raporlar/bilgi-notu | AUDIT:EXPORT |  |
 | POST /audit/risks | AUDIT:UNIVERSE_MANAGE |  |
-| POST /audit/sampling/:id/convert-to-finding | AUDIT:EDIT |  |
-| POST /audit/sampling/:id/verify | AUDIT:VIEW |  |
-| POST /audit/sampling/calculate | AUDIT:VIEW |  |
-| POST /audit/sampling/from-database | AUDIT:CREATE |  |
-| POST /audit/sampling/from-file | AUDIT:CREATE |  |
+| POST /audit/sampling | AUDIT:EDIT |  |
+| POST /audit/sampling/:id/dogrula | AUDIT:VIEW |  |
+| POST /audit/sampling/:id/inceleme | AUDIT:EDIT |  |
+| POST /audit/sampling/:id/sonuc | AUDIT:EDIT |  |
+| POST /audit/sampling/:id/workflow | AUDIT:EDIT |  |
+| POST /audit/sampling/buyukluk | AUDIT:VIEW |  |
+| POST /audit/sampling/onizle | AUDIT:EDIT |  |
 | POST /audit/trash/audits/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/trash/findings/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/units | AUDIT:UNIVERSE_MANAGE |  |
@@ -440,7 +441,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/quality/metrics/:id | AUDIT:QUALITY_MANAGE |  |
 | PUT /audit/quality/review-items/:itemId | AUDIT:QUALITY_MANAGE |  |
 | PUT /audit/risks/:id | AUDIT:UNIVERSE_MANAGE |  |
-| PUT /audit/sampling/:id/results | AUDIT:EDIT |  |
 | PUT /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/workpapers/:id/dosya | AUDIT:EDIT |  |
 | PUT /control/actions/:id | CONTROL:DEFICIENCY_DECIDE |  |

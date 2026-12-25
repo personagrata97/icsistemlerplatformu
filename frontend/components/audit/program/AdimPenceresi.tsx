@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { orneklemApi } from '@/lib/orneklem-api';
 import { Download, Plus } from 'lucide-react';
 import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
 import KanitListesi from '@/components/shared/kanit/KanitListesi';
@@ -70,8 +71,8 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
     useEffect(() => { kanitlariOku(); }, [kanitlariOku, adim.status]);
     useEffect(() => {
         if (!acik) return;
-        auditApi.getSamples({ auditId, pageSize: 100 })
-            .then(s => setOrneklemler(s.items ?? []))
+        orneklemApi.liste({ auditId, pageSize: 100 })
+            .then(s => setOrneklemler(s.items))
             .catch(e => showToast(getUserErrorMessage(e, 'Örneklemler okunamadı.'), 'error'));
     }, [auditId, acik, showToast]);
 

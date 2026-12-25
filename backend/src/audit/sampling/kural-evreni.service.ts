@@ -85,7 +85,7 @@ export class KuralEvreniService {
 
     async olustur(p: { kaynak: VeriKaynagi; durumFiltresi?: string; kuralId?: string; donemModu: DonemModu }): Promise<KuralEvreni> {
         const kurallar = this.uygulanacakKurallar(p.kaynak, p.kuralId);
-        const filtre = p.durumFiltresi && !['HEPSI', 'ALL'].includes(p.durumFiltresi) ? p.durumFiltresi : undefined;
+        const filtre = p.durumFiltresi || undefined;
 
         if (p.kaynak === 'ODEME') {
             const adet = await this.prisma.odemeHareketi.count({ where: filtre ? { tip: filtre } : {} });
@@ -132,8 +132,8 @@ export class KuralEvreniService {
                         ...temel,
                         'Dönem Kural Seti': donem.periodLabel,
                         [SONUC_KOLONU]: ihlaller.length > 0 ? 'AYKIRI' : eksikler.length > 0 ? 'VERİ EKSİK' : 'UYGUN',
-                        [IHLAL_KOLONU]: ihlaller.join(' | ') || '-',
-                        [EKSIK_KOLONU]: eksikler.join(' | ') || '-',
+                        [IHLAL_KOLONU]: ihlaller.join('; ') || '-',
+                        [EKSIK_KOLONU]: eksikler.join('; ') || '-',
                     });
                 };
 

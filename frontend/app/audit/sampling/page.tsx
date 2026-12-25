@@ -1,81 +1,41 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { BarChart2, Calculator, CheckCircle, Database, Layers, Target } from 'lucide-react';
-import ConfirmModal from '@/components/ConfirmModal';
-import SampleDetailModal from '@/components/sampling/SampleDetailModal';
-import SampleSizeCalculator from '@/components/sampling/SampleSizeCalculator';
-import SamplingDatabaseModal from '@/components/sampling/SamplingDatabaseModal';
-import SamplingFileModal from '@/components/sampling/SamplingFileModal';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { AlertTriangle, Calculator, CheckCircle, Layers, Target } from 'lucide-react';
+import OrneklemHesaplayici from '@/components/sampling/OrneklemHesaplayici';
+import YeniOrneklemPenceresi from '@/components/sampling/YeniOrneklemPenceresi';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { useAuth } from '@/context/AuthContext';
-import { auditApi } from '@/lib/audit-api';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
-import { getUserErrorMessage } from '@/lib/error-utils';
-import { adet, kanaatAdi, KANAATLER, Orneklem, ORNEKLEME_ACIK_DURUMLAR, ORNEKLEME_YONTEMLERI, sapmaBelli, yontemBul, yuzde } from '@/lib/sampling';
 import { belgeIndir } from '@/lib/belgeler';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { orneklemApi, type Orneklem } from '@/lib/orneklem-api';
+import { adet, kanaatAdi, KANAATLER, YONTEM_SECENEKLERI, yontemAdi } from '@/lib/sampling';
 
-const DURUMLAR = ['Seçildi', 'Tamamlandı', 'Bulguya Dönüştürüldü'].map(d => ({ value: d, label: d }));
-const BOS_OZET = { total: 0, selected: 0, completed: 0, convertedToFinding: 0, accepted: 0 };
+const INCELENIYOR = 'İnceleniyor', SONUCLANAN = ['Tamamlandı', 'Bulguya Dönüştürüldü'];
+const DURUMLAR = [INCELENIYOR, ...SONUCLANAN].map(d => ({ value: d, label: d }));
 
-function SamplingPageContent() {
+export default function OrneklemePage() {
+    const router = useRouter();
     const { showToast } = useToast();
-    const { yetkili } = useAuth();
-    const duzenleyebilir = yetkili('AUDIT:EDIT');
-    const [ozet, setOzet] = useState(BOS_OZET);
-    const [denetimler, setDenetimler] = useState<{ value: string; label: string }[]>([]);
-    const [acikModal, setAcikModal] = useState<'dosya' | 'veritabani' | 'hesap' | null>(null);
-    const [secili, setSecili] = useState<string | null>(null);
-    const [silinecek, setSilinecek] = useState<Orneklem | null>(null);
+    const [pencere, setPencere] = useState<'yeni' | 'hesap' | null>(null);
 
     const liste = useSunucuListesi(
-        async ({ suzgec, ara, ...i }) => {
-            const [sonuc, sayilar] = await Promise.all([
-                auditApi.getSamples({ ...i, search: ara, method: suzgec.yontem.join(','), status: suzgec.durum.join(','), conclusions: suzgec.kanaat.join(',') }), auditApi.getSamplingStats(),
-            ]);
-            setOzet(sayilar);
-            return sonuc as { items: Orneklem[]; total: number };
-        },
+        ({ suzgec, ara, tarih: _t, ...i }) => orneklemApi.liste({ ...i, search: ara, method: suzgec.yontem.join(','), status: suzgec.durum.join(','), conclusions: suzgec.kanaat.join(',') }),
         {
-            ara: ['denetimNo', 'denetim', 'evren'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Örneklemler okunamadı.',
-            suzgec: { yontem: { secenekler: ORNEKLEME_YONTEMLERI.map(({ value, label }) => ({ value, label })) }, durum: { secenekler: DURUMLAR }, kanaat: { secenekler: KANAATLER } },
+            ara: ['denetimNo', 'denetim', 'orneklem'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Örneklemler okunamadı.',
+            suzgec: { yontem: { secenekler: YONTEM_SECENEKLERI }, durum: { secenekler: DURUMLAR }, kanaat: { secenekler: KANAATLER } },
         },
     );
-    const { yenile: yukle } = liste;
-    const sec = (durum: string[], kanaat: string[]) => { liste.suz('durum', durum); liste.suz('kanaat', kanaat); };
-
-    useEffect(() => {
-        if (!duzenleyebilir) return;
-        auditApi.getAudits({ page: 1, pageSize: 1000 }).then(r => {
-            const kayitlar: any[] = Array.isArray(r) ? r : r?.items ?? [];
-            setDenetimler(kayitlar.filter(d => ORNEKLEME_ACIK_DURUMLAR.includes(d.status)).map(d => ({ value: d.id, label: [d.auditCode, d.title].filter(Boolean).join(' - ') })));
-        }).catch(e => showToast(getUserErrorMessage(e, 'Denetimler yüklenemedi.'), 'error'));
-    }, [duzenleyebilir, showToast]);
-
-    const olusturuldu = (o: { id: string; sampleSize: number }) => {
-        setAcikModal(null);
-        showToast(`${adet(o.sampleSize)} kayıtlık örneklem oluşturuldu.`, 'success');
-        yukle();
-        setSecili(o.id);
-    };
-
-    const sil = async () => {
-        if (!silinecek) return;
-        try {
-            await auditApi.deleteSample(silinecek.id);
-            showToast('Örneklem silindi.', 'success');
-            yukle();
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Örneklem silinemedi.'), 'error');
-        } finally {
-            setSilinecek(null);
-        }
-    };
+    const { durum, kanaat } = liste.suzgec, sayilar = liste.veri?.sayilar;
+    const sec = (d: string[], k: string[]) => { liste.suz('durum', d); liste.suz('kanaat', k); };
+    const ac = (o: { id: string }) => router.push(`/audit/sampling/${o.id}`);
 
     const disaAktar = async () => {
         try {
@@ -87,87 +47,35 @@ function SamplingPageContent() {
     };
 
     const kolonlar: Column<Orneklem>[] = [
-        {
-            key: 'auditId', header: 'Denetim',
-            render: o => <div><div className="cell-title">{o.audit?.title ?? '-'}</div><div className="text-xs text-slate-500 tabular-nums">{o.audit?.auditCode}</div></div>,
-        },
-        {
-            key: 'title', header: 'Evren', sortable: true,
-            render: o => <div><div className="text-sm font-semibold text-slate-700">{o.title}</div><div className="text-xs text-slate-500">{adet(o.populationSize)} kayıt</div></div>,
-        },
-        { key: 'method', header: 'Yöntem', sortable: true, align: 'center', width: '140px', render: o => yontemBul(o.method)?.label ?? o.method },
-        {
-            key: 'sampleSize', header: 'Örneklem', sortable: true, align: 'center', width: '120px',
-            render: o => <div><div className="font-bold tabular-nums">{adet(o.sampleSize)}</div>{yontemBul(o.method)?.istatistiksel && <div className="text-xs text-slate-500">{yuzde(o.confidenceLevel)} güven</div>}</div>,
-        },
-        { key: 'status', header: 'Durum', sortable: true, align: 'center', width: '150px', type: 'status' },
-        {
-            key: 'deviationsFound', header: 'Sonuç', sortable: true, align: 'center', width: '170px',
-            render: o => (sapmaBelli(o)
-                ? <div><div className={`font-semibold ${o.deviationsFound ? 'text-red-600' : 'text-emerald-600'}`}>{adet(o.deviationsFound ?? 0)} sapma</div>{o.conclusions && <div className="text-xs text-slate-500">{kanaatAdi(o.conclusions)}</div>}</div>
-                : <span className="text-slate-500">Sonuç bekleniyor</span>),
-        },
-        {
-            key: 'actions', render: o => <TableActions items={[
-                { islem: 'incele', onClick: () => setSecili(o.id) },
-                { islem: 'sil', hidden: !duzenleyebilir || o.status !== 'Seçildi', onClick: () => setSilinecek(o) },
-            ]} />,
-        },
+        { key: 'title', header: 'Örneklem', sortable: true, grow: true, baslik: true, render: o => <div><div className="cell-title">{o.title}</div><div className="text-xs text-slate-500">{[o.audit.auditCode, o.audit.title].filter(Boolean).join(' · ')}</div></div> },
+        { key: 'method', header: 'Yöntem', sortable: true, render: o => yontemAdi(o.method) },
+        { key: 'sampleSize', header: 'Seçilen', sortable: true, render: o => <span className="whitespace-nowrap tabular-nums">{adet(o.sampleSize)} / {adet(o.populationSize)}</span> },
+        { key: 'incelenen', header: 'İncelenen', render: o => <span className="tabular-nums">{adet(o.incelenen)}</span> },
+        { key: 'deviationsFound', header: 'Aykırı', sortable: true, render: o => <span className={`tabular-nums ${o.deviationsFound ? 'font-semibold text-red-600' : ''}`}>{adet(o.deviationsFound)}</span> },
+        { key: 'status', header: 'Durum', sortable: true, type: 'status' },
+        { key: 'conclusions', header: 'Kanaat', render: o => (o.conclusions ? <StatusBadge value={kanaatAdi(o.conclusions)} size="sm" /> : '-') },
+        { key: 'actions', render: o => <TableActions items={[{ islem: 'incele', onClick: () => ac(o) }]} /> },
     ];
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <StatCard title="Toplam Örneklem" value={ozet.total} icon={<Layers size={20} />} active={!liste.suzgec.durum.length && !liste.suzgec.kanaat.length} onClick={() => sec([], [])} />
-                <StatCard title="Sonuç Bekleyen" value={ozet.selected} tone="warning" icon={<Target size={20} />} active={liste.suzgec.durum.includes('Seçildi')} onClick={() => sec(['Seçildi'], [])} />
-                <StatCard title="Tamamlanan" value={ozet.completed} tone="success" icon={<CheckCircle size={20} />} active={liste.suzgec.durum.includes('Tamamlandı')} onClick={() => sec(['Tamamlandı'], [])} />
-                <StatCard title="Kontrole Güvenilebilir" value={ozet.accepted} tone="success" icon={<BarChart2 size={20} />} active={liste.suzgec.kanaat.includes('Kabul')} onClick={() => sec([], ['Kabul'])} />
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <StatCard title="Toplam Örneklem" value={sayilar?.toplam ?? 0} icon={<Layers size={20} />} active={!durum.length && !kanaat.length} onClick={() => sec([], [])} />
+                <StatCard title="İncelemesi Süren" value={sayilar?.incelenen ?? 0} tone="info" icon={<Target size={20} />} active={durum.length === 1 && durum[0] === INCELENIYOR} onClick={() => sec([INCELENIYOR], [])} />
+                <StatCard title="Sonuçlanan" value={sayilar?.sonuclanan ?? 0} tone="success" icon={<CheckCircle size={20} />} active={durum.length === 2 && !durum.includes(INCELENIYOR)} onClick={() => sec(SONUCLANAN, [])} />
+                <StatCard title="Güvenilemez" value={sayilar?.guvenilemez ?? 0} tone="danger" icon={<AlertTriangle size={20} />} active={kanaat.length === 1 && kanaat[0] === 'Red'} onClick={() => sec([], ['Red'])} />
             </div>
 
             <PageToolbar
-                cubuk={liste.cubuk}
-                showExportButton
-                onExportClick={disaAktar}
-                showAddButton={duzenleyebilir}
-                onAddClick={() => setAcikModal('dosya')}
-                addButtonText="Dosyadan Örneklem"
-                rightActions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="secondary" onClick={() => setAcikModal('hesap')} leftIcon={<Calculator size={16} />}>Hesaplayıcı</Button>
-                        {duzenleyebilir && <Button variant="secondary" onClick={() => setAcikModal('veritabani')} leftIcon={<Database size={16} />}>Veritabanından Örneklem</Button>}
-                    </div>
-                }
+                cubuk={liste.cubuk} showExportButton onExportClick={disaAktar}
+                showAddButton addYetki="AUDIT:EDIT" addButtonText="Yeni Örneklem" onAddClick={() => setPencere('yeni')}
+                rightActions={<Button variant="secondary" onClick={() => setPencere('hesap')} leftIcon={<Calculator size={16} />}>Hesaplayıcı</Button>}
             />
 
-            <DataTable
-                columns={kolonlar}
-                data={liste.veri?.items ?? []}
-                rowKey="id"
-                onRowClick={o => setSecili(o.id)}
-                emptyTitle="Örneklem yok"
-                emptyDescription="Dosyadan ya da veritabanından yeni örneklem oluşturabilirsiniz."
-                {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="örneklem"
-            />
+            <DataTable columns={kolonlar} data={liste.veri?.items ?? []} rowKey="id" onRowClick={ac} emptyTitle="Örneklem yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="örneklem" />
 
-            <SamplingFileModal isOpen={acikModal === 'dosya'} onClose={() => setAcikModal(null)} onCreated={olusturuldu} denetimler={denetimler} />
-            <SamplingDatabaseModal isOpen={acikModal === 'veritabani'} onClose={() => setAcikModal(null)} onCreated={olusturuldu} denetimler={denetimler} />
-            <SampleSizeCalculator isOpen={acikModal === 'hesap'} onClose={() => setAcikModal(null)} />
-            <SampleDetailModal id={secili} onClose={() => setSecili(null)} onChanged={yukle} duzenleyebilir={duzenleyebilir} />
-            <ConfirmModal
-                isOpen={!!silinecek}
-                onClose={() => setSilinecek(null)}
-                onConfirm={sil}
-                title="Örneklemi Sil"
-                message={`"${silinecek?.title}" örneklemi silinecek. Onaylıyor musunuz?`}
-                confirmText="Sil"
-                type="danger"
-            />
+            {pencere === 'yeni' && <YeniOrneklemPenceresi onClose={() => setPencere(null)} onCreated={o => { showToast(`${adet(o.sampleSize)} kayıt seçildi.`, 'success'); ac(o); }} />}
+            {pencere === 'hesap' && <OrneklemHesaplayici onClose={() => setPencere(null)} />}
         </div>
-    );
-}
-
-export default function SamplingPage() {
-    return (
-        <SamplingPageContent />
     );
 }

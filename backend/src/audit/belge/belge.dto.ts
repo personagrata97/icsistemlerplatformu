@@ -14,7 +14,7 @@ export class CalismaKagidiBelgesiDto {
 }
 
 export class OrneklemBelgesiDto {
-    @Metinler('Kolonlar', { zorunlu: true, enCok: 100 }) kolonlar: string[];
+    @Metinler('Sütunlar', { enCok: 200, enFazla: 500 }) sutunlar?: string[];
 }
 
 /** Yazının penceredeki hali; gönderilmeden önce de indirilebilir. */

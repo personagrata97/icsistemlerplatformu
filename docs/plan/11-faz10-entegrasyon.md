@@ -23,7 +23,7 @@
 
 ## D-01 — Veri setleri
 - **Öncelik:** KRİTİK
-- Müşteri, sözleşme, ödeme hareketi, teslimat, likidite, bilanço, organizasyon ve personel. Her setin alanları, zorunlulukları, anahtarı ve kontrolleri tek dosyada tanımlanır. IT kılavuzu ve Excel şablonu bu tanımdan üretilir.
+- Müşteri (uyruk dahil), sözleşme, sözleşme devri, ödeme hareketi (kanal ve yatıran kişi dahil), teslimat, likidite, bilanço, organizasyon ve personel. Her setin alanları, zorunlulukları, anahtarı ve kontrolleri tek dosyada tanımlanır. IT kılavuzu ve Excel şablonu bu tanımdan üretilir.
 - **Kabul ölçütü:** Ödeme hareketi yüklendikten sonra ödeme senaryoları gerçek kayıtla vaka üretir.
 
 ## D-02 — Bağlayıcılar

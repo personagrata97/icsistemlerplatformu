@@ -7,7 +7,7 @@ import { yetkileriEsitle } from '../src/auth/permission-sync';
  * Deneme ortamı için birim kullanıcısı ve birime iletilmiş örnek kayıtlar.
  * Var olan veriyi silmez; tekrar çalıştırılabilir: npm run demo:birim
  */
-const BIRIM = 'Operasyon';
+const BIRIM = 'Operasyon Servisi';
 const gun = (n: number) => new Date(Date.now() + n * 86400000);
 
 export async function demoBirimVerisi(prisma: PrismaClient) {

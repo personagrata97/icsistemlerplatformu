@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { orneklemApi } from '@/lib/orneklem-api';
 import { BookOpen, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
@@ -87,7 +88,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
     useEffect(() => {
         if (!isOpen) return;
-        auditApi.getSamplingRules().then(setMevzuatKurallari).catch(() => showToast('Mevzuat kuralları yüklenemedi.', 'error'));
+        orneklemApi.kurallar().then(setMevzuatKurallari).catch(() => showToast('Mevzuat kuralları yüklenemedi.', 'error'));
     }, [isOpen, showToast]);
 
     const [form, setForm] = useState({

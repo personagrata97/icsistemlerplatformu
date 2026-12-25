@@ -167,7 +167,7 @@ function sapmaKontrol(orneklem: number, sapma: number, evren?: number): void {
         throw new BadRequestException('Örneklem büyüklüğü en az 1 olabilir.');
     }
     if (!Number.isInteger(sapma) || sapma < 0) {
-        throw new BadRequestException('Sapma sayısı sıfır veya pozitif bir için tam sayı girin.');
+        throw new BadRequestException('Sapma sayısı için sıfır ya da daha büyük bir tam sayı girin.');
     }
     if (sapma > orneklem) {
         throw new BadRequestException(`Sapma sayısı (${sapma}) örneklem büyüklüğünden (${orneklem}) fazla olamaz.`);
@@ -200,6 +200,41 @@ export function parasalBirimOrneklemBuyuklugu(p: {
         throw new BadRequestException('Beklenen hata tutarı tolere edilebilir tutara göre çok yüksek.');
     }
     return Math.ceil((p.defterDegeri * -Math.log(1 - p.guvenDuzeyi)) / payda - EPS);
+}
+
+/** Poisson güven katsayısı: sapma sayısı `hata` iken beklenen sapmanın üst sınırı. Güven %95, hata 0 için 3,00; hata 1 için 4,74. */
+export function poissonUstSinir(hata: number, guvenDuzeyi: number): number {
+    guvenKontrol(guvenDuzeyi);
+    const alfa = 1 - guvenDuzeyi;
+    const cdf = (lambda: number) => {
+        let terim = Math.exp(-lambda), toplam = terim;
+        for (let i = 1; i <= hata; i++) toplam += terim *= lambda / i;
+        return toplam;
+    };
+    let alt = 0, ust = 10;
+    while (cdf(ust) > alfa) ust *= 2;
+    while (ust - alt > 1e-9) {
+        const orta = (alt + ust) / 2;
+        if (cdf(orta) > alfa) alt = orta; else ust = orta;
+    }
+    return ust;
+}
+
+export interface ParasalSonuc { bulunan: number; tahmin: number; ustSinir: number }
+
+/**
+ * Parasal birim örneklemesinin sonucu. Seçim aralığına ulaşan kayıtların tamamı incelendiği için hataları olduğu gibi toplanır.
+ * Kalan kayıtlarda her hata, tutarının hatalı kısmı kadar seçim aralığını temsil eder; üst sınıra Poisson payı eklenir (Stringer sınırı).
+ */
+export function parasalDegerlendir(kayitlar: { tutar: number; hata: number; kesin: boolean }[], aralik: number, guvenDuzeyi: number): ParasalSonuc {
+    const hatali = kayitlar.filter(k => k.hata > 0);
+    const kesinHata = hatali.filter(k => k.kesin).reduce((t, k) => t + k.hata, 0);
+    const paylar = hatali.filter(k => !k.kesin).map(k => Math.min(1, k.hata / k.tutar)).sort((a, b) => b - a);
+    const bulunan = hatali.reduce((t, k) => t + k.hata, 0);
+    const tahmin = kesinHata + paylar.reduce((t, p) => t + p * aralik, 0);
+    if (kayitlar.every(k => k.kesin)) return { bulunan, tahmin, ustSinir: kesinHata };
+    const pay = paylar.reduce((t, p, i) => t + p * (poissonUstSinir(i + 1, guvenDuzeyi) - poissonUstSinir(i, guvenDuzeyi)), poissonUstSinir(0, guvenDuzeyi));
+    return { bulunan, tahmin, ustSinir: kesinHata + pay * aralik };
 }
 
 export type Rng = () => number;

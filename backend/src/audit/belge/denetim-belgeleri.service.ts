@@ -17,6 +17,7 @@ import { KAGIT, RAPOR_EKI_TURLERI } from '../kagit/kagit-akisi';
 import { ADIM } from '../program/program-akisi';
 import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
 import { PlanService } from '../plan/plan.service';
+import { OrneklemListesiDto } from '../sampling/orneklem.dto';
 import { SamplingService } from '../sampling.service';
 import { CALISMA_KAGIDI, KISI, onaylariYaz, testAdiminiYaz, testAdimiIliskileri, type YazilacakAdim } from './calisma-kagidi';
 import type { BelgeBicimi, YaziBelgesiDto } from './belge.dto';
@@ -379,16 +380,16 @@ export class DenetimBelgeleriService {
         return this.ver(b, plan.title + (revizyon ? ` Sürüm ${plan.versionNo}` : ''), ['AuditPlan', id]);
     }
 
-    async orneklem(id: string, kolonlar: string[], user: any): Promise<HazirBelge> {
+    async orneklem(id: string, sutunlar: string[], user: any): Promise<HazirBelge> {
         const o = await this.orneklemler.getById(id, user);
-        const b = belgeKur({ ad: 'Örnekleme Raporu', kayit: o.audit?.auditCode ?? undefined, yatay: true });
-        orneklemBelgesi(b, o, kolonlar);
+        const b = belgeKur({ ad: 'Örnekleme Raporu', kayit: o.audit.auditCode ?? undefined, yatay: true });
+        orneklemBelgesi(b, o, sutunlar);
         return this.ver(b, `Örnekleme Raporu - ${o.title}`, ['AuditSample', id]);
     }
 
-    async orneklemListesi(suzgec: Record<string, string>, user: any): Promise<HazirBelge> {
+    async orneklemListesi(suzgec: OrneklemListesiDto, user: any): Promise<HazirBelge> {
         const b = belgeKur({ ad: 'Örneklem Listesi', yatay: true });
-        const { items } = await this.orneklemler.getAll({ auditId: suzgec.auditId, method: suzgec.method, status: suzgec.status, conclusions: suzgec.conclusions, search: suzgec.search, page: 1, pageSize: 1000 }, user);
+        const { items } = await this.orneklemler.listele({ ...suzgec, page: 1, pageSize: 1000 }, user);
         orneklemListesi(b, items);
         return this.ver(b, 'Örneklem Listesi', ['AuditSample', null]);
     }

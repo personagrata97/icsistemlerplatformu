@@ -5,15 +5,15 @@ import Checkbox from '@/components/ui/Checkbox';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { onerilenKolonlar, secilenKayitlar, type Orneklem } from '@/lib/sampling';
+import type { OrneklemDetayi } from '@/lib/orneklem-api';
+import { onerilenSutunlar } from '@/lib/sampling';
 import { belgeIndir } from '@/lib/belgeler';
 
-/** Örnekleme raporunda hangi kolonların yer alacağı seçilir; sonuç, seçim ölçütü, kayıt no, tutar ve tarih seçili gelir. */
-export default function OrneklemPdfPenceresi({ orneklem, onClose }: { orneklem: Orneklem; onClose: () => void }) {
+/** Örnekleme raporunda hangi sütunların yer alacağı seçilir; seçim ölçütü, kayıt no, tutar ve tarih seçili gelir. İnceleme sonucu her zaman yazılır. */
+export default function OrneklemPdfPenceresi({ orneklem, onClose }: { orneklem: OrneklemDetayi; onClose: () => void }) {
     const { showToast } = useToast();
-    const kayitlar = useMemo(() => secilenKayitlar(orneklem), [orneklem]);
-    const tumu = useMemo(() => Object.keys(kayitlar[0] ?? {}), [kayitlar]);
-    const onerilen = useMemo(() => onerilenKolonlar(orneklem, kayitlar), [orneklem, kayitlar]);
+    const tumu = useMemo(() => Object.keys(orneklem.kayitlar[0]?.veri ?? {}), [orneklem]);
+    const onerilen = useMemo(() => onerilenSutunlar(orneklem, 7), [orneklem]);
     const [secili, setSecili] = useState(onerilen);
     const [hazirlaniyor, setHazirlaniyor] = useState(false);
 
@@ -33,11 +33,11 @@ export default function OrneklemPdfPenceresi({ orneklem, onClose }: { orneklem: 
 
     return (
         <Modal
-            isOpen onClose={onClose} title="PDF Kolonları" altBaslik={orneklem.title} size="lg" isBusy={hazirlaniyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="PDF İndir" loading={hazirlaniyor} disabled={!secili.length} />}
+            isOpen onClose={onClose} title="PDF Sütunları" altBaslik={orneklem.title} size="lg" isBusy={hazirlaniyor}
+            footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="PDF İndir" loading={hazirlaniyor} disabled={tumu.length > 0 && !secili.length} />}
         >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <p className="text-sm font-semibold text-slate-700 tabular-nums">{secili.length} / {tumu.length} kolon seçili</p>
+                <p className="text-sm font-semibold text-slate-700 tabular-nums">{secili.length} / {tumu.length} sütun seçili</p>
                 <div className="flex gap-2">
                     <Button variant="secondary" size="sm" onClick={() => setSecili(onerilen)}>Önerilenler</Button>
                     <Button variant="secondary" size="sm" onClick={() => setSecili(tumu)}>Tümü</Button>

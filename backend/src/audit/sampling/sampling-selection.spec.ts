@@ -1,15 +1,9 @@
 import { rngOlustur } from './sampling-math';
-import { kurallariUygula, kumeSec, ornekleSec, parasalBirimSec, sistematikSec, tabakaliSec, yargisalSec, yontemCoz } from './sampling-selection';
+import { kurallariUygula, kumeSec, ornekleSec, parasalBirimSec, sistematikSec, tabakaliSec, yargisalSec } from './sampling-selection';
 
 const evren = Array.from({ length: 100 }, (_, i) => ({ No: i, 'Şube': i < 70 ? 'A' : i < 95 ? 'B' : 'C', Tutar: (i + 1) * 10 }));
 
 describe('Örneklem seçimi', () => {
-    it('eski yöntem adlarını tanır, bilinmeyeni reddeder', () => {
-        expect(yontemCoz('Katmanlı')).toBe('Tabakalı');
-        expect(yontemCoz('MUS')).toBe('Parasal Birim');
-        expect(() => yontemCoz('Bilinmeyen')).toThrow('Geçersiz');
-    });
-
     it.each(['Rastgele', 'Sistematik', 'Tabakalı', 'Parasal Birim'] as const)('%s: istenen sayıda, tekrarsız ve tekrar üretilebilir', (y) => {
         const sec = () => ornekleSec(y, evren, 20, { grupKolonu: 'Şube', tutarKolonu: 'Tutar' }, rngOlustur(99)).secilen;
         expect(sec()).toHaveLength(20);
@@ -39,6 +33,8 @@ describe('Örneklem seçimi', () => {
         expect(s.secilen).toContain(satirlar[0]);
         expect(s.secilen).toHaveLength(5);
         expect(s.aciklama).toContain('2 kayıt seçime girmedi');
+        expect(s.kesin).toBe(1);
+        expect(s.aralik).toBe(1250);
     });
 
     it('parasal birim: seçilme sıklığı tutarla orantılıdır', () => {
@@ -53,17 +49,18 @@ describe('Örneklem seçimi', () => {
     it('yargısal seçim sıralamanın başını alır; sıralama yoksa keyfi seçim yapmaz', () => {
         const sirali = kurallariUygula(evren, [{ type: 'sort', column: 'Tutar', direction: 'desc' }]);
         expect(yargisalSec(sirali, 3, true).secilen.map((r: any) => r.No)).toEqual([99, 98, 97]);
-        expect(() => yargisalSec(evren, 3, false)).toThrow('sıralama kuralı');
+        expect(() => yargisalSec(evren, 3, false)).toThrow('bir sıralama ekleyin');
     });
 
     it('filtreler Türkçe sayı ve tarihle çalışır', () => {
         const v = [{ T: '1.500,50', D: '01.03.2026' }, { T: 900, D: '15.01.2026' }, { T: '', D: '' }];
-        const f = (column: string, operator: string, value: any) => kurallariUygula(v, [{ type: 'filter', column, operator, value }]).length;
+        const f = (column: string, operator: string, deger: any) => kurallariUygula(v, [{ type: 'filter', column, operator, ...(typeof deger === 'string' ? { value: deger } : deger) }]).length;
         expect(f('T', '>', '1.000')).toBe(1);
         expect(f('T', '<', '1000,5')).toBe(1);
-        expect(f('T', 'between', '900-1.500,5')).toBe(2);
-        expect(f('D', 'between', '01.01.2026-31.01.2026')).toBe(1);
-        expect(f('T', '=', ['900'])).toBe(1);
-        expect(() => f('Yok', '=', '1')).toThrow('bulunmuyor');
+        expect(f('T', 'between', { enAz: '900', enCok: '1.500,5' })).toBe(2);
+        expect(f('D', 'between', { enAz: '01.01.2026', enCok: '31.01.2026' })).toBe(1);
+        expect(f('T', '=', { degerler: ['900'] })).toBe(1);
+        expect(f('T', 'between', { enCok: '1000' })).toBe(1);
+        expect(() => f('Yok', '=', '1')).toThrow('sütunu kayıtlarda yok');
     });
 });

@@ -4,7 +4,7 @@ import FieldLabel from './FieldLabel';
 export interface RadioOption {
     value: string;
     label: React.ReactNode;
-    description?: string;
+    description?: React.ReactNode;
     disabled?: boolean;
 }
 
@@ -15,6 +15,8 @@ interface RadioGroupProps {
     onChange: (value: string) => void;
     label?: string;
     direction?: 'horizontal' | 'vertical';
+    /** Her seçenek kendi kutusunda, yan yana ikişer; açıklaması uzun seçenekler için */
+    kart?: boolean;
     className?: string;
 }
 
@@ -25,17 +27,18 @@ export default function RadioGroup({
     onChange,
     label,
     direction = 'vertical',
+    kart = false,
     className = ''
 }: RadioGroupProps) {
     const kimlik = useId();
     return (
         <div className={`space-y-2 ${className}`}>
             {label && <FieldLabel label={label} />}
-            <div className={`flex ${direction === 'horizontal' ? 'flex-row gap-4' : 'flex-col gap-2'}`}>
+            <div className={kart ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : `flex ${direction === 'horizontal' ? 'flex-row flex-wrap gap-x-6 gap-y-2' : 'flex-col gap-2'}`}>
                 {options.map((option) => (
                     <label
                         key={option.value}
-                        className={`flex items-start gap-3 cursor-pointer select-none ${
+                        className={`flex items-start gap-3 cursor-pointer select-none ${kart ? `rounded-xl border p-3.5 transition-colors ${value === option.value ? 'border-primary bg-primary/5' : 'border-slate-200 bg-white hover:border-slate-300'}` : ''} ${
                             option.disabled ? 'opacity-50 cursor-not-allowed' : ''
                         }`}
                     >
@@ -51,7 +54,7 @@ export default function RadioGroup({
                         <div className="flex flex-col">
                             <span className="text-sm font-medium text-slate-900">{option.label}</span>
                             {option.description && (
-                                <span className="text-xs text-slate-500">{option.description}</span>
+                                <div className="text-xs text-slate-500">{option.description}</div>
                             )}
                         </div>
                     </label>

@@ -9,7 +9,7 @@ const GIZLI_ALANLAR = new Set([
     'vergino', 'phone', 'phonenumber', 'telefon', 'telefonno', 'birthday', 'salary',
 ]);
 const GIZLI_PARCALAR = ['password', 'secret', 'tckn', 'vkntckn', 'iban'];
-const BUYUK_ALANLAR = new Set(['selectedItems', 'content', 'buffer', 'fileBuffer', 'embedding', 'rawPayload', 'configJson']);
+const BUYUK_ALANLAR = new Set(['selectedItems', 'secimParametreleri', 'content', 'buffer', 'fileBuffer', 'embedding', 'rawPayload', 'configJson']);
 const AZAMI_DEGER = 2_000;
 const AZAMI_KAYIT = 12_000;
 

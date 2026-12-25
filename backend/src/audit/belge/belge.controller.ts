@@ -5,6 +5,7 @@ import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
 import { IndependenceGuard } from '../../auth/guards/independence.guard';
 import { belgeyiGonder } from '../../common/belge/gonder';
 import { CalismaKagidiBelgesiDto, DenetimBelgesiDto, OrneklemBelgesiDto, YaziBelgesiDto } from './belge.dto';
+import { OrneklemListesiDto } from '../sampling/orneklem.dto';
 import { DenetimBelgeleriService } from './denetim-belgeleri.service';
 
 @Controller('audit/belgeler')
@@ -64,10 +65,10 @@ export class DenetimBelgeleriController {
 
     @Get('orneklem')
     @RequirePermissions('AUDIT:EXPORT')
-    async orneklemListesi(@Query() suzgec: Record<string, string>, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.orneklemListesi(suzgec, req.user)); }
+    async orneklemListesi(@Query() suzgec: OrneklemListesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.orneklemListesi(suzgec, req.user)); }
 
     /** Kolon listesi uzun olabildiği için gövdede gelir. */
     @Post('orneklem/:id')
     @RequirePermissions('AUDIT:EXPORT')
-    async orneklem(@Param('id') id: string, @Body() dto: OrneklemBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.orneklem(id, dto.kolonlar, req.user)); }
+    async orneklem(@Param('id') id: string, @Body() dto: OrneklemBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.orneklem(id, dto.sutunlar ?? [], req.user)); }
 }

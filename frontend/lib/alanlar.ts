@@ -36,7 +36,7 @@ export const ALANLAR = {
     gerekce: 'Gerekçe',
     gorevli: 'Görevli',
     gosterge: 'Gösterge',
-    evren: 'Evren',
+    orneklem: 'Örneklem',
     hazirlayan: 'Hazırlayan',
     iseGirisYili: 'İşe Giriş Yılı',
     incelemeNo: 'İnceleme No',

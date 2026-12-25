@@ -321,7 +321,7 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Denetim kurallarında başka yayımlama yetkilisi varsa değişiklik onun onayıyla, yoksa doğrudan yürürlüğe girer. Gerekçe zorunludur; hazırlayan kendi değişikliğini onaylayamaz.
 - Bulgu süreleri, şube üst sınırı, kabul edilen pay, uzatma ve yıl sonu dönemi tek kaynaktan okunur: sunucuda `audit/bulgu-suresi.ts`, ekranda `lib/bulgu-suresi.ts`; ikisinin aynı sonucu verdiğini test denetler. Değerler değişmedi, yalnızca koddan ayara taşındı.
 - Kayıt Numaraları'nda kişi yalnızca kendi modülünün satırlarını görür.
-- Denetim sıklığı, en az örneklem ve kalite aralıkları ekranda tanımlanır; hesaplara bağlanması T-07, T-11 ve T-15 maddelerindedir.
+- En az örneklem sayıları örnekleme ekranında, Kontrol Sıklığı seçilince uygulanır. Denetim sıklığı ve kalite aralıklarının hesaba bağlanması T-07 ve T-15 maddelerindedir.
 - `platform-shell.css` kaldırıldı; stiller `globals.css` ve `dark-mode.css` içindedir. Kart kendi altına boşluk koymaz, aralığı bulunduğu yer verir.
 
 ## Tarih, saat ve çalışma kâğıdı
@@ -340,6 +340,15 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Gönderim:** Bildirim MASAK.Online'dan elle yapılır; Pharos dosyayı hazırlar, denetler, tarih, kayıt numarası ve alındıyı saklar. Bildirim kaydedilince PDF nüshası dondurulur.
 - **Numara:** Vaka numarası VKA ile başlar; vaka bildirilmeden de kapanabildiği için ŞİB kısaltması kullanılmadı.
 - **Deneme hesabı:** `npm run demo:roller`, uyum uzmanı rolündeki `uyum_uzmani` hesabını ekler.
+
+## Örnekleme (25.12.2026)
+
+- **Akış:** Tek pencere (kayıtlar, filtre, yöntem, büyüklük), ardından ayrıntı sayfası (`/audit/sampling/[id]`). Seçilen her kayıt Uygun, Aykırı ya da İncelenemedi olarak işaretlenir; sonuç bütün kayıtlar incelenince hesaplanır.
+- **Yöntem açıklamaları:** `sampling/yontemler.ts` ile `frontend/lib/sampling-yontemleri.ts` aynıdır, test denetler. Ekran, PDF ve Excel aynı metni yazar.
+- **Sonuç:** `sampling/orneklem-sonucu.ts` tek cümle, hesap satırları ve öneri üretir. Parasal Birim yönteminde hata TL olarak hesaplanır. Küme, Yargısal ve yalnız aykırı kayıtlardan yapılan seçimler evrene genellenmez. İncelenemeyen kayıt aykırı sayılır.
+- **Sistemdeki kayıtlar:** Kural taraması kayıtların tamamına uygulanır, sayıları örneklemden ayrı yazılır. Taramanın bulduğu sonuç müfettişe öneri olarak gelir, kaydedilene kadar kayıt incelenmiş sayılmaz. Aykırı çıkan kaydı uygun işaretlemek açıklama ister.
+- **Yetki:** Denetimde görevli olmayan kişi örneklem oluşturamaz, kayıt inceleyemez; göremediği denetimin örneklemi sayılara da girmez.
+- **Kanaat:** Hesaplanan sonuçtan farklı kanaat en az 20 karakter gerekçe ister.
 
 ## Telefon görünümü
 
