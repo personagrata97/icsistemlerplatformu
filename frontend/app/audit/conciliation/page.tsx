@@ -57,7 +57,7 @@ function Itirazlar() {
                         { key: 'code', header: 'Bulgu No', type: 'code', sortValue: (i: Itiraz) => i.finding?.code, render: (i: Itiraz) => <CodeBadge code={i.finding?.code ?? '-'} /> },
                         { key: 'title', header: 'Bulgu', sortable: true, grow: true, sortValue: (i: Itiraz) => i.finding?.title, render: (i: Itiraz) => <span className="font-semibold text-slate-900">{i.finding?.title}</span> },
                         { key: 'department', header: 'Birim', sortable: true, sortValue: (i: Itiraz) => i.finding?.department, render: (i: Itiraz) => i.finding?.department },
-                        { key: 'itirazEden', header: 'İtiraz Eden', minWidth: 140, sortable: true, sortValue: (i: Itiraz) => i.itirazEden?.displayName, render: (i: Itiraz) => i.itirazEden?.displayName },
+                        { key: 'itirazEden', header: 'İtiraz Eden', width: '150px', sortable: true, sortValue: (i: Itiraz) => i.itirazEden?.displayName, render: (i: Itiraz) => i.itirazEden?.displayName },
                         { key: 'itirazTarihi', header: 'Tarih', type: 'datetime', sortable: true },
                         { key: 'durum', header: 'Durum', sortable: true, render: (i: Itiraz) => <StatusBadge value={ITIRAZ_DURUMU[i.durum] ?? i.durum} /> },
                         { key: 'actions', render: (i: Itiraz) => <TableActions items={[{ islem: itirazBekliyor(i.durum) ? 'degerlendir' : 'incele', onClick: () => setSecili(i) }]} /> },
