@@ -319,15 +319,6 @@ export class FindingService {
         return updatedFinding;
     }
 
-    /** Risk kabulü, kararı gösteren belge olmadan kaydedilmez. */
-    async acceptRisk(id: string, justification: string, file: any, user: any) {
-        await this.workflow.denetle(id, 'RISK_KABUL', justification, user);
-        if (!file) throw new BadRequestException('Risk kabulü için karar belgesi yükleyin.');
-        const kanit = await this.uploadEvidence(id, file, { kanitTuru: 'Belge', aciklama: 'Risk kabul belgesi' }, user);
-        const sonuc = await this.workflow.yurut(id, 'RISK_KABUL', justification, user);
-        return { ...sonuc, kanitId: kanit.id };
-    }
-
     /** Bulgu kanıtı: dosya sunucuya, kaydı ortak kanıt tablosuna yazılır. */
     async uploadEvidence(findingId: string, file: any, bilgi: KanitBilgisiDto, user: any) {
         await this.gorulebilirOlmali(findingId, user);

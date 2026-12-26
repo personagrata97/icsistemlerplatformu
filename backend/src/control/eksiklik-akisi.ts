@@ -1,6 +1,7 @@
 import { AkisIslemi, akisKur } from '../common/akis';
 import { GORUS, KISMI_NOT, yanitSahibiEngeli } from '../common/birim-gorusu';
 import type { EkDurum } from '../common/akis-ayari/tanim';
+import { RISK_KABULU_BEKLIYOR } from '../risk-kabulu/risk-kabulu-akisi';
 
 export const EKSIKLIK = {
     TASLAK: 'TASLAK', BIRIMDE: 'BIRIMDE', YANITLANDI: 'YANITLANDI', UST_YONETIMDE: 'UST_YONETIMDE', AKSIYONDA: 'AKSIYONDA', KAPANDI: 'KAPANDI', IPTAL: 'IPTAL',
@@ -26,10 +27,12 @@ export interface EksiklikBaglami {
     tamamlananAksiyon: number;
     /** Üst yönetim kararı girilmiş */
     kararVar: boolean;
+    /** Birimin istediği risk kabulü sonuçlanmadı */
+    bekleyenKabul?: boolean;
 }
 
 const { TASLAK, BIRIMDE, YANITLANDI, UST_YONETIMDE, AKSIYONDA, KAPANDI } = EKSIKLIK;
-const yanitEngeli = (b: EksiklikBaglami, u: any) => yanitSahibiEngeli(b.yanitlayanId, u?.id);
+const yanitEngeli = (b: EksiklikBaglami, u: any) => (b.bekleyenKabul ? RISK_KABULU_BEKLIYOR : yanitSahibiEngeli(b.yanitlayanId, u?.id));
 const katilmadi = (b: EksiklikBaglami) => b.gorus !== null && b.gorus !== 'KATILIYOR';
 
 /**

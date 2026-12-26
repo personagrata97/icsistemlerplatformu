@@ -6,6 +6,7 @@ import { wordKur, type BelgeYazici } from '../../common/belge/word';
 import { belgedekiBulgular, belgeKaydet } from '../../common/belge/belge-kaydi';
 import { getActiveGovernanceConfig } from '../../common/governance-config.types';
 import { ImzaService, type ImzaciTanimi } from '../../imza/imza.service';
+import { kabulMetinleri } from '../../risk-kabulu/risk-kabulu-sonu';
 import { AuditLogService } from '../../common/logs/audit-log.service';
 import { ORG } from '../../common/org-config';
 import { ozelligi } from '../../common/listeler/listeler';
@@ -147,6 +148,7 @@ export class DenetimBelgeleriService {
             },
             include: { conciliation: { select: { response: true } }, findingActions: { orderBy: { terminTarihi: 'asc' } } }, orderBy: { created_at: 'asc' },
         });
+        const kabuller = await kabulMetinleri(this.prisma, 'TEFTIS', bulgular.map(f => f.id));
         if (birim && !bulgular.length) throw new BadRequestException('Bu birime tebliğ edilmiş bulgu yok.');
         bulgular.sort((a, b) => RISKLER.indexOf(a.risk) - RISKLER.indexOf(b.risk));
 
@@ -159,10 +161,10 @@ export class DenetimBelgeleriService {
                     ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]],
             },
         };
-        return { ad, ayar, yaz: b => this.raporuYaz(b, d, bulgular, { raporMu, birim }) };
+        return { ad, ayar, yaz: b => this.raporuYaz(b, d, bulgular, { raporMu, birim, kabuller }) };
     }
 
-    private raporuYaz(b: BelgeYazici, d: Awaited<ReturnType<DenetimBelgeleriService['denetim']>>, bulgular: Prisma.FindingGetPayload<{ include: { conciliation: { select: { response: true } }; findingActions: true } }>[], { raporMu, birim }: { raporMu: boolean; birim?: string }) {
+    private raporuYaz(b: BelgeYazici, d: Awaited<ReturnType<DenetimBelgeleriService['denetim']>>, bulgular: Prisma.FindingGetPayload<{ include: { conciliation: { select: { response: true } }; findingActions: true } }>[], { raporMu, birim, kabuller }: { raporMu: boolean; birim?: string; kabuller: Map<string, string> }) {
         const ozet = birim ? null : d.executiveSummary;
         if (raporMu && (bulgular.length || ozet)) {
             b.baslik(birim ? 'Özet' : 'Yönetici Özeti');
@@ -187,7 +189,7 @@ export class DenetimBelgeleriService {
                     baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
                     kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarihYaz(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
                     alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', birimYanitiMetni(f, f.conciliation?.response)],
-                        ['Teftiş Kurulunun Görüşü', f.yanitDegerlendirmesi],
+                        ['Teftiş Kurulunun Görüşü', f.yanitDegerlendirmesi], ['Risk Kabulü', kabuller.get(f.id)],
                         ['Aksiyon Planı', f.findingActions.map(a => `${a.aksiyonTanimi} (${[a.sorumlu, tarihYaz(a.terminTarihi)].filter(Boolean).join(', ')})`).join('\n')]],
                 });
             }
@@ -223,6 +225,8 @@ export class DenetimBelgeleriService {
         const yanit = c?.response || f.departmentResponse;
         if (yanit || !gorus) b.paragraf(yanit || 'Birim henüz yanıt vermedi.');
         if (f.yanitDegerlendirmesi) { b.altBaslik('Teftiş Kurulunun Görüşü'); b.paragraf(f.yanitDegerlendirmesi); }
+        const kabul = (await kabulMetinleri(this.prisma, 'TEFTIS', [f.id])).get(f.id);
+        if (kabul) { b.baslik('Risk Kabulü'); b.paragraf(kabul); }
         if (f.findingActions.length) {
             b.baslik('Aksiyon Planı');
             b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: f.findingActions.map(a => [a.aksiyonTanimi, a.sorumlu, tarihYaz(a.terminTarihi)]) });

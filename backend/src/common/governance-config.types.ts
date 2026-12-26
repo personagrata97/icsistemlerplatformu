@@ -55,6 +55,10 @@ export interface GovernanceFindingPolicyConfig {
     escalations: GecikmeKademesi[];    // Gecikmenin birimin dışına ne zaman, kime bildirileceği
     maxExtensions: number;
     extensionDays: Record<string, number>; // risk -> ilk uzatmada eklenebilecek gün
+    /** Birim bir riskin en fazla bu kadar ay kabul edilmesini isteyebilir. */
+    riskAcceptanceMaxMonths: number;
+    /** Kritik riskte Genel Müdür Yardımcısından sonra Genel Müdür de onaylar. */
+    criticalRiskAcceptanceNeedsCeo: boolean;
     secondExtensionNeedsApproval: boolean; // İlkinden sonraki uzatmada bağlı Genel Müdür Yardımcısının onayı
 }
 
@@ -182,6 +186,8 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         maxExtensions: 2,
         extensionDays: { 'Kritik': 30, 'Yüksek': 90, 'Orta': 180, 'Düşük': 270 },
         secondExtensionNeedsApproval: true,
+        riskAcceptanceMaxMonths: 12,
+        criticalRiskAcceptanceNeedsCeo: true,
     },
     samplingAndRisk: {
         auditFrequencyYears: {

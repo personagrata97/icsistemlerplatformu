@@ -110,6 +110,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EthicsService],
+    exports: [FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EthicsService],
 })
 export class AuditModule { }

@@ -10,6 +10,7 @@ import { UYARI, UYARI_ISLEMLERI } from '../alert-system/uyari-akisi';
 import { DEGERLENDIRME, DEGERLENDIRME_ISLEMLERI } from '../control/degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ISLEMLERI } from '../control/eksiklik-akisi';
 import { TEST, TEST_ISLEMLERI } from '../control/test-akisi';
+import { RISK_KABULU, RISK_KABULU_ISLEMLERI } from '../risk-kabulu/risk-kabulu-akisi';
 import { ESLESME, ESLESME_ISLEMLERI } from '../sanction/eslesme/eslesme-akisi';
 import { INCELEME, INCELEME_ISLEMLERI } from '../sanction/inceleme/inceleme-akisi';
 import { VAKA, VAKA_ISLEMLERI } from '../sanction/vaka/vaka-akisi';
@@ -47,6 +48,10 @@ const AKISLAR: { ad: string; tablo: Tablo; durumlar: Record<string, string>; bek
     },
     { ad: 'Öz değerlendirme', tablo: DEGERLENDIRME_ISLEMLERI, durumlar: DEGERLENDIRME, bekleyen: { [DEGERLENDIRME.BIRIMDE]: ['IPTAL_ET'], [DEGERLENDIRME.YANITLANDI]: ['IADE_ET'] }, sonuclanan: { [DEGERLENDIRME.ONAYLANDI]: 'YENIDEN_AC' } },
     { ad: 'Risk uyarısı', tablo: UYARI_ISLEMLERI, durumlar: UYARI, bekleyen: { [UYARI.ATANDI]: ['BIRIMDEN_GERI_AL'], [UYARI.YANITLANDI]: ['YANITI_IADE_ET'] }, sonuclanan: { [UYARI.KAPANDI]: 'YENIDEN_AC' } },
+    {
+        ad: 'Risk kabulü', tablo: RISK_KABULU_ISLEMLERI, durumlar: RISK_KABULU,
+        bekleyen: { [RISK_KABULU.GORUSTE]: ['GERI_CEK', 'IADE_ET'], [RISK_KABULU.IADEDE]: ['GERI_CEK'], [RISK_KABULU.ONAYDA]: ['GERI_CEK', 'ONAY_RED'] }, sonuclanan: { [RISK_KABULU.KABUL]: 'SONA_ERDIR' },
+    },
     { ad: 'Yaptırım eşleşmesi', tablo: ESLESME_ISLEMLERI, durumlar: ESLESME, bekleyen: { [ESLESME.ONAYDA]: ['GERI_CEK', 'IADE_ET'] }, sonuclanan: { [ESLESME.DOGRULANDI]: 'YENIDEN_AC', [ESLESME.YANLIS]: 'YENIDEN_AC' } },
     { ad: 'Müşteri incelemesi', tablo: INCELEME_ISLEMLERI, durumlar: INCELEME, bekleyen: { [INCELEME.ONAYDA]: ['GERI_CEK', 'IADE_ET'] }, sonuclanan: { [INCELEME.SONUCLANDI]: 'YENIDEN_AC' } },
     // Gönderilmiş bildirim geri alınamaz; yeni bilgi, gerekçesiyle açılan ek bildirimle gider.
@@ -54,7 +59,8 @@ const AKISLAR: { ad: string; tablo: Tablo; durumlar: Record<string, string>; bek
 ];
 
 // KALKTI: yerine yeni sürümü geçen plan. PLANLANDI: sonucu girilince ilerleyen test adımı.
-const SON_DURUMLAR = ['SILINDI', 'IPTAL', 'ARSIV', 'KALKTI'];
+// REDDEDILDI, DURDURULDU, GERI_CEKILDI, SONA_ERDI: biten talep yeniden açılmaz, birim aksiyon planı girer ya da yeni talep açar.
+const SON_DURUMLAR = ['SILINDI', 'IPTAL', 'ARSIV', 'KALKTI', 'REDDEDILDI', 'DURDURULDU', 'GERI_CEKILDI', 'SONA_ERDI'];
 const ISLEMSIZ_BASLANGIC: Record<string, string> = { 'Test adımı': 'PLANLANDI' };
 
 describe('Geri dönüş kuralı', () => {

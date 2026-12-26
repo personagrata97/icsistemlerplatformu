@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { AlertOctagon, FileText, History, ListChecks } from 'lucide-react';
 import EksiklikIslemleri from '@/components/kontrol/EksiklikIslemleri';
+import KaydinRiskKabulleri from '@/components/risk-kabulu/KaydinRiskKabulleri';
 import AksiyonPenceresi from '@/components/shared/aksiyon/AksiyonPenceresi';
 import AksiyonTermini from '@/components/shared/aksiyon/AksiyonTermini';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
@@ -76,7 +77,7 @@ export default function EksiklikDetaySayfasi() {
                     <EksiklikIslemleri eksiklik={e} onDegisti={yukle} />
                 </div>
 
-                {e.status === 'BIRIMDE' && e.returnReason && <Alert title="Birimin yanıtı iade edildi, yeni yanıt bekleniyor." description={e.returnReason} />}
+                {e.status === 'BIRIMDE' && e.returnReason && <Alert title="Birimin yeni yanıtı bekleniyor" description={e.returnReason} />}
 
                 <SegmentedTabs
                     activeTab={sekme} onChange={s => setSekme(s as typeof sekme)}
@@ -107,14 +108,15 @@ export default function EksiklikDetaySayfasi() {
                         )}
                         <MetinBolumu baslik="İç Kontrolün Görüşü">{e.yanitDegerlendirmesi}</MetinBolumu>
                         {e.kararTarihi && (
-                            <MetinBolumu baslik="Üst Yönetim Kararı" alt={[e.riskKabul ? 'Risk kabul edildi' : 'Aksiyon alınacak', e.kararMakami, formatDate(e.kararTarihi)].filter(Boolean).join(' · ')}>{e.kararGerekcesi}</MetinBolumu>
+                            <MetinBolumu baslik={e.riskKabul ? 'Risk Kabulü' : 'Üst Yönetim Kararı'} alt={[!e.riskKabul && 'Aksiyon alınacak', e.kararMakami, formatDate(e.kararTarihi)].filter(Boolean).join(' · ')}>{e.kararGerekcesi}</MetinBolumu>
                         )}
                         <MetinBolumu baslik={e.status === 'IPTAL' ? 'Geri Çekme Gerekçesi' : 'Kapanış Değerlendirmesi'} alt={kimNeZaman(e.closedBy?.displayName, e.closedAt)}>{e.closingRemarks}</MetinBolumu>
+                        <KaydinRiskKabulleri kaynak="KONTROL" kayitId={e.id} surum={e.status} onDegisti={yukle} />
                     </div>
                 )}
                 {sekme === 'actions' && (
                     <div className="space-y-4">
-                        {planOnerisi && <Alert title="Bunlar birimin önerdiği aksiyonlardır." description="Planı kabul ettiğinizde takibe geçer; yeterli bulmazsanız yanıtı iade edin." />}
+                        {planOnerisi && <Alert title="Bunlar birimin önerdiği aksiyonlardır." description="Yeterliyse planı kabul edin, değilse yanıtı iade edin." />}
                         <DataTable
                             data={e.aksiyonlar} rowKey="id" onRowClick={a => setAksiyonId(a.id)}
                             columns={[

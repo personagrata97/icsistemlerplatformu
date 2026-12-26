@@ -86,6 +86,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     RiskKpi: h('Risk göstergesi', 'risk'),
     RiskLimit: h('Risk limiti', 'risk'),
     Uyari: h('Risk uyarısı', 'risk'),
+    RiskKabulu: h('Risk kabulü', 'risk'),
     RiskAction: h('Risk aksiyonu', 'risk'),
     // Eski kayıtlar için; belgeler artık ortak kanıt tablosunda
     RiskActionEvidence: h('Risk aksiyonu kanıtı', 'risk'),

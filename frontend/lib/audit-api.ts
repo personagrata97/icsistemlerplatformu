@@ -219,11 +219,11 @@ export type UpdateFindingDto = Partial<CreateFindingDto>;
 
 export type BulguIslemi =
     | 'GOZETIME_GONDER' | 'MUDURE_GONDER' | 'GOZETIM_ONAY' | 'GOZETIM_IADE' | 'MUDUR_ONAY' | 'MUDUR_IADE'
-    | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT' | 'RISK_KABUL'
+    | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT'
     | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED'
     | 'GERI_CEK' | 'YANITI_IADE_ET' | 'TEBLIGI_GERI_AL' | 'YENIDEN_AC' | 'SILME_GERI_CEK';
 
-export type SunulanIslem = AkisIslemi<BulguIslemi, 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL'>;
+export type SunulanIslem = AkisIslemi<BulguIslemi, 'TEBLIG' | 'SURE_UZAT' | 'SIL'>;
 
 export type DenetimIslemi =
     | 'PLANLA' | 'TASLAGA_AL' | 'BASLAT' | 'INCELEMEYE_GONDER' | 'SAHAYA_IADE' | 'MUDURE_GONDER' | 'MUDUR_IADE' | 'TAMAMLA'
@@ -542,18 +542,6 @@ export const auditApi = {
 
     uploadFindingEvidence: async (findingId: string, file: File, bilgi: KanitBilgisi = {}) => {
         const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, { method: 'POST', body: kanitFormu(file, bilgi) });
-        return handleResponse(res);
-    },
-
-    acceptRisk: async (id: string | number, justification: string, file: File): Promise<Finding> => {
-        const formData = new FormData();
-        formData.append('justification', justification);
-        formData.append('file', file);
-
-        const res = await istek(`${API_BASE_URL}/audit/findings/${id}/accept-risk`, {
-            method: 'POST',
-            body: formData,
-        });
         return handleResponse(res);
     },
 

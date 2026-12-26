@@ -82,10 +82,11 @@ describe('bulgu akışı', () => {
         expect(engeli('TEBLIG_ET', baglam({ durum: BULGU.TEBLIGE_HAZIR, birimVar: false }), MUFETTIS)).toContain('sorumlu birimi');
     });
 
-    it('itiraza karar verilmeden takip, kapatma ve risk kabulü yapılamaz', () => {
+    it('itiraza karar verilmeden ve risk kabulü talebi sonuçlanmadan bulgu takibe alınamaz, kapatılamaz', () => {
         const b = baglam({ durum: BULGU.BIRIM_YANITLADI, tebligEdildi: true, bekleyenItiraz: true });
-        for (const islem of ['TAKIBE_AL', 'KAPAT', 'RISK_KABUL'] as BulguIslemi[]) {
-            expect(engeli(islem, b, MUDUR)).toBe('Birimin itirazına henüz karar verilmedi. Önce itirazı sonuçlandırın.');
+        for (const islem of ['TAKIBE_AL', 'KAPAT'] as BulguIslemi[]) {
+            expect(engeli(islem, b, MUDUR)).toBe('Birimin itirazına henüz karar verilmedi. Önce itirazı değerlendirin.');
+            expect(engeli(islem, { ...b, bekleyenItiraz: false, bekleyenKabul: true }, MUDUR)).toContain('risk kabulü talebi');
         }
     });
 
@@ -113,13 +114,6 @@ describe('bulgu akışı', () => {
         const b = baglam({ durum: BULGU.BIRIM_YANITLADI, tebligEdildi: true, acikAksiyon: 1 });
         expect(bul('KAPAT', b, MUDUR)).toBeUndefined();
         expect(engeli('TAKIBE_AL', b, MUFETTIS)).toBeNull();
-    });
-
-    it('risk kabulünü yalnızca onay yetkisi olan ve bulguyu hazırlamamış kişi yapar', () => {
-        const b = baglam({ durum: BULGU.TAKIPTE, tebligEdildi: true });
-        expect(bul('RISK_KABUL', b, GOZETMEN)).toBeUndefined();
-        expect(engeli('RISK_KABUL', b, MUDUR)).toBeNull();
-        expect(engeli('RISK_KABUL', { ...b, hazirlayanlar: ['mudur'] }, MUDUR)).toBeTruthy();
     });
 
     it('silme talebini açan onaylayamaz; tebliğ edilmiş bulgu silinemez', () => {

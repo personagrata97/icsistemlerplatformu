@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, CheckCheck, Download, FileText, ListChecks, MessageSquare, Plus, Upload } from 'lucide-react';
+import { CalendarClock, CheckCheck, Download, FileText, ListChecks, MessageSquare, Plus, ShieldCheck, Upload } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import { useKayitBasligi } from '@/context/PageTitleContext';
-import { PortalActionModal, PortalCompleteModal, PortalEvidenceModal, PortalExtensionModal } from '@/components/portal/PortalModals';
+import { PortalActionModal, PortalCompleteModal, PortalEvidenceModal, PortalExtensionModal, PortalRiskKabuluModal } from '@/components/portal/PortalModals';
 import PortalResponseForm from '@/components/portal/PortalResponseForm';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -26,9 +27,11 @@ const BELGE_DURUMU = {
     RED: { ad: 'Reddedildi', renk: 'danger' },
 } as const;
 
-type AcikPencere = 'aksiyon' | 'belge' | 'tamamla' | 'sure' | null;
+type AcikPencere = 'aksiyon' | 'belge' | 'tamamla' | 'sure' | 'risk' | null;
 
 function siradakiAdim(k: PortalDetayi): string {
+    if (k.riskKabulu) return k.riskKabulu.durum === 'IADEDE' ? 'Risk kabulü talebiniz iade edildi. Düzeltip yeniden gönderin ya da geri çekip aksiyon alın.' : 'Risk kabulü talebinizin sonucu bekleniyor. Talep reddedilirse riski gidermek için aksiyon alırsınız.';
+    if (k.kabulSonucu?.durum === 'KABUL') return 'Riskin kabulü onaylandı. Kabulün bitiş tarihinde kayıt yeniden açılır.';
     if (k.asama === 'YANIT_BEKLIYOR') return `Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.${k.islemler.sureUzat ? ' Termine yetişemeyecekseniz önce süre uzatma isteyin.' : ''}`;
     if (k.asama === 'INCELEMEDE') return 'Gönderdikleriniz inceleniyor. Sonucu bildirim olarak alacaksınız.';
     if (k.asama === 'KAPANDI') return 'Bu kayıt kapatıldı. Yapmanız gereken bir işlem yok.';
@@ -39,6 +42,7 @@ function siradakiAdim(k: PortalDetayi): string {
 
 export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; id: string } }) {
     const { kaynak, id } = params;
+    const router = useRouter();
     const { showToast } = useToast();
     const { user } = useAuth();
     const [kayit, setKayit] = useState<PortalDetayi | null>(null);
@@ -80,14 +84,16 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
     if (hata) return <ErrorState message={hata} onRetry={yukle} />;
     if (!kayit) return <LoadingState message="Kayıt yükleniyor..." />;
 
-    const { islemler } = kayit;
+    const { islemler } = kayit, talep = kayit.riskKabulu ?? kayit.kabulSonucu;
     const pencereOzellikleri = { kayit, onClose: () => setPencere(null), onSaved: guncelle };
 
     return (
         <div className="space-y-5 pb-16">
-            {(islemler.sureUzat || islemler.tamamla) && (
+            {(islemler.sureUzat || islemler.tamamla || islemler.riskKabulu || talep) && (
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     {islemler.sureUzat && <Button variant="secondary" leftIcon={<CalendarClock size={16} />} onClick={() => setPencere('sure')}>Süre Uzatma İste</Button>}
+                    {islemler.riskKabulu && <Button variant="secondary" leftIcon={<ShieldCheck size={16} />} onClick={() => setPencere('risk')}>Risk Kabulü İste</Button>}
+                    {talep && <Button variant={talep.durum === 'IADEDE' ? 'primary' : 'secondary'} leftIcon={<ShieldCheck size={16} />} onClick={() => router.push(`/portal/risk-kabulleri/${talep.id}`)}>Risk Kabulü Talebini Aç</Button>}
                     {islemler.tamamla && <Button leftIcon={<CheckCheck size={16} />} onClick={() => setPencere('tamamla')}>Doğrulamaya Gönder</Button>}
                 </div>
             )}
@@ -228,6 +234,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
             {pencere === 'aksiyon' && <PortalActionModal {...pencereOzellikleri} />}
             {pencere === 'belge' && <PortalEvidenceModal {...pencereOzellikleri} />}
             {pencere === 'tamamla' && <PortalCompleteModal {...pencereOzellikleri} />}
+            {pencere === 'risk' && <PortalRiskKabuluModal kayit={kayit} onClose={() => setPencere(null)} />}
             {pencere === 'sure' && <PortalExtensionModal {...pencereOzellikleri} />}
         </div>
     );

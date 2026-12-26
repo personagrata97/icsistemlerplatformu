@@ -79,8 +79,11 @@ export const LISTELER = listeleriTanimla({
     },
     BIRIM_TURU: {
         ad: 'Birim Türleri', modul: 'settings', aciklama: 'Organizasyon yapısındaki birimler', kullanim: [{ tablo: 'orgUnit', alan: 'type' }],
-        ozellikler: { SUBE: { ad: 'Şube', aciklama: 'Bulgularında şube süreleri geçerlidir.' } },
-        varsayilan: ['Kurul', 'Genel Müdürlük', 'Genel Müdür Yardımcılığı', 'Grup Başkanlığı', 'Direktörlük', 'Bölge Müdürlüğü', 'Müdürlük', 'Birim', 'Servis', ['Şube', 'SUBE']],
+        ozellikler: {
+            SUBE: { ad: 'Şube', aciklama: 'Bulgularında şube süreleri geçerlidir.' }, GMY: { ad: 'Genel Müdür Yardımcılığı', aciklama: 'Bağlı birimlerin risk kabulünü bu birimin sorumlusu onaylar.' },
+            GM: { ad: 'Genel Müdürlük', aciklama: 'Doğrudan bağlı birimlerin risk kabulünü Genel Müdür onaylar.' }, KURUL: { ad: 'Kurul', aciklama: 'İç sistemler birimlerinin risk kabulünü kurul onaylar.' },
+        },
+        varsayilan: [['Kurul', 'KURUL'], ['Genel Müdürlük', 'GM'], ['Genel Müdür Yardımcılığı', 'GMY'], 'Grup Başkanlığı', 'Direktörlük', 'Bölge Müdürlüğü', 'Müdürlük', 'Birim', 'Servis', ['Şube', 'SUBE']],
     },
     IZIN_TURU: {
         ad: 'İzin Türleri', modul: 'settings', aciklama: 'İzin talebi, bütün modüller', kullanim: [{ tablo: 'userLeave', alan: 'type' }],

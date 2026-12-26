@@ -9,6 +9,7 @@ import BulguBirimSekmesi from '@/components/audit/finding/BulguBirimSekmesi';
 import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
 import BulguIslemleri from '@/components/audit/finding/BulguIslemleri';
 import FindingEvidenceTab from '@/components/audit/finding/FindingEvidenceTab';
+import KaydinRiskKabulleri from '@/components/risk-kabulu/KaydinRiskKabulleri';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
 import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -112,7 +113,12 @@ export default function FindingDetailPage() {
                         <BulguIcerigi bulgu={bulgu} />
                     </div>
                 )}
-                {sekme === 'conciliation' && <BulguBirimSekmesi bulgu={bulgu} denetim={denetim} onDegisti={yukle} />}
+                {sekme === 'conciliation' && (
+                    <div className="space-y-5">
+                        <KaydinRiskKabulleri kaynak="TEFTIS" kayitId={id} surum={bulgu.status} onDegisti={yukle} />
+                        <BulguBirimSekmesi bulgu={bulgu} denetim={denetim} onDegisti={yukle} />
+                    </div>
+                )}
                 {sekme === 'evidences' && <FindingEvidenceTab findingId={id} />}
                 {sekme === 'history' && <HistoryTimeline logs={bulgu.history} emptyMessage="Bu bulguda henüz bir işlem yapılmamış." />}
             </div>

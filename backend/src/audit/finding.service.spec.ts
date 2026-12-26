@@ -150,19 +150,6 @@ describe('FindingService', () => {
         });
     });
 
-    describe('acceptRisk', () => {
-        it('belge yoksa risk kabulünü kaydetmez', async () => {
-            await expect(service.acceptRisk('f1', 'Gerekçe', undefined, mockUser)).rejects.toThrow('karar belgesi');
-            expect(mockWorkflow.yurut).not.toHaveBeenCalled();
-        });
-
-        it('işlem yapılamıyorsa belge de kaydedilmez', async () => {
-            mockWorkflow.denetle.mockRejectedValueOnce(new Error('yetkisiz'));
-            await expect(service.acceptRisk('f1', 'Gerekçe', { originalname: 'k.pdf', buffer: Buffer.from('x') }, mockUser)).rejects.toThrow('yetkisiz');
-            expect(mockKanit.ekle).not.toHaveBeenCalled();
-        });
-    });
-
     describe('süre uzatma', () => {
         const talep = { id: 't1', findingId: 'f1', requestorId: 'u2', requestedDeadline: '2027-06-01T00:00:00.000Z', finding: { code: 'F-1' } };
         const mudur = { id: 'u1' };

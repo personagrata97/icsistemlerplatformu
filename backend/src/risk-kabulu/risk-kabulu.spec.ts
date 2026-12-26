@@ -1,0 +1,179 @@
+import { geciciVeritabani } from '../../test/gecici-veritabani';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
+import { FindingWorkflowService } from '../audit/finding-workflow.service';
+import { BULGU } from '../audit/finding-workflow';
+import { ROL } from '../auth/permission-catalog';
+import { yetkileriEsitle } from '../auth/permission-sync';
+import { oturumKullanicisi, ROLLERIYLE } from '../auth/session-user';
+import type { PrismaService } from '../common/prisma.service';
+import { NotificationService } from '../common/notification/notification.service';
+import { EKSIKLIK } from '../control/eksiklik-akisi';
+import { EksiklikService } from '../control/eksiklik.service';
+import { UnitPortalService } from '../unit-portal/unit-portal.service';
+import { RISK_KABULU } from './risk-kabulu-akisi';
+import { RiskKabuluService } from './risk-kabulu.service';
+
+const GUN = 86400000, gun = (n: number) => new Date(Date.now() + n * GUN).toISOString().slice(0, 10);
+const TALEP = () => ({ gerekce: 'Yeni sistem altı ay sonra devreye girecek, o tarihe kadar yazılımda değişiklik yapılamıyor.', onlem: 'Her gün sonunda ikinci bir çalışan sayımı kontrol edecek.', bitisTarihi: gun(180) });
+const NOT = 'Alınan önlem riski kabul edilebilir düzeyde tutuyor.';
+
+describe('Risk kabulü', () => {
+    let db: PrismaService, kapat: () => Promise<void>, kabuller: RiskKabuluService, portal: UnitPortalService, akis: FindingWorkflowService, eksiklikler: EksiklikService, sira = 0;
+    const kayit = { getHistoryOf: async () => new Map(), createLog: jest.fn(), getHistory: jest.fn().mockResolvedValue([]) } as any;
+    const mudur = rolKullanicisi(ROL.TEFTIS_MUDURU, { id: 'mudur', displayName: 'Müdür' });
+    const kisi = (id: string, department: string | null, rol: string = ROL.BIRIM) => db.user.create({ data: { id, username: id, displayName: id, department, title: 'Ünvan', roles: { create: { role: { connect: { code: rol } } } } } });
+    const u = async (id: string) => oturumKullanicisi(await db.user.findUniqueOrThrow({ where: { id }, include: ROLLERIYLE })) as any;
+    const p = async (id: string) => { const k = await u(id); return { id, ad: id, birimler: k.birimler, kaynaklar: ['TEFTIS', 'KONTROL'] as any }; };
+    const bulgu = (ek = {}) => db.finding.create({ data: { code: `B-${++sira}`, auditId: 'd', title: 'Kasa sayımı', risk: 'Orta', status: BULGU.TEBLIG_EDILDI, department: 'Operasyon', notificationDate: new Date(), yanitSonTarihi: new Date(Date.now() + 3 * GUN), ...ek } });
+    const iste = async (id: string, kim = 'calisan', kaynak: any = 'TEFTIS') => (await portal.kabulIste(kaynak, id, TALEP(), await p(kim), await u(kim))).id;
+    const oku = (id: string) => db.riskKabulu.findUniqueOrThrow({ where: { id } });
+    const bulguOku = (id: string) => db.finding.findUniqueOrThrow({ where: { id } });
+    const bildirimler = async (userId: string) => (await db.notification.findMany({ where: { userId } })).map(b => b.title);
+    const kabulEt = async (id: string) => { await kabuller.islem(id, 'OLUMLU_GORUS', NOT, await u('risk')); await kabuller.islem(id, 'ONAYLA', NOT, await u('gmy')); };
+
+    beforeAll(async () => {
+        ({ db, kapat } = await geciciVeritabani('risk-kabulu'));
+        await yetkileriEsitle(db);
+        const birim = (id: string, name: string, type: string, parentId: string | null) => db.orgUnit.create({ data: { id, code: id, name, type, parentId } });
+        await birim('yk', 'Yönetim Kurulu', 'Kurul', null); await birim('gm', 'Genel Müdürlük', 'Genel Müdürlük', null);
+        await birim('gmyo', 'Operasyon GMY', 'Genel Müdür Yardımcılığı', 'gm'); await birim('opr', 'Operasyon', 'Müdürlük', 'gmyo');
+        await birim('gmys', 'Satış GMY', 'Genel Müdür Yardımcılığı', 'gm'); await birim('sat', 'Satış', 'Müdürlük', 'gmys');
+        await birim('ry', 'Risk Yönetimi', 'Müdürlük', 'yk'); await db.orgUnit.update({ where: { id: 'ry' }, data: { moduller: 'risk' } });
+        await kisi('calisan', 'Operasyon'); await kisi('gmy', 'Operasyon GMY'); await kisi('gm', 'Genel Müdürlük'); await kisi('uye', 'Yönetim Kurulu'); await kisi('satis', 'Satış');
+        await kisi('risk', 'Risk Yönetimi', ROL.RISK_YONETICISI); await db.userRole.create({ data: { user: { connect: { id: 'risk' } }, role: { connect: { code: ROL.BIRIM } } } });
+        for (const [id, sorumluId] of [['gmyo', 'gmy'], ['gm', 'gm'], ['yk', 'uye'], ['ry', 'risk'], ['opr', 'calisan']]) await db.orgUnit.update({ where: { id }, data: { sorumluId } });
+        await db.user.create({ data: { id: 'mudur', username: 'mudur', displayName: 'Müdür' } });
+        await db.audit.create({ data: { id: 'd', title: 'Denetim', type: 'Süreç Denetimi', status: 'Sahada', startDate: '2026-01-05' } });
+        const bildirim = new NotificationService(db);
+        akis = new FindingWorkflowService(db, kayit); eksiklikler = new EksiklikService(db, kayit, bildirim, {} as any, {} as any);
+        kabuller = new RiskKabuluService(db, kayit, bildirim, akis, eksiklikler);
+        portal = new UnitPortalService(db, { getFindingActions: async () => [] } as any, eksiklikler, {} as any, kayit, bildirim, { kaynaginKanitlari: async () => [] } as any, kabuller);
+    }, 60000);
+    afterAll(() => kapat());
+
+    it('birim ister, Risk Yönetimi görüş verir, bağlı Genel Müdür Yardımcısı onaylar', async () => {
+        const f = await bulgu(), id = await iste(f.id);
+        expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.GORUSTE, birim: 'Operasyon' });
+        expect(await bildirimler('risk')).toContain('Risk kabulü talebi görüşünüzü bekliyor');
+        expect(await portal.detail('TEFTIS', f.id, await p('calisan'))).toMatchObject({ asama: 'INCELEMEDE', riskKabulu: { id }, islemler: { yanitla: false, riskKabulu: false } });
+        await expect(kabuller.islem(id, 'OLUMLU_GORUS', NOT, mudur)).rejects.toThrow();
+        await expect(kabuller.islem(id, 'ONAYLA', NOT, await u('gmy'))).rejects.toThrow();
+        await kabuller.islem(id, 'OLUMLU_GORUS', NOT, await u('risk'));
+        expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Operasyon GMY', gorusVerenId: 'risk' });
+        for (const kim of ['calisan', 'gm', 'risk']) await expect(kabuller.islem(id, 'ONAYLA', NOT, await u(kim))).rejects.toThrow();
+        await kabuller.islem(id, 'ONAYLA', NOT, await u('gmy'));
+        expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.KABUL, onayBirimi: null });
+        expect(await bulguOku(f.id)).toMatchObject({ status: BULGU.RISK_KABUL, isRiskAccepted: true, riskAcceptedBy: 'gmy, Operasyon GMY' });
+        expect(await bildirimler('calisan')).toContain('Risk kabul edildi');
+    });
+
+    it('kritik riskte Genel Müdür de onaylar', async () => {
+        const f = await bulgu({ risk: 'Kritik' }), id = await iste(f.id);
+        await kabulEt(id);
+        expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Genel Müdürlük' });
+        expect((await bulguOku(f.id)).status).toBe(BULGU.TEBLIG_EDILDI);
+        await kabuller.islem(id, 'ONAYLA', NOT, await u('gm'));
+        expect((await bulguOku(f.id)).status).toBe(BULGU.RISK_KABUL);
+        expect(JSON.parse((await oku(id)).onaylar)).toHaveLength(2);
+    });
+
+    it('Genel Müdür Yardımcısı tanımlı değilse Genel Müdür onaylar', async () => {
+        const f = await bulgu({ department: 'Satış' });
+        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('satis'))).toMatchObject({ engel: null, onaylayanlar: [{ birim: 'Genel Müdürlük' }] });
+    });
+
+    it('Genel Müdür tanımlı değilken kritik risk yalnız Genel Müdür Yardımcısının onayıyla kabul edilmez', async () => {
+        const f = await bulgu({ risk: 'Kritik' }), onceki = await iste(f.id);
+        await db.orgUnit.update({ where: { id: 'gm' }, data: { sorumluId: null } });
+        await kabuller.islem(onceki, 'GERI_CEK', NOT, await u('calisan'));
+        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('calisan'))).toMatchObject({ engel: expect.stringContaining('(Genel Müdürlük)'), onaylayanlar: [] });
+        await expect(iste(f.id)).rejects.toThrow('Genel Müdürlük');
+        await db.orgUnit.update({ where: { id: 'gm' }, data: { sorumluId: 'gm' } });
+    });
+
+    it('formu talebi görebilen indirir', async () => {
+        const f = await bulgu(), id = await iste(f.id);
+        await kabulEt(id);
+        for (const kim of ['calisan', 'gmy']) expect((await kabuller.form(id, await u(kim), true)).icerik.subarray(0, 4).toString()).toBe('%PDF');
+        expect((await kabuller.form(id, await u('risk'))).ad).toBe(`${f.code} - Risk Kabul Formu`);
+        const f2 = await bulgu(), red = await iste(f2.id);
+        await kabuller.islem(red, 'OLUMLU_GORUS', NOT, await u('risk')); await kabuller.islem(red, 'ONAY_RED', NOT, await u('gmy'));
+        expect(await oku(red)).toMatchObject({ durum: RISK_KABULU.REDDEDILDI, sonucVeren: 'gmy', sonucVerenUnvan: 'Ünvan' });
+        await kabuller.form(red, mudur);
+        await expect(kabuller.form(id, await u('satis'), true)).rejects.toThrow('bulunamadı');
+        await expect(kabuller.form(id, await u('calisan'))).rejects.toThrow('bulunamadı');
+    });
+
+    it('Risk Yönetiminin kendi bulgusunda talep doğrudan kurula gider', async () => {
+        const f = await bulgu({ department: 'Risk Yönetimi' }), id = await iste(f.id, 'risk');
+        expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Yönetim Kurulu' });
+        await expect(kabuller.islem(id, 'ONAYLA', NOT, await u('risk'))).rejects.toThrow();
+        await kabuller.islem(id, 'ONAYLA', NOT, await u('uye'));
+        expect((await bulguOku(f.id)).status).toBe(BULGU.RISK_KABUL);
+    });
+
+    it('olumsuz görüşte talep biter, yanıt süresi baştan işler ve aynı tebliğde yeniden istenemez', async () => {
+        const f = await bulgu(), id = await iste(f.id), once = f.yanitSonTarihi!;
+        await expect(kabuller.islem(id, 'OLUMSUZ_GORUS', 'kısa', await u('risk'))).rejects.toThrow();
+        await kabuller.islem(id, 'OLUMSUZ_GORUS', 'Önlem yetersiz, kasada açık oluşabilir.', await u('risk'));
+        expect((await oku(id)).durum).toBe(RISK_KABULU.REDDEDILDI);
+        expect((await bulguOku(f.id)).yanitSonTarihi!.getTime()).toBeGreaterThan(once.getTime());
+        await expect(iste(f.id)).rejects.toThrow('yeniden istenemez');
+        expect((await portal.detail('TEFTIS', f.id, await p('calisan'))).asama).toBe('YANIT_BEKLIYOR');
+    });
+
+    it('geri çekilen talep yanıt süresini uzatmaz, bulgunun tebliği geri alınınca talep düşer', async () => {
+        const f = await bulgu(), id = await iste(f.id);
+        await kabuller.islem(id, 'GERI_CEK', 'Aksiyon almaya karar verdik.', await u('calisan'));
+        expect((await bulguOku(f.id)).yanitSonTarihi).toEqual(f.yanitSonTarihi);
+        const ikinci = await iste(f.id);
+        await akis.uygula(f.id, 'TEBLIGI_GERI_AL', 'Tespit yanlış yazılmış.', mudur);
+        expect((await oku(ikinci)).durum).toBe(RISK_KABULU.GERI_CEKILDI);
+    });
+
+    it('Teftiş Kurulu talebi durdurur ama kabul edemez', async () => {
+        const f = await bulgu(), id = await iste(f.id);
+        expect((await kabuller.kaydinTalepleri('TEFTIS', f.id, mudur))[0].islemler.map(i => i.islem)).toEqual(['DURDUR']);
+        await kabuller.islem(id, 'DURDUR', 'Mevzuata aykırılık var, risk kabul edilemez.', mudur);
+        expect((await oku(id)).durum).toBe(RISK_KABULU.DURDURULDU);
+        await expect(kabuller.kaydinTalepleri('TEFTIS', f.id, await u('satis'))).rejects.toThrow('bulunamadı');
+        await expect(kabuller.portaldaGetir(id, await u('satis'))).rejects.toThrow('bulunamadı');
+    });
+
+    it('iade edilen talep düzeltilir, süresinde düzeltilmezse düşer', async () => {
+        const f = await bulgu(), id = await iste(f.id);
+        await kabuller.islem(id, 'IADE_ET', 'Önlemin sorumlusunu yazın.', await u('risk'));
+        await kabuller.duzelt(id, { ...TALEP(), onlem: 'Şube müdürü her gün sonunda sayımı kontrol edecek.' }, await u('calisan'));
+        expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.GORUSTE, sonucNotu: null });
+        await kabuller.islem(id, 'IADE_ET', 'Önlemin sorumlusunu yazın.', await u('risk'));
+        await kabuller.sureleriIzle(new Date(Date.now() + 30 * GUN));
+        expect((await oku(id)).durum).toBe(RISK_KABULU.GERI_CEKILDI);
+    });
+
+    it('süre dolunca bulgu yeniden birime döner; önce 30 ve 7 gün kala birer kez haber verilir', async () => {
+        const f = await bulgu(), id = await iste(f.id); await kabulEt(id); await db.notification.deleteMany();
+        const bitis = (await oku(id)).bitisTarihi.getTime(), sayi = async () => (await bildirimler('calisan')).filter(b => b === 'Risk kabulünün süresi doluyor').length;
+        await db.riskKabulu.updateMany({ where: { id: { not: id } }, data: { durum: RISK_KABULU.REDDEDILDI } });
+        for (const kalan of [31, 30, 29, 7, 6]) await kabuller.sureleriIzle(new Date(bitis - kalan * GUN));
+        expect(await sayi()).toBe(2);
+        await kabuller.sureleriIzle(new Date(bitis + GUN));
+        expect(await bulguOku(f.id)).toMatchObject({ status: BULGU.REVIZYON, isRiskAccepted: false, riskAcceptedBy: null, yanitIadeGerekcesi: expect.stringContaining('doldu') });
+        expect((await portal.detail('TEFTIS', f.id, await p('calisan'))).islemler).toMatchObject({ yanitla: true, riskKabulu: true });
+    });
+
+    it('bitiş tarihi ileri bir gün ve en çok ayardaki süre kadar olur', async () => {
+        const f = await bulgu(), k = await p('calisan'), kim = await u('calisan');
+        await expect(portal.kabulIste('TEFTIS', f.id, { ...TALEP(), bitisTarihi: gun(0) }, k, kim)).rejects.toThrow('ileri bir tarih');
+        await expect(portal.kabulIste('TEFTIS', f.id, { ...TALEP(), bitisTarihi: gun(500) }, k, kim)).rejects.toThrow('en geç');
+    });
+
+    it('kontrol eksikliğinde kabul eksikliği kapatır, sona erince birim yeniden plan girer', async () => {
+        await db.controlItem.create({ data: { id: 'k', code: 'K-1', title: 'Kontrol', department: 'Operasyon', status: 'Aktif' } as any });
+        const e = await db.controlDeficiency.create({ data: { code: 'E-1', controlId: 'k', severity: 'Orta', title: 'Eksik', description: 'x', responsibleUnit: 'Operasyon', status: EKSIKLIK.BIRIMDE, createdById: 'mudur', sentToUnitAt: new Date(), replyDeadline: new Date(Date.now() + GUN) } as any });
+        const id = await iste(e.id, 'calisan', 'KONTROL'), oku2 = () => db.controlDeficiency.findUniqueOrThrow({ where: { id: e.id } });
+        await kabulEt(id);
+        expect(await oku2()).toMatchObject({ status: EKSIKLIK.KAPANDI, riskKabul: true, kararMakami: 'gmy, Operasyon GMY' });
+        await kabuller.islem(id, 'SONA_ERDIR', 'Önlem uygulanmıyor, iki şubede açık çıktı.', await u('risk'));
+        expect(await oku2()).toMatchObject({ status: EKSIKLIK.BIRIMDE, riskKabul: false, closedAt: null });
+    });
+});

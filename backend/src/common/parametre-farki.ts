@@ -49,6 +49,8 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'findingPolicy.maxExtensions': ['Bir bulguda en fazla süre uzatma'],
     'findingPolicy.extensionDays.*': ['* riskli bulguda ilk uzatma süresi', gun],
     'findingPolicy.secondExtensionNeedsApproval': ['Sonraki uzatmalarda Genel Müdür Yardımcısı onayı'],
+    'findingPolicy.riskAcceptanceMaxMonths': ['Risk kabulünün en uzun süresi', v => `${v} ay`],
+    'findingPolicy.criticalRiskAcceptanceNeedsCeo': ['Kritik riskin kabulünde Genel Müdür onayı'],
     'samplingAndRisk.auditFrequencyYears.*.branch': ['* riskli şubelerin denetim aralığı', yil],
     'samplingAndRisk.auditFrequencyYears.*.hq': ['* riskli birimlerin denetim aralığı', yil],
     'samplingAndRisk.minSampleSizes.*': ['* kontrolde en az örneklem'],

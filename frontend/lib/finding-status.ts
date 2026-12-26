@@ -45,6 +45,11 @@ export function bulguAdimlari(b: { status: string; previousStatus?: string | nul
     const durum = b.status === BULGU.SILME_ONAYINDA ? b.previousStatus ?? BULGU.TASLAK : b.status;
     const son = SONUCLANMIS.includes(durum) ? durum : BULGU.TAMAMLANDI;
     const adimlar = [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.TEBLIGE_HAZIR, BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.DOGRULAMADA, son];
+    // Bu iki sonuçta sonraki adımların hepsi geçilmez, geçilmeyen adım tamamlanmış gibi görünmez.
+    if (durum === BULGU.RISK_KABUL || durum === BULGU.DENETIMDE_GIDERILDI) {
+        const gecilen = adimlar.slice(0, adimlar.indexOf(durum === BULGU.RISK_KABUL ? BULGU.BIRIM_YANITLADI : BULGU.TEBLIGE_HAZIR));
+        return { adimlar: [...gecilen, son], sira: gecilen.length };
+    }
     if (durum === BULGU.REVIZYON) return { adimlar, sira: b.notificationDate ? adimlar.indexOf(BULGU.BIRIM_YANITLADI) : 0 };
     if (durum === BULGU.TARIHI_GECMIS) return { adimlar, sira: adimlar.indexOf(BULGU.TAKIPTE) };
     return { adimlar, sira: Math.max(0, adimlar.indexOf(durum as any)) };

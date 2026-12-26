@@ -5,6 +5,7 @@ import { UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AKTIF } from '../control/kontrol';
 import { DEGERLENDIRME } from '../control/degerlendirme-akisi';
 import { EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
+import { RISK_KABULU, TALEP_SURUYOR } from '../risk-kabulu/risk-kabulu-akisi';
 
 export type Baglanti = PrismaClient | Prisma.TransactionClient;
 
@@ -27,6 +28,8 @@ export const BIRIM_ADI_ALANLARI: BirimAdiAlani[] = [
     { tablo: 'controlDeficiency', alan: 'responsibleUnit', acik: { ad: 'kontrol eksikliği', kosul: { status: { notIn: EKSIKLIK_BITTI } } } },
     { tablo: 'controlAssessment', alan: 'department', acik: { ad: 'öz değerlendirme', kosul: { status: { notIn: [DEGERLENDIRME.ONAYLANDI, DEGERLENDIRME.IPTAL] } } } },
     { tablo: 'uyari', alan: 'birimId', acik: { ad: 'risk uyarısı', kosul: { durum: { notIn: UYARI_BITTI } } } },
+    { tablo: 'riskKabulu', alan: 'birim', acik: { ad: 'risk kabulü', kosul: { durum: { in: [...TALEP_SURUYOR, RISK_KABULU.KABUL] } } } },
+    { tablo: 'riskKabulu', alan: 'onayBirimi' },
     { tablo: 'companyDocument', alan: 'sorumluBirimId', acik: { ad: 'kurum içi düzenleme', kosul: { durum: { not: 'Yürürlükten Kalktı' } } } },
     { tablo: 'dataRetentionPolicy', alan: 'responsibleUnit', acik: { ad: 'saklama süresi kaydı', kosul: { status: 'Aktif' } } },
     { tablo: 'userPromotion', alan: 'department' },

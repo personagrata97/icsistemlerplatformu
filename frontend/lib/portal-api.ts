@@ -25,6 +25,8 @@ export interface PortalKaydi {
     tebligTarihi: string | null;
     sonTarih: string | null;
     gecikti: boolean;
+    /** Sonucu beklenen risk kabulü talebi */
+    riskKabulu?: { id: string; durum: 'GORUSTE' | 'IADEDE' | 'ONAYDA' } | null;
 }
 
 export interface PortalDetayi extends PortalKaydi {
@@ -42,7 +44,8 @@ export interface PortalDetayi extends PortalKaydi {
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: string; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
     sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; ustOnaylayan: string | null; tarih: string; isteyenId: string }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: string }[];
-    islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean };
+    islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean; riskKabulu?: boolean };
+    kabulSonucu?: { id: string; durum: string } | null;
 }
 
 export const KAYNAK_ADI: Record<Kaynak, string> = { TEFTIS: 'Denetim Bulgusu', KONTROL: 'Kontrol Eksikliği', RISK: 'Risk Uyarısı' };

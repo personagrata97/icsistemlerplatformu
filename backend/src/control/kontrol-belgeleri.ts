@@ -20,6 +20,7 @@ import { bitmemis, gecikmis } from '../common/aksiyon';
 import { DEGERLENDIRME } from './degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ACIK, EKSIKLIK_ADI } from './eksiklik-akisi';
 import { AKTIF, RISKLER, SONUC_ADI, TEST_TURU_ADI } from './kontrol';
+import { RISK_KABULU } from '../risk-kabulu/risk-kabulu-akisi';
 import { TEST } from './test-akisi';
 import { tarihYaz } from '../common/tarih';
 
@@ -180,6 +181,11 @@ export class KontrolBelgeleriService implements OnApplicationBootstrap {
             satirlar: [...eksikler].sort((x, y) => RISKLER.indexOf(x.severity) - RISKLER.indexOf(y.severity)).map(e => [e.code, [e.title, e.responsibleUnit], e.severity, EKSIKLIK_ADI[e.status], tarihYaz(e.aksiyonlar[0]?.terminTarihi)]),
             bos: 'Bu dönemde kontrol eksikliği yok.',
         });
+        const kabuller = await this.prisma.riskKabulu.findMany({ where: { kaynak: 'KONTROL', durum: RISK_KABULU.KABUL, kayitId: { in: eksikler.map(e => e.id) } }, orderBy: { bitisTarihi: 'asc' } });
+        if (kabuller.length) {
+            b.baslik('Kabul Edilen Riskler');
+            b.tablo({ kolonlar: ['Eksiklik No', { ad: 'Eksiklik', hiza: 'left' }, { ad: 'Gerekçe', hiza: 'left' }, 'Bitiş'], satirlar: kabuller.map(k => [k.kayitNo, [k.konu, k.birim], k.gerekce, tarihYaz(k.bitisTarihi)]) });
+        }
         if (aksiyonlar.length) {
             b.baslik('Termini Geçen Aksiyonlar');
             b.tablo({ kolonlar: ['Eksiklik No', { ad: 'Aksiyon', hiza: 'left' }, 'Birim', 'Termin'], satirlar: aksiyonlar.map(a => [a.eksiklik.code, a.aksiyonTanimi, a.eksiklik.responsibleUnit, tarihYaz(a.terminTarihi)]) });

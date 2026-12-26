@@ -230,27 +230,6 @@ export class AuditController {
         return this.findingService.tebligAlicilari(id, req.user);
     }
 
-    @Post('findings/:id/accept-risk')
-    @RequirePermissions('AUDIT:FINDING_APPROVE')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 25 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) {
-                return callback(new Error('Güvenlik İhlali: İzin verilmeyen dosya biçimi!'), false);
-            }
-            callback(null, true);
-        }
-    }))
-    async acceptRisk(
-        @Param('id') id: string,
-        @Body() body: { justification: string },
-        @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any,
-        @Request() req: any
-    ) {
-        return this.findingService.acceptRisk(id, body.justification, file, req.user);
-    }
-
     @Get('extension-requests')
     @RequirePermissions('AUDIT:VIEW')
     async getExtensionRequests(@Query('findingId') findingId: string, @Request() req: any) {

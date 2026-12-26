@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import ExtensionModal from '@/components/audit/modals/ExtensionModal';
+import RiskKabuluTalebiPenceresi from '@/components/risk-kabulu/RiskKabuluTalebiPenceresi';
 import AksiyonFormPenceresi from '@/components/shared/aksiyon/AksiyonFormPenceresi';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -13,6 +15,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { AKSIYON_BITTI } from '@/lib/aksiyon';
 import { portalApi, PortalDetayi } from '@/lib/portal-api';
+import { riskKabuluApi, type RiskKabuluKaynagi, type RiskKabuluTalebi } from '@/lib/risk-kabulu-api';
 
 interface Props {
     kayit: PortalDetayi;
@@ -72,7 +75,7 @@ export function PortalEvidenceModal({ kayit, onClose, onSaved }: Props) {
                     multiple={false}
                     maxSizeMB={25}
                     accept=".pdf,.docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg,.txt,.csv,.zip"
-                    description="PDF, Word, Excel, görsel, metin veya ZIP; en fazla 25 MB"
+                    description="PDF, Word, Excel, görsel, metin veya ZIP, en fazla 25 MB"
                     onFileSelect={d => setDosya(d?.[0] ?? null)}
                 />
                 <FormInput label="Açıklama" maxLength={1000} value={aciklama} onChange={e => setAciklama(e.target.value)} />
@@ -95,7 +98,7 @@ export function PortalCompleteModal({ kayit, onClose, onSaved }: Props) {
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">
                     {belgeVar ? 'Teftiş Kurulu belgeleri inceleyip bulguyu kapatır veya size geri gönderir.'
-                        : belgesiz.length > 0 ? `Önce belgesi olmayan aksiyonların belgesini ekleyin: ${belgesiz.map(a => a.tanim).join('; ')}`
+                        : belgesiz.length > 0 ? `Önce belgesi olmayan aksiyonların belgesini ekleyin: ${belgesiz.map(a => a.tanim).join(', ')}`
                             : 'Önce işin tamamlandığını gösteren en az bir belge ekleyin.'}
                 </p>
                 <FormTextarea label="Yapılan iş" helperText="En az 10 karakter" required rows={4} maxLength={4000} value={aciklama} onChange={e => setAciklama(e.target.value)} />
@@ -112,4 +115,24 @@ export function PortalExtensionModal({ kayit, onClose, onSaved }: Props) {
             onConfirm={talep => gonder(() => portalApi.requestExtension(kayit.id, talep), 'Süre uzatma talebi gönderildi.')}
         />
     );
+}
+
+/** Talep gönderilince birim talebin sayfasına geçer ve sonucu oradan izler. */
+export function PortalRiskKabuluModal({ kayit, onClose }: Pick<Props, 'kayit' | 'onClose'>) {
+    const router = useRouter();
+    const { showToast } = useToast();
+    const [bekliyor, setBekliyor] = useState(false);
+    const kaynak = kayit.kaynak as RiskKabuluKaynagi;
+    const gonder = async (talep: RiskKabuluTalebi) => {
+        setBekliyor(true);
+        try {
+            const { id } = await riskKabuluApi.iste(kaynak, kayit.id, talep);
+            showToast('Risk kabulü talebiniz gönderildi.', 'success');
+            router.push(`/portal/risk-kabulleri/${id}`);
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Talep gönderilemedi.'), 'error');
+            setBekliyor(false);
+        }
+    };
+    return <RiskKabuluTalebiPenceresi baslik="Risk Kabulü İste" altBaslik={[kayit.kod, kayit.baslik].filter(Boolean).join(' ')} kayit={{ kaynak, id: kayit.id }} bekliyor={bekliyor} onClose={onClose} onGonder={gonder} />;
 }

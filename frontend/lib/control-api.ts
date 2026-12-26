@@ -50,7 +50,7 @@ export const kontrolApi = {
     eksiklikGuncelle: (id: string, e: EksiklikBilgisi) => api(`deficiencies/${id}`, KAYDEDILEMEDI, 'PUT', e),
     eksiklikIslemi: (id: string, islem: EksiklikIslemi, not?: string) => api(`deficiencies/${id}/workflow`, YAPILAMADI, 'POST', { islem, not }),
     birimeGonder: (id: string, g: { birim: string; kisiId: string | null; sonYanit: string }) => api(`deficiencies/${id}/send`, 'Eksiklik birime gönderilemedi.', 'POST', g),
-    kararGir: (id: string, k: { karar: 'AKSIYON' | 'RISK_KABUL'; makam: string; tarih: string; gerekce: string }) => api(`deficiencies/${id}/decision`, 'Karar kaydedilemedi.', 'POST', k),
+    kararGir: (id: string, k: { makam: string; tarih: string; gerekce: string }) => api(`deficiencies/${id}/decision`, 'Karar kaydedilemedi.', 'POST', k),
     yanitSuresi: (id: string, s: { tarih: string; gerekce: string }) => api(`deficiencies/${id}/deadline`, KAYDEDILEMEDI, 'POST', s),
     yanitBirimleri: () => api<YanitBirimi[]>('units', 'Birimler okunamadı.'),
 

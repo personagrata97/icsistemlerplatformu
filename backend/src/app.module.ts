@@ -28,6 +28,7 @@ import { EpostaModule } from './eposta/eposta.module';
 import { OrganizationModule } from './organization/organization.module';
 import { ProfileModule } from './profile/profile.module';
 import { NotificationModule } from './common/notification/notification.module';
+import { RiskKabuluModule } from './risk-kabulu/risk-kabulu.module';
 import { UnitPortalModule } from './unit-portal/unit-portal.module';
 import { baglamla } from './common/request-context';
 import { HealthController } from './health.controller';
@@ -57,6 +58,7 @@ import { HealthController } from './health.controller';
         OrganizationModule,
         ProfileModule,
         UnitPortalModule,
+        RiskKabuluModule,
     ],
     controllers: [HealthController],
     providers: [

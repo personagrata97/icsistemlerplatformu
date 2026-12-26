@@ -12,6 +12,7 @@ import { birimiYanitlayanlar, yanitBirimiDenetle, yanitVerenBirimler } from '../
 import { NotificationService } from '../common/notification/notification.service';
 import type { PrismaService } from '../common/prisma.service';
 import { OrganizationService } from '../organization/organization.service';
+import { RiskKabuluService } from '../risk-kabulu/risk-kabulu.service';
 import { UnitPortalService } from './unit-portal.service';
 
 const GUN = 86400000;
@@ -49,7 +50,7 @@ describe('Birimi kim yanıtlar', () => {
         akis.onModuleInit();
         bulgular = new FindingService(db, kayit, akis, {} as any, {} as any);
         takip = new BulguTakibiService(db, akis, kayit, bildirim);
-        portal = new UnitPortalService(db, bulgular, {} as any, {} as any, kayit, bildirim, {} as any);
+        portal = new UnitPortalService(db, bulgular, {} as any, {} as any, kayit, bildirim, {} as any, new RiskKabuluService(db, kayit, bildirim, akis, {} as any));
     }, 60000);
     afterAll(() => { jest.useRealTimers(); return kapat(); });
     beforeEach(async () => {

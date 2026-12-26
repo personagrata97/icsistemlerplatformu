@@ -4,6 +4,7 @@ import type { YetkiKodu } from '../auth/permission-catalog';
 import { AkisIslemi, akisKur, SunulanAkisIslemi } from '../common/akis';
 import type { EkDurum } from '../common/akis-ayari/tanim';
 import { ayniKisiMi } from '../common/four-eyes.util';
+import { RISK_KABULU_BEKLIYOR } from '../risk-kabulu/risk-kabulu-akisi';
 
 /** Bulgu durumları. Durum adı kullanan her yer buradan okur. */
 export const BULGU = {
@@ -37,7 +38,7 @@ export const TERMIN_IZLENEN: string[] = [BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE];
 
 export type BulguIslemi =
     | 'GOZETIME_GONDER' | 'MUDURE_GONDER' | 'GOZETIM_ONAY' | 'GOZETIM_IADE' | 'MUDUR_ONAY' | 'MUDUR_IADE'
-    | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT' | 'RISK_KABUL'
+    | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT'
     | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED'
     | 'GERI_CEK' | 'YANITI_IADE_ET' | 'TEBLIGI_GERI_AL' | 'YENIDEN_AC' | 'SILME_GERI_CEK';
 
@@ -66,6 +67,8 @@ export interface BulguBaglami {
     acikAksiyon: number;
     bekleyenItiraz: boolean;
     bekleyenSureTalebi: boolean;
+    /** Birimin istediği risk kabulü sonuçlanmadı */
+    bekleyenKabul?: boolean;
     /** Birim adına yanıtı veren kişi */
     yanitlayanId?: string | null;
     /** Birim bulguya kısmen katıldı */
@@ -79,7 +82,7 @@ export interface BulguAyarlari {
     criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
 
-type BulguPenceresi = 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL';
+type BulguPenceresi = 'TEBLIG' | 'SURE_UZAT' | 'SIL';
 
 const gozetimSorumlusu = (b: BulguBaglami, kullanici: any) => b.gozetimSorumlulari.includes(kullanici?.id);
 
@@ -114,9 +117,9 @@ function kapatmaEngeli(b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): st
     return null;
 }
 
-const itirazEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazına henüz karar verilmedi. Önce itirazı sonuçlandırın.' : null);
-/** İtiraz karara bağlanmadan ve birim adına yanıtı veren kişinin kendisi tarafından karar verilemez. */
-const yanitEngeli = (b: BulguBaglami, k: any) => itirazEngeli(b) ?? yanitSahibiEngeli(b.yanitlayanId, k?.id);
+const talepEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazına henüz karar verilmedi. Önce itirazı değerlendirin.' : b.bekleyenKabul ? RISK_KABULU_BEKLIYOR : null);
+/** İtiraz ya da risk kabulü talebi sürerken karar verilmez. Birim adına yanıtı veren kişi kendi yanıtını değerlendiremez. */
+const yanitEngeli = (b: BulguBaglami, k: any) => talepEngeli(b) ?? yanitSahibiEngeli(b.yanitlayanId, k?.id);
 const ONAY_ICIN_HAZIR = [BULGU.TASLAK, BULGU.REVIZYON];
 const raporEngeli = (b: BulguBaglami) => (b.denetimTamam ? 'Denetim tamamlandı, bulgu onaylı raporda yer alıyor. Önce denetimi yeniden açın.' : null);
 
@@ -189,7 +192,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         kosulluNot: b => (b.durum === BULGU.BIRIM_YANITLADI && b.kismenKatildi ? KISMI_NOT : null),
     },
     DOGRULAMAYA_AL: {
-        ad: 'Doğrulamaya Al', kayit: 'Bulgu doğrulamaya alındı', kaynak: [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
+        ad: 'Doğrulamaya Al', kayit: 'Bulgu doğrulamaya alındı', kaynak: [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], yetki: ['AUDIT:EDIT'], gorunum: 'birincil', engel: b => (b.bekleyenKabul ? RISK_KABULU_BEKLIYOR : null),
     },
     DOGRULAMA_RED: {
         ad: 'Takibe Geri Gönder', kayit: 'Bulgu takibe geri gönderildi', kaynak: [BULGU.DOGRULAMADA], yetki: ['AUDIT:EDIT'], gorunum: 'tehlike',
@@ -202,11 +205,6 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         kosul: b => b.durum === BULGU.DOGRULAMADA || b.acikAksiyon === 0,
         engel: (b, k, ayar) => yanitEngeli(b, k) ?? kapatmaEngeli(b, k, ayar),
     },
-    RISK_KABUL: {
-        ad: 'Risk Kabulü', kayit: 'Risk kabul edildi', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA],
-        yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'ikincil', pencere: 'RISK_KABUL', not: { etiket: 'Karar özeti', zorunlu: true },
-        engel: (b, k) => (ayniKisiMi(b.hazirlayanlar, k.id) ? 'Kendi hazırladığınız bulgu için risk kabulü yapamazsınız.' : yanitEngeli(b, k)),
-    },
     YENIDEN_AC: {
         ad: 'Yeniden Aç', kayit: 'Sonuçlanan bulgu yeniden açıldı', kaynak: SONUCLANMIS, yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'ikincil',
         not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 },
@@ -216,7 +214,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     SURE_UZAT: {
         ad: 'Süre Uzat', kayit: 'Süre uzatma istendi', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], yetki: ['AUDIT:EDIT'],
         gorunum: 'ikincil', pencere: 'SURE_UZAT', kosul: b => b.terminVar,
-        engel: b => (b.bekleyenSureTalebi ? 'Karar bekleyen bir süre uzatma talebi var.' : null),
+        engel: b => (b.bekleyenKabul ? RISK_KABULU_BEKLIYOR : b.bekleyenSureTalebi ? 'Karar bekleyen bir süre uzatma talebi var.' : null),
     },
     SILME_TALEBI: {
         ad: 'Silme Talebi', kayit: 'Bulgu için silme talebi oluşturuldu', kaynak: TEBLIG_ONCESI, yetki: ['AUDIT:DELETE'], gorunum: 'kaldirma', pencere: 'SIL',

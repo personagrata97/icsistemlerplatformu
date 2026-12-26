@@ -21,7 +21,7 @@ describe('bulgu iş akışı servisi', () => {
             finding: { findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) },
             user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]) },
-            findingAction: { ...sifir(), findMany: jest.fn().mockResolvedValue([]) }, evidence: { updateMany: jest.fn() }, findingObjection: sifir(), extensionRequest: sifir(),
+            findingAction: { ...sifir(), findMany: jest.fn().mockResolvedValue([]) }, evidence: { updateMany: jest.fn() }, findingObjection: sifir(), extensionRequest: sifir(), riskKabulu: { ...sifir(), findMany: jest.fn().mockResolvedValue([]) },
             notification: { createMany: jest.fn() }, reviewNote: { create: jest.fn() },
         };
         servis = new FindingWorkflowService(prisma, gunluk as any);
@@ -53,19 +53,17 @@ describe('bulgu iş akışı servisi', () => {
         await expect(servis.uygula('f1', 'KAPAT', 'tamam', MUDUR)).rejects.toThrow('en az 20 karakter');
     });
 
-    it('tebliğ ve risk kabulü genel uçtan yapılamaz', async () => {
-        for (const islem of ['TEBLIG_ET', 'RISK_KABUL', 'SURE_UZAT'] as const) {
+    it('tebliğ ve süre uzatma genel uçtan yapılamaz', async () => {
+        for (const islem of ['TEBLIG_ET', 'SURE_UZAT'] as const) {
             await expect(servis.uygula('f1', islem, 'x', MUDUR)).rejects.toThrow('bu uçtan yapılamaz');
         }
     });
 
-    it('kapatınca açık aksiyonlar tamamlanır ve bekleyen belgeler kabul edilir; risk kabulünde yapılmadan kapanır', async () => {
+    it('kapatınca açık aksiyonlar tamamlanır ve bekleyen belgeler kabul edilir', async () => {
         prisma.finding.findFirst.mockResolvedValue(bulgu({ status: 'Doğrulama Bekliyor', notificationDate: new Date() }));
         await servis.uygula('f1', 'KAPAT', 'Belgeler incelendi, bulgu giderildi.', MUDUR);
         expect(prisma.evidence.updateMany.mock.calls[0][0].data).toMatchObject({ dogrulandiMi: true, dogrulayanId: 'mudur' });
         expect(prisma.findingAction.updateMany.mock.calls[0][0].data.durum).toBe('TAMAMLANDI');
-        await servis.yurut('f1', 'RISK_KABUL', 'Komite kararı', MUDUR);
-        expect(prisma.findingAction.updateMany.mock.calls[1][0].data.durum).toBe('KAPATILDI');
     });
 
     it('silme reddedilince önceki duruma döner', async () => {

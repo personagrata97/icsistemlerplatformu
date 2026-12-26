@@ -5,7 +5,7 @@ import type { AkisIslemi, SunulanAkisIslemi } from '../akis';
 export type AkisModulu = 'audit' | 'control' | 'risk' | 'sanction';
 export const AKIS_KODLARI = [
     'EVREN', 'BULGU', 'DENETIM', 'DENETIM_PLANI', 'CALISMA_PROGRAMI', 'TEST_ADIMI', 'CALISMA_KAGIDI', 'ORNEKLEM',
-    'KONTROL', 'KONTROL_TESTI', 'KONTROL_EKSIKLIGI', 'OZ_DEGERLENDIRME', 'RISK_UYARISI', 'SUPHELI_ISLEM', 'YAPTIRIM_ESLESMESI', 'MUSTERI_INCELEMESI',
+    'KONTROL', 'KONTROL_TESTI', 'KONTROL_EKSIKLIGI', 'OZ_DEGERLENDIRME', 'RISK_UYARISI', 'RISK_KABULU', 'SUPHELI_ISLEM', 'YAPTIRIM_ESLESMESI', 'MUSTERI_INCELEMESI',
 ] as const;
 export type AkisKodu = typeof AKIS_KODLARI[number];
 

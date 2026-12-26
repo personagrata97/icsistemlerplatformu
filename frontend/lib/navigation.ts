@@ -181,6 +181,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/risk/logs': islemKayitlari('RISK:LOG_VIEW'),
             '/risk/notifications': bildirimler(),
             ...ekipSayfalari('/risk/staff', { matris: false }),
+            '/risk/acceptances/[id]': { ad: 'Risk Kabulü', simge: ShieldCheck, aciklama: 'Birimin gerekçesi, görüş ve yönetici onayı' },
             '/risk/alerts/[id]': { ad: 'Uyarı Detayı', simge: AlertTriangle, aciklama: 'Limit aşımı, birimin yanıtı ve aksiyonlar' },
         },
         menu: [
@@ -199,6 +200,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Uyarı ve Aksiyonlar',
                 ogeler: [
                     { href: '/risk/alerts', ad: 'Limit Aşımları ve Uyarılar', simge: AlertTriangle, aciklama: 'Limit aşımları ve birimlerin yanıtları' },
+                    { href: '/risk/acceptances', ad: 'Risk Kabulleri', simge: ShieldCheck, aciklama: 'Birimlerin kabul edilmesini istediği riskler' },
                     { href: '/risk/actions', ad: 'Aksiyon Takibi', simge: CheckSquare, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
                 ],
             },
@@ -296,12 +298,14 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
         digerSayfalar: {
             '/portal/degerlendirme/[id]': { ad: 'Öz Değerlendirme Formu', simge: FileCheck, aciklama: 'Kontrollerinizin işleyişi ve kalan risk', yetki: ['CONTROL:UNIT_RESPOND'] },
+            '/portal/risk-kabulleri/[id]': { ad: 'Risk Kabulü', simge: ShieldCheck, aciklama: 'Birimin gerekçesi, görüş ve yönetici onayı', yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'] },
             '/portal/[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler' },
         },
         menu: [{
             ad: 'Birim Portalı',
             ogeler: [
                 { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
+                { href: '/portal/risk-kabulleri', ad: 'Risk Kabulleri', simge: ShieldCheck, aciklama: 'İstediğiniz ve onayınızı bekleyen risk kabulleri', yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'] },
                 { href: '/portal/degerlendirme', ad: 'Öz Değerlendirme', simge: FileCheck, aciklama: 'Kontrollerinizi değerlendirmeniz istenen dönemler', yetki: ['CONTROL:UNIT_RESPOND'] },
                 { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: ['AUDIT:UNIT_RESPOND'] },
                 { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: 'İletişim bilgileriniz' },

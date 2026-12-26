@@ -21,6 +21,9 @@ import { bol, kisi, kontrolOzeti, SONUC } from './kontrol';
 import { EksiklikDto, EksiklikGonderDto, EksiklikIslemDto, EksiklikListesiDto, KontrolAksiyonuDto, SureDto, UstYonetimKarariDto, YeniEksiklikDto } from './kontrol.dto';
 import { TEST } from './test-akisi';
 import { tarihYaz } from '../common/tarih';
+import { yanitSonGunu } from '../audit/bulgu-suresi';
+import { TALEP_SURUYOR } from '../risk-kabulu/risk-kabulu-akisi';
+import { riskKabuluBiter } from '../risk-kabulu/risk-kabulu-sonu';
 
 export const AKSIYON_KANITI = 'KONTROL_AKSIYONU';
 const ALANLAR = {
@@ -109,6 +112,7 @@ export class EksiklikService implements OnModuleInit {
             durum: e.status, ek: await ekDurumu(this.prisma, 'KONTROL_EKSIKLIGI', e), acanId: e.createdById, gorus: e.unitResponse, yanitlayanId: e.unitResponseById,
             baskaYetkili: (await this.prisma.user.count({ where: { AND: [etkinYetkili('CONTROL:DEFICIENCY_DECIDE'), { id: { not: e.createdById } }] } })) > 0,
             bitmemisAksiyon: e.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).length, tamamlananAksiyon: e.aksiyonlar.filter(a => a.durum === AKSIYON.TAMAMLANDI).length, kararVar: !!e.kararTarihi,
+            bekleyenKabul: (await this.prisma.riskKabulu.count({ where: { kaynak: 'KONTROL', kayitId: e.id, durum: { in: TALEP_SURUYOR } } })) > 0,
         };
     }
 
@@ -178,14 +182,14 @@ export class EksiklikService implements OnModuleInit {
             await this.birime(e, { title: 'Aksiyon planınız kabul edildi', description: metin ? `${konu}. ${metin}` : konu, type: 'success' });
         } else if (ad === 'GERI_CEK') {
             await this.yaz(e, ad, { status: EKSIKLIK.IPTAL, closingRemarks: metin, closedById: user.id, closedAt: new Date() }, `Gerekçe: ${metin}`);
-            await this.prisma.controlAction.updateMany({ where: { deficiencyId: id, durum: { notIn: AKSIYON_BITTI } }, data: { durum: AKSIYON.KAPATILDI, tamamlanmaTarihi: new Date() } });
+            await this.aksiyonlariKapat(id);
             await this.birime(e, { title: 'Eksiklik geri çekildi', description: `${konu}. Gerekçe: ${metin}`, type: 'info' });
         } else if (ad === 'DUZELTMEYE_AL') {
             await this.yaz(e, ad, { status: EKSIKLIK.TASLAK, sentToUnitAt: null, replyDeadline: null }, `Gerekçe: ${metin}`);
             await this.birime(e, { title: 'Eksiklik düzeltilmek üzere geri alındı', description: `${konu}. Düzeltildikten sonra yeniden gönderilecek.`, type: 'info' });
         } else if (ad === 'YENIDEN_AC') {
-            // Risk kabulüyle kapanan eksiklikte yeni karar beklenir, eski karar geçmişte durur; ötekilerde aksiyonlar yeniden izlenir.
-            await this.yaz(e, ad, { status: e.riskKabul ? EKSIKLIK.UST_YONETIMDE : EKSIKLIK.AKSIYONDA, ...(e.riskKabul ? { riskKabul: false, kararMakami: null, kararTarihi: null, kararGerekcesi: null } : {}), closingRemarks: null, closedById: null, closedAt: null }, `Gerekçe: ${metin}`);
+            // Risk kabulüyle kapanan eksiklikte birim yeniden plan girer, ötekilerde aksiyonlar yeniden izlenir.
+            await this.yaz(e, ad, e.riskKabul ? this.yenidenBirimde(metin!) : { status: EKSIKLIK.AKSIYONDA, closingRemarks: null, closedById: null, closedAt: null }, `Gerekçe: ${metin}`);
             await this.birime(e, { title: 'Eksiklik yeniden açıldı', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'KAPAT') {
             await this.yaz(e, ad, { status: EKSIKLIK.KAPANDI, closingRemarks: metin, closedById: user.id, closedAt: new Date() }, metin!);
@@ -193,6 +197,7 @@ export class EksiklikService implements OnModuleInit {
         } else {
             throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         }
+        if (ad === 'GERI_CEK' || ad === 'DUZELTMEYE_AL' || ad === 'YENIDEN_AC') await riskKabuluBiter(this.prisma, 'KONTROL', id, `${EKSIKLIK_ISLEMLERI[ad].kayit}. ${metin}`);
         return { success: true };
     }
 
@@ -206,20 +211,42 @@ export class EksiklikService implements OnModuleInit {
         return this.getir(id, user);
     }
 
-    async karar(id: string, { karar, makam, tarih, gerekce }: UstYonetimKarariDto, user: any) {
+    /** Uzlaşılamayan eksiklikte üst yönetim aksiyon alınmasına karar verir. Riskin kabulü birimin ayrı talebiyle yürür. */
+    async karar(id: string, { makam, tarih, gerekce }: UstYonetimKarariDto, user: any) {
         const e = await this.bul(id);
         const islem = e.status === EKSIKLIK.AKSIYONDA ? 'KARARI_DUZELT' : 'KARAR_GIR';
         eksiklikAkisi.denetle(islem, await this.baglam(e), user, null, undefined, 'Eksiklik');
         if (new Date(tarih) >= terminSiniri(1)) throw new BadRequestException('Karar tarihi ileri bir gün olamaz.');
-        const kabul = karar === 'RISK_KABUL', simdi = new Date();
-        await this.yaz(e, islem, {
-            kararMakami: makam, kararTarihi: new Date(tarih), kararGerekcesi: gerekce, riskKabul: kabul, status: kabul ? EKSIKLIK.KAPANDI : EKSIKLIK.AKSIYONDA,
-            ...(kabul && { closedById: user.id, closedAt: simdi }),
-        }, `${makam}: ${kabul ? 'Risk kabul edildi' : 'Aksiyon alınacak'}. ${gerekce}`);
-        if (kabul) await this.prisma.controlAction.updateMany({ where: { deficiencyId: id, durum: { notIn: AKSIYON_BITTI } }, data: { durum: AKSIYON.KAPATILDI, tamamlanmaTarihi: simdi } });
-        await this.birime(e, { title: kabul ? 'Eksiklikteki risk kabul edildi' : 'Üst yönetim aksiyon kararı verdi', description: `${e.code} ${e.title}. ${gerekce}`, type: kabul ? 'info' : 'warning' });
+        await this.yaz(e, islem, { kararMakami: makam, kararTarihi: new Date(tarih), kararGerekcesi: gerekce, status: EKSIKLIK.AKSIYONDA }, `${makam}: Aksiyon alınacak. ${gerekce}`);
+        await this.birime(e, { title: 'Üst yönetim aksiyon kararı verdi', description: `${e.code} ${e.title}. ${gerekce}`, type: 'warning' });
         return this.getir(id, user);
     }
+
+    /** Yetkili yönetici riski kabul etti: eksiklik kapanır, süren aksiyonlar yapılmadan kapanır. */
+    async riskKabulEdildi(id: string, k: { kabulEden: string; gerekce: string; tarih: Date; bitis: Date; kisiId: string }) {
+        const e = await this.bul(id);
+        if (e.status !== EKSIKLIK.BIRIMDE && e.status !== EKSIKLIK.AKSIYONDA) throw new ConflictException('Eksiklik bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+        await this.yaz(e, null, {
+            status: EKSIKLIK.KAPANDI, riskKabul: true, kararMakami: k.kabulEden, kararTarihi: k.tarih, kararGerekcesi: k.gerekce, closedById: k.kisiId, closedAt: k.tarih, returnReason: null,
+        }, `Kabul eden: ${k.kabulEden}. Bitiş: ${tarihYaz(k.bitis)}.`, 'Risk kabul edildi');
+        await this.aksiyonlariKapat(id);
+    }
+
+    /** Kabulü biten eksiklikte birim yeniden aksiyon planı girer. */
+    async riskKabuluSonaErdi(id: string, neden: string) {
+        const e = await this.bul(id);
+        if (e.status === EKSIKLIK.KAPANDI && e.riskKabul) await this.yaz(e, null, this.yenidenBirimde(neden), neden, 'Risk kabulü sona erdi');
+    }
+
+    /** Sonucu beklenen talep reddedilince birimin yanıt süresi baştan işler. */
+    async yanitSuresiniYenile(id: string) {
+        await this.prisma.controlDeficiency.updateMany({ where: { id, status: EKSIKLIK.BIRIMDE }, data: { replyDeadline: yanitSonGunu() } });
+    }
+
+    private yenidenBirimde = (neden: string) => ({
+        status: EKSIKLIK.BIRIMDE, riskKabul: false, kararMakami: null, kararTarihi: null, kararGerekcesi: null, closedById: null, closedAt: null, closingRemarks: null, returnReason: neden, replyDeadline: yanitSonGunu(),
+    });
+    private aksiyonlariKapat = (deficiencyId: string) => this.prisma.controlAction.updateMany({ where: { deficiencyId, durum: { notIn: AKSIYON_BITTI } }, data: { durum: AKSIYON.KAPATILDI, tamamlanmaTarihi: new Date() } });
 
     async sureDegistir(id: string, { tarih, gerekce }: SureDto, user: any) {
         const e = await this.bul(id);

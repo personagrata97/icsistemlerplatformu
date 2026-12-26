@@ -47,6 +47,7 @@ export type YetkiKodu =
     | 'RISK:EXPORT'
     | 'RISK:LIMIT_EDIT'
     | 'RISK:ALERT_CLOSE'
+    | 'RISK:ACCEPTANCE_REVIEW'
     | 'RISK:STAFF_MANAGE'
     | 'RISK:ROLE_APPROVE'
     | 'RISK:LOG_VIEW'

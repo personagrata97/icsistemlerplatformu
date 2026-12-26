@@ -13,6 +13,7 @@ import { tarihYaz } from '../common/tarih';
 import { birimAlicilari, epostaEkle } from '../eposta/kuyruk';
 import type { Tablo } from '../eposta/sablonlar';
 import { BULGU, SONUCLANMIS, TERMIN_IZLENEN } from './finding-workflow';
+import { TALEP_SURUYOR } from '../risk-kabulu/risk-kabulu-akisi';
 import { FindingWorkflowService } from './finding-workflow.service';
 
 /** Bulgunun izlenen bir termini; açık aksiyonların terminleri bulgununkinden ayrı izlenir. */
@@ -61,10 +62,12 @@ export class BulguTakibiService {
             where: { isDeleted: false, notificationDate: { not: null }, department: { not: null }, status: { notIn: [...SONUCLANMIS, BULGU.SILME_ONAYINDA] } },
             include: { findingActions: { where: bitmemis() } },
         });
+        // Risk kabulü istenen bulguda sıra birimde değildir, yanıt beklenmez.
+        const talepli = new Set((await this.prisma.riskKabulu.findMany({ where: { kaynak: 'TEFTIS', durum: { in: TALEP_SURUYOR } }, select: { kayitId: true } })).map(k => k.kayitId));
         return bulgular.flatMap(bulgu => {
             const gunler = new Map<string, Izlenen>();
             const ekle = (termin: Date, konu: string) => { const g = gunAnahtari(termin); if (!gunler.has(g)) gunler.set(g, { bulgu, termin, konu, kalan: kalanGun(termin, bugun) }); };
-            if (bulgu.yanitSonTarihi && YANIT_BEKLEYEN.includes(bulgu.status)) ekle(bulgu.yanitSonTarihi, YANIT);
+            if (bulgu.yanitSonTarihi && YANIT_BEKLEYEN.includes(bulgu.status) && !talepli.has(bulgu.id)) ekle(bulgu.yanitSonTarihi, YANIT);
             if (bulgu.dueDate) ekle(bulgu.dueDate, bulgu.title);
             for (const a of bulgu.findingActions) ekle(a.terminTarihi, a.aksiyonTanimi);
             return [...gunler.values()];

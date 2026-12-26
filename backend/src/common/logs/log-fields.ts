@@ -160,6 +160,19 @@ export const ALAN_ADLARI: Record<string, string> = {
     ustOnaylayan: 'Onaylayan Genel Müdür Yardımcısı',
     yanitDegerlendirmesi: 'Birimin katılmadığı noktalar hakkındaki görüş',
     yanitSonTarihi: 'Birimin yanıt son tarihi',
+    kayitNo: 'Kayıt no',
+    onlem: 'Alınacak önlem',
+    sonucVeren: 'Sonuçlandıran',
+    sonucVerenUnvan: 'Sonuçlandıranın ünvanı',
+    isteyenId: 'İsteyen',
+    gorus: 'Görüş',
+    gorusMetni: 'Risk Yönetiminin görüşü',
+    gorusVerenId: 'Görüş veren',
+    gorusTarihi: 'Görüş tarihi',
+    onayBirimi: 'Onaylayacak yönetici',
+    sonucNotu: 'Sonuç açıklaması',
+    sonucTarihi: 'Sonuç tarihi',
+    asamaTarihi: 'Aşamaya geçiş tarihi',
     terminBirimden: 'Termin birimin aksiyon planından',
     kapanisGerekcesi: 'Kapanış gerekçesi',
     tamamlanmaTarihi: 'Tamamlanma tarihi',
@@ -724,6 +737,8 @@ export const ESKI_ALAN_ADLARI: Record<string, string> = {
 export const TEKNIK_KAYIT_ALANLARI = new Set([
     // Okunur hali yanıt gerekçesindedir.
     'katilmadigiNoktalar',
+    // Onaylar işlem satırında adıyla yazar.
+    'onaylar', 'sonHatirlatma',
     'normalizedAd', 'ham', 'storedFilePath', 'filePath', 'storedFileName', 'mimeType', 'sha256Hash',
     'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'digitalSeal', 'photoUrl',
     'evrenOzeti', 'templatePath', 'kanitDosyaUrl', 'dosyaYolu', 'rootId', 'fileUrl', 'evidencePath',
@@ -732,6 +747,17 @@ export const TEKNIK_KAYIT_ALANLARI = new Set([
 
 /** Kayıtlarda kodla tutulan değerlerin ekrandaki karşılığı. */
 export const DEGER_ADLARI: Record<string, string> = {
+    // Risk kabulü
+    GORUSTE: 'Risk Yönetimi görüşünde',
+    IADEDE: 'Birimde düzeltiliyor',
+    DURDURULDU: 'Durduruldu',
+    GERI_CEKILDI: 'Geri çekildi',
+    SONA_ERDI: 'Sona erdi',
+    KABUL: 'Kabul edildi',
+    OLUMLU: 'Olumlu',
+    OLUMSUZ: 'Olumsuz',
+    TEFTIS: 'Denetim bulgusu',
+    KONTROL: 'Kontrol eksikliği',
     AKTIF: 'Aktif',
     PASIF: 'Pasif',
     ACTIVE: 'Yürürlükte',

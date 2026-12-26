@@ -19,7 +19,7 @@ export interface GecikmeKademesi { gun: number; alici: 'TEFTIS' | 'UST_BIRIM' | 
 export interface BulguSureleri {
     solutionCategories: string[]; maxDaysMatrix: Record<string, Record<string, number>>; branchMaxDays: number; toleranceDays: number;
     yearEndBlackoutEnabled: boolean; yearEndBlackoutStartMonth: number; yearEndBlackoutStartDay: number; yearEndBlackoutEndMonth: number; yearEndBlackoutEndDay: number;
-    unitResponseDeadlineDays: number; reminderDaysBefore: number[]; overdueReminderDays: number[]; escalations: GecikmeKademesi[]; maxExtensions: number; extensionDays: Record<string, number>; secondExtensionNeedsApproval: boolean;
+    unitResponseDeadlineDays: number; reminderDaysBefore: number[]; overdueReminderDays: number[]; escalations: GecikmeKademesi[]; maxExtensions: number; extensionDays: Record<string, number>; riskAcceptanceMaxMonths: number; criticalRiskAcceptanceNeedsCeo: boolean; secondExtensionNeedsApproval: boolean;
 }
 export interface SiklikVeKalite {
     auditFrequencyYears: Record<string, { branch: number; hq: number }>; minSampleSizes: Record<string, number>;

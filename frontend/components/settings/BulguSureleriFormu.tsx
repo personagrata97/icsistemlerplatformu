@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BellRing, CalendarOff, Clock, Plus, TimerReset } from 'lucide-react';
+import { BellRing, CalendarOff, Clock, Plus, ShieldCheck, TimerReset } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
@@ -97,6 +97,13 @@ export default function BulguSureleriFormu({ deger: f, onDegis }: { deger: Bulgu
                 </div>
                 <p className="mb-3 mt-2 text-xs text-slate-500">Gün sınırı ilk uzatma içindir.</p>
                 <AyarSatiri ad="Sonraki uzatmalarda bağlı Genel Müdür Yardımcısının onayı aransın" acik={f.secondExtensionNeedsApproval} onDegis={secondExtensionNeedsApproval => onDegis({ secondExtensionNeedsApproval })} />
+            </SectionCard>
+
+            <SectionCard title="Risk Kabulü" icon={<ShieldCheck size={16} />} compact>
+                <div className="mb-3 grid grid-cols-2 gap-4 lg:grid-cols-5">
+                    <SayiAlani ad="En Uzun Süre" birim="ay" enAz={1} enCok={36} deger={f.riskAcceptanceMaxMonths} onDegis={riskAcceptanceMaxMonths => onDegis({ riskAcceptanceMaxMonths })} />
+                </div>
+                <AyarSatiri ad="Kritik riskte Genel Müdür Yardımcısından sonra Genel Müdür de onaylasın" acik={f.criticalRiskAcceptanceNeedsCeo} onDegis={criticalRiskAcceptanceNeedsCeo => onDegis({ criticalRiskAcceptanceNeedsCeo })} />
             </SectionCard>
 
             <SectionCard title="Yıl Sonu Dönemi" icon={<CalendarOff size={16} />} compact>

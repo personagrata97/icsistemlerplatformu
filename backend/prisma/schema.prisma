@@ -1420,6 +1420,8 @@ model User {
   bulguAdayiKararlari BulguAdayiKarari[]
   sorumluBirimler     OrgUnit[]                 @relation("BirimSorumlusu")
   vekilBirimler       OrgUnit[]                 @relation("BirimVekili")
+  riskKabulTalepleri  RiskKabulu[]              @relation("KabulIsteyen")
+  riskKabulGorusleri  RiskKabulu[]              @relation("KabulGorusu")
 
   createdFindingActions   FindingAction[]        @relation("ActionCreator")
   submittedObjections     FindingObjection[]     @relation("ObjectionSubmitter")
@@ -2772,3 +2774,40 @@ model JobTitle {
   @@map("job_title")
 }
 
+/// Birimin risk kabulü talebi: Risk Yönetimi görüş verir, birimin bağlı olduğu yönetici onaylar (risk-kabulu-akisi.ts).
+model RiskKabulu {
+  id            String    @id @default(cuid())
+  kaynak        String    // TEFTIS, KONTROL
+  kayitId       String
+  kayitNo       String?
+  konu          String
+  seviye        String
+  birim         String
+  durum         String
+  gerekce       String
+  onlem         String
+  bitisTarihi   DateTime
+  isteyenId     String
+  gorus         String?   // OLUMLU, OLUMSUZ
+  gorusMetni    String?
+  gorusVerenId  String?
+  gorusTarihi   DateTime?
+  onayBirimi    String?   // Sıradaki onayı verecek yöneticinin birimi
+  onaylar       String    @default("[]") // JSON, verilen onaylar
+  sonucNotu     String?
+  sonucTarihi   DateTime?
+  sonucVeren      String? // Talebi sonuçlandıran kişi, o günkü adı ve ünvanıyla
+  sonucVerenUnvan String?
+  sonHatirlatma Int?
+  asamaTarihi   DateTime  @default(now())
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  isteyen       User      @relation("KabulIsteyen", fields: [isteyenId], references: [id])
+  gorusVeren    User?     @relation("KabulGorusu", fields: [gorusVerenId], references: [id])
+
+  @@index([kaynak, kayitId])
+  @@index([durum])
+  @@index([birim])
+  @@index([onayBirimi])
+  @@map("risk_kabulu")
+}

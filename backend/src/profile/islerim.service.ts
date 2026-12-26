@@ -13,6 +13,7 @@ import { DEGERLENDIRME } from '../control/degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ADI, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
 import { AKSIYON_KANITI } from '../control/eksiklik.service';
 import { TEST, TEST_ADI } from '../control/test-akisi';
+import { RISK_KABULU, RISK_KABULU_ADI } from '../risk-kabulu/risk-kabulu-akisi';
 import { ESLESME, ESLESME_ADI, ESLESME_BEKLEYEN } from '../sanction/eslesme/eslesme-akisi';
 import { INCELEME, INCELEME_ADI, NEDEN } from '../sanction/inceleme/inceleme-akisi';
 import { VAKA, VAKA_ADI, VAKA_BITTI } from '../sanction/vaka/vaka-akisi';
@@ -110,7 +111,8 @@ export class IslerimService {
 
     private async risk(user: any) {
         const duzenler = yetkiliMi(user, 'RISK:EDIT');
-        const [siradakiler, aksiyonlar, belgeler, kapananlar] = await Promise.all([
+        const [talepler, siradakiler, aksiyonlar, belgeler, kapananlar] = await Promise.all([
+            yetkiliMi(user, 'RISK:ACCEPTANCE_REVIEW') ? this.prisma.riskKabulu.findMany({ where: { durum: RISK_KABULU.GORUSTE, isteyenId: { not: user.id }, birim: { notIn: user.birimler ?? [] } } }) : [],
             // Sıra Risk Yönetiminde: birime atanacak, yanıtı değerlendirilecek ya da limitin içine döndüğü için kapatılabilecek uyarılar
             duzenler ? this.prisma.uyari.findMany({
                 where: { OR: [{ durum: { in: [UYARI.ACIK, UYARI.YANITLANDI] } }, { durum: { notIn: UYARI_BITTI }, normaleDonme: { not: null } }] }, include: { kpi: { select: { aciklama: true } } },
@@ -134,7 +136,7 @@ export class IslerimService {
                     const a = aksiyonu.get(b.kaynakId);
                     return a ? [{ id: b.id, tur: 'Kanıt', kod: null, baslik: b.ad, aciklama: a.aksiyonTanimi, durum: 'Doğrulama Bekliyor', yol: `/risk/alerts/${a.alertId}`, t: b.createdAt }] : [];
                 })),
-                calisma: sekme(siradakiler.map(u => ({ id: u.uyari_id, tur: 'Risk Uyarısı', kod: null, baslik: u.kpi.aciklama ?? u.mesaj ?? '-', aciklama: u.birimId, durum: UYARI_ADI[u.durum] ?? u.durum, yol: `/risk/alerts/${u.uyari_id}`, t: u.tarih }))),
+                calisma: sekme(talepler.map(k => ({ id: k.id, tur: 'Risk Kabulü', kod: k.kayitNo, baslik: k.konu, aciklama: k.birim, durum: RISK_KABULU_ADI[k.durum], yol: `/risk/acceptances/${k.id}`, t: k.asamaTarihi })), siradakiler.map(u => ({ id: u.uyari_id, tur: 'Risk Uyarısı', kod: null, baslik: u.kpi.aciklama ?? u.mesaj ?? '-', aciklama: u.birimId, durum: UYARI_ADI[u.durum] ?? u.durum, yol: `/risk/alerts/${u.uyari_id}`, t: u.tarih }))),
                 gorev: sekme(acik.map(a => ({ id: a.id, tur: 'Aksiyon', kod: null, baslik: a.aksiyonTanimi, aciklama: a.uyari.birimId, durum: AKSIYON_ADI[a.durum] ?? a.durum, yol: `/risk/alerts/${a.alertId}`, t: a.terminTarihi }))),
             }, kayitlar,
         };

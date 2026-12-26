@@ -22,6 +22,7 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | Çalışma kâğıdı | Yeni sürüm, Sil (gerekçe) | Revizyon İste | Yeniden Aç; sonra yeni sürüm yüklenir |
 | Bulgu | Düzenle, silme talebi | Geri Çek, Revizyon İste, Yanıtı İade Et, Tebliği Geri Al | Yeniden Aç |
 | Bulgu, risk ve kontrol aksiyonu | Yanıtla birlikte düzeltilir | Gerekçeyle düzeltilir ya da yapılmadan kapatılır | Bulgu yeniden açılır |
+| Risk kabulü talebi | - | İade Et, Düzelt ve Gönder, Geri Çek (gerekçe) | Kabulü Sona Erdir (gerekçe). Reddedilen talep aynı tebliğde yinelenmez |
 | Süre uzatma talebi | - | Gönderen geri çeker | Yeni talep |
 | Örneklem | Kayıtların sonucu değiştirilir ya da kaldırılır; Sil (gerekçe) | - | Yeniden Aç (gerekçe); inceleme sonuçları kalır, kanaat yeniden verilir. Bulguya dönüşen ya da onaylı test adımına bağlı örneklem açılmaz |
 | Denetim evreni | Birim, süreç, risk ve kontrol düzenlenir; kullanılmamış birim silinir | - | Birim gerekçeyle pasife alınır, Etkinleştir; süreç, risk ve kontrol çıkarılır, Geri Yükle |

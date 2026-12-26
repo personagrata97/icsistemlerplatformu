@@ -21,6 +21,10 @@ import { Asama, Kaynak, KAYNAK_YETKISI, PortalDetayi, PortalKaydi } from './unit
 import { bulguGorusu, GORUS, GORUS_ADI, Nokta, NOKTA_ADI, noktalariOku, OLCUM_GORUSU, yanitMetni } from '../common/birim-gorusu';
 import { birimiYanitlayan } from '../common/birim-yanit';
 import { tarihYaz } from '../common/tarih';
+import { RISK_KABULU } from '../risk-kabulu/risk-kabulu-akisi';
+import type { KabulKaydi } from '../risk-kabulu/risk-kabulu.service';
+import { RiskKabuluService } from '../risk-kabulu/risk-kabulu.service';
+import type { RiskKabuluTalebiDto } from '../risk-kabulu/risk-kabulu.dto';
 
 const GUN_MS = 86400000;
 const RISK_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Orta', GREEN: 'Düşük' };
@@ -80,6 +84,7 @@ export class UnitPortalService {
         private readonly auditLogService: AuditLogService,
         private readonly notificationService: NotificationService,
         private readonly kanitServisi: KanitService,
+        private readonly kabuller: RiskKabuluService,
     ) { }
 
     /** Birime iletilmiş bütün kayıtlar; yanıt bekleyenler ve süresi yakın olanlar önce. */
@@ -94,20 +99,48 @@ export class UnitPortalService {
             }),
             this.prisma.uyari.findMany({ where: { birimId: birim, durum: { not: UYARI.ARSIV } }, include: { kpi: true, aksiyonlar: true } }),
         ]);
+        const [bulguTalepleri, eksiklikTalepleri] = await Promise.all([this.kabuller.surenTalep('TEFTIS', bulgular.map(x => x.id)), this.kabuller.surenTalep('KONTROL', eksiklikler.map(x => x.id))]);
+        const talep = new Map([...bulguTalepleri, ...eksiklikTalepleri].map(t => [t.kayitId, t]));
         const oncelik: Record<Asama, number> = { YANIT_BEKLIYOR: 0, AKSIYONDA: 1, INCELEMEDE: 2, KAPANDI: 3 };
         return [
             ...bulgular.map(x => this.bulguKaydi(x)),
             ...eksiklikler.map(x => this.eksiklikKaydi(x)),
             ...uyarilar.map(x => this.uyariKaydi(x)),
-        ].filter(k => b.kaynaklar.includes(k.kaynak)).sort((x, y) => Number(y.gecikti) - Number(x.gecikti) || oncelik[x.asama] - oncelik[y.asama]
+        ].filter(k => b.kaynaklar.includes(k.kaynak)).map(k => this.taleple(k, talep.get(k.id))).sort((x, y) => Number(y.gecikti) - Number(x.gecikti) || oncelik[x.asama] - oncelik[y.asama]
             || (x.sonTarih?.getTime() ?? Infinity) - (y.sonTarih?.getTime() ?? Infinity));
     }
 
     async detail(kaynak: Kaynak, id: string, b: PortalKisisi): Promise<PortalDetayi> {
         if (!b.kaynaklar.includes(kaynak)) throw new ForbiddenException('Bu kayda erişim yetkiniz yok.');
-        if (kaynak === 'TEFTIS') return this.bulguDetayi(await this.bulgu(id, b));
-        if (kaynak === 'KONTROL') return this.eksiklikDetayi(await this.eksiklik(id, b));
-        return this.uyariDetayi(await this.uyari(id, b));
+        if (kaynak === 'RISK') return this.uyariDetayi(await this.uyari(id, b));
+        const detay = kaynak === 'TEFTIS' ? await this.bulguDetayi(await this.bulgu(id, b)) : await this.eksiklikDetayi(await this.eksiklik(id, b));
+        const [talep] = await this.kabuller.surenTalep(kaynak, [id]);
+        // Talep sonuçlanana kadar sıra birimde değildir.
+        if (talep) return { ...this.taleple(detay, talep), islemler: { yanitla: false, aksiyonEkle: false, kanitYukle: false, tamamla: false, sureUzat: false, riskKabulu: false } };
+        const kabulSonucu = await this.kabuller.talepSonucu(kaynak, id, detay.tebligTarihi);
+        return { ...detay, kabulSonucu, islemler: { ...detay.islemler, riskKabulu: !kabulSonucu && (detay.asama === 'YANIT_BEKLIYOR' || detay.asama === 'AKSIYONDA') } };
+    }
+
+    /** Risk kabulü istenen kayıt, talep sonuçlanana kadar incelemede görünür. İade edilen talep yeniden birimi bekler. */
+    private taleple<T extends PortalKaydi>(k: T, talep?: { id: string; durum: string }): T {
+        return talep ? { ...k, asama: talep.durum === RISK_KABULU.IADEDE ? 'YANIT_BEKLIYOR' as const : 'INCELEMEDE' as const, gecikti: false, riskKabulu: { id: talep.id, durum: talep.durum } } : k;
+    }
+
+    /** Risk kabulü, yanıt bekleyen ya da aksiyonu süren kayıt için istenir. */
+    private async kabulKaydi(kaynak: Kaynak, id: string, b: PortalKisisi): Promise<KabulKaydi> {
+        const k = await this.detail(kaynak, id, b);
+        if (kaynak === 'RISK' || (!k.islemler.riskKabulu && !k.riskKabulu && !k.kabulSonucu)) throw new ConflictException('Bu kayıt için şu anda risk kabulü istenemez.');
+        return { kaynak, id, no: k.kod, konu: k.baslik, seviye: k.seviye, birim: k.birim, tebligTarihi: k.tebligTarihi };
+    }
+
+    async kabulHazirligi(kaynak: Kaynak, id: string, b: PortalKisisi) { return this.kabuller.hazirlik(await this.kabulKaydi(kaynak, id, b)); }
+
+    async kabulIste(kaynak: Kaynak, id: string, dto: RiskKabuluTalebiDto, b: PortalKisisi, user: any) {
+        const kayit = await this.kabulKaydi(kaynak, id, b);
+        const talepId = await this.kabuller.iste(kayit, dto, user);
+        const detay = await this.detail(kaynak, id, b);
+        await this.sorumluyaBildir(detay, b, 'Biriminiz adına risk kabulü istendi', `İsteyen: ${b.ad}.`);
+        return { id: talepId };
     }
 
     async respond(kaynak: Kaynak, id: string, dto: YanitDto, b: PortalKisisi): Promise<PortalDetayi> {

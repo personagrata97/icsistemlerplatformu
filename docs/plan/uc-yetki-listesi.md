@@ -199,9 +199,17 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
+| GET /portal/items/:kaynak/:id/risk-acceptance | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
+| GET /portal/risk-acceptances | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
+| GET /portal/risk-acceptances/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
+| GET /portal/risk-acceptances/:id/form | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
 | GET /profile/me | Oturum yeterli | Evet |
 | GET /profile/me/kutlamalar | Oturum yeterli | Evet |
 | GET /profile/me/workspace/:modul | Oturum yeterli | Evet |
+| GET /risk-acceptances | RISK:VIEW |  |
+| GET /risk-acceptances/:id | RISK:VIEW |  |
+| GET /risk-acceptances/:id/form | RISK:VIEW veya AUDIT:VIEW veya CONTROL:VIEW |  |
+| GET /risk-acceptances/record/:kaynak/:kayitId | AUDIT:VIEW veya CONTROL:VIEW |  |
 | GET /risk/balance-sheets | RISK:VIEW |  |
 | GET /risk/data-status | RISK:VIEW |  |
 | GET /risk/import | RISK:DATA_UPLOAD |  |
@@ -307,7 +315,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/finding-candidates/finding | AUDIT:CREATE |  |
 | POST /audit/findings | AUDIT:CREATE |  |
 | POST /audit/findings/:findingId/conciliation-messages | AUDIT:EDIT |  |
-| POST /audit/findings/:id/accept-risk | AUDIT:FINDING_APPROVE |  |
 | POST /audit/findings/:id/evidence | AUDIT:EDIT |  |
 | POST /audit/findings/:id/notify | AUDIT:EDIT |  |
 | POST /audit/findings/:id/workflow | AUDIT:VIEW |  |
@@ -422,9 +429,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /portal/items/:kaynak/:id/actions | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/evidence | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/response | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
+| POST /portal/items/:kaynak/:id/risk-acceptance | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
+| POST /portal/risk-acceptances/:id/workflow | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
 | POST /profile/me/independence | Oturum yeterli | Evet |
 | POST /profile/me/kutlamalar/goruldu | Oturum yeterli | Evet |
 | POST /profile/me/kutlamalar/tebrik | Oturum yeterli | Evet |
+| POST /risk-acceptances/:id/workflow | RISK:VIEW veya AUDIT:FINDING_APPROVE veya CONTROL:DEFICIENCY_DECIDE |  |
 | POST /risk/balance-sheets | RISK:DATA_UPLOAD |  |
 | POST /risk/import | RISK:DATA_UPLOAD |  |
 | POST /risk/import/check | RISK:DATA_UPLOAD |  |
@@ -516,6 +526,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /ozluk/:kisi/ogrenimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | PUT /ozluk/:kisi/sertifikalar/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | PUT /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
+| PUT /portal/risk-acceptances/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
 | PUT /risk/indicators/:kod/limits | RISK:LIMIT_EDIT |  |
 | PUT /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
 | PUT /sanction/cases/:id | SANCTION:CASE_WORK |  |

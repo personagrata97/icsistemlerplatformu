@@ -59,6 +59,8 @@ class BulguSureleriDto {
     @Sayi('Süre uzatma sayısı', { zorunlu: true, tam: true, enCok: 10 }) maxExtensions: number;
     @SayiTablosu('Süre uzatma günleri', { enAz: 1, enCok: 1095 }) extensionDays: Record<string, number>;
     @EvetHayir('Uzatma onayı', { zorunlu: true }) secondExtensionNeedsApproval: boolean;
+    @Sayi('Risk kabulünün en uzun süresi', { zorunlu: true, enAz: 1, enCok: 36, tam: true }) riskAcceptanceMaxMonths: number;
+    @EvetHayir('Genel Müdür onayı', { zorunlu: true }) criticalRiskAcceptanceNeedsCeo: boolean;
 }
 
 class SiklikDto {

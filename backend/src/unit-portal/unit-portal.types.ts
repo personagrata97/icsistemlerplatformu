@@ -19,6 +19,8 @@ export interface PortalKaydi {
     tebligTarihi: Date | null;
     sonTarih: Date | null;
     gecikti: boolean;
+    /** Sonucu beklenen risk kabulü talebi */
+    riskKabulu?: { id: string; durum: string } | null;
 }
 
 export interface PortalDetayi extends PortalKaydi {
@@ -37,5 +39,7 @@ export interface PortalDetayi extends PortalKaydi {
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: Date; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
     sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; ustOnaylayan: string | null; tarih: Date }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: Date }[];
-    islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean };
+    islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean; riskKabulu?: boolean };
+    /** Son tebliğden sonra reddedilen ya da kabul edilen risk kabulü talebi */
+    kabulSonucu?: { id: string; durum: string } | null;
 }

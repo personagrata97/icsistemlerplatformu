@@ -13,6 +13,7 @@ import { DegerlendirmeService } from '../control/degerlendirme.service';
 import { DegerlendirmeYanitiDto } from '../control/kontrol.dto';
 import { type PortalKisisi, UnitPortalService } from './unit-portal.service';
 import { Kaynak, KAYNAK_YETKISI, KAYNAKLAR } from './unit-portal.types';
+import { RiskKabuluTalebiDto } from '../risk-kabulu/risk-kabulu.dto';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k])));
@@ -62,6 +63,18 @@ export class UnitPortalController {
     @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     respond(@Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Body() dto: YanitDto, @Request() req: any) {
         return this.portal.respond(kaynak, id, dto, this.kisi(req));
+    }
+
+    @Get('items/:kaynak/:id/risk-acceptance')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND')
+    acceptanceInfo(@Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Request() req: any) {
+        return this.portal.kabulHazirligi(kaynak, id, this.kisi(req));
+    }
+
+    @Post('items/:kaynak/:id/risk-acceptance')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND')
+    requestAcceptance(@Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Body() dto: RiskKabuluTalebiDto, @Request() req: any) {
+        return this.portal.kabulIste(kaynak, id, dto, this.kisi(req), req.user);
     }
 
     @Post('items/:kaynak/:id/actions')

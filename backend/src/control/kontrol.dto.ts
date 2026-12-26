@@ -108,7 +108,6 @@ export class EksiklikGonderDto {
     @Tarih('Son yanıt tarihi', { zorunlu: true }) sonYanit: string;
 }
 export class UstYonetimKarariDto {
-    @Secenek('Karar', ['AKSIYON', 'RISK_KABUL'], { zorunlu: true }) karar: 'AKSIYON' | 'RISK_KABUL';
     @Metin('Kararı veren', { zorunlu: true, enFazla: 200 }) makam: string;
     @Tarih('Karar tarihi', { zorunlu: true }) tarih: string;
     @Metin('Gerekçe', { zorunlu: true, enAz: 10, enFazla: 4000 }) gerekce: string;

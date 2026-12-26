@@ -5,6 +5,7 @@ import { kalanGun } from '../common/is-gunu';
 import { NotificationPayload, NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { ZamanlanmisGorev } from '../common/request-context';
+import { TALEP_SURUYOR } from '../risk-kabulu/risk-kabulu-akisi';
 import { DEGERLENDIRME } from './degerlendirme-akisi';
 import { EKSIKLIK } from './eksiklik-akisi';
 import { TEST_DURUMU } from './kontrol.service';
@@ -25,7 +26,9 @@ export class TerminTakibiService {
             this.prisma.controlAction.findMany({ where: { ...bitmemis(), eksiklik: { status: EKSIKLIK.AKSIYONDA } }, include: { eksiklik: true } }),
             this.prisma.controlAssessment.findMany({ where: { status: DEGERLENDIRME.BIRIMDE } }),
         ]);
-        for (const e of yanitlar) await this.gonder(e.replyDeadline!, e.responsibleUnit, e.responsibleUserId, 'Eksiklik yanıtı', `${e.code} ${e.title}`, `/portal/KONTROL/${e.id}`, `/control/deficiencies/${e.id}`);
+        // Risk kabulü istenen eksiklikte sıra birimde değildir.
+        const talepli = new Set((await this.prisma.riskKabulu.findMany({ where: { kaynak: 'KONTROL', durum: { in: TALEP_SURUYOR } }, select: { kayitId: true } })).map(k => k.kayitId));
+        for (const e of yanitlar) if (!talepli.has(e.id)) await this.gonder(e.replyDeadline!, e.responsibleUnit, e.responsibleUserId, 'Eksiklik yanıtı', `${e.code} ${e.title}`, `/portal/KONTROL/${e.id}`, `/control/deficiencies/${e.id}`);
         for (const { eksiklik: e, ...a } of aksiyonlar) await this.gonder(a.terminTarihi, e.responsibleUnit, e.responsibleUserId, 'Aksiyon', `${e.code}: ${a.aksiyonTanimi}`, `/portal/KONTROL/${e.id}`, `/control/deficiencies/${e.id}`);
         for (const d of degerlendirmeler) await this.gonder(d.sonTarih, d.department, null, 'Öz değerlendirme', d.donem, `/portal/degerlendirme/${d.id}`, `/control/rcsa/${d.id}`);
     }

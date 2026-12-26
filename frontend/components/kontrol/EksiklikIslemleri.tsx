@@ -12,7 +12,6 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import RadioGroup from '@/components/ui/RadioGroup';
 import { kontrolApi } from '@/lib/control-api';
 import type { EksiklikDetayi, EksiklikIslemi } from '@/lib/kontrol';
 
@@ -23,10 +22,10 @@ const BASARILI: Record<EksiklikIslemi, string> = {
 };
 const ACIKLAMA: Partial<Record<EksiklikIslemi, string>> = {
     DUZELTMEYE_AL: 'Eksiklik birimin portalından kalkar ve taslağa döner. Düzelttikten sonra yeniden gönderirsiniz.',
-    YANITI_IADE_ET: 'Eksiklik birime geri döner; birim gerekçenizi görür ve yeniden yanıtlar.',
+    YANITI_IADE_ET: 'Eksiklik birime geri döner. Birim gerekçenizi görür ve yeniden yanıtlar.',
     UST_YONETIME_SUN: 'Birimle uzlaşılamayan eksiklikte kararı üst yönetim verir. Kararı aldığınızda buraya girersiniz.',
     GERI_CEK: 'Eksiklik silinmez, gerekçesiyle geri çekilmiş olarak saklanır. Süren aksiyonları kapatılır ve birime bildirilir.',
-    YENIDEN_AC: 'Kapanış kaldırılır; aksiyonlar yeniden izlenir. Risk kabulüyle kapandıysa üst yönetimden yeni karar beklenir.',
+    YENIDEN_AC: 'Aksiyonlar yeniden izlenir. Eksiklik risk kabulüyle kapandıysa kabul sona erer ve birim aksiyon planı girer.',
 };
 type Pencere = { eksiklik: EksiklikDetayi } & Pick<AkisPenceresi<EksiklikIslemi, EksiklikDetayi>, 'bekliyor' | 'kapat' | 'calistir'>;
 
@@ -73,7 +72,7 @@ function GondermePenceresi({ eksiklik: e, bekliyor, kapat, calistir }: Pencere) 
             footer={<ModalFooter onCancel={kapat} submitText="Gönder" loading={bekliyor} disabled={!secim.birim || !sonYanit} onSubmit={() => calistir('BIRIME_GONDER', () => kontrolApi.birimeGonder(e.id, { ...secim, sonYanit }))} />}
         >
             <div className="space-y-4">
-                <p className="text-sm text-slate-600">Eksiklik, birimin portalında açılır; birimden görüşü ve aksiyon planı istenir.</p>
+                <p className="text-sm text-slate-600">Birim eksikliği kendi ekranında görür, görüşünü ve aksiyon planını yazar.</p>
                 <BirimKisiSecimi oku={kontrolApi.yanitBirimleri} value={secim} onChange={setSecim} />
                 <DatePicker label="Son Yanıt Tarihi" required value={sonYanit} onChange={setSonYanit} />
             </div>
@@ -82,17 +81,14 @@ function GondermePenceresi({ eksiklik: e, bekliyor, kapat, calistir }: Pencere) 
 }
 
 function KararPenceresi({ eksiklik: e, islem, bekliyor, kapat, calistir }: Pencere & { islem: EksiklikIslemi }) {
-    const [k, setK] = useState({ karar: 'AKSIYON' as 'AKSIYON' | 'RISK_KABUL', makam: e.kararMakami ?? '', tarih: e.kararTarihi?.slice(0, 10) ?? '', gerekce: e.kararGerekcesi ?? '' });
+    const [k, setK] = useState({ makam: e.kararMakami ?? '', tarih: e.kararTarihi?.slice(0, 10) ?? '', gerekce: e.kararGerekcesi ?? '' });
     return (
         <Modal
             isOpen onClose={kapat} title={islem === 'KARARI_DUZELT' ? 'Kararı Düzelt' : 'Üst Yönetim Kararı'} altBaslik={`${e.code} ${e.title}`} size="md" isBusy={bekliyor}
             footer={<ModalFooter onCancel={kapat} submitText="Kaydet" loading={bekliyor} disabled={!k.makam.trim() || !k.tarih || k.gerekce.trim().length < 10} onSubmit={() => calistir(islem, () => kontrolApi.kararGir(e.id, k))} />}
         >
             <div className="space-y-4">
-                <RadioGroup
-                    name="karar" label="Karar" value={k.karar} onChange={karar => setK({ ...k, karar: karar as typeof k.karar })}
-                    options={[{ value: 'AKSIYON', label: 'Aksiyon alınacak', description: 'Eksiklik aksiyon takibine geçer.' }, { value: 'RISK_KABUL', label: 'Risk kabul edildi', description: 'Eksiklik kapanır, süren aksiyonlar kapatılır.' }]}
-                />
+                <p className="text-sm text-slate-600">Üst yönetim aksiyon alınmasına karar verdiyse girin, eksiklik aksiyon takibine geçer. Riskin kabulünü birim kendi ekranından ister.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormInput label="Kararı Veren" required maxLength={200} placeholder="Genel Müdür, Yönetim Kurulu" value={k.makam} onChange={x => setK({ ...k, makam: x.target.value })} />
                     <DatePicker label="Karar Tarihi" required value={k.tarih} onChange={tarih => setK({ ...k, tarih })} />
