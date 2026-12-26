@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import IzinAyrintisi from '@/components/shared/IzinAyrintisi';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { Calendar, CheckCircle2, Clock, Plus, UserCheck } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
@@ -14,23 +17,26 @@ import TableActions from '@/components/ui/TableActions';
 import TruncatedText from '@/components/ui/TruncatedText';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { IZIN_YONETICISI, izinApi, izinBekliyor, type IzinModulu } from '@/lib/izin-api';
+import { IZIN_YONETICISI, izinApi, izinBekliyor, izinGeriCekilir, type Izin, type IzinModulu } from '@/lib/izin-api';
 import type { CalismaAlani } from '@/lib/profile-api';
 
-export default function IzinSekmesi({ izin, modul, yenile }: { izin: CalismaAlani['izin']; modul: IzinModulu; yenile: () => Promise<void> }) {
+export default function IzinSekmesi({ izin, kisi, modul, yenile }: { izin: CalismaAlani['izin']; kisi: string; modul: IzinModulu; yenile: () => Promise<void> }) {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
     const [yeni, setYeni] = useState(false);
-    const [cekilen, setCekilen] = useState<string | null>(null);
+    const [secili, setSecili] = useState<Izin | null>(null);
+    const [cekilen, setCekilen] = useState<Izin | null>(null);
+    const vazgecme = !!cekilen && !izinBekliyor(cekilen.status);
 
     const geriCek = async () => {
         if (!cekilen) return;
         try {
-            await izinApi.geriCek(cekilen);
-            showToast('İzin talebi geri çekildi.', 'success');
+            await izinApi.geriCek(cekilen.id);
+            showToast(vazgecme ? 'İzniniz iptal edildi, yöneticinize bildirildi.' : 'İzin talebiniz geri çekildi.', 'success');
+            setSecili(null);
             await yenile();
         } catch (e) {
-            showToast(getUserErrorMessage(e, 'İzin talebi geri çekilemedi.'), 'error');
+            showToast(getUserErrorMessage(e, 'İşlem tamamlanamadı.'), 'error');
         } finally {
             setCekilen(null);
         }
@@ -44,7 +50,7 @@ export default function IzinSekmesi({ izin, modul, yenile }: { izin: CalismaAlan
                 <StatCard olcu title="Onay Bekleyen" value={`${izin.bekleyen} iş günü`} icon={Clock} tone="warning" />
             </div>
             <DataTable
-                title="İzinlerim" icon={Calendar} data={izin.kayitlar} rowKey="id" paginated itemsPerPage={10} emptyTitle="İzin kaydınız yok"
+                title="İzinlerim" icon={Calendar} data={izin.kayitlar} rowKey="id" paginated itemsPerPage={10} onRowClick={setSecili} emptyTitle="İzin kaydınız yok"
                 rightElement={<Button size="sm" leftIcon={<Plus size={16} />} onClick={() => setYeni(true)}>İzin Talebi</Button>}
                 columns={[
                     { key: 'type', header: 'İzin Türü', sortable: true, align: 'left', render: i => i.type },
@@ -53,7 +59,7 @@ export default function IzinSekmesi({ izin, modul, yenile }: { izin: CalismaAlan
                     { key: 'proxyUser', header: 'Vekil', render: i => i.proxyUser?.displayName ?? '-' },
                     { key: 'status', header: 'Durum', sortable: true, render: i => <StatusBadge value={i.status} size="sm" /> },
                     { key: 'managerNote', header: 'Yönetici Notu', render: i => <TruncatedText text={i.managerNote ?? '-'} /> },
-                    { key: 'actions', render: i => <TableActions items={[{ islem: 'geriCek', hidden: !izinBekliyor(i.status), onClick: () => setCekilen(i.id) }]} /> },
+                    { key: 'actions', render: i => <TableActions items={[{ islem: 'incele', onClick: () => setSecili(i) }, { islem: 'geriCek', hidden: !izinGeriCekilir(i), onClick: () => setCekilen(i) }]} /> },
                 ]}
             />
             {izin.vekaletler.length > 0 && (
@@ -68,11 +74,19 @@ export default function IzinSekmesi({ izin, modul, yenile }: { izin: CalismaAlan
             )}
             {yeni && (
                 <IzinPenceresi
-                    talep vekiller={izin.vekiller} onKapat={() => setYeni(false)}
+                    talep={modul} vekiller={izin.vekiller} onKapat={() => setYeni(false)}
                     kaydet={async talep => { await izinApi.talepEt(modul, talep); showToast('İzin talebiniz gönderildi.', 'success'); await yenile(); }}
                 />
             )}
-            <ConfirmModal isOpen={!!cekilen} onClose={() => setCekilen(null)} onConfirm={geriCek} title="İzin Talebini Geri Çek" message="İzin talebiniz geri çekilecek." confirmText="Geri Çek" type="danger" />
+            {secili && (
+                <Modal
+                    isOpen onClose={() => setSecili(null)} size="lg" title={izinBekliyor(secili.status) ? 'İzin Talebi' : 'İzin'}
+                    footer={<ModalFooter onCancel={() => setSecili(null)} cancelText="Kapat">{izinGeriCekilir(secili) && <Button variant="danger" onClick={() => setCekilen(secili)}>{izinBekliyor(secili.status) ? 'Talebi Geri Çek' : 'İzni İptal Et'}</Button>}</ModalFooter>}
+                >
+                    <div className="space-y-4"><IzinAyrintisi izin={secili} sahibi={kisi} onaylayanlar={izin.onaylayanlar} /></div>
+                </Modal>
+            )}
+            <ConfirmModal isOpen={!!cekilen} onClose={() => setCekilen(null)} onConfirm={geriCek} title={vazgecme ? 'İzni İptal Et' : 'İzin Talebini Geri Çek'} message={vazgecme ? 'Onaylanan izniniz iptal edilecek, yöneticinize ve vekilinize bildirilecek.' : 'İzin talebiniz geri çekilecek, yöneticinize bildirilecek.'} confirmText={vazgecme ? 'İzni İptal Et' : 'Geri Çek'} type="warning" />
         </div>
     );
 }

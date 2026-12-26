@@ -9,13 +9,15 @@ import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { donemYaz } from '../common/tarih';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { modulBirimi, ModulKodu } from '../common/modul-birimi';
 import { acikIsler, devirBildir } from './acik-isler';
 import { kimlikTekil } from './kimlik';
 import { EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
-import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
+import { EFOR, EFOR_YONETICISI, EforModulu } from './efor.dto';
+import { BEKLEYEN_IZIN, IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
 
 export type EkipModulu = 'AUDIT' | 'CONTROL' | 'RISK' | 'SANCTION';
 
@@ -26,6 +28,7 @@ const EKIPLER: Record<EkipModulu, { ad: string; roller: string[]; alanlar: strin
     RISK: { ad: 'Risk ekibi', roller: [ROL.RISK_UZMANI], alanlar: ['RISK', 'DOCUMENT'] },
     SANCTION: { ad: 'MASAK uyum ekibi', roller: [ROL.UYUM_UZMANI], alanlar: ['SANCTION', 'DOCUMENT'] },
 };
+const ONAY_BEKLIYOR = 'Onay Bekliyor';
 /** Takvimin bir seferde gösterdiği ay sayısı */
 const TAKVIM_AYI = 3;
 const TAKVIM_DENETIMLERI: string[] = [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
@@ -77,6 +80,20 @@ export class EkipService {
                 ...u, ...(ayrintili && { kidem: kidem({ ...u, deneyimler: experiences }) }), sertifikalar: certificates.map(s => s.name), roller: etkin.map(r => r.name), rol: etkin.find(r => EKIPLER[modul].roller.includes(r.code))?.code ?? null, duzenlenebilir: !this.baskaGorevi(modul, { roles }),
             };
         });
+    }
+
+    /** Yöneticinin karar vereceği izin talepleri ve onaylayacağı eforlar. Kendi talepleri listeye girmez, efor kişi başına tek satırdır. */
+    async onayBekleyenler(modul: EkipModulu, user: any): Promise<{ id: string; tur: 'İzin Talebi' | 'Efor'; kod: null; baslik: string; aciklama: string; durum: string; yol: string; t: Date }[]> {
+        const kimin = { isDeleted: false, isActive: true, id: { not: user.id }, AND: [this.uyelik(modul)] }, kisi = { select: { id: true, displayName: true } }, yol = `/${modul.toLowerCase()}`;
+        const [izinler, eforlar] = await Promise.all([
+            yetkiliMi(user, IZIN_YONETICISI[modul]) ? this.prisma.userLeave.findMany({ where: { isDeleted: false, status: { in: BEKLEYEN_IZIN }, OR: [{ modul }, { modul: null }], user: kimin }, select: { id: true, type: true, startDate: true, endDate: true, created_at: true, user: kisi } }) : [],
+            modul in EFOR_YONETICISI && yetkiliMi(user, EFOR_YONETICISI[modul as EforModulu]) ? this.prisma.auditTimesheet.findMany({ where: { modul, status: EFOR.ONAYDA, user: kimin }, orderBy: { date: 'asc' }, select: { date: true, hours: true, updated_at: true, user: kisi } }) : [],
+        ]);
+        const kisiler = [...new Set(eforlar.map(e => e.user.id))].map(id => eforlar.filter(e => e.user.id === id));
+        return [
+            ...izinler.map(i => ({ id: i.id, tur: 'İzin Talebi' as const, kod: null, baslik: i.user.displayName, aciklama: `${i.type}, ${donemYaz(i.startDate, i.endDate)}`, durum: ONAY_BEKLIYOR, yol: `${yol}/profile?tab=leaves&izin=${i.id}`, t: i.created_at })),
+            ...kisiler.map(l => ({ id: l[0].user.id, tur: 'Efor' as const, kod: null, baslik: l[0].user.displayName, aciklama: `${l.length} kayıt, ${l.reduce((t, e) => t + Number(e.hours), 0).toLocaleString('tr-TR')} saat`, durum: ONAY_BEKLIYOR, yol: `${yol}/staff/timesheet?ay=${l[0].date.slice(0, 7)}`, t: l[0].updated_at })),
+        ];
     }
 
     /** Görevlendirme listelerinde seçilecek kişiler; iletişim ve özlük bilgisi içermez. */

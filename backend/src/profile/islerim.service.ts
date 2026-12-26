@@ -8,6 +8,7 @@ import { PanelService, type PanelIsi } from '../audit/panel/panel.service';
 import { yetkiliMi } from '../auth/permission.util';
 import { AKSIYON_ADI, AKSIYON_BITTI } from '../common/aksiyon';
 import { PrismaService } from '../common/prisma.service';
+import { EkipService } from '../ekip/ekip.service';
 import { AKTIF } from '../control/kontrol';
 import { DEGERLENDIRME } from '../control/degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ADI, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
@@ -38,7 +39,7 @@ const sekme = (...gruplar: Tarihli[][]) => {
 /** Çalışma Alanım ekranının iş listesi ve kayıtları. Her modül aynı üç sekmeyi doldurur: onay, tamamlanacak iş, süren görev. */
 @Injectable()
 export class IslerimService {
-    constructor(private readonly prisma: PrismaService, private readonly panel: PanelService, private readonly imzalar: ImzaService) { }
+    constructor(private readonly prisma: PrismaService, private readonly panel: PanelService, private readonly imzalar: ImzaService, private readonly ekip: EkipService) { }
 
     async oku(modul: IsModulu, user: any): Promise<{ isler: Record<'onay' | 'calisma' | 'gorev', { toplam: number; kayitlar: Is[] }>; kayitlar: Kaydim[] }> {
         return modul === 'audit' ? this.denetim(user) : modul === 'control' ? this.kontrol(user) : modul === 'risk' ? this.risk(user) : this.masak(user);
@@ -74,7 +75,7 @@ export class IslerimService {
     private async kontrol(user: any) {
         const id = user.id as string, karar = yetkiliMi(user, 'CONTROL:DEFICIENCY_DECIDE');
         const kontrol = { select: { code: true, title: true, department: true } };
-        const [kanitlar, onaydakiTestler, beyanlar, siradakiler, kontroller, testler, eksikler, imzalar] = await Promise.all([
+        const [kanitlar, onaydakiTestler, beyanlar, siradakiler, kontroller, testler, eksikler, imzalar, ekipOnaylari] = await Promise.all([
             karar ? this.prisma.evidence.findMany({ where: { kaynakTuru: AKSIYON_KANITI, dogrulandiMi: false, gecersizMi: false, yukleyenId: { not: id } } }) : [],
             yetkiliMi(user, 'CONTROL:TEST_APPROVE') ? this.prisma.controlTest.findMany({ where: { status: TEST.ONAYDA, testerId: { not: id } }, include: { control: kontrol } }) : [],
             yetkiliMi(user, 'CONTROL:ASSESSMENT_REVIEW') ? this.prisma.controlAssessment.findMany({ where: { status: DEGERLENDIRME.YANITLANDI } }) : [],
@@ -82,7 +83,7 @@ export class IslerimService {
             this.prisma.controlItem.findMany({ where: { OR: [{ creatorId: id }, { ownerId: id }] }, orderBy: { code: 'asc' }, take: EN_COK }),
             this.prisma.controlTest.findMany({ where: { testerId: id }, include: { control: kontrol }, orderBy: { testDate: 'desc' }, take: EN_COK }),
             this.prisma.controlDeficiency.findMany({ where: { createdById: id }, include: { aksiyonlar: { select: { durum: true, terminTarihi: true } } }, orderBy: { created_at: 'desc' }, take: EN_COK }),
-            this.imzaIsleri(user, 'control'),
+            this.imzaIsleri(user, 'control'), this.ekip.onayBekleyenler('CONTROL', user),
         ]);
         const aksiyonu = new Map((await this.prisma.controlAction.findMany({ where: { id: { in: kanitlar.map(k => k.kaynakId) } }, include: { eksiklik: { select: { code: true, title: true } } } })).map(a => [a.id, a]));
         const eksiklik = (d: typeof siradakiler[number]): Tarihli => ({ id: d.id, tur: 'Kontrol Eksikliği', kod: d.code, baslik: d.title, aciklama: d.responsibleUnit, durum: EKSIKLIK_ADI[d.status], yol: `/control/deficiencies/${d.id}`, t: d.updated_at });
@@ -102,6 +103,7 @@ export class IslerimService {
                     }),
                     onaydakiTestler.map(test),
                     beyanlar.map(b => ({ id: b.id, tur: 'Öz Değerlendirme', kod: null, baslik: b.donem, aciklama: b.department, durum: 'Onay Bekliyor', yol: `/control/rcsa/${b.id}`, t: b.respondedAt ?? b.updated_at })),
+                    ekipOnaylari,
                 ),
                 calisma: sekme(imzalar, siradakiler.map(eksiklik), testler.filter(t => ([TEST.TASLAK, TEST.IADE] as string[]).includes(t.status)).map(test)),
                 gorev: sekme(eksikler.filter(d => !EKSIKLIK_BITTI.includes(d.status) && !siradakiler.some(s => s.id === d.id)).map(eksiklik)),
@@ -111,7 +113,7 @@ export class IslerimService {
 
     private async risk(user: any) {
         const duzenler = yetkiliMi(user, 'RISK:EDIT');
-        const [talepler, siradakiler, aksiyonlar, belgeler, kapananlar] = await Promise.all([
+        const [talepler, siradakiler, aksiyonlar, belgeler, kapananlar, ekipOnaylari] = await Promise.all([
             yetkiliMi(user, 'RISK:ACCEPTANCE_REVIEW') ? this.prisma.riskKabulu.findMany({ where: { durum: RISK_KABULU.GORUSTE, isteyenId: { not: user.id }, birim: { notIn: user.birimler ?? [] } } }) : [],
             // Sıra Risk Yönetiminde: birime atanacak, yanıtı değerlendirilecek ya da limitin içine döndüğü için kapatılabilecek uyarılar
             duzenler ? this.prisma.uyari.findMany({
@@ -123,6 +125,7 @@ export class IslerimService {
             }),
             duzenler ? this.prisma.evidence.findMany({ where: { kaynakTuru: RISK_KANITI, dogrulandiMi: false, gecersizMi: false, yukleyenId: { not: user.id } } }) : [],
             this.prisma.uyari.findMany({ where: { kapatanId: user.id }, include: { kpi: { select: { aciklama: true } } }, orderBy: { tarih: 'desc' }, take: EN_COK }),
+            this.ekip.onayBekleyenler('RISK', user),
         ]);
         const aksiyonu = new Map((await this.prisma.riskAction.findMany({ where: { id: { in: belgeler.map(b => b.kaynakId) } }, select: { id: true, alertId: true, aksiyonTanimi: true } })).map(a => [a.id, a]));
         const acik = aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum));
@@ -135,7 +138,7 @@ export class IslerimService {
                 onay: sekme(belgeler.flatMap(b => {
                     const a = aksiyonu.get(b.kaynakId);
                     return a ? [{ id: b.id, tur: 'Kanıt', kod: null, baslik: b.ad, aciklama: a.aksiyonTanimi, durum: 'Doğrulama Bekliyor', yol: `/risk/alerts/${a.alertId}`, t: b.createdAt }] : [];
-                })),
+                }), ekipOnaylari),
                 calisma: sekme(talepler.map(k => ({ id: k.id, tur: 'Risk Kabulü', kod: k.kayitNo, baslik: k.konu, aciklama: k.birim, durum: RISK_KABULU_ADI[k.durum], yol: `/risk/acceptances/${k.id}`, t: k.asamaTarihi })), siradakiler.map(u => ({ id: u.uyari_id, tur: 'Risk Uyarısı', kod: null, baslik: u.kpi.aciklama ?? u.mesaj ?? '-', aciklama: u.birimId, durum: UYARI_ADI[u.durum] ?? u.durum, yol: `/risk/alerts/${u.uyari_id}`, t: u.tarih }))),
                 gorev: sekme(acik.map(a => ({ id: a.id, tur: 'Aksiyon', kod: null, baslik: a.aksiyonTanimi, aciklama: a.uyari.birimId, durum: AKSIYON_ADI[a.durum] ?? a.durum, yol: `/risk/alerts/${a.alertId}`, t: a.terminTarihi }))),
             }, kayitlar,
@@ -168,7 +171,7 @@ export class IslerimService {
         ];
         return {
             isler: {
-                onay: sekme(onaylar.map(dosya), onaydakiler.map(eslesme), kararVerir ? [...vakaIs(VAKA.KARARDA).filter(v => v.onerenId !== user.id), ...vakaIs(VAKA.HAZIR)].map(vaka) : []),
+                onay: sekme(onaylar.map(dosya), onaydakiler.map(eslesme), kararVerir ? [...vakaIs(VAKA.KARARDA).filter(v => v.onerenId !== user.id), ...vakaIs(VAKA.HAZIR)].map(vaka) : [], await this.ekip.onayBekleyenler('SANCTION', user)),
                 calisma: sekme(inceler ? vakaIs(VAKA.INCELEMEDE, VAKA.HAZIRLIK).filter(v => !v.sorumluId || v.sorumluId === user.id).map(vaka) : [], acik.map(eslesme), karar ? bekleyenDosya.map(dosya) : []),
                 gorev: sekme(dosyalarim.filter(d => d.durum === INCELEME.ONAYDA && d.onerenId === user.id).map(dosya)),
             }, kayitlar,

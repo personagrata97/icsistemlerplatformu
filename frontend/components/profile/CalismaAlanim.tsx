@@ -103,7 +103,7 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
             )}
             {sekme === 'records' && <KayitlarimSekmesi termin={suzulen} kayitlar={alan.kayitlar} yenile={yukle} />}
             {sekme === 'timesheet' && denetimci && <EforSekmesi modul={modul} />}
-            {sekme === 'leaves' && <IzinSekmesi izin={alan.izin} modul={modul} yenile={yukle} />}
+            {sekme === 'leaves' && <IzinSekmesi izin={alan.izin} kisi={alan.profil.displayName} modul={modul} yenile={yukle} />}
             {sekme === 'training' && <EgitimBolumu kanca={kanca} hedefli={modul === 'audit'} />}
             {sekme === 'cv' && (
                 <>

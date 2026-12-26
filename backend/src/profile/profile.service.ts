@@ -4,11 +4,11 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { IndependenceService } from '../audit/independence.service';
 import type { YetkiKodu } from '../auth/permission-catalog';
-import { EKIP_YETKILERI, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
+import { EKIP_YETKILERI, etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { isGunuSayisi } from '../common/is-gunu';
 import { ozellikliler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
-import { BEKLEYEN_IZIN, IZIN } from '../ekip/izin.dto';
+import { BEKLEYEN_IZIN, IZIN, IZIN_YONETICISI, IzinModulu } from '../ekip/izin.dto';
 import { IslerimService, type IsModulu } from './islerim.service';
 import { ayGunGecerli } from './kutlama';
 import type { ProfilimDto } from './profile.dto';
@@ -36,7 +36,7 @@ export class ProfileService {
     async calismaAlani(user: any, modul: IsModulu) {
         if (!MODULLER.includes(modul) || yalnizBirimMi(user) || !yetkiliMi(user, `${modul.toUpperCase()}:VIEW` as YetkiKodu)) throw new ForbiddenException('Bu modülü görme yetkiniz yok.');
         const [profil, is, izin, beyanlar] = await Promise.all([
-            this.bilgilerim(user), this.islerim.oku(modul, user), this.izinlerim(user.id),
+            this.bilgilerim(user), this.islerim.oku(modul, user), this.izinlerim(user.id, modul),
             modul === 'audit' ? this.prisma.independenceDeclaration.findMany({
                 where: { userId: user.id }, orderBy: { created_at: 'desc' },
                 select: { id: true, year: true, declarationType: true, hasConflict: true, conflictDetails: true, status: true, declaredAt: true, reviewNotes: true, audit: { select: { id: true, title: true, auditCode: true } } },
@@ -62,15 +62,16 @@ export class ProfileService {
         return this.beyanlar.create(user, { ...dto, auditId: dto.declarationType === 'Görev Bazlı' ? dto.auditId : undefined });
     }
 
-    private async izinlerim(id: string) {
+    private async izinlerim(id: string, modul: IsModulu) {
         const kisi = { select: { id: true, displayName: true, title: true } };
-        const [kayitlar, vekaletler] = await Promise.all([
+        const [kayitlar, vekaletler, onaylayanlar] = await Promise.all([
             this.prisma.userLeave.findMany({
                 where: { userId: id, isDeleted: false }, orderBy: { startDate: 'desc' },
-                select: { id: true, type: true, startDate: true, endDate: true, status: true, description: true, managerNote: true, proxyUser: kisi },
+                select: { id: true, type: true, startDate: true, endDate: true, status: true, description: true, managerNote: true, kararVeren: true, kararTarihi: true, created_at: true, proxyUser: kisi },
             }),
             // Vekile iznin türü yazılmaz.
             this.prisma.userLeave.findMany({ where: { proxyUserId: id, isDeleted: false, status: IZIN.ONAYLI }, orderBy: { startDate: 'desc' }, select: { id: true, startDate: true, endDate: true, user: kisi } }),
+            this.prisma.user.findMany({ where: { AND: [etkinYetkili(IZIN_YONETICISI[modul.toUpperCase() as IzinModulu]), { id: { not: id } }] }, orderBy: { displayName: 'asc' }, select: { displayName: true } }),
         ]);
         // Yıllık iznin bu yıla düşen iş günleri. Kalan hak insan kaynaklarında tutulur, burada hesaplanmaz.
         const yil = new Date().getFullYear(), bas = new Date(Date.UTC(yil, 0, 1)), son = new Date(Date.UTC(yil, 11, 31));
@@ -78,6 +79,6 @@ export class ProfileService {
         const gun = (durumlar: string[]) => kayitlar.filter(i => yillik.includes(i.type) && durumlar.includes(i.status) && i.startDate <= son && i.endDate >= bas)
             .reduce((t, i) => t + isGunuSayisi(i.startDate < bas ? bas : i.startDate, i.endDate > son ? son : i.endDate), 0);
         const gunlu = <T extends { startDate: Date; endDate: Date }>(l: T[]) => l.map(i => ({ ...i, workdays: isGunuSayisi(i.startDate, i.endDate) }));
-        return { yil, onayli: gun([IZIN.ONAYLI]), bekleyen: gun(BEKLEYEN_IZIN), kayitlar: gunlu(kayitlar), vekaletler: gunlu(vekaletler) };
+        return { yil, onayli: gun([IZIN.ONAYLI]), bekleyen: gun(BEKLEYEN_IZIN), kayitlar: gunlu(kayitlar), vekaletler: gunlu(vekaletler), onaylayanlar: onaylayanlar.map(k => k.displayName) };
     }
 }

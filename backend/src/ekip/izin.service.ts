@@ -52,7 +52,7 @@ export class IzinService {
     async onizle(user: any, { modul, startDate, endDate }: IzinOnizlemeDto) {
         if (!(await this.ekip.ekipteMi(user.id, modul))) throw new ForbiddenException('Bu modülün ekibinde değilsiniz.');
         const [ilk, son] = this.donem(startDate, endDate);
-        return { isGunu: isGunuSayisi(ilk, son), isler: await this.ekip.donemdekiIsleri(modul, user.id, ilk, son, user) };
+        return { isGunu: isGunuSayisi(ilk, son), onaylayanlar: (await this.yoneticileri(modul, user.id)).map(y => y.displayName), isler: await this.ekip.donemdekiIsleri(modul, user.id, ilk, son, user) };
     }
 
     /** Yöneticinin karardan önce gördükleri: kişinin o tarihlerdeki işleri ve ekipte izinli olan öteki kişiler */
@@ -66,7 +66,7 @@ export class IzinService {
                 orderBy: { startDate: 'asc' }, select: { startDate: true, endDate: true, status: true, user: { select: { displayName: true } } },
             }),
         ]);
-        return { ekip: ekip.length, isler, izinliler: izinliler.map(i => ({ ad: i.user.displayName, ilk: gunAnahtari(i.startDate), son: gunAnahtari(i.endDate), bekliyor: BEKLEYEN_IZIN.includes(i.status) })) };
+        return { ekip: ekip.length, onaylayanlar: (await this.yoneticileri(modul, izin.user.id)).map(y => y.displayName), isler, izinliler: izinliler.map(i => ({ ad: i.user.displayName, ilk: gunAnahtari(i.startDate), son: gunAnahtari(i.endDate), bekliyor: BEKLEYEN_IZIN.includes(i.status) })) };
     }
 
     /** Karar verilmemiş talebi sahibi geri çeker. Onaylanan izinden, izin başlamadan vazgeçebilir. */
@@ -76,7 +76,7 @@ export class IzinService {
         const bekliyor = BEKLEYEN_IZIN.includes(izin.status);
         if (!bekliyor && izin.status !== IZIN.ONAYLI) throw new BadRequestException('Bu talep için daha önce karar verilmiş.');
         if (!bekliyor && izin.startDate <= this.bugun()) throw new BadRequestException('Başlamış izni yalnızca yöneticiniz iptal edebilir.');
-        await this.durumYaz(izin, IZIN.IPTAL);
+        await this.durumYaz(izin, IZIN.IPTAL, { kararVeren: izin.user.displayName, kararTarihi: new Date() });
         await this.kaydet(bekliyor ? 'İzin talebi geri çekildi' : 'İzinden vazgeçildi', izin);
         const modul = await this.modulu(izin);
         if (modul) {

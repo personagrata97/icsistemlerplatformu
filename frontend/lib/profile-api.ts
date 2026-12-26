@@ -31,7 +31,7 @@ export interface CalismaAlani {
     profil: Bilgilerim;
     isler: Record<IsSekmesi, { toplam: number; kayitlar: PanelIsi[] }>;
     kayitlar: Kaydim[];
-    izin: { yil: number; onayli: number; bekleyen: number; kayitlar: Izin[]; vekaletler: { id: string; startDate: string; endDate: string; workdays: number; user: Kisi }[]; vekiller: Kisi[] };
+    izin: { yil: number; onayli: number; bekleyen: number; kayitlar: Izin[]; vekaletler: { id: string; startDate: string; endDate: string; workdays: number; user: Kisi }[]; vekiller: Kisi[]; onaylayanlar: string[] };
     beyanlar: Beyanim[];
 }
 export interface BeyanGirisi { declarationType: 'Yıllık'; year: number; hasConflict: boolean; conflictDetails?: string }

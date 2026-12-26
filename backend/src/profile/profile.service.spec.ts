@@ -41,6 +41,7 @@ describe('ProfileService', () => {
 });
 
 describe('IslerimService', () => {
+    const ekip = { onayBekleyenler: jest.fn().mockResolvedValue([]) } as any;
     const bos = () => new Proxy({}, { get: (_t, ad) => ({ findMany: jest.fn().mockResolvedValue([]), ad }) }) as any;
 
     it('MASAK uzmanına yöneticinin onayında bekleyen dosyayı onay işi olarak göstermez', async () => {
@@ -49,7 +50,7 @@ describe('IslerimService', () => {
         const vaka = (id: string, durum: string, sorumluId: string | null = null) => ({ id, no: id, konu: 'Ali Can', durum, sorumluId, onerenId: null, kararVerenId: null, created_at: new Date(), uyarilar: [] });
         const vakalar = [vaka('v1', 'INCELEMEDE'), vaka('v2', 'INCELEMEDE', 'baskasi'), vaka('v3', 'HAZIRLIK', 'u1'), vaka('v4', 'KARARDA')];
         const prisma = { sanctionMatch: { findMany: jest.fn().mockResolvedValue([]) }, musteriIncelemesi: edd, masakVaka: { findMany: jest.fn().mockResolvedValue(vakalar) } } as any;
-        const { isler, kayitlar } = await new IslerimService(prisma, {} as any, {} as any).oku('sanction', { ...rolKullanicisi(ROL.UYUM_UZMANI, { id: 'u1' }), displayName: 'Ali', username: 'ali' });
+        const { isler, kayitlar } = await new IslerimService(prisma, {} as any, {} as any, ekip).oku('sanction', { ...rolKullanicisi(ROL.UYUM_UZMANI, { id: 'u1' }), displayName: 'Ali', username: 'ali' });
         expect(isler.onay.toplam).toBe(0);
         expect(isler.gorev.kayitlar).toMatchObject([{ id: 'd1', durum: 'Onay Bekliyor' }]);
         expect(isler.calisma.kayitlar.map(i => i.id)).toEqual(['v1', 'v3']);
@@ -58,14 +59,14 @@ describe('IslerimService', () => {
 
     it('denetimin iş listesi panelle aynı kaynaktan gelir', async () => {
         const isler = { onay: { toplam: 3, kayitlar: [] } }, panel = { islerim: jest.fn().mockResolvedValue(isler) };
-        const sonuc = await new IslerimService(bos(), panel as any, {} as any).oku('audit', rolKullanicisi(ROL.MUFETTIS, { id: 'u1' }));
+        const sonuc = await new IslerimService(bos(), panel as any, {} as any, ekip).oku('audit', rolKullanicisi(ROL.MUFETTIS, { id: 'u1' }));
         expect(sonuc.isler).toBe(isler);
     });
 
     it('en uzun bekleyen iş en üsttedir ve sekmede en çok sekiz iş gösterilir', async () => {
         const uyari = (n: number) => ({ uyari_id: `r${n}`, kpi: { aciklama: `Gösterge ${n}` }, mesaj: null, birimId: 'Finans', durum: 'OPEN', tarih: new Date(2026, 0, 20 - n) });
         const prisma = bos(); const asil = { findMany: jest.fn().mockResolvedValueOnce(Array.from({ length: 10 }, (_, n) => uyari(n))).mockResolvedValue([]) };
-        const servis = new IslerimService(new Proxy(prisma, { get: (t, ad) => (ad === 'uyari' ? asil : t[ad]) }), {} as any, {} as any);
+        const servis = new IslerimService(new Proxy(prisma, { get: (t, ad) => (ad === 'uyari' ? asil : t[ad]) }), {} as any, {} as any, ekip);
         const { isler } = await servis.oku('risk', rolKullanicisi(ROL.RISK_YONETICISI, { id: 'u1' }));
         expect(isler.calisma.toplam).toBe(10);
         expect(isler.calisma.kayitlar).toHaveLength(8);

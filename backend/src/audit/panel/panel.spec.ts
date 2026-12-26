@@ -21,7 +21,7 @@ const icerir = (where: any, parca: any): boolean => {
     return JSON.stringify(where).includes(aranan.startsWith('{') ? aranan.slice(1, -1) : aranan);
 };
 const muf = { ...rolKullanicisi(ROL.MUFETTIS), id: 'muf' }, mudur = { ...rolKullanicisi(ROL.TEFTIS_MUDURU), id: 'mdr' };
-const ekip: any = { liste: async () => [{ id: 'muf', isActive: true }, { id: 'eski', isActive: false }] };
+const ekip: any = { onayBekleyenler: async () => [], liste: async () => [{ id: 'muf', isActive: true }, { id: 'eski', isActive: false }] };
 
 const imza: any = { bekleyenler: async () => [] };
 

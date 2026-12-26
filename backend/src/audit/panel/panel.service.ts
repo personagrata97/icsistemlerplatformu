@@ -17,7 +17,7 @@ import { PLAN } from '../plan/plan-akisi';
 import { PROGRAM } from '../program/program-akisi';
 
 /** Kullanıcının üzerindeki iş: neyi, hangi durumda, nerede */
-export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
+export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza' | 'İzin Talebi' | 'Efor'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
 
 /** Bir sekmede gösterilen iş sayısı; toplamı ayrıca verilir. */
 const EN_COK = 8;
@@ -227,7 +227,7 @@ export class PanelService {
         const dePlan = oPlan.map(p => ({ id: p.id, tur: 'Denetim Planı' as const, kod: null, baslik: p.title, aciklama: p.kind, durum: p.status, yol: `/audit/plan/${p.id}`, t: p.updated_at }));
         const gorev = deDenetim(gorevler);
         return {
-            onay: sekme(deBulgu(oBulgu), deProgram(oProgram), deDenetim(oDenetim), deKagit(oKagit), dePlan),
+            onay: sekme(deBulgu(oBulgu), deProgram(oProgram), deDenetim(oDenetim), deKagit(oKagit), dePlan, await this.ekip.onayBekleyenler('AUDIT', user)),
             calisma: sekme(deImza, deBulgu(dBulgu), deProgram(dProgram), deKagit(dKagit)),
             gorev: { toplam: gorev.length, kayitlar: gorev.slice(0, EN_COK).map(({ t, ...k }) => k as PanelIsi) },
         };

@@ -117,3 +117,11 @@
 
 ## Kabul denemesi
 Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örneği kurulur. İkisinde de plan, denetim, açılış toplantısı, bulgu tebliği, birim yanıtı, aksiyon, kontrol eksikliği, risk uyarısı ve etik bildirim uçtan uca denenir. Birim adı değişikliği, sorumlunun ayrılması, birimlerin birleşmesi ve akış değişikliği açık dosyalar varken yapılır.
+
+## Y-16 Kişisel talepler ve ekip onayları
+
+- [x] İzin: talep eden de yönetici de aynı aşama görünümünü açar (Talep Edildi, Yönetici Onayında, Onaylandı ya da Reddedildi). Her aşamada kişi, tarih ve saat yazar.
+- [x] Talep açılırken kaç iş günü tuttuğu, kimin onaylayacağı ve o günlerdeki görevler görünür. Yönetici karar verirken kişinin işlerini ve ekipte izinli olanları görür.
+- [x] Bekleyen izin talebi ve efor, yöneticinin Çalışma Alanım sayfasındaki "Onayımı Bekleyenler" listesine düşer. Bekleyen izin talebi hatırlatılır.
+- [x] Onaylanan ama başlamamış izinden vazgeçilir. Yöneticiye ve vekile haber gider.
+- [ ] Efor, eğitim ve bağımsızlık beyanı aynı ölçüyle elden geçirilir.

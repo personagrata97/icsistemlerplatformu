@@ -15,7 +15,7 @@ import type { EkipUyesi } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { IZIN, izinApi, izinBekliyor, type EkipIzni } from '@/lib/izin-api';
 
-/** Yöneticinin bir personelin izinlerini gördüğü, eklediği ve karara bağladığı liste */
+/** Yöneticinin bir personelin izinlerini gördüğü, eklediği, onayladığı ya da reddettiği liste */
 export default function KisiIzinleri({ kisi, vekiller }: { kisi: EkipUyesi; vekiller: EkipUyesi[] }) {
     const { showToast } = useToast();
     const [izinler, setIzinler] = useState<EkipIzni[] | null>(null);
@@ -43,6 +43,7 @@ export default function KisiIzinleri({ kisi, vekiller }: { kisi: EkipUyesi; veki
                         key: 'actions', render: i => (
                             <TableActions items={[
                                 { islem: 'degerlendir', hidden: !izinBekliyor(i.status), onClick: () => setSecili(i) },
+                                { islem: 'incele', hidden: izinBekliyor(i.status) || i.status === IZIN.ONAYLI, onClick: () => setSecili(i) },
                                 { islem: 'duzenle', hidden: !gecerli(i), onClick: () => setGirilen(i) },
                                 { islem: 'iptalEt', hidden: i.status !== IZIN.ONAYLI, onClick: () => setSecili(i) },
                             ]} />

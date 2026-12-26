@@ -1,11 +1,15 @@
 'use client';
 
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { clsx } from 'clsx';
 
 export interface WorkflowStepItem {
     label: string;
+    /** Aşamayı kimin, ne zaman yaptığı ya da kimde beklediği */
+    alt?: string | null;
+    /** Kaydın olumsuz bittiği aşama (reddedildi, iptal edildi) */
+    olumsuz?: boolean;
 }
 
 export interface WorkflowStepperProps {
@@ -37,6 +41,7 @@ export default function WorkflowStepper({
                     <span className="text-sm font-semibold text-primary">{normalizedSteps[Math.min(Math.max(currentIndex, 0), total - 1)]?.label}</span>
                     <span className="text-xs tabular-nums text-slate-500">{Math.min(currentIndex + 1, total)} / {total}</span>
                 </div>
+                {normalizedSteps[Math.min(Math.max(currentIndex, 0), total - 1)]?.alt && <p className="mt-0.5 text-xs text-slate-500">{normalizedSteps[Math.min(Math.max(currentIndex, 0), total - 1)].alt}</p>}
                 <div className="mt-2 flex gap-1">
                     {normalizedSteps.map((item, index) => <span key={`${item.label}-${index}`} className={clsx('h-1.5 flex-1 rounded-full', index <= currentIndex ? 'bg-primary' : 'bg-slate-200')} />)}
                 </div>
@@ -50,23 +55,26 @@ export default function WorkflowStepper({
                             <div
                                 className={clsx(
                                     'w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold transition-all shrink-0',
-                                    isCompleted
+                                    item.olumsuz && isCurrent
+                                        ? 'bg-red-600 text-white shadow-sm'
+                                        : isCompleted
                                         ? 'bg-primary text-white shadow-sm'
                                         : isCurrent
                                         ? 'bg-primary text-white ring-4 ring-primary/15 shadow-sm'
                                         : 'bg-slate-200 text-slate-500'
                                 )}
                             >
-                                {isCompleted ? <Check size={16} /> : index + 1}
+                                {item.olumsuz && isCurrent ? <X size={16} /> : isCompleted ? <Check size={16} /> : index + 1}
                             </div>
                             <span
                                 className={clsx(
                                     'text-2xs mt-1.5 text-center leading-tight break-words',
-                                    isCurrent ? 'text-primary font-semibold' : 'text-slate-500 font-medium'
+                                    isCurrent ? (item.olumsuz ? 'text-red-700 font-semibold' : 'text-primary font-semibold') : 'text-slate-500 font-medium'
                                 )}
                             >
                                 {item.label}
                             </span>
+                            {item.alt && <span className="mt-0.5 text-2xs text-center leading-snug text-slate-500 [overflow-wrap:anywhere]">{item.alt}</span>}
                         </div>
                     );
                 })}

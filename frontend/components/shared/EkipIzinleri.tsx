@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { CalendarDays } from 'lucide-react';
 import IzinKarari from '@/components/shared/IzinKarari';
 import { useToast } from '@/components/Toast';
@@ -21,6 +22,14 @@ export default function EkipIzinleri({ modul }: { modul: IzinModulu }) {
         try { setIzinler(await izinApi.ekip(modul)); } catch (e) { setIzinler([]); showToast(getUserErrorMessage(e, 'Ekibin izinleri okunamadı.'), 'error'); }
     }, [modul, showToast]);
     useEffect(() => { yukle(); }, [yukle]);
+    // Bildirimden ya da iş listesinden gelince talep kendiliğinden açılır.
+    const istenen = useSearchParams().get('izin');
+    const acilan = useRef<string | null>(null);
+    useEffect(() => {
+        if (!istenen || !izinler || acilan.current === istenen) return;
+        acilan.current = istenen;
+        setSecili(izinler.find(i => i.id === istenen) ?? null);
+    }, [istenen, izinler]);
 
     return (
         <>
