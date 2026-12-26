@@ -16,6 +16,7 @@ class AkisAyariDto {
     @Liste('Ek onaylar', () => EkOnayAdimiDto, { enCok: 30 }) ekOnaylar: EkOnayAdimiDto[];
     @SayiTablosu('Notun en az uzunluğu', { enAz: 1, enCok: 500 }) notlar: Record<string, number>;
     @SayiTablosu('Hatırlatma günü', { enAz: 1, enCok: 60 }) hatirlatmalar: Record<string, number>;
+    @SayiTablosu('Kuralın değeri', { enAz: 0, enCok: 10000 }) kurallar?: Record<string, number>;
 }
 export class AkisOnizleDto {
     @Nesne('İş akışı', () => AkisAyariDto, { zorunlu: true }) ayar: AkisAyariDto;

@@ -13,7 +13,7 @@ export async function riskKabuluBiter(db: Pick<Prisma.TransactionClient, 'riskKa
 export async function kabulMetinleri(db: Pick<Prisma.TransactionClient, 'riskKabulu'>, kaynak: RiskKabuluKaynagi, kayitIdleri: string[]): Promise<Map<string, string>> {
     const kabuller = await db.riskKabulu.findMany({ where: { kaynak, kayitId: { in: kayitIdleri }, durum: RISK_KABULU.KABUL } });
     return new Map(kabuller.map(k => {
-        const onaylar = (JSON.parse(k.onaylar) as { ad: string; birim: string; tarih: string }[]).map(o => `${o.ad}, ${o.birim}, ${tarihYaz(new Date(o.tarih))}`).join('\n');
+        const onaylar = (JSON.parse(k.onaylar) as { ad: string; birim: string; makam?: string; tarih: string }[]).map(o => `${o.ad}, ${o.makam ?? o.birim}, ${tarihYaz(new Date(o.tarih))}`).join('\n');
         return [k.kayitId, `Risk ${tarihYaz(k.bitisTarihi)} tarihine kadar kabul edildi.\nOnaylayan: ${onaylar}\nGerekçe: ${k.gerekce}\nAlınacak önlem: ${k.onlem}`];
     }));
 }

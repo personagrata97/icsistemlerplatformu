@@ -25,6 +25,9 @@ export type ImzaKaynagi = keyof typeof KAYNAKLAR;
 
 /** Ya belirli bir kişi ya da belirli bir yetkiyi taşıyan herhangi bir kişi imzalar. Sırası küçük olan önce imzalar. */
 export interface ImzaciTanimi { userId?: string; yetki?: YetkiKodu; ad?: string; unvan: string; sira?: number }
+/** İmzada yazan ünvan ve makam. Makam ünvanı da anlatıyorsa (Genel Müdür Yardımcısı, Operasyon Genel Müdür Yardımcısı) yalnız makam yazılır. */
+export const makamliUnvan = (unvan: string | null, makam: string): [string, string?] => (!unvan || makam.includes(unvan) ? [makam] : [unvan, makam]);
+
 /** Onayı kendi akışında verilen belgenin imzası. Sıradaki makam varsa belge onun imzasını bekler. */
 export interface AkisImzasi { userId: string; ad: string; unvan: string | null; makam: string; aciklama: string; tarih: Date; sonrakiMakam: string | null }
 
@@ -68,7 +71,7 @@ export class ImzaService {
         const [bekleyen] = this.siradakiler(belge);
         const { count } = await tx.documentSignature.updateMany({
             where: { id: bekleyen.id, imzaTarihi: null, belge: { durum: IMZA.BEKLIYOR } },
-            data: { userId: i.userId, ad: i.ad, unvan: i.unvan || i.makam, makam: i.unvan ? i.makam : null, aciklama: i.aciklama, imzaTarihi: i.tarih },
+            data: { userId: i.userId, ad: i.ad, ...((([unvan, makam]) => ({ unvan, makam: makam ?? null }))(makamliUnvan(i.unvan, i.makam))), aciklama: i.aciklama, imzaTarihi: i.tarih },
         });
         if (!count) throw new ConflictException('Belge bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         if (i.sonrakiMakam) await tx.documentSignature.create({ data: { belgeId: belge.id, no: bekleyen.no + 1, sira: bekleyen.sira + 1, unvan: i.sonrakiMakam } });

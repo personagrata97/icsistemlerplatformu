@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { gorulebilirBulgu } from '../audit/audit-access.util';
 import { FindingWorkflowService } from '../audit/finding-workflow.service';
 import { yetkiliMi } from '../auth/permission.util';
-import { ekDurumu } from '../common/akis-ayari/ek-durum';
+import { akisKurali, ekDurumu } from '../common/akis-ayari/ek-durum';
 import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { birimeBildir } from '../common/birim-yanit';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
@@ -16,9 +16,9 @@ import { ZamanlanmisGorev } from '../common/request-context';
 import { tarihYaz } from '../common/tarih';
 import { EksiklikService } from '../control/eksiklik.service';
 import { type ImzaliBelge, ImzaService } from '../imza/imza.service';
-import { makaminKisileri, orgBirimleri, type OnayMakami, onaySirasi, type OrgBirimi, riskBirimiMi } from './onay-makami';
+import { imzaMakami, makaminKisileri, orgBirimleri, type OnayMakami, onaySirasi, type OrgBirimi, riskBirimiMi } from './onay-makami';
 import {
-    kaynakSahibi, RISK_KABULU, RISK_KABULU_ADI, RISK_KABULU_ISLEMLERI, riskKabuluAkisi, type RiskKabuluBaglami, type RiskKabuluIslemi, type RiskKabuluKaynagi, TALEP_REDDEDILDI, TALEP_SURUYOR,
+    kaynakSahibi, KURAL, RISK_KABULU, RISK_KABULU_ADI, RISK_KABULU_ISLEMLERI, riskKabuluAkisi, type RiskKabuluBaglami, type RiskKabuluIslemi, type RiskKabuluKaynagi, TALEP_REDDEDILDI, TALEP_SURUYOR,
 } from './risk-kabulu-akisi';
 import { FORM_ADI, imzalanacakForm, imzasizForm, sonucuYaz } from './risk-kabul-formu';
 import { belgedekiBirim } from '../common/modul-birimi';
@@ -27,7 +27,7 @@ import type { RiskKabuluTalebiDto } from './risk-kabulu.dto';
 const kisi = { select: { id: true, displayName: true, title: true } } as const;
 const ALANLAR = { isteyen: kisi, gorusVeren: kisi } satisfies Prisma.RiskKabuluInclude;
 type Kabul = Prisma.RiskKabuluGetPayload<{ include: typeof ALANLAR }>;
-export interface KabulOnayi { birim: string; kisiId: string; ad: string; unvan: string | null; tarih: string; not: string }
+export interface KabulOnayi { birim: string; makam: string; kisiId: string; ad: string; unvan: string | null; tarih: string; not: string }
 /** Riskin kabulü istenen bulgu ya da kontrol eksikliği */
 export interface KabulKaydi { kaynak: RiskKabuluKaynagi; id: string; no: string | null; konu: string; seviye: string; birim: string; tebligTarihi: Date | null }
 
@@ -36,12 +36,14 @@ const KAYIT_YOLU: Record<RiskKabuluKaynagi, string> = { TEFTIS: '/audit/findings
 const MODUL = { TEFTIS: 'audit', KONTROL: 'control' } as const;
 /** Bitişine bu kadar gün kala birime haber verilir. */
 const HATIRLATMA_GUNLERI = [30, 7];
-const onaylari = (k: { onaylar: string }): KabulOnayi[] => JSON.parse(k.onaylar);
+/** İlk talepler yöneticinin makamını değil, biriminin adını taşır. */
+const onaylari = (k: { onaylar: string }): KabulOnayi[] => JSON.parse(k.onaylar).map((o: KabulOnayi) => ({ ...o, makam: o.makam ?? o.birim }));
 const adi = (k: { kayitNo: string | null; konu: string }) => [k.kayitNo, k.konu].filter(Boolean).join(' ');
 const ayEkle = (t: Date, ay: number) => { const d = new Date(t); d.setMonth(d.getMonth() + ay); return d; };
 
-const makamEksik = (eksik: string[]) =>
-    `Talebi onaylayacak yönetici sistemde tanımlı değil${eksik.length ? ` (${eksik.join(', ')})` : ''}. Sistem yöneticisi bu birimin sorumlusunu Organizasyon Yapısı ekranından tanımlasın.`;
+const makamEksik = (eksik: OnayMakami[]) => (eksik.length
+    ? `Talebi onaylayacak ${eksik.map(m => m.makam).join(' ve ')} sistemde tanımlı değil. Sistem yöneticisi Organizasyon Yapısı ekranında ${eksik.map(m => m.birim).join(' ve ')} için sorumlu kişiyi seçsin.`
+    : 'Talebi onaylayacak yönetici sistemde tanımlı değil. Sistem yöneticisi Organizasyon Yapısı ekranından tanımlasın.');
 
 /** Risk kabulü talebi: birim ister, Risk Yönetimi görüş verir, birimin bağlı olduğu en üst yönetici onaylar. */
 @Injectable()
@@ -126,7 +128,7 @@ export class RiskKabuluService implements OnModuleInit {
         const [baglam, bolumler, history, makam, belge] = await Promise.all([
             this.baglam(k), this.kaydinMetni(k), this.kayitlar.getHistory({ targetType: 'RiskKabulu', targetId: k.id }), k.onayBirimi ? this.makam(k) : null, this.imzalar.aktif('RiskKabulu', k.id),
         ]);
-        return { ...this.satir(k), bolumler, history, onaylayacaklar: makam?.kisiler.map(x => x.ad) ?? [], imza: this.imzalar.gorunum(belge, user), islemler: riskKabuluAkisi.sunulan(baglam, user, null) };
+        return { ...this.satir(k), bolumler, history, onaylayacaklar: makam?.kisiler.map(x => x.ad) ?? [], onayMakami: makam?.makam ?? null, imza: this.imzalar.gorunum(belge, user), islemler: riskKabuluAkisi.sunulan(baglam, user, null) };
     }
 
     /** Risk Kabul Formu. Talebi görebilen herkes indirir. */
@@ -148,7 +150,7 @@ export class RiskKabuluService implements OnModuleInit {
     /** Form yönetici onayına gelince imzaya açılır. Yönetici, onay verirken bu metni imzalar. */
     private async imzayaAc(id: string) {
         const k = await this.bul(id);
-        await this.imzalar.imzayaAc('RiskKabulu', id, this.formAdi(k), imzalanacakForm({ ...k, onaylar: onaylari(k) }, await this.tespit(k), await belgedekiBirim(this.prisma, 'risk')), [{ unvan: k.onayBirimi! }], 'SISTEM');
+        await this.imzalar.imzayaAc('RiskKabulu', id, this.formAdi(k), imzalanacakForm({ ...k, onaylar: onaylari(k) }, await this.tespit(k), await belgedekiBirim(this.prisma, 'risk')), [{ unvan: (await this.makam(k)).makam }], 'SISTEM');
     }
 
     /** Görüş ve onay verecek kişinin okuyacağı tespit */
@@ -177,8 +179,8 @@ export class RiskKabuluService implements OnModuleInit {
     /** Sıradaki onay makamı ve o makamda onay verebilecek kişiler */
     private makam = (k: { onayBirimi: string | null; birim: string; kaynak: string }) => makaminKisileri(this.prisma, k.onayBirimi!, k.birim, YANIT[k.kaynak as RiskKabuluKaynagi]);
 
-    private async sira({ birim, seviye, kaynak }: { birim: string; seviye: string; kaynak: string }, birimler?: OrgBirimi[]) {
-        const ikiKademe = seviye === 'Kritik' && getActiveGovernanceConfig().findingPolicy.criticalRiskAcceptanceNeedsCeo;
+    private async sira({ birim, seviye, kaynak, created_at }: { birim: string; seviye: string; kaynak: string; created_at?: Date }, birimler?: OrgBirimi[]) {
+        const ikiKademe = seviye === 'Kritik' && !!akisKurali('RISK_KABULU', KURAL.GENEL_MUDUR, created_at);
         return onaySirasi(this.prisma, birimler ?? await orgBirimleri(this.prisma), birim, YANIT[kaynak as RiskKabuluKaynagi], ikiKademe);
     }
 
@@ -193,7 +195,7 @@ export class RiskKabuluService implements OnModuleInit {
         return { engel, onaylayanlar, riskGorusu: !riskBirimiMi(birimler, kayit.birim), enGec: gunAnahtari(this.enGecBitis()) };
     }
 
-    private enGecBitis = () => ayEkle(new Date(), getActiveGovernanceConfig().findingPolicy.riskAcceptanceMaxMonths);
+    private enGecBitis = (acilis?: Date) => ayEkle(new Date(), akisKurali('RISK_KABULU', KURAL.EN_UZUN_SURE, acilis));
 
     private async talepEngeli({ kaynak, id, tebligTarihi }: KabulKaydi): Promise<string | null> {
         if ((await this.surenTalep(kaynak, [id])).length) return 'Bu kayıt için sonucu beklenen bir risk kabulü talebiniz var.';
@@ -201,8 +203,8 @@ export class RiskKabuluService implements OnModuleInit {
         return sonuc && TALEP_REDDEDILDI.includes(sonuc.durum) ? 'Bu kayıt için risk kabulü talebiniz reddedildi, yeniden istenemez. Riski gidermek için aksiyon alın.' : null;
     }
 
-    private bitis(deger: string): Date {
-        const d = new Date(deger), enGec = this.enGecBitis();
+    private bitis(deger: string, acilis?: Date): Date {
+        const d = new Date(deger), enGec = this.enGecBitis(acilis);
         if (gunAnahtari(d) <= gunAnahtari(new Date())) throw new BadRequestException('Kabulün bitişi için ileri bir tarih seçin.');
         if (gunAnahtari(d) > gunAnahtari(enGec)) throw new BadRequestException(`Risk en geç ${tarihYaz(enGec)} tarihine kadar kabul edilebilir.`);
         return d;
@@ -230,7 +232,7 @@ export class RiskKabuluService implements OnModuleInit {
         await this.portaldaGetir(id, user);
         const k = await this.bul(id);
         riskKabuluAkisi.denetle('DUZELT', await this.baglam(k), user, null, undefined, 'Talebin');
-        await this.yaz(k, 'DUZELT', { gerekce: dto.gerekce, onlem: dto.onlem, bitisTarihi: this.bitis(dto.bitisTarihi), isteyenId: user.id, durum: RISK_KABULU.GORUSTE, sonucNotu: null }, `Kabulün bitişi: ${tarihYaz(new Date(dto.bitisTarihi))}.`);
+        await this.yaz(k, 'DUZELT', { gerekce: dto.gerekce, onlem: dto.onlem, bitisTarihi: this.bitis(dto.bitisTarihi, k.created_at), isteyenId: user.id, durum: RISK_KABULU.GORUSTE, sonucNotu: null }, `Kabulün bitişi: ${tarihYaz(new Date(dto.bitisTarihi))}.`);
         await this.siradakineBildir(await this.bul(id));
         return this.portaldaGetir(id, user);
     }
@@ -279,20 +281,20 @@ export class RiskKabuluService implements OnModuleInit {
     }
 
     private async onayla(k: Kabul, metin: string, user: any, unvan: string | null, belge: ImzaliBelge) {
-        const simdi = new Date(), birim = k.onayBirimi!, onay: KabulOnayi = { birim, kisiId: user.id, ad: user.displayName, unvan, tarih: simdi.toISOString(), not: metin };
+        const simdi = new Date(), birim = k.onayBirimi!, makam = imzaMakami(await this.makam(k), user.id), onay: KabulOnayi = { birim, makam, kisiId: user.id, ad: user.displayName, unvan, tarih: simdi.toISOString(), not: metin };
         const { sira, eksik } = await this.sira(k), son = sira[sira.length - 1], onaylar = JSON.stringify([...onaylari(k), onay]);
         if (!son) throw new ConflictException(makamEksik(eksik));
-        const sonraki = sira.length > 1 && son.birim !== birim && !son.kisiler.some(x => x.id === user.id) ? son.birim : null;
+        const sonraki = sira.length > 1 && son.birim !== birim && !son.kisiler.some(x => x.id === user.id) ? son : null;
         if (gunAnahtari(k.bitisTarihi) <= gunAnahtari(simdi)) throw new ConflictException('Talep edilen bitiş tarihi geçti. Talebi reddedin, birim aksiyon alsın.');
-        const imzala = (tx: Prisma.TransactionClient) => this.imzalar.akistaImzala(tx, belge, { userId: user.id, ad: user.displayName, unvan, makam: birim, aciklama: metin, tarih: simdi, sonrakiMakam: sonraki });
+        const imzala = (tx: Prisma.TransactionClient) => this.imzalar.akistaImzala(tx, belge, { userId: user.id, ad: user.displayName, unvan, makam, aciklama: metin, tarih: simdi, sonrakiMakam: sonraki?.makam ?? null });
         if (sonraki) {
-            await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: sonraki }, `${birim}: ${metin}`, imzala);
+            await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: sonraki.birim }, `${makam}: ${metin}`, imzala);
             return this.siradakineBildir(await this.bul(k.id));
         }
-        const karar = { kabulEden: `${user.displayName}, ${birim}`, gerekce: k.gerekce, tarih: simdi, bitis: k.bitisTarihi, kisiId: user.id };
+        const karar = { kabulEden: `${user.displayName}, ${makam}`, gerekce: k.gerekce, tarih: simdi, bitis: k.bitisTarihi, kisiId: user.id };
         if (k.kaynak === 'TEFTIS') await this.bulgular.riskKabulEdildi(k.kayitId, karar);
         else await this.eksiklikler.riskKabulEdildi(k.kayitId, karar);
-        await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: null, durum: RISK_KABULU.KABUL, sonucTarihi: simdi }, `${birim}: ${metin}`, imzala);
+        await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: null, durum: RISK_KABULU.KABUL, sonucTarihi: simdi }, `${makam}: ${metin}`, imzala);
         const ileti = `${adi(k)}. Bitiş: ${tarihYaz(k.bitisTarihi)}. Onaylayan: ${user.displayName}.`;
         await this.birime(k, 'Risk kabul edildi', ileti, 'success');
         await this.kaynagaBildir(k, 'Birimin risk kabulü onaylandı', `${k.birim}, ${ileti}`);
@@ -356,7 +358,7 @@ export class RiskKabuluService implements OnModuleInit {
                 const [yeni] = (await this.sira(k)).sira;
                 if (yeni && yeni.birim !== k.onayBirimi) {
                     await this.prisma.riskKabulu.update({ where: { id: k.id }, data: { onayBirimi: yeni.birim, asamaTarihi: bugun } });
-                    await this.imzalar.bekleyenMakamiDegistir('RiskKabulu', k.id, yeni.birim);
+                    await this.imzalar.bekleyenMakamiDegistir('RiskKabulu', k.id, yeni.makam);
                     await this.siradakineBildir({ ...k, onayBirimi: yeni.birim });
                 }
                 return;

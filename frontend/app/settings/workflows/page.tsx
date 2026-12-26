@@ -14,7 +14,7 @@ import { akisApi, type AkisSatiri } from '@/lib/is-akisi-api';
 import { MODULLER } from '@/lib/navigation';
 
 const modulAdi = (a: AkisSatiri) => MODULLER[a.modul].ad;
-const eklenen = (a: AkisSatiri) => [a.ekOnay && `${a.ekOnay} ek onay`, a.not && `${a.not} zorunlu not`, a.hatirlatma && `${a.hatirlatma} hatırlatma`].filter(Boolean).join(', ');
+const eklenen = (a: AkisSatiri) => [a.kural && `${a.kural} genel kural`, a.ekOnay && `${a.ekOnay} ek onay`, a.not && `${a.not} zorunlu not`, a.hatirlatma && `${a.hatirlatma} hatırlatma`].filter(Boolean).join(', ');
 const durumu = (a: AkisSatiri) => (a.onayBekliyor ? 'Onay Bekliyor' : eklenen(a) ? 'Değiştirildi' : 'Standart');
 
 export default function IsAkislariSayfasi() {
@@ -41,7 +41,7 @@ export default function IsAkislariSayfasi() {
                 columns={[
                     { key: 'ad', header: 'İş Akışı', grow: true, align: 'left', sortable: true, baslik: true, render: a => <div className="min-w-[280px]"><p className="cell-title">{a.ad}</p><p className="cell-subtitle">{a.asamalar.join('\u00a0· ')}</p></div> },
                     ...(cokModul ? [{ key: 'modul', header: 'Modül', width: '180px', sortable: true, render: modulAdi }] : []),
-                    { key: 'eklenen', header: 'Eklenen Kurallar', width: '230px', align: 'left', sortable: false, render: a => eklenen(a) || '-' },
+                    { key: 'eklenen', header: 'Yapılan Değişiklikler', width: '230px', align: 'left', sortable: false, render: a => eklenen(a) || '-' },
                     { key: 'degisme', header: 'Son Değişiklik', type: 'datetime', width: '160px', sortable: true },
                     { key: 'onayBekliyor', header: 'Durum', width: '140px', sortable: true, render: a => <StatusBadge value={durumu(a)} /> },
                     { key: 'actions', render: a => <TableActions items={[{ islem: 'incele', onClick: () => ac(a) }]} /> },

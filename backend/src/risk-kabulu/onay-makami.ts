@@ -5,7 +5,22 @@ import { ozelligi } from '../common/listeler/listeler';
 
 type Db = Pick<PrismaClient, 'orgUnit' | 'user'>;
 export interface OrgBirimi { id: string; name: string; type: string; parentId: string | null; moduller: string }
-export interface OnayMakami { birim: string; kisiler: { id: string; ad: string; unvan: string | null }[] }
+/** `birim` organizasyon yapısındaki yeri, `makam` onaylayacak yöneticinin makamı (Genel Müdür gibi) */
+export interface OnayMakami { birim: string; makam: string; kisiler: { id: string; ad: string; unvan: string | null; vekil: boolean }[] }
+
+const MAKAM_EKLERI: [RegExp, string][] = [[/Yardımcılığı$/, 'Yardımcısı'], [/Müdürlüğü$/, 'Müdürü'], [/Direktörlüğü$/, 'Direktörü'], [/Başkanlığı$/, 'Başkanı'], [/Koordinatörlüğü$/, 'Koordinatörü']];
+/** Birimin başındaki yöneticinin makamı. Kurul, karar veren makamın kendisidir. */
+export function makamAdi({ name, type }: { name: string; type: string }): string {
+    const tur = ozelligi('BIRIM_TURU', type);
+    if (tur === 'GM') return 'Genel Müdür';
+    if (tur === 'KURUL') return name;
+    const ek = MAKAM_EKLERI.find(([kalip]) => kalip.test(name));
+    if (ek) return name.replace(...ek);
+    if (tur === 'GMY') return /GMY$/.test(name) ? name : `${name} Genel Müdür Yardımcısı`;
+    return `${name} Yöneticisi`;
+}
+/** İmzanın yanında yazan makam. Vekil kendi adına değil, vekili olduğu makam için imzalar. */
+export const imzaMakami = ({ birim, makam, kisiler }: OnayMakami, kisiId: string) => (makam !== birim && kisiler.find(k => k.id === kisiId)?.vekil ? `${makam} Vekili` : makam);
 
 /** Birimden başlayıp en üste kadar giden birimler */
 export function ustZinciri(birimler: OrgBirimi[], ad: string): OrgBirimi[] {
@@ -34,20 +49,20 @@ export const orgBirimleri = (db: Pick<Db, 'orgUnit'>): Promise<OrgBirimi[]> => d
 
 const kartinda = (birim: string): Prisma.UserWhereInput[] => [{ sorumluBirimler: { some: { name: birim, isActive: true } } }, { vekilBirimler: { some: { name: birim, isActive: true } } }];
 /** Makamın sorumlusu ve vekili. Hesabı kapalı ya da portala giremeyen kişi ile talebi açan birimin kendi çalışanı sayılmaz. */
-export async function makaminKisileri(db: Pick<Db, 'user'>, makam: string, talepBirimi: string, yetki: YetkiKodu): Promise<OnayMakami> {
-    const kisiler = await db.user.findMany({
+export async function makaminKisileri(db: Db, makam: string, talepBirimi: string, yetki: YetkiKodu): Promise<OnayMakami> {
+    const [tanim, kisiler] = await Promise.all([db.orgUnit.findUnique({ where: { name: makam }, select: { name: true, type: true, sorumluId: true } }), db.user.findMany({
         where: { AND: [etkinYetkili(yetki), { OR: kartinda(makam) }], NOT: { OR: [{ department: talepBirimi }, ...kartinda(talepBirimi)] } }, select: { id: true, displayName: true, title: true },
-    });
-    return { birim: makam, kisiler: kisiler.map(k => ({ id: k.id, ad: k.displayName, unvan: k.title })) };
+    })]);
+    return { birim: makam, makam: tanim ? makamAdi(tanim) : makam, kisiler: kisiler.map(k => ({ id: k.id, ad: k.displayName, unvan: k.title, vekil: k.id !== tanim?.sorumluId })) };
 }
 
 /**
  * Onay sırası. Boş makam atlanır, onayı bir üstü verir. İki kademe istenirse Genel Müdür Yardımcısından sonra Genel Müdür de onaylar.
  * En üst makam boşken iki kademe istenirse onay aşağıda bitmez: sıra boş döner, `eksik` tanımlanması gereken makamları verir.
  */
-export async function onaySirasi(db: Db, birimler: OrgBirimi[], birim: string, yetki: YetkiKodu, ikiKademe: boolean): Promise<{ sira: OnayMakami[]; eksik: string[] }> {
+export async function onaySirasi(db: Db, birimler: OrgBirimi[], birim: string, yetki: YetkiKodu, ikiKademe: boolean): Promise<{ sira: OnayMakami[]; eksik: OnayMakami[] }> {
     const makamlar = await Promise.all(onayBirimleri(birimler, birim).map(m => makaminKisileri(db, m, birim, yetki))), dolu = makamlar.filter(m => m.kisiler.length);
-    if (!dolu.length || (ikiKademe && !makamlar[makamlar.length - 1].kisiler.length)) return { sira: [], eksik: makamlar.filter(m => !m.kisiler.length).map(m => m.birim) };
+    if (!dolu.length || (ikiKademe && !makamlar[makamlar.length - 1].kisiler.length)) return { sira: [], eksik: makamlar.filter(m => !m.kisiler.length) };
     return { sira: kademeler(dolu, ikiKademe), eksik: [] };
 }
 

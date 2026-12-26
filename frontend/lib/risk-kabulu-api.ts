@@ -18,7 +18,7 @@ export interface RiskKabulu {
     id: string; kaynak: RiskKabuluKaynagi; kayitId: string; kayitNo: string | null; konu: string; seviye: string; birim: string; durum: RiskKabuluDurumu;
     gerekce: string; onlem: string; bitisTarihi: string; isteyen: Kisi; created_at: string;
     gorus: 'OLUMLU' | 'OLUMSUZ' | null; gorusMetni: string | null; gorusVeren: Kisi | null; gorusTarihi: string | null;
-    onayBirimi: string | null; onaylar: { birim: string; ad: string; unvan: string | null; tarih: string; not: string }[];
+    onayBirimi: string | null; onaylar: { birim: string; makam: string; ad: string; unvan: string | null; tarih: string; not: string }[];
     sonucNotu: string | null; sonucTarihi: string | null; sonucVeren: string | null;
     /** Yalnızca portalda: kişinin onayını bekliyor */
     onayimda?: boolean;
@@ -26,13 +26,13 @@ export interface RiskKabulu {
 export interface RiskKabuluDetayi extends RiskKabulu {
     bolumler: { baslik: string; metin: string }[];
     history: IslemKaydi[];
-    onaylayacaklar: string[];
+    onaylayacaklar: string[]; /** Sıradaki onayı verecek yöneticinin makamı */ onayMakami: string | null;
     /** Yönetici onayındaki ya da onaylanmış formun imzaları */
     imza: BelgeImzasi | null;
     islemler: AkisIslemi<RiskKabuluIslemi, 'TALEP'>[];
 }
 export interface RiskKabuluTalebi { gerekce: string; onlem: string; bitisTarihi: string }
-export interface RiskKabuluHazirligi { engel: string | null; onaylayanlar: { birim: string; kisiler: { id: string; ad: string; unvan: string | null }[] }[]; riskGorusu: boolean; enGec: string }
+export interface RiskKabuluHazirligi { engel: string | null; onaylayanlar: { birim: string; makam: string; kisiler: { id: string; ad: string; unvan: string | null }[] }[]; riskGorusu: boolean; enGec: string }
 
 const yol = (portal: boolean) => `${portal ? 'portal/' : ''}risk-acceptances`;
 /** Birim ve onaylayan yönetici portal ucunu, iç sistemler modülleri kendi ucunu kullanır. */

@@ -9,6 +9,9 @@ export const AKIS_KODLARI = [
 ] as const;
 export type AkisKodu = typeof AKIS_KODLARI[number];
 
+/** Akışın kendi kuralı. Değeri tam sayı saklanır, açılıp kapanan kuralda 1 ya da 0'dır. */
+export interface AkisKurali { kod: string; ad: string; varsayilan: number; birim?: string; enAz: number; enCok: number; acKapa?: boolean }
+
 export interface AkisTanimi {
     kod: AkisKodu;
     ad: string;
@@ -17,6 +20,7 @@ export interface AkisTanimi {
     yol: string[];
     /** Kaydı açabilmek için bunlardan biri gerekir; ek onay yalnızca bu yetkiyi taşıyan role verilir */
     gorur: YetkiKodu[];
+    kurallar?: AkisKurali[];
 }
 
 export interface EkOnayAdimi {
@@ -34,8 +38,12 @@ export interface AkisAyari {
     notlar: Record<string, number>;
     /** Kayıt bu durumda kaç iş günü bekleyince ilgililere hatırlatılacağı */
     hatirlatmalar: Record<string, number>;
+    /** Akışın kendi kurallarından değeri değiştirilenler */
+    kurallar: Record<string, number>;
 }
-export const BOS_AYAR: AkisAyari = { ekOnaylar: [], notlar: {}, hatirlatmalar: {} };
+export const BOS_AYAR: AkisAyari = { ekOnaylar: [], notlar: {}, hatirlatmalar: {}, kurallar: {} };
+/** Kural eklenmeden önce kaydedilmiş sürümde o alan bulunmaz. */
+export const ayariOku = (metin: string): AkisAyari => ({ ...BOS_AYAR, ...JSON.parse(metin) });
 
 /** Bir kaydın bağlı olduğu iş akışı sürümü ve o ana kadar verilmiş ek onaylar */
 export interface EkDurum {

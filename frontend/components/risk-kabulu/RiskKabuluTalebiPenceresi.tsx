@@ -24,7 +24,7 @@ interface Props {
 
 /** Kararı kimlerin vereceği cümleyle yazar. */
 function kararYolu({ onaylayanlar, riskGorusu }: RiskKabuluHazirligi): string {
-    const kim = onaylayanlar.map(o => `${o.kisiler.map(k => k.ad).join(' ya da ')} (${o.birim})`).join(', ardından ');
+    const kim = onaylayanlar.map(o => `${o.kisiler.map(k => k.ad).join(' ya da ')} (${o.makam})`).join(', ardından ');
     return `${riskGorusu ? 'Önce Risk Yönetimi görüş verir, görüş olumluysa' : 'Talebinizi'} ${kim} onaylar.`;
 }
 

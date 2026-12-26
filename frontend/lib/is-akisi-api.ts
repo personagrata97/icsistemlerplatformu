@@ -6,9 +6,9 @@ export const SURUM = { ONAYDA: 'ONAYDA', ONAYLI: 'ONAYLI', GERI_CEVRILDI: 'GERI_
 
 export interface EkOnay { id?: string; islem: string; ad: string; roller: string[] }
 /** Modül yöneticisinin akışa eklediği kurallar: ek onay, zorunlu notun uzunluğu, hatırlatma günü */
-export interface AkisAyari { ekOnaylar: EkOnay[]; notlar: Record<string, number>; hatirlatmalar: Record<string, number> }
+export interface AkisAyari { ekOnaylar: EkOnay[]; notlar: Record<string, number>; hatirlatmalar: Record<string, number>; /** Akışın kendi kurallarından değeri değiştirilenler */ kurallar: Record<string, number> }
 export interface AkisFarki { ad: string; eski: string; yeni: string }
-export interface AkisSatiri { kod: string; ad: string; modul: Exclude<ModulKodu, 'settings' | 'portal'>; asamalar: string[]; ekOnay: number; not: number; hatirlatma: number; degisme: string | null; yururluk: string | null; onayBekliyor: boolean }
+export interface AkisSatiri { kod: string; ad: string; modul: Exclude<ModulKodu, 'settings' | 'portal'>; asamalar: string[]; ekOnay: number; not: number; hatirlatma: number; kural: number; degisme: string | null; yururluk: string | null; onayBekliyor: boolean }
 export interface AkisSurumu {
     id: string; surumNo: number; durum: keyof typeof SURUM; gerekce: string; yururluk: string; acikKayitlar: boolean; hazirlayan: string; tarih: string;
     kararVeren: string | null; kararTarihi: string | null; kararNotu: string | null; ayar: AkisAyari; farklar: AkisFarki[]; onaylayabilir: boolean; geriCekebilir: boolean;
@@ -20,9 +20,11 @@ export interface AkisAdimi {
     /** zorunlu boşsa zorunluluğu Denetim Kuralları'ndaki ayar belirler */
     not?: { etiket: string; zorunlu: boolean | null; enAz: number; ayarlanir: boolean } | null;
 }
+/** Akışın kendi kuralı. Açılıp kapanan kuralda değer 1 ya da 0'dır. */
+export interface AkisKurali { kod: string; ad: string; varsayilan: number; birim?: string; enAz: number; enCok: number; acKapa?: boolean }
 export interface AkisDetayi {
     kod: string; ad: string; modul: AkisSatiri['modul']; ayar: AkisAyari; acikKayit: number; dogrudan: boolean; bekleyen: string | null; gelecek: string | null;
-    durumlar: AkisDurumu[]; islemler: AkisAdimi[]; roller: AkisRolu[]; surumler: AkisSurumu[];
+    durumlar: AkisDurumu[]; islemler: AkisAdimi[]; roller: AkisRolu[]; kurallar: AkisKurali[]; surumler: AkisSurumu[];
 }
 export interface AkisKaydi { ayar: AkisAyari; gerekce: string; yururluk: string | null; acikKayitlar: boolean }
 

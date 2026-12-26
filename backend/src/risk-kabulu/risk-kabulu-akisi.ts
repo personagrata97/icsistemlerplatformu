@@ -15,6 +15,9 @@ export const TALEP_REDDEDILDI: string[] = [RISK_KABULU.REDDEDILDI, RISK_KABULU.D
 
 export const RISK_KABULU_BEKLIYOR = 'Birimin risk kabulü talebi henüz sonuçlanmadı.';
 
+/** Risk Yönetiminin, Ayarlar'daki risk kabulü akışından değiştirdiği kurallar */
+export const KURAL = { GENEL_MUDUR: 'GENEL_MUDUR', EN_UZUN_SURE: 'EN_UZUN_SURE' } as const;
+
 export type RiskKabuluKaynagi = 'TEFTIS' | 'KONTROL';
 export type RiskKabuluIslemi = 'GERI_CEK' | 'DUZELT' | 'IADE_ET' | 'OLUMLU_GORUS' | 'OLUMSUZ_GORUS' | 'ONAYLA' | 'ONAY_RED' | 'DURDUR' | 'SONA_ERDIR';
 export interface RiskKabuluBaglami {
@@ -72,4 +75,8 @@ export const kaynakSahibi = (kaynak: RiskKabuluKaynagi) => SAHIP[kaynak];
 
 export const riskKabuluAkisi = akisKur(RISK_KABULU_ISLEMLERI, {
     kod: 'RISK_KABULU', ad: 'Risk kabulü', modul: 'risk', gorur: ['RISK:VIEW'], yol: [GORUSTE, ONAYDA, KABUL],
+    kurallar: [
+        { kod: KURAL.GENEL_MUDUR, ad: 'Kritik riskte Genel Müdür Yardımcısından sonra Genel Müdür de onaylasın', varsayilan: 1, enAz: 0, enCok: 1, acKapa: true },
+        { kod: KURAL.EN_UZUN_SURE, ad: 'Bir riskin kabul edilebileceği en uzun süre', varsayilan: 12, birim: 'ay', enAz: 1, enCok: 36 },
+    ],
 }, RISK_KABULU_ADI);

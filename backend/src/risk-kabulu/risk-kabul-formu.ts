@@ -2,14 +2,18 @@ import { belgeKur, durumRengi, riskRengi } from '../common/belge/belge';
 import { belgeKaydet } from '../common/belge/belge-kaydi';
 import type { BelgeYazici } from '../common/belge/word';
 import { tarihSaatYaz, tarihYaz } from '../common/tarih';
+import { makamliUnvan } from '../imza/imza.service';
 import { RISK_KABULU_ADI, TALEP_SURUYOR } from './risk-kabulu-akisi';
 
 interface FormKisisi { displayName: string; title: string | null }
 export interface FormKaydi {
     kaynak: string; kayitNo: string | null; konu: string; seviye: string; birim: string; durum: string; gerekce: string; onlem: string; bitisTarihi: Date; created_at: Date;
     isteyen: FormKisisi; gorus: string | null; gorusMetni: string | null; gorusVeren: FormKisisi | null; gorusTarihi: Date | null; sonucNotu: string | null; sonucTarihi: Date | null; sonucVeren: string | null; sonucVerenUnvan: string | null;
-    onaylar: { birim: string; ad: string; unvan: string | null; tarih: string; not: string }[];
+    onaylar: { makam: string; ad: string; unvan: string | null; tarih: string; not: string }[];
 }
+
+/** Makam ünvanı da anlatıyorsa ünvan ayrıca yazılmaz. */
+const unvanVeMakam = (o: { ad: string; unvan: string | null; makam: string }) => [o.ad, ...makamliUnvan(o.unvan, o.makam)].filter(Boolean).join(', ');
 
 export const FORM_ADI = 'Risk Kabul Formu';
 
@@ -50,7 +54,7 @@ export function imzalanacakForm(k: FormKaydi, tespit: string | undefined, birim:
 export function imzasizForm(k: FormKaydi, tespit: string | undefined, birim: string): Promise<Buffer> {
     const b = belgeKur({ ...ayar(k, birim), filigran: TALEP_SURUYOR.includes(k.durum) && 'TASLAK' });
     talebiYaz(b, k, tespit, RISK_KABULU_ADI[k.durum]);
-    if (k.onaylar.length) { b.baslik('Yönetici Onayı'); b.alanlar(k.onaylar.flatMap(o => [['Onaylayan', `${[o.ad, o.unvan].filter(Boolean).join(', ')}, ${o.birim}`], ['Tarih', tarihSaatYaz(new Date(o.tarih))], ['Gerekçe', o.not]] as [string, string][])); }
+    if (k.onaylar.length) { b.baslik('Yönetici Onayı'); b.alanlar(k.onaylar.flatMap(o => [['Onaylayan', unvanVeMakam(o)], ['Tarih', tarihSaatYaz(new Date(o.tarih))], ['Gerekçe', o.not]] as [string, string][])); }
     sonucuYaz(b, k);
     return b.bitir();
 }

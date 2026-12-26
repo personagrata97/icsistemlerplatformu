@@ -11,6 +11,8 @@ export interface WorkflowStepItem {
 export interface WorkflowStepperProps {
     steps: Array<string | WorkflowStepItem>;
     currentIndex: number;
+    /** Son aşama da yapılacak bir iştir (sihirbaz). Kayıtlarda son aşama kaydın bittiğini gösterir ve onay işareti alır. */
+    sonAsamaIs?: boolean;
     className?: string;
 }
 
@@ -20,6 +22,7 @@ const normalizeStep = (step: string | WorkflowStepItem): WorkflowStepItem =>
 export default function WorkflowStepper({
     steps,
     currentIndex,
+    sonAsamaIs,
     className = '',
 }: WorkflowStepperProps) {
     const normalizedSteps = steps.map(normalizeStep);
@@ -40,7 +43,7 @@ export default function WorkflowStepper({
             </div>
             <div className="hidden sm:flex justify-between relative">
                 {normalizedSteps.map((item, index) => {
-                    const isCompleted = index < currentIndex;
+                    const isCompleted = index < currentIndex || (!sonAsamaIs && index === currentIndex && index === total - 1);
                     const isCurrent = index === currentIndex;
                     return (
                         <div key={`${item.label}-${index}`} className="flex flex-col items-center flex-1 min-w-0 px-1 relative z-10">

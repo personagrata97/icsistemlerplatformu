@@ -12,7 +12,10 @@ import { EksiklikService } from '../control/eksiklik.service';
 import { UnitPortalService } from '../unit-portal/unit-portal.service';
 import { RISK_KABULU } from './risk-kabulu-akisi';
 import type { AuthService } from '../auth/auth.service';
-import { IMZA, ImzaService } from '../imza/imza.service';
+import { akisAyarlariniOku } from '../common/akis-ayari/ek-durum';
+import { IsAkisiService } from '../common/akis-ayari/is-akisi.service';
+import { IMZA, ImzaService, makamliUnvan } from '../imza/imza.service';
+import { imzaMakami, makamAdi } from './onay-makami';
 import { RiskKabuluService } from './risk-kabulu.service';
 
 const GUN = 86400000, gun = (n: number) => new Date(Date.now() + n * GUN).toISOString().slice(0, 10);
@@ -82,7 +85,7 @@ describe('Risk kabulü', () => {
         const f = await bulgu({ risk: 'Kritik' }), id = await iste(f.id);
         await kabulEt(id);
         expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Genel Müdürlük' });
-        expect(await imzalar.aktif('RiskKabulu', id)).toMatchObject({ durum: IMZA.BEKLIYOR, imzalar: [{ ad: 'gmy' }, { ad: null, unvan: 'Genel Müdürlük', imzaTarihi: null }] });
+        expect(await imzalar.aktif('RiskKabulu', id)).toMatchObject({ durum: IMZA.BEKLIYOR, imzalar: [{ ad: 'gmy' }, { ad: null, unvan: 'Genel Müdür', imzaTarihi: null }] });
         expect((await bulguOku(f.id)).status).toBe(BULGU.TEBLIG_EDILDI);
         await kabuller.islem(id, 'ONAYLA', NOT, await u('gm'), 'dogru');
         expect(await imzalar.aktif('RiskKabulu', id)).toMatchObject({ durum: IMZA.TAMAM, imzalar: [{ ad: 'gmy' }, { ad: 'gm' }] });
@@ -98,16 +101,47 @@ describe('Risk kabulü', () => {
         expect(await imzalar.aktif('RiskKabulu', id)).toBeNull();
     });
 
+    it('Genel Müdür onayı ve en uzun süre akış ayarından değişir, açık talep açıldığı günkü kuralla ilerler', async () => {
+        const eski = await bulgu({ risk: 'Kritik' }), eskiTalep = await iste(eski.id);
+        await kabuller.islem(eskiTalep, 'OLUMLU_GORUS', NOT, await u('risk'));
+        const akislar = new IsAkisiService(db, kayit, new NotificationService(db));
+        const ayar = (kurallar: Record<string, number>) => ({ ekOnaylar: [], notlar: {}, hatirlatmalar: {}, kurallar });
+        const kaydet = (kurallar: Record<string, number>, kim: any) => akislar.kaydet('RISK_KABULU', { ayar: ayar(kurallar), gerekce: 'Yönetim Kurulu kararı', acikKayitlar: false }, kim);
+        await expect(kaydet({ GENEL_MUDUR: 0 }, mudur)).rejects.toThrow('ilgili modülün yöneticisi');
+        await expect(kaydet({ EN_UZUN_SURE: 40 }, await u('risk'))).rejects.toThrow('1 ile 36 arasında');
+        await expect(kaydet({ OLMAYAN: 1 }, await u('risk'))).rejects.toThrow('böyle bir kural yok');
+        expect(await kaydet({ GENEL_MUDUR: 0, EN_UZUN_SURE: 3 }, await u('risk'))).toMatchObject({ dogrudan: true });
+        expect((await akislar.getir('RISK_KABULU', await u('risk'))).surumler[0].farklar).toEqual([
+            { ad: expect.stringContaining('Genel Müdür de onaylasın'), eski: 'Evet', yeni: 'Hayır' }, { ad: expect.stringContaining('en uzun'), eski: '12 ay', yeni: '3 ay' },
+        ]);
+        const yeni = await bulgu({ risk: 'Kritik' });
+        expect((await portal.kabulHazirligi('TEFTIS', yeni.id, await p('calisan'))).onaylayanlar).toHaveLength(1);
+        await expect(iste(yeni.id)).rejects.toThrow('Risk en geç');
+        await kabuller.islem(eskiTalep, 'ONAYLA', NOT, await u('gmy'), 'dogru');
+        expect(await oku(eskiTalep)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Genel Müdürlük' });
+        await db.isAkisiSurumu.deleteMany(); await akisAyarlariniOku(db);
+    });
+
+    it('imzada yöneticinin makamı yazar, vekil vekil olarak imzalar', async () => {
+        expect(makamAdi({ name: 'Operasyon Genel Müdür Yardımcılığı', type: 'Genel Müdür Yardımcılığı' })).toBe('Operasyon Genel Müdür Yardımcısı');
+        expect(makamAdi({ name: 'Satış Direktörlüğü', type: 'Direktörlük' })).toBe('Satış Direktörü');
+        expect(makamAdi({ name: 'Yönetim Kurulu', type: 'Kurul' })).toBe('Yönetim Kurulu');
+        const makam = { birim: 'Genel Müdürlük', makam: 'Genel Müdür', kisiler: [{ id: 'a', ad: 'A', unvan: null, vekil: false }, { id: 'b', ad: 'B', unvan: null, vekil: true }] };
+        expect([imzaMakami(makam, 'a'), imzaMakami(makam, 'b')]).toEqual(['Genel Müdür', 'Genel Müdür Vekili']);
+        expect(makamliUnvan('Genel Müdür Yardımcısı', 'Operasyon Genel Müdür Yardımcısı')).toEqual(['Operasyon Genel Müdür Yardımcısı']);
+        expect(makamliUnvan('Müdür', 'Yönetim Kurulu')).toEqual(['Müdür', 'Yönetim Kurulu']);
+    });
+
     it('Genel Müdür Yardımcısı tanımlı değilse Genel Müdür onaylar', async () => {
         const f = await bulgu({ department: 'Satış' });
-        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('satis'))).toMatchObject({ engel: null, onaylayanlar: [{ birim: 'Genel Müdürlük' }] });
+        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('satis'))).toMatchObject({ engel: null, onaylayanlar: [{ birim: 'Genel Müdürlük', makam: 'Genel Müdür' }] });
     });
 
     it('Genel Müdür tanımlı değilken kritik risk yalnız Genel Müdür Yardımcısının onayıyla kabul edilmez', async () => {
         const f = await bulgu({ risk: 'Kritik' }), onceki = await iste(f.id);
         await db.orgUnit.update({ where: { id: 'gm' }, data: { sorumluId: null } });
         await kabuller.islem(onceki, 'GERI_CEK', NOT, await u('calisan'));
-        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('calisan'))).toMatchObject({ engel: expect.stringContaining('(Genel Müdürlük)'), onaylayanlar: [] });
+        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('calisan'))).toMatchObject({ engel: expect.stringContaining('Genel Müdür sistemde tanımlı değil'), onaylayanlar: [] });
         await expect(iste(f.id)).rejects.toThrow('Genel Müdürlük');
         await db.orgUnit.update({ where: { id: 'gm' }, data: { sorumluId: 'gm' } });
     });

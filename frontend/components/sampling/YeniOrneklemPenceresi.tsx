@@ -122,7 +122,7 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
                 />
             }
         >
-            <WorkflowStepper steps={adimlar.map(a => ADIM_ADI[a])} currentIndex={sira} className="mb-5" />
+            <WorkflowStepper steps={adimlar.map(a => ADIM_ADI[a])} currentIndex={sira} sonAsamaIs className="mb-5" />
 
             {/* Geri dönülünce seçilen dosya kaybolmasın diye adım kapanmaz, gizlenir. */}
             <div className={adim === 'KAYNAK' ? 'space-y-5' : 'hidden'}>

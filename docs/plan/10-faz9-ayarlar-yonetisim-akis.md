@@ -95,15 +95,16 @@
 ## Y-14 — Risk kabulü
 - **Öncelik:** KRİTİK
 - **Durum: YAPILDI (26.12.2026).**
-- Talebi birim açar: gerekçe, alacağı önlem ve kabulün bitiş tarihi zorunludur. Süresiz kabul yoktur, en uzun süre Ayarlar > Denetim Kuralları > Bulgu Süreleri ekranındadır (varsayılan 12 ay).
+- Talebi birim açar: gerekçe, alacağı önlem ve kabulün bitiş tarihi zorunludur. Süresiz kabul yoktur, en uzun süre Ayarlar > İş Akışları > Risk Kabulü ekranındadır (varsayılan 12 ay).
 - Risk Yönetimi görüş verir (`RISK:ACCEPTANCE_REVIEW`). Olumsuz görüş talebi bitirir. Olumlu görüşten sonra birimin bağlı olduğu Genel Müdür Yardımcısı onaylar. Kişi, organizasyon yapısındaki sorumlu ve vekilden bulunur.
-- Genel Müdür Yardımcısı tanımlı değilse Genel Müdür onaylar. Kritik riskte ikisi de onaylar (ayar). Genel Müdür tanımlı değilken kritik risk için talep açılamaz, eksik makamın adı ekranda yazar.
+- Genel Müdür Yardımcısı tanımlı değilse Genel Müdür onaylar. Kritik riskte ikisi de onaylar. Bu kural da Ayarlar > İş Akışları > Risk Kabulü ekranından, Risk Yönetimi yöneticisince değiştirilir. Açık talep, açıldığı günkü kuralla ilerler. Genel Müdür tanımlı değilken kritik risk için talep açılamaz, eksik yöneticinin ünvanı ve hangi birime sorumlu seçileceği ekranda yazar.
 - İç sistemler birimlerinin talebini Kurul onaylar. Risk Yönetiminin kendi kaydında görüş adımı yoktur.
 - İsteyen, görüş veren ve onaylayan ayrı kişilerdir. Birimin kendi çalışanı onaylayamaz.
 - Teftiş Kurulu ve İç Kontrol riski kabul etmez. Mevzuata aykırılık ya da suistimal varsa talebi durdurur.
 - Reddedilen ya da durdurulan talep aynı tebliğde yinelenmez, birimin yanıt süresi baştan işler. Geri çekilen talep süreyi uzatmaz.
 - Süre bitince kayıt yeniden açılır. Bitişe 30 ve 7 gün kala birime haber verilir. Bekleyen talep yanıt süresi kadar iş gününde bir hatırlatılır.
 - Yöneticinin onayı, Risk Kabul Formu'nu imzalamasıdır. Denetim raporunun imzasıyla aynı yapı kullanılır (`src/imza/imza.service.ts`): form onaya gelince metni donar, yönetici şifresiyle imzalar, imzalar PDF'te aynı bölümde çıkar. Talep onaylanmadan biterse atılan imza geçersiz olur.
+- Formda ve ekranda onaylayanın ünvanı yazar ("Genel Müdür", "Operasyon Genel Müdür Yardımcısı"), birimin adı yazmaz. Vekil imzalarsa "Genel Müdür Vekili" yazar.
 - Risk kabulü isteyip reddedilen birim aynı tespite itiraz edemez, aksiyon planı girer.
 - Risk Kabul Formu (PDF) talep sayfasından, bulgudan ve eksiklikten indirilir. Kabul bilgisi denetim raporunda, mutabakat formunda ve İç Kontrol raporunda yazar.
 

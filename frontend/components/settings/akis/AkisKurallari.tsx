@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Bell, ChevronRight, ClipboardCheck, MessageSquare, Plus, Workflow } from 'lucide-react';
+import { Bell, ChevronRight, ClipboardCheck, MessageSquare, SlidersHorizontal, Plus, Workflow } from 'lucide-react';
 import { clsx } from 'clsx';
+import AyarSatiri from '@/components/settings/AyarSatiri';
 import SayiAlani from '@/components/settings/SayiAlani';
 import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
@@ -44,7 +45,7 @@ export default function AkisKurallari({ akis, ayar, onDegis, kilitli }: { akis: 
         [l[sira], l[hedef]] = [l[hedef], l[sira]];
         onaylar(l);
     };
-    const kural = (alan: 'notlar' | 'hatirlatmalar', kod: string, deger: number | null) => {
+    const kural = (alan: 'notlar' | 'hatirlatmalar' | 'kurallar', kod: string, deger: number | null) => {
         const { [kod]: _, ...kalan } = ayar[alan];
         onDegis({ ...ayar, [alan]: deger === null ? kalan : { ...kalan, [kod]: deger } });
     };
@@ -53,6 +54,22 @@ export default function AkisKurallari({ akis, ayar, onDegis, kilitli }: { akis: 
     return (
         <div className="space-y-5">
             <SectionCard title="Aşamalar" icon={<Workflow size={16} />} compact><Asamalar akis={akis} ayar={ayar} /></SectionCard>
+
+            {akis.kurallar.length > 0 && (
+                <SectionCard title="Genel Kurallar" icon={<SlidersHorizontal size={16} />} compact>
+                    <div className="divide-y divide-slate-100">
+                        {akis.kurallar.map(k => {
+                            const deger = ayar.kurallar[k.kod] ?? k.varsayilan, yaz = (n: number) => kural('kurallar', k.kod, n === k.varsayilan ? null : n);
+                            return k.acKapa ? <AyarSatiri key={k.kod} ad={k.ad} acik={!!deger} disabled={kilitli} onDegis={acik => yaz(acik ? 1 : 0)} /> : (
+                                <div key={k.kod} className="flex items-center justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0">
+                                    <span className="font-medium text-slate-800">{k.ad}</span>
+                                    <span className="flex shrink-0 items-center gap-2 text-slate-600">{kilitli ? deger : <SayiAlani ad={k.ad} gizliAd enAz={k.enAz} enCok={k.enCok} className="w-20" deger={deger} onDegis={yaz} />}{k.birim}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </SectionCard>
+            )}
 
             {ekAlanlar.length > 0 && (
                 <SectionCard title="Onaylar" icon={<ClipboardCheck size={16} />} compact>

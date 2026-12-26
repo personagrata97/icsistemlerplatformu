@@ -23,7 +23,7 @@ import { MODULLER } from '@/lib/navigation';
 
 const sirali = (o: Record<string, number>) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b));
 /** İki ayarın aynı olup olmadığı; yalnızca aynı işlemin önündeki onayların sırası önemlidir. */
-const imza = (a: AkisAyari) => JSON.stringify([[...a.ekOnaylar].sort((x, y) => x.islem.localeCompare(y.islem)).map(o => [o.islem, o.ad, [...o.roller].sort()]), sirali(a.notlar), sirali(a.hatirlatmalar)]);
+const imza = (a: AkisAyari) => JSON.stringify([[...a.ekOnaylar].sort((x, y) => x.islem.localeCompare(y.islem)).map(o => [o.islem, o.ad, [...o.roller].sort()]), sirali(a.notlar), sirali(a.hatirlatmalar), sirali(a.kurallar)]);
 
 export default function IsAkisiSayfasi() {
     return <Suspense fallback={<LoadingState message="İş akışı yükleniyor..." />}><IsAkisi /></Suspense>;

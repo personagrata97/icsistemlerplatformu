@@ -66,6 +66,9 @@ export interface BelgeAyari {
 const VARLIKLAR = path.join(process.cwd(), 'assets');
 type Yazi = Kalinlik;
 /** Kurum bilgileri ekranında seçilen yazı tipi, metin boyutu ve paragraf hizası */
+/** İki yana yaslamada sözcük arasına eklenen en büyük boşluğun yazı boyuna oranı */
+const EN_COK_ACILMA = 0.4;
+
 export interface Bicim { yazi: YaziTipi; punto: number; ikiYana: boolean }
 export function kurumBicimi(): Bicim {
     const k = getActiveGovernanceConfig().identity;
@@ -211,7 +214,9 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             yer(h);
             // İki yana yaslı metinde satırdaki boşluk kelime aralarına dağıtılır; paragrafın son satırı olduğu gibi kalır.
             const aralik = s.split(' ').length - 1;
-            const pay = bicim.ikiYana && hiza === 'left' && !son && aralik > 0 ? (g - en(s, yazi, punto)) / aralik : 0;
+            const acilma = bicim.ikiYana && hiza === 'left' && !son && aralik > 0 ? (g - en(s, yazi, punto)) / aralik : 0;
+            // Uzun bir sözcük alt satıra geçince boşluklar fazla açılıyorsa satır sola yaslı kalır.
+            const pay = acilma > P(punto) * EN_COK_ACILMA ? 0 : acilma;
             if (s) { doc.font(yazi).fontSize(P(punto)).fillColor(renk); if (pay > 0) doc.text(s, x, y, { lineBreak: false, wordSpacing: pay }); else yaz(s, x, y, g + 2, { punto, renk, yazi, hiza }); }
             y += h;
         }

@@ -11,7 +11,7 @@ import { tarihYaz } from '../tarih';
 import type { AkisKaydetDto, AkisOnizleDto } from './akis.dto';
 import { akisAyarlariniOku } from './ek-durum';
 import { akisBaglantisi } from './ilerleme';
-import { type AkisAyari, akisBul, type AkisModulu, akislar, BOS_AYAR, isBekleyenDurumlar, type KayitliAkis, notuAyarlanir } from './tanim';
+import { type AkisAyari, akisBul, type AkisKurali, type AkisModulu, akislar, ayariOku, BOS_AYAR, isBekleyenDurumlar, type KayitliAkis, notuAyarlanir } from './tanim';
 
 /** frontend/lib/is-akisi-api.ts ile aynı tutulur. */
 export const SURUM = { ONAYDA: 'ONAYDA', ONAYLI: 'ONAYLI', GERI_CEVRILDI: 'GERI_CEVRILDI', GERI_CEKILDI: 'GERI_CEKILDI' } as const;
@@ -54,7 +54,7 @@ export class IsAkisiService {
 
     /** Onaylanmış en yeni sürüm; yürürlük günü ileride olabilir */
     private sonSurum = (kod: string) => this.prisma.isAkisiSurumu.findFirst({ where: { akis: kod, durum: SURUM.ONAYLI }, orderBy: { surumNo: 'desc' } });
-    private ayari = (s: { ayar: string } | null): AkisAyari => (s ? JSON.parse(s.ayar) : BOS_AYAR);
+    private ayari = (s: { ayar: string } | null): AkisAyari => (s ? ayariOku(s.ayar) : BOS_AYAR);
 
     async liste(user: any) {
         const gorunen = akislar().filter(a => yetkiliMi(user, ...YETKI[a.tanim.modul].hazirlar));
@@ -63,7 +63,7 @@ export class IsAkisiService {
             const son = surumler.find(s => s.akis === tanim.kod && s.durum === SURUM.ONAYLI), ayar = this.ayari(son ?? null);
             return {
                 kod: tanim.kod, ad: tanim.ad, modul: tanim.modul, asamalar: tanim.yol.map(d => durumAdlari[d] ?? d), ekOnay: ayar.ekOnaylar.length, not: Object.keys(ayar.notlar).length,
-                hatirlatma: Object.keys(ayar.hatirlatmalar).length, degisme: son?.kararTarihi ?? son?.created_at ?? null, yururluk: son?.yururluk ?? null, onayBekliyor: surumler.some(s => s.akis === tanim.kod && s.durum === SURUM.ONAYDA),
+                hatirlatma: Object.keys(ayar.hatirlatmalar).length, kural: Object.keys(ayar.kurallar).length, degisme: son?.kararTarihi ?? son?.created_at ?? null, yururluk: son?.yururluk ?? null, onayBekliyor: surumler.some(s => s.akis === tanim.kod && s.durum === SURUM.ONAYDA),
             };
         });
     }
@@ -94,7 +94,7 @@ export class IsAkisiService {
                 gozetimSorumlusu: !!t.gorevliYapabilir, ekOnayAlir: !!t.ekOnay,
                 not: t.not && { etiket: t.not.etiket, zorunlu: typeof t.not.zorunlu === 'function' ? null : t.not.zorunlu, enAz: t.not.enAz ?? 1, ayarlanir: notuAyarlanir(t) },
             })),
-            roller: this.onayRolleri(akis, roller),
+            kurallar: tanim.kurallar ?? [], roller: this.onayRolleri(akis, roller),
             surumler: surumler.map((s, i) => ({
                 id: s.id, surumNo: s.surumNo, durum: s.durum, gerekce: s.gerekce, yururluk: s.yururluk, acikKayitlar: s.acikKayitlar, hazirlayan: s.hazirlayan.displayName, tarih: s.created_at,
                 kararVeren: s.kararVeren?.displayName ?? null, kararTarihi: s.kararTarihi, kararNotu: s.kararNotu, ayar: this.ayari(s),
@@ -110,12 +110,14 @@ export class IsAkisiService {
         .filter(r => tanim.gorur.some(y => r.yetkiler.includes(y)))
         .map(r => ({ kod: r.kod, ad: r.ad, kisiSayisi: r.kisiSayisi, gizliGorur: tanim.modul !== 'audit' || r.yetkiler.includes('AUDIT:CONFIDENTIAL_VIEW') }));
 
-    private farklar({ tablo, durumAdlari }: KayitliAkis, eski: AkisAyari, yeni: AkisAyari, roller: { kod: string; ad: string }[]): AkisFarki[] {
+    private farklar({ tanim, tablo, durumAdlari }: KayitliAkis, eski: AkisAyari, yeni: AkisAyari, roller: { kod: string; ad: string }[]): AkisFarki[] {
         const rolAdlari = (l: string[]) => l.map(k => roller.find(r => r.kod === k)?.ad ?? k).join(', ');
         const onaylar = (a: AkisAyari, islem: string) => a.ekOnaylar.filter(o => o.islem === islem).map(o => `${o.ad} (${rolAdlari(o.roller)})`).join(', ') || 'Yok';
         const not = (a: AkisAyari, islem: string) => (a.notlar[islem] ? `Zorunlu, en az ${a.notlar[islem]} karakter` : 'Standart');
         const gun = (a: AkisAyari, durum: string) => (a.hatirlatmalar[durum] ? `${a.hatirlatmalar[durum]} iş günü` : 'Yok');
+        const kural = (a: AkisAyari, { kod, varsayilan, birim, acKapa }: AkisKurali) => { const d = a.kurallar[kod] ?? varsayilan; return acKapa ? (d ? 'Evet' : 'Hayır') : [d, birim].filter(x => x !== undefined).join(' '); };
         return [
+            ...(tanim.kurallar ?? []).map(k => ({ ad: k.ad, eski: kural(eski, k), yeni: kural(yeni, k) })),
             ...Object.entries(tablo).map(([i, t]) => ({ ad: `"${t.ad}" işleminden önceki ek onay`, eski: onaylar(eski, i), yeni: onaylar(yeni, i) })),
             ...Object.entries(tablo).filter(([, t]) => t.not).map(([i, t]) => ({ ad: `"${t.ad}" işleminde ${t.not!.etiket.toLocaleLowerCase('tr-TR')}`, eski: not(eski, i), yeni: not(yeni, i) })),
             ...[...new Set(Object.values(tablo).flatMap(t => t.kaynak))].map(d => ({ ad: `"${durumAdlari[d] ?? d}" durumunda hatırlatma`, eski: gun(eski, d), yeni: gun(yeni, d) })),
@@ -163,7 +165,14 @@ export class IsAkisiService {
             if (!beklenen.includes(durum)) throw new BadRequestException('Bu durumda işlem beklenmediği için hatırlatma konmaz.');
             hatirlatmalar[durum] = gun;
         }
-        return { ekOnaylar, notlar, hatirlatmalar };
+        const kurallar: AkisAyari['kurallar'] = {};
+        for (const [kod, deger] of Object.entries(gelen.kurallar ?? {})) {
+            const k = akis.tanim.kurallar?.find(x => x.kod === kod);
+            if (!k) throw new BadRequestException('Bu akışta böyle bir kural yok.');
+            if (deger < k.enAz || deger > k.enCok) throw new BadRequestException(`"${k.ad}" ${k.enAz} ile ${k.enCok} arasında olabilir.`);
+            if (deger !== k.varsayilan) kurallar[kod] = deger;
+        }
+        return { ekOnaylar, notlar, hatirlatmalar, kurallar };
     }
 
     private async hazirla(kod: string, gelen: AkisOnizleDto['ayar'], user: any) {
