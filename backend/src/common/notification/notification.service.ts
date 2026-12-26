@@ -31,9 +31,19 @@ export class NotificationService {
         const kisiler = await this.prisma.user.findMany({ where: etkinYetkili(yetki), select: { id: true } });
         if (!kisiler.length) {
             this.logger.warn(`"${yetkiAdi(yetki)}" yetkisine sahip etkin kullanıcı yok; bildirim gönderilmedi: ${data.title}`);
-            return;
+            return this.yetkilisiYok(yetki);
         }
         await bildir(this.prisma, kisiler.map(k => k.id), data);
+    }
+
+    /** Bir işi yapacak kimse kalmadıysa sistem yöneticisi öğrenir. İşin kendisi yazılmaz, okunmamış aynı uyarı yinelenmez. */
+    private async yetkilisiYok(yetki: YetkiKodu) {
+        const title = 'Yetkili kullanıcı yok', description = `"${yetkiAdi(yetki)}" yetkisi hiçbir etkin kullanıcıda yok, bu yetkiyi bekleyen işler ilerlemiyor. Yetkiyi içeren rolü bir kullanıcıya verin.`;
+        const [yoneticiler, okunmamis] = await Promise.all([
+            this.prisma.user.findMany({ where: etkinYetkili('ADMIN:USER_MANAGE'), select: { id: true } }),
+            this.prisma.notification.findMany({ where: { title, description, isRead: false }, select: { userId: true } }),
+        ]);
+        await bildir(this.prisma, yoneticiler.map(k => k.id).filter(id => !okunmamis.some(b => b.userId === id)), { title, description, type: 'warning', module: 'settings', link: '/settings/users' });
     }
 
     async listele(userId: string, f: BildirimListesiDto) {

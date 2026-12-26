@@ -34,7 +34,7 @@ describe('Bulgu süreleri', () => {
         const uzat = (ek: object) => () => uzatmaKontrolu({ risk: 'Orta', sira: 1, eklenen: 185, yeniTermin: new Date('2026-06-01'), ...ek });
         expect(uzat({})).not.toThrow();
         expect(uzat({ eklenen: 186 })).toThrow('en fazla 180 gün');
-        expect(uzat({ sira: 2 })).toThrow('Genel Müdür Yardımcısının');
+        expect(uzat({ sira: 2 })).toThrow('üst yöneticinizin adını');
         expect(uzat({ sira: 2, ustOnay: true })).not.toThrow();
         expect(uzat({ sira: 3, ustOnay: true })).toThrow('en fazla 2 kez');
         setActiveGovernanceConfig(birlestir(DEFAULT_GOVERNANCE_CONFIG, { findingPolicy: { maxExtensions: 3 } }));

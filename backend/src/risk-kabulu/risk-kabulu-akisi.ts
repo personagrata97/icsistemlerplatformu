@@ -76,7 +76,7 @@ export const kaynakSahibi = (kaynak: RiskKabuluKaynagi) => SAHIP[kaynak];
 export const riskKabuluAkisi = akisKur(RISK_KABULU_ISLEMLERI, {
     kod: 'RISK_KABULU', ad: 'Risk kabulü', modul: 'risk', gorur: ['RISK:VIEW'], yol: [GORUSTE, ONAYDA, KABUL],
     kurallar: [
-        { kod: KURAL.GENEL_MUDUR, ad: 'Kritik riskte Genel Müdür Yardımcısından sonra Genel Müdür de onaylasın', varsayilan: 1, enAz: 0, enCok: 1, acKapa: true },
+        { kod: KURAL.GENEL_MUDUR, ad: 'Kritik riskte birimin üst yöneticisinden sonra Genel Müdür de onaylasın', varsayilan: 1, enAz: 0, enCok: 1, acKapa: true },
         { kod: KURAL.EN_UZUN_SURE, ad: 'Bir riskin kabul edilebileceği en uzun süre', varsayilan: 12, birim: 'ay', enAz: 1, enCok: 36 },
     ],
 }, RISK_KABULU_ADI);

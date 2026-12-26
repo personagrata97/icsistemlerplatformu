@@ -32,7 +32,7 @@ export interface RiskKabuluDetayi extends RiskKabulu {
     islemler: AkisIslemi<RiskKabuluIslemi, 'TALEP'>[];
 }
 export interface RiskKabuluTalebi { gerekce: string; onlem: string; bitisTarihi: string }
-export interface RiskKabuluHazirligi { engel: string | null; onaylayanlar: { birim: string; makam: string; kisiler: { id: string; ad: string; unvan: string | null }[] }[]; riskGorusu: boolean; enGec: string }
+export interface RiskKabuluHazirligi { engel: string | null; onaylayanlar: { birim: string; makam: string; kisiler: { id: string; ad: string; unvan: string | null }[] }[]; atlanan: string[]; riskGorusu: boolean; enGec: string }
 
 const yol = (portal: boolean) => `${portal ? 'portal/' : ''}risk-acceptances`;
 /** Birim ve onaylayan yönetici portal ucunu, iç sistemler modülleri kendi ucunu kullanır. */

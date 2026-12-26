@@ -55,7 +55,7 @@ export interface GovernanceFindingPolicyConfig {
     escalations: GecikmeKademesi[];    // Gecikmenin birimin dışına ne zaman, kime bildirileceği
     maxExtensions: number;
     extensionDays: Record<string, number>; // risk -> ilk uzatmada eklenebilecek gün
-    secondExtensionNeedsApproval: boolean; // İlkinden sonraki uzatmada bağlı Genel Müdür Yardımcısının onayı
+    secondExtensionNeedsApproval: boolean; // İlkinden sonraki uzatmada bağlı üst yöneticinin onayı
 }
 
 export interface GovernanceSamplingAndRiskConfig {

@@ -98,6 +98,19 @@ describe('Gönderim', () => {
         expect((await birimAlicilari(db, 'Yok')).eksik).toContain('tanımlı değil');
     });
 
+    it('üst birimin kadrosu ve adresi boşsa gecikme onun üstüne bildirilir', async () => {
+        const bul = (birim: string) => (takip as any).adresliUstBirim(birim).then((b: any) => b?.name ?? null);
+        expect(await bul('Operasyon')).toBe('GMY');
+        await db.orgUnit.create({ data: { id: 'tepe', name: 'Genel Müdürlük', code: 'GM', type: 'x', eposta: a('gm') } });
+        await db.orgUnit.update({ where: { id: 'ust' }, data: { eposta: null, parentId: 'tepe' } });
+        expect(await bul('Operasyon')).toBe('Genel Müdürlük');
+        await db.orgUnit.update({ where: { id: 'tepe' }, data: { eposta: null } });
+        expect(await bul('Operasyon')).toBe('GMY');
+        expect(await bul('Genel Müdürlük')).toBeNull();
+        await db.orgUnit.update({ where: { id: 'ust' }, data: { eposta: a('gmy'), parentId: null } });
+        await db.orgUnit.delete({ where: { id: 'tepe' } });
+    });
+
     it('tebliğ birimin adresine gider; içerik şifreli saklanır, kişisel e-posta ayrıca gitmez', async () => {
         const f = await bulgu({ status: BULGU.TEBLIGE_HAZIR, notificationDate: null });
         await expect(bulgular.tebligAlicilari(f.id, mudur)).resolves.toMatchObject({ birim: 'Operasyon', eksik: null, yanitlayanlar: [{ id: 'sorumlu' }, { id: 'vekil' }] });

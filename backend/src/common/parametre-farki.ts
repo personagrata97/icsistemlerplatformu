@@ -48,7 +48,7 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'findingPolicy.escalations': ['Gecikmenin üst kademelere bildirilmesi', (v: GecikmeKademesi[]) => v.map(k => `${k.gun}. gün ${GECIKME_ALICISI[k.alici] ?? k.birimAdi}`).join(', ') || 'Bildirilmez'],
     'findingPolicy.maxExtensions': ['Bir bulguda en fazla süre uzatma'],
     'findingPolicy.extensionDays.*': ['* riskli bulguda ilk uzatma süresi', gun],
-    'findingPolicy.secondExtensionNeedsApproval': ['Sonraki uzatmalarda Genel Müdür Yardımcısı onayı'],
+    'findingPolicy.secondExtensionNeedsApproval': ['Sonraki uzatmalarda üst yönetici onayı'],
     'samplingAndRisk.auditFrequencyYears.*.branch': ['* riskli şubelerin denetim aralığı', yil],
     'samplingAndRisk.auditFrequencyYears.*.hq': ['* riskli birimlerin denetim aralığı', yil],
     'samplingAndRisk.minSampleSizes.*': ['* kontrolde en az örneklem'],

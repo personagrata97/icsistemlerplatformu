@@ -168,7 +168,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                                     <p className="text-sm font-semibold text-slate-800">{formatDate(t.currentDeadline)} yerine {formatDate(t.requestedDeadline)}</p>
                                     <p className="text-xs text-slate-500">{kimNeZaman(t.requestorName, t.createdAt)}</p>
                                     <p className="text-sm text-slate-700 whitespace-pre-line mt-1">{t.reason}</p>
-                                    {t.ustOnaylayan && <p className="text-xs text-slate-600 mt-1"><b>Onaylayan Genel Müdür Yardımcısı:</b> {t.ustOnaylayan}. Onay belgesi Kanıtlar ve Mevzuat sekmesinde.</p>}
+                                    {t.ustOnaylayan && <p className="text-xs text-slate-600 mt-1"><b>Onaylayan üst yönetici:</b> {t.ustOnaylayan}. Onay belgesi Kanıtlar ve Mevzuat sekmesinde.</p>}
                                     {t.notes && <p className="text-xs text-slate-600 mt-1"><b>Karar notu:</b> {t.notes}</p>}
                                 </div>
                                 {t.status === 'Beklemede' && yetkili('AUDIT:FINDING_APPROVE') && t.requestorId !== user?.id ? (

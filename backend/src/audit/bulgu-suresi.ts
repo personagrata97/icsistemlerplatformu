@@ -46,12 +46,12 @@ export function terminKontrolu({ termin, baslangic, risk, cozum, sube }: { termi
     }
 }
 
-/** İlk uzatmanın süresi riske göre sınırlıdır; sonrakiler için bağlı Genel Müdür Yardımcısının onayı aranır. */
+/** İlk uzatmanın süresi riske göre sınırlıdır; sonrakiler için birimin bağlı olduğu üst yöneticinin onayı aranır. */
 export function uzatmaKontrolu({ risk, sira, eklenen, yeniTermin, ustOnay }: { risk: string; sira: number; eklenen: number; yeniTermin: Date; ustOnay?: boolean }): void {
     const k = kurallar(), enFazla = k.extensionDays[risk] ?? k.extensionDays['Yüksek'];
     yilSonuKontrolu(yeniTermin);
     if (sira > k.maxExtensions) throw new BadRequestException(k.maxExtensions ? `Bir bulguda en fazla ${k.maxExtensions} kez süre uzatılabilir.` : 'Bulgularda süre uzatılmıyor.');
-    if (sira > 1 && k.secondExtensionNeedsApproval && !ustOnay) throw new BadRequestException('Süre daha önce uzatıldı. Yeniden uzatmak için bağlı olduğunuz Genel Müdür Yardımcısının adını yazın ve onay belgesini ekleyin.');
+    if (sira > 1 && k.secondExtensionNeedsApproval && !ustOnay) throw new BadRequestException('Süre daha önce uzatıldı. Yeniden uzatmak için onaylayan üst yöneticinizin adını yazın ve onay belgesini ekleyin.');
     if (sira === 1 && eklenen > enFazla + k.toleranceDays) throw new BadRequestException(`${risk} riskli bulguda süre ilk seferde en fazla ${enFazla} gün uzatılabilir.`);
 }
 

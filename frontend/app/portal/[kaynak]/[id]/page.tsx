@@ -209,7 +209,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                                 <div>
                                     <p className="text-sm font-semibold text-slate-800">İstenen tarih: {formatDate(s.yeniTarih)}</p>
                                     <p className="text-sm text-slate-600 whitespace-pre-line">{s.gerekce}</p>
-                                    {s.ustOnaylayan && <p className="text-xs text-slate-500 mt-1">Onaylayan Genel Müdür Yardımcısı: {s.ustOnaylayan}</p>}
+                                    {s.ustOnaylayan && <p className="text-xs text-slate-500 mt-1">Onaylayan üst yönetici: {s.ustOnaylayan}</p>}
                                     {s.not && <p className="text-xs text-slate-500 mt-1">Karar notu: {s.not}</p>}
                                 </div>
                                 <div className="flex items-center gap-2">

@@ -16,7 +16,7 @@ import { ZamanlanmisGorev } from '../common/request-context';
 import { tarihYaz } from '../common/tarih';
 import { EksiklikService } from '../control/eksiklik.service';
 import { type ImzaliBelge, ImzaService } from '../imza/imza.service';
-import { imzaMakami, makaminKisileri, orgBirimleri, type OnayMakami, onaySirasi, type OrgBirimi, riskBirimiMi } from './onay-makami';
+import { birUstMakam, imzaMakami, makaminKisileri, orgBirimleri, type OnayMakami, onaySirasi, type OrgBirimi, riskBirimiMi } from './onay-makami';
 import {
     kaynakSahibi, KURAL, RISK_KABULU, RISK_KABULU_ADI, RISK_KABULU_ISLEMLERI, riskKabuluAkisi, type RiskKabuluBaglami, type RiskKabuluIslemi, type RiskKabuluKaynagi, TALEP_REDDEDILDI, TALEP_SURUYOR,
 } from './risk-kabulu-akisi';
@@ -128,7 +128,7 @@ export class RiskKabuluService implements OnModuleInit {
         const [baglam, bolumler, history, makam, belge] = await Promise.all([
             this.baglam(k), this.kaydinMetni(k), this.kayitlar.getHistory({ targetType: 'RiskKabulu', targetId: k.id }), k.onayBirimi ? this.makam(k) : null, this.imzalar.aktif('RiskKabulu', k.id),
         ]);
-        return { ...this.satir(k), bolumler, history, onaylayacaklar: makam?.kisiler.map(x => x.ad) ?? [], onayMakami: makam?.makam ?? null, imza: this.imzalar.gorunum(belge, user), islemler: riskKabuluAkisi.sunulan(baglam, user, null) };
+        return { ...this.satir(k), bolumler, history, onaylayacaklar: makam?.kisiler.map(x => (x.izinli ? `${x.ad} (izinde)` : x.ad)) ?? [], onayMakami: makam?.makam ?? null, imza: this.imzalar.gorunum(belge, user), islemler: riskKabuluAkisi.sunulan(baglam, user, null) };
     }
 
     /** Risk Kabul Formu. Talebi görebilen herkes indirir. */
@@ -187,12 +187,12 @@ export class RiskKabuluService implements OnModuleInit {
     // ------------------------------------------------------------ Birim
 
     /** Talep penceresinin açılışı: kimlerin karar vereceği, en geç bitiş tarihi ve talep açılamıyorsa nedeni */
-    async hazirlik(kayit: KabulKaydi): Promise<{ engel: string | null; onaylayanlar: OnayMakami[]; riskGorusu: boolean; enGec: string }> {
-        const birimler = await orgBirimleri(this.prisma), { sira: onaylayanlar, eksik } = await this.sira(kayit, birimler);
+    async hazirlik(kayit: KabulKaydi): Promise<{ engel: string | null; onaylayanlar: OnayMakami[]; atlanan: string[]; riskGorusu: boolean; enGec: string }> {
+        const birimler = await orgBirimleri(this.prisma), { sira: onaylayanlar, eksik, atlanan } = await this.sira(kayit, birimler);
         const engel = await this.talepEngeli(kayit) ?? (onaylayanlar.length ? null
             : eksik.length ? makamEksik(eksik)
             : `${kayit.birim} organizasyon yapısında bir üst birime bağlı değil. Sistem yöneticisi Organizasyon Yapısı ekranından bağlasın.`);
-        return { engel, onaylayanlar, riskGorusu: !riskBirimiMi(birimler, kayit.birim), enGec: gunAnahtari(this.enGecBitis()) };
+        return { engel, onaylayanlar, atlanan: atlanan.map(m => m.makam), riskGorusu: !riskBirimiMi(birimler, kayit.birim), enGec: gunAnahtari(this.enGecBitis()) };
     }
 
     private enGecBitis = (acilis?: Date) => ayEkle(new Date(), akisKurali('RISK_KABULU', KURAL.EN_UZUN_SURE, acilis));
@@ -353,16 +353,7 @@ export class RiskKabuluService implements OnModuleInit {
         const sure = getActiveGovernanceConfig().findingPolicy.unitResponseDeadlineDays;
         await this.sirayla(TALEP_SURUYOR, async k => {
             const gecen = isGunuFarki(k.asamaTarihi, bugun);
-            if (k.durum === RISK_KABULU.ONAYDA && !(await this.makam(k)).kisiler.length) {
-                // Onaylayacak yönetici ayrıldıysa talep yeni makama geçer.
-                const [yeni] = (await this.sira(k)).sira;
-                if (yeni && yeni.birim !== k.onayBirimi) {
-                    await this.prisma.riskKabulu.update({ where: { id: k.id }, data: { onayBirimi: yeni.birim, asamaTarihi: bugun } });
-                    await this.imzalar.bekleyenMakamiDegistir('RiskKabulu', k.id, yeni.makam);
-                    await this.siradakineBildir({ ...k, onayBirimi: yeni.birim });
-                }
-                return;
-            }
+            if (k.durum === RISK_KABULU.ONAYDA && await this.onayiYukariTasi(k, gecen >= sure, bugun)) return;
             if (gecen < sure) return;
             if (k.durum !== RISK_KABULU.IADEDE) {
                 if (gecen % sure) return;
@@ -375,6 +366,29 @@ export class RiskKabuluService implements OnModuleInit {
             await this.logla(k, 'Risk kabulü talebi düştü', 'İade edilen talep süresinde düzeltilmedi.');
             await this.birime(k, 'Risk kabulü talebiniz düştü', `${adi(k)}. İade edilen talep süresinde düzeltilmedi. Riski gidermek için aksiyon alın.`, 'warning');
         });
+    }
+
+    /**
+     * Kadrosu boşalan ya da yanıt süresi boyunca bekletip hâlâ izinde olan ve vekili bulunmayan yöneticinin onayı bir üste geçer.
+     * Üstte de onay verecek kimse yoksa sistem yöneticisi ve Risk Yönetimi haberdar edilir.
+     */
+    private async onayiYukariTasi(k: Kabul, sureDoldu: boolean, bugun: Date): Promise<boolean> {
+        const { kisiler, makam } = await this.makam(k), bos = !kisiler.length;
+        if (!bos && !(sureDoldu && kisiler.every(x => x.izinli))) return false;
+        const yeni = await birUstMakam(this.prisma, await orgBirimleri(this.prisma), k.birim, k.onayBirimi, YANIT[k.kaynak as RiskKabuluKaynagi]);
+        if (!yeni) {
+            if (!bos) return false;
+            const { eksik } = await this.sira(k), ileti = { title: 'Risk kabulünü onaylayacak yönetici yok', type: 'warning', category: 'Risk Kabulü' } as const;
+            await this.bildirimler.notifyByPermission('ADMIN:ORG_MANAGE', { ...ileti, description: makamEksik(eksik), module: 'settings', link: '/settings/organization' });
+            await this.riske(ileti.title, `${k.birim}, ${adi(k)}. ${makam} görevinde kimse yok. Kişi tanımlanınca talep kaldığı yerden devam eder.`, k.id, 'warning');
+            return true;
+        }
+        const { count } = await this.prisma.riskKabulu.updateMany({ where: { id: k.id, durum: k.durum, onayBirimi: k.onayBirimi }, data: { onayBirimi: yeni.birim, asamaTarihi: bugun } });
+        if (!count) return true;
+        await this.imzalar.bekleyenMakamiDegistir('RiskKabulu', k.id, yeni.makam);
+        await this.logla(k, 'Risk kabulünün onayı bir üst yöneticiye geçti', `${makam} ${bos ? 'görevinde kimse yok' : 'izinde ve vekili yok'}. Onayı ${yeni.makam} verecek.`);
+        await this.siradakineBildir({ ...k, onayBirimi: yeni.birim });
+        return true;
     }
 
     /** Süresi dolan kabulün kaydı yeniden açılır. Dolmasına 30 ve 7 gün kala birime haber verilir. */

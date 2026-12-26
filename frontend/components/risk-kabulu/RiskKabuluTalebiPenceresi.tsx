@@ -23,9 +23,9 @@ interface Props {
 }
 
 /** Kararı kimlerin vereceği cümleyle yazar. */
-function kararYolu({ onaylayanlar, riskGorusu }: RiskKabuluHazirligi): string {
+function kararYolu({ onaylayanlar, atlanan, riskGorusu }: RiskKabuluHazirligi): string {
     const kim = onaylayanlar.map(o => `${o.kisiler.map(k => k.ad).join(' ya da ')} (${o.makam})`).join(', ardından ');
-    return `${riskGorusu ? 'Önce Risk Yönetimi görüş verir, görüş olumluysa' : 'Talebinizi'} ${kim} onaylar.`;
+    return `${riskGorusu ? 'Önce Risk Yönetimi görüş verir, görüş olumluysa' : 'Talebinizi'} ${kim} onaylar.${atlanan.length ? ` ${atlanan.join(' ve ')} görevinde şu an kimse olmadığı için onay bir üst yöneticiye geçti.` : ''}`;
 }
 
 export default function RiskKabuluTalebiPenceresi({ baslik, altBaslik, kayit, ilk, bekliyor, onClose, onGonder }: Props) {

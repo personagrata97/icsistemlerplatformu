@@ -89,7 +89,7 @@
 - Risk uyarısında "kısmen" yoktur, ölçülen değerin doğru olup olmadığı sorulur.
 - Reddedilen itiraz aynı tebliğ için yinelenemez. Kabul edilen itirazda bulgunun tebliği geri alınır, bulgu düzeltilir ya da silinir.
 - Birim adına yanıt veren kişi o yanıtı değerlendiremez, bulguyu kapatamaz.
-- İlkinden sonraki süre uzatmada onaylayan Genel Müdür Yardımcısının adı ve onay belgesi zorunludur.
+- İlkinden sonraki süre uzatmada onaylayan üst yöneticinin adı ve onay belgesi zorunludur.
 - Aksiyonun sorumlusu boş bırakılamaz.
 
 ## Y-14 — Risk kabulü
@@ -97,7 +97,10 @@
 - **Durum: YAPILDI (26.12.2026).**
 - Talebi birim açar: gerekçe, alacağı önlem ve kabulün bitiş tarihi zorunludur. Süresiz kabul yoktur, en uzun süre Ayarlar > İş Akışları > Risk Kabulü ekranındadır (varsayılan 12 ay).
 - Risk Yönetimi görüş verir (`RISK:ACCEPTANCE_REVIEW`). Olumsuz görüş talebi bitirir. Olumlu görüşten sonra birimin bağlı olduğu Genel Müdür Yardımcısı onaylar. Kişi, organizasyon yapısındaki sorumlu ve vekilden bulunur.
-- Genel Müdür Yardımcısı tanımlı değilse Genel Müdür onaylar. Kritik riskte ikisi de onaylar. Bu kural da Ayarlar > İş Akışları > Risk Kabulü ekranından, Risk Yönetimi yöneticisince değiştirilir. Açık talep, açıldığı günkü kuralla ilerler. Genel Müdür tanımlı değilken kritik risk için talep açılamaz, eksik yöneticinin ünvanı ve hangi birime sorumlu seçileceği ekranda yazar.
+- Üst yönetici birimin türünden değil yerinden bulunur: birimin üstünde, Genel Müdürlüğe doğrudan bağlı birimin sorumlusudur. Kuruma göre Genel Müdür Yardımcısı, Direktör ya da Grup Başkanı olabilir. Bulgu doğrudan Genel Müdüre bağlı birimdeyse Genel Müdür onaylar.
+- Üst yönetici tanımlı değilse Genel Müdür onaylar.
+- Kadro boşluğu: talep beklerken yönetici ayrılırsa onay ertesi sabah bir üste geçer ve geçmişe yazılır. Üstte de kimse yoksa talep bekler, sistem yöneticisi ile Risk Yönetimi haberdar edilir. Yönetici izinde ve vekili yoksa talep yanıt süresi kadar bekler, sonra bir üste geçer.
+- Gecikme bildirimi, üst birimin adresi yoksa onun üstündeki birime gider. Bir işi yapacak yetkide hiç kullanıcı kalmadıysa sistem yöneticisine haber verilir. Kritik riskte ikisi de onaylar. Bu kural da Ayarlar > İş Akışları > Risk Kabulü ekranından, Risk Yönetimi yöneticisince değiştirilir. Açık talep, açıldığı günkü kuralla ilerler. Genel Müdür tanımlı değilken kritik risk için talep açılamaz, eksik yöneticinin ünvanı ve hangi birime sorumlu seçileceği ekranda yazar.
 - İç sistemler birimlerinin talebini Kurul onaylar. Risk Yönetiminin kendi kaydında görüş adımı yoktur.
 - İsteyen, görüş veren ve onaylayan ayrı kişilerdir. Birimin kendi çalışanı onaylayamaz.
 - Teftiş Kurulu ve İç Kontrol riski kabul etmez. Mevzuata aykırılık ya da suistimal varsa talebi durdurur.

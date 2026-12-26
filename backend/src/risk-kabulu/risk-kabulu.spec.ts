@@ -15,7 +15,7 @@ import type { AuthService } from '../auth/auth.service';
 import { akisAyarlariniOku } from '../common/akis-ayari/ek-durum';
 import { IsAkisiService } from '../common/akis-ayari/is-akisi.service';
 import { IMZA, ImzaService, makamliUnvan } from '../imza/imza.service';
-import { imzaMakami, makamAdi } from './onay-makami';
+import { imzaMakami, makamAdi, onayBirimleri } from './onay-makami';
 import { RiskKabuluService } from './risk-kabulu.service';
 
 const GUN = 86400000, gun = (n: number) => new Date(Date.now() + n * GUN).toISOString().slice(0, 10);
@@ -126,15 +126,71 @@ describe('Risk kabulü', () => {
         expect(makamAdi({ name: 'Operasyon Genel Müdür Yardımcılığı', type: 'Genel Müdür Yardımcılığı' })).toBe('Operasyon Genel Müdür Yardımcısı');
         expect(makamAdi({ name: 'Satış Direktörlüğü', type: 'Direktörlük' })).toBe('Satış Direktörü');
         expect(makamAdi({ name: 'Yönetim Kurulu', type: 'Kurul' })).toBe('Yönetim Kurulu');
-        const makam = { birim: 'Genel Müdürlük', makam: 'Genel Müdür', kisiler: [{ id: 'a', ad: 'A', unvan: null, vekil: false }, { id: 'b', ad: 'B', unvan: null, vekil: true }] };
+        const makam = { birim: 'Genel Müdürlük', makam: 'Genel Müdür', kisiler: [{ id: 'a', ad: 'A', unvan: null, vekil: false, izinli: false }, { id: 'b', ad: 'B', unvan: null, vekil: true, izinli: false }] };
         expect([imzaMakami(makam, 'a'), imzaMakami(makam, 'b')]).toEqual(['Genel Müdür', 'Genel Müdür Vekili']);
         expect(makamliUnvan('Genel Müdür Yardımcısı', 'Operasyon Genel Müdür Yardımcısı')).toEqual(['Operasyon Genel Müdür Yardımcısı']);
         expect(makamliUnvan('Müdür', 'Yönetim Kurulu')).toEqual(['Müdür', 'Yönetim Kurulu']);
     });
 
+    it('üst yönetici birimin türünden değil yerinden bulunur: Genel Müdüre bağlı yönetici direktör de olabilir', () => {
+        const b = (name: string, type: string, parentId: string | null, moduller = '') => ({ id: name, name, type, parentId, moduller });
+        const sema = [
+            b('YK', 'Kurul', null), b('GM', 'Genel Müdürlük', 'YK'), b('Satış Direktörlüğü', 'Direktörlük', 'GM'), b('Satış', 'Müdürlük', 'Satış Direktörlüğü'), b('Satış Servisi', 'Servis', 'Satış'),
+            b('Hazine GMY', 'Genel Müdür Yardımcılığı', 'GM'), b('Mali Direktörlük', 'Direktörlük', 'Hazine GMY'), b('Muhasebe', 'Servis', 'Mali Direktörlük'),
+            b('Krediler', 'Grup Başkanlığı', 'GM'), b('Tahsis', 'Müdürlük', 'Krediler'), b('Risk', 'Müdürlük', 'YK', 'risk'),
+        ];
+        expect(onayBirimleri(sema, 'Satış')).toEqual(['Satış Direktörlüğü', 'GM']);
+        expect(onayBirimleri(sema, 'Satış Servisi')).toEqual(['Satış Direktörlüğü', 'GM']);
+        expect(onayBirimleri(sema, 'Muhasebe')).toEqual(['Hazine GMY', 'GM']);
+        expect(onayBirimleri(sema, 'Tahsis')).toEqual(['Krediler', 'GM']);
+        expect(onayBirimleri(sema, 'Satış Direktörlüğü')).toEqual(['GM']);
+        expect(onayBirimleri(sema, 'Risk')).toEqual(['YK']);
+        // Genel Müdürlük tanımlanmamış kurumda en üstteki birimler
+        expect(onayBirimleri([b('Satış Direktörlüğü', 'Direktörlük', null), b('Satış', 'Müdürlük', 'Satış Direktörlüğü')], 'Satış')).toEqual(['Satış Direktörlüğü']);
+        expect(makamAdi({ name: 'Satış', type: 'Direktörlük' })).toBe('Satış Direktörü');
+        expect(makamAdi({ name: 'Krediler', type: 'Grup Başkanlığı' })).toBe('Krediler Grup Başkanı');
+    });
+
     it('Genel Müdür Yardımcısı tanımlı değilse Genel Müdür onaylar', async () => {
         const f = await bulgu({ department: 'Satış' });
-        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('satis'))).toMatchObject({ engel: null, onaylayanlar: [{ birim: 'Genel Müdürlük', makam: 'Genel Müdür' }] });
+        expect(await portal.kabulHazirligi('TEFTIS', f.id, await p('satis'))).toMatchObject({ engel: null, onaylayanlar: [{ birim: 'Genel Müdürlük', makam: 'Genel Müdür' }], atlanan: ['Satış GMY'] });
+    });
+
+    describe('talep beklerken onaylayacak yönetici kalmazsa', () => {
+        const kadro = (id: string, sorumluId: string | null) => db.orgUnit.update({ where: { id }, data: { sorumluId } });
+        const gorusle = async () => { const f = await bulgu(), id = await iste(f.id); await kabuller.islem(id, 'OLUMLU_GORUS', NOT, await u('risk')); return id; };
+        afterEach(async () => { await kadro('gmyo', 'gmy'); await kadro('gm', 'gm'); await db.user.update({ where: { id: 'gmy' }, data: { department: 'Operasyon GMY' } }); await db.userLeave.deleteMany(); });
+
+        it('kadro boşalınca onay Genel Müdüre geçer ve geçmişe yazılır', async () => {
+            const id = await gorusle();
+            await kadro('gmyo', null);
+            await kabuller.sureleriIzle();
+            expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Genel Müdürlük' });
+            expect(kayit.createLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'Risk kabulünün onayı bir üst yöneticiye geçti', details: expect.stringContaining('görevinde kimse yok') }));
+            await kabuller.islem(id, 'ONAYLA', NOT, await u('gm'), 'dogru');
+            expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.KABUL });
+        });
+
+        it('Genel Müdür kadrosu da boşsa talep beklemede kalır, Risk Yönetimi haberdar edilir, kişi tanımlanınca sürer', async () => {
+            const id = await gorusle();
+            await kadro('gmyo', null); await kadro('gm', null);
+            await kabuller.sureleriIzle();
+            expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.ONAYDA, onayBirimi: 'Operasyon GMY' });
+            expect(await bildirimler('risk')).toContain('Risk kabulünü onaylayacak yönetici yok');
+            await kadro('gmyo', 'gmy');
+            await kabuller.islem(id, 'ONAYLA', NOT, await u('gmy'), 'dogru');
+            expect(await oku(id)).toMatchObject({ durum: RISK_KABULU.KABUL });
+        });
+
+        it('vekili olmayan yönetici izindeyse talep süresi kadar bekler, sonra bir üste geçer', async () => {
+            const id = await gorusle(), simdi = Date.now();
+            await db.userLeave.create({ data: { userId: 'gmy', type: 'Yıllık İzin', status: 'Onaylandı', startDate: new Date(simdi - 3 * GUN), endDate: new Date(simdi + 40 * GUN) } });
+            await kabuller.sureleriIzle();
+            expect(await oku(id)).toMatchObject({ onayBirimi: 'Operasyon GMY' });
+            await db.riskKabulu.update({ where: { id }, data: { asamaTarihi: new Date(simdi - 30 * GUN) } });
+            await kabuller.sureleriIzle();
+            expect(await oku(id)).toMatchObject({ onayBirimi: 'Genel Müdürlük' });
+        });
     });
 
     it('Genel Müdür tanımlı değilken kritik risk yalnız Genel Müdür Yardımcısının onayıyla kabul edilmez', async () => {

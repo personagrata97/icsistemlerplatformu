@@ -96,7 +96,7 @@ export default function BulguSureleriFormu({ deger: f, onDegis }: { deger: Bulgu
                     ))}
                 </div>
                 <p className="mb-3 mt-2 text-xs text-slate-500">Gün sınırı ilk uzatma içindir.</p>
-                <AyarSatiri ad="Sonraki uzatmalarda bağlı Genel Müdür Yardımcısının onayı aransın" acik={f.secondExtensionNeedsApproval} onDegis={secondExtensionNeedsApproval => onDegis({ secondExtensionNeedsApproval })} />
+                <AyarSatiri ad="Sonraki uzatmalarda birimin üst yöneticisinin onayı aransın" acik={f.secondExtensionNeedsApproval} onDegis={secondExtensionNeedsApproval => onDegis({ secondExtensionNeedsApproval })} />
             </SectionCard>
 
             <SectionCard title="Yıl Sonu Dönemi" icon={<CalendarOff size={16} />} compact>

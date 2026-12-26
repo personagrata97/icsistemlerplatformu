@@ -111,7 +111,7 @@ export class BulguTakibiService {
             });
             return this.kaydet(liste, 'Gecikme üst kademeye bildirildi', 'Teftiş Kurulu yönetimine bildirildi');
         }
-        const kart = k.alici === 'UST_BIRIM' ? (await this.prisma.orgUnit.findUnique({ where: { name: birim }, include: { parent: true } }))?.parent : await this.prisma.orgUnit.findUnique({ where: { id: k.birimId ?? '' } });
+        const kart = k.alici === 'UST_BIRIM' ? await this.adresliUstBirim(birim) : await this.prisma.orgUnit.findUnique({ where: { id: k.birimId ?? '' } });
         const alicilar = await birimAlicilari(this.prisma, kart?.name), gitti = await epostaEkle(this.prisma, 'BULGU_GECIKME', { ...alicilar, alanlar: { Birim: birim, Kayıtlar: tablo(liste) } });
         if (gitti) return this.kaydet(liste, 'Gecikme üst kademeye bildirildi', `${kart!.name} bilgilendirildi`);
         // Bildirim sessizce kaybolmaz: neden gitmediğini Teftiş Kurulu öğrenir.
@@ -120,6 +120,17 @@ export class BulguTakibiService {
             description: kart ? `${birim}, ${liste.map(i => no(i.bulgu)).join(', ')}. ${alicilar.eksik ?? 'Bu e-posta Ayarlar ekranından kapatılmış.'}` : `${birim} biriminin bağlı olduğu birim organizasyon yapısında tanımlı değil.`,
         });
         return this.kaydet(liste, 'Gecikme üst kademeye bildirilemedi', kart ? alicilar.eksik ?? 'E-posta metni kapalı' : 'Üst birim tanımlı değil');
+    }
+
+    /** Bir üst birim. Kadrosu boşsa ve adresi yoksa onun üstüne bakılır, hiçbirinde adres yoksa ilk üst birim döner. */
+    private async adresliUstBirim(birim: string) {
+        const ustu = async (nerede: { name: string } | { id: string }) => (await this.prisma.orgUnit.findUnique({ where: nerede, include: { parent: true } }))?.parent ?? null;
+        const ilk = await ustu({ name: birim }), bakilan = new Set<string>();
+        for (let b = ilk; b && !bakilan.has(b.id); b = await ustu({ id: b.id })) {
+            if (!(await birimAlicilari(this.prisma, b.name)).eksik) return b;
+            bakilan.add(b.id);
+        }
+        return ilk;
     }
 
     private async kaydet(liste: Izlenen[], action: string, ayrinti: string) {

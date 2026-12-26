@@ -521,7 +521,7 @@ export class FindingService {
         });
         await this.auditLogService.createLog({
             action: 'Süre uzatma talep edildi',
-            details: `Yeni termin tarihi olarak ${tarihYaz(yeni)} istendi. Gerekçe: ${gerekce}${ustOnaylayan ? ` Onaylayan Genel Müdür Yardımcısı: ${ustOnaylayan}.` : ''}`,
+            details: `Yeni termin tarihi olarak ${tarihYaz(yeni)} istendi. Gerekçe: ${gerekce}${ustOnaylayan ? ` Onaylayan üst yönetici: ${ustOnaylayan}.` : ''}`,
             targetType: 'Finding',
             targetId: finding.id,
         });
