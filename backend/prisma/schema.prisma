@@ -445,7 +445,6 @@ model Audit {
   isDeleted           Boolean                   @default(false)
   deletedAt           DateTime?
   deletedById         String?
-  unitId              String?
   processId           String?
   deletionComment     String?
   deletionReason      String?
@@ -497,7 +496,6 @@ model Audit {
 
   @@index([auditCode])
   @@index([creatorId])
-  @@index([unitId])
   @@index([status])
   @@index([isDeleted])
   @@index([department])
@@ -997,99 +995,104 @@ model BulguAdayiKarari {
   @@map("bulgu_adayi_karari")
 }
 
+/// Denetlenecek birim ya da konu. Risk puanı, seviyesi ve sıradaki denetim saklanmaz; audit/evren/evren-hesabi.ts her okumada kayıtlardan hesaplar.
 model AuditableUnit {
-  id                   String              @id @default(cuid())
-  name                 String
-  code                 String?
-  type                 String
-  parentId             String?
-  orgUnitId             String?
-  orgUnit              OrgUnit?            @relation(fields: [orgUnitId], references: [id])
-  riskLevel            String
-  description          String?
-  manager              String?
-  location             String?
-  employeeCount        Int?
-  transactionVolume    String?
-  financialImpact      String?
-  riskScore            Int?
-  impactScore          Int?                @default(1) // Etki (1-5)
-  likelihoodScore      Int?                @default(1) // Olasılık (1-5)
-  residualRiskScore    Int?
-  auditCycle           Int?
-  lastAuditDate        String?
-  lastAuditId          String?
-  nextAuditDate        String?
-  estimatedDays        Int?
-  status               String              @default("Aktif")
-  notes                String?
-  strategicAlignment   String?
-  businessCriticality  String?
-  regulations          String?
-  mandatoryAudit       Boolean?
-  lastAuditResult      String?
-  openFindingsCount    Int?                @default(0)
-  inherentRisk         String?
-  controlEffectiveness String?
-  changeRisk           Boolean?            @default(false)
-  requiredExpertise    String?
-  previousAuditDays    Int?
-  created_at           DateTime            @default(now())
-  updated_at           DateTime            @updatedAt
-  audits               Audit[]
-  planItems            AuditPlanItem[]
-  ethicsReports        EthicsReport[]      @relation("UnitEthics")
-  processes            Process[]
+  id                String    @id @default(cuid())
+  name              String    // Organizasyondaki birimse adı oradan gelir, birlikte değişir
+  code              String    // Bulgu numaralarının başındaki kısaltma
+  orgUnitId         String?   // Boşsa birime bağlı olmayan denetim konusu
+  description       String?
+  status            String    @default("Aktif") // Aktif, Pasif
+  durumGerekcesi    String?
+  /// Risk değerlendirmesi: Düşük, Orta, Yüksek
+  maliEtki          String?
+  islemHacmi        String?
+  suistimal         String?
+  karmasiklik       String?
+  kritiklik         String?
+  calisanSayisi     Int?
+  degisim           String? // Son bir yılda değişenler, virgülle ayrılır
+  kontrolEtkinligi  String?   // Zayıf, Orta, Güçlü
+  degerlendirmeNotu String?
+  degerlendirildi   DateTime?
+  degerlendirenId   String?
+  /// Puandan çıkan seviyenin yerine gerekçesiyle seçilen seviye
+  elleSeviye        String?
+  elleGerekce       String?
+  denetimAraligi    Int?      // Yıl; boşsa Denetim Kuralları'ndaki aralık
+  zorunluDenetim    Boolean   @default(false)
+  zorunluDayanak    String?
+  tahminiGun        Int?
+  oncekiDenetim     DateTime? // Sistemden önce yapılmış son denetim
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
 
+  orgUnit       OrgUnit?        @relation(fields: [orgUnitId], references: [id])
+  degerlendiren User?           @relation("EvrenDegerlendireni", fields: [degerlendirenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  audits        Audit[]
+  planItems     AuditPlanItem[]
+  processes     Process[]
+
+  @@index([orgUnitId])
   @@map("auditable_unit")
 }
 
+/// Denetimde ya da bulguda kullanılmış süreç, risk ve kontrol silinmez, aktif=false olur.
 model Process {
   id          String        @id @default(cuid())
   unitId      String
   name        String
   description String?
   owner       String?
+  aktif       Boolean       @default(true)
   created_at  DateTime      @default(now())
   updated_at  DateTime      @updatedAt
   unit        AuditableUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
   risks       Risk[]
 
+  @@index([unitId])
   @@map("process")
 }
 
 model Risk {
   id          String    @id @default(cuid())
   processId   String
-  code        String?
+  code        String    // Birim içinde sıra: R-01
   name        String
   description String?
-  category    String
-  level       String
+  olasilik    Int?      // 1-5, kontrol olmasaydı
+  etki        Int?
+  aktif       Boolean   @default(true)
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
   controls    Control[]
   process     Process   @relation(fields: [processId], references: [id], onDelete: Cascade)
 
+  @@index([processId])
   @@map("risk")
 }
 
+/// controlItemId doluysa bilgiler İç Kontrol envanterinden gelir; envanterdeki değişiklik aynı anda buraya da yazılır.
 model Control {
-  id          String      @id @default(cuid())
-  riskId      String
-  code        String?
-  name        String
-  description String?
-  owner       String?
-  type        String?
-  frequency   String?
-  source      String?
-  method      String?
-  created_at  DateTime    @default(now())
-  updated_at  DateTime    @updatedAt
-  tests       AuditTest[]
-  risk        Risk        @relation(fields: [riskId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  riskId        String
+  controlItemId String?
+  code          String       // Birim içinde sıra: K-01
+  name          String
+  description   String?
+  owner         String?
+  type          String?
+  frequency     String?
+  method        String?
+  aktif         Boolean      @default(true)
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+  tests         AuditTest[]
+  risk          Risk         @relation(fields: [riskId], references: [id], onDelete: Cascade)
+  controlItem   ControlItem? @relation(fields: [controlItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@index([riskId])
+  @@index([controlItemId])
   @@map("control")
 }
 
@@ -1373,6 +1376,7 @@ model User {
   riskBilancolari           RiskBilanco[]          @relation("RiskBilancosu")
   riskAksiyonlari           RiskAction[]           @relation("RiskAksiyonuOlusturan")
   sahipOlunanKontroller     ControlItem[]          @relation("KontrolSahibi")
+  evrenDegerlendirmeleri    AuditableUnit[]        @relation("EvrenDegerlendireni")
   yapilanKontrolTestleri    ControlTest[]          @relation("KontrolTestiYapan")
   onaylananKontrolTestleri  ControlTest[]          @relation("KontrolTestiOnaylayan")
   acilanEksiklikler         ControlDeficiency[]    @relation("EksiklikAcan")
@@ -1868,8 +1872,6 @@ model EthicsReport {
 
   // Finding & Audit Connection (NEW)
   linkedFindingId String?
-  targetUnitId    String?
-  targetUnit      AuditableUnit? @relation("UnitEthics", fields: [targetUnitId], references: [id])
 
   // Email Integration (NEW)
   emailMessageId            String? // Original email Message-ID for threading
@@ -2455,6 +2457,7 @@ model ControlItem {
   tests        ControlTest[]
   deficiencies ControlDeficiency[]
   assessments  ControlAssessmentItem[]
+  evren        Control[]
 
   @@index([department])
   @@index([status])
@@ -2609,16 +2612,6 @@ model ControlAssessmentItem {
   @@unique([assessmentId, controlId])
   @@index([controlId])
   @@map("control_assessment_item")
-}
-
-model AuditParameter {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  name        String
-  value       String
-  description String?
-  updatedAt   DateTime @updatedAt
-  updatedBy   String?
 }
 
 model OrgUnit {

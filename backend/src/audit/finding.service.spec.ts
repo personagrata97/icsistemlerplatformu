@@ -7,7 +7,6 @@ import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { AuditRiskService } from './audit-risk.service';
 
 jest.mock('fs');
 jest.mock('bcrypt', () => ({
@@ -50,7 +49,6 @@ describe('FindingService', () => {
 
     const mockAuditron = {};
     const mockAuditLog = { createLog: jest.fn(), getHistoryOf: jest.fn() };
-    const mockAuditRisk = { updateOpenFindingsCount: jest.fn() };
     const mockKanit = { ekle: jest.fn() };
     const mockWorkflow = { denetle: jest.fn(), yurut: jest.fn(), kendiliginden: jest.fn() };
     const mockPdfReport = { generatePdf: jest.fn() };
@@ -68,7 +66,6 @@ describe('FindingService', () => {
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('NO-2026-001') } },
                 { provide: AuditLogService, useValue: mockAuditLog },
-                { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: FindingWorkflowService, useValue: mockWorkflow },
                 { provide: KanitService, useValue: mockKanit },
             ],

@@ -57,7 +57,7 @@ export default function PlanaDenetimEkle({ plan, onClose, onEklendi }: { plan: P
             <div className="space-y-4">
                 {birimler?.length === 0 ? (
                     <Alert
-                        variant="warning" title="Denetim evreninde etkin birim yok" description="Plan hazırlamak için önce denetlenecek birimleri denetim evrenine ekleyin."
+                        variant="warning" title="Denetim evreninde birim yok" description="Plan hazırlamak için önce denetlenecek birimleri denetim evrenine ekleyin."
                         action={<Button size="sm" variant="secondary" onClick={() => router.push('/audit/universe')}>Denetim Evreni</Button>}
                     />
                 ) : (
@@ -89,9 +89,9 @@ export default function PlanaDenetimEkle({ plan, onClose, onEklendi }: { plan: P
                                         </div>
                                     ),
                                 },
-                                { key: 'riskLevel', header: 'Risk Seviyesi', type: 'risk', width: '120px' },
-                                { key: 'lastAuditDate', header: 'Son Denetim', type: 'date', width: '140px' },
-                                { key: 'onerilenGun', header: 'Tahmini Gün', type: 'number', width: '120px' },
+                                { key: 'seviye', header: 'Risk Seviyesi', type: 'risk', width: '120px' },
+                                { key: 'sonDenetim', header: 'Son Denetim', type: 'date', width: '140px' },
+                                { key: 'tahminiGun', header: 'Süre (iş günü)', type: 'number', width: '130px' },
                             ]} loading={birimler === null} rowKey="id" paginated itemsPerPage={8} itemUnit="birim"
                             selectable selectedKeys={secilen} onSelectionChange={setSecilen}
                             {...liste.tablo} hasActiveFilters={liste.suzulu || yalnizNedenli} onClearFilters={() => { liste.temizle(); setYalnizNedenli(false); }}

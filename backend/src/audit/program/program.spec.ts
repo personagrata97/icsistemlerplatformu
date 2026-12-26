@@ -152,7 +152,7 @@ describe('çalışma programı servisi', () => {
         kayit.program.onayDurumu = PROGRAM.TASLAK;
         await expect(servis.adimEkle('p1', [{ title: 'Yeni' }], MUFETTIS)).resolves.toEqual({ eklenen: 1 });
         await expect(servis.adimEkle('p1', [{ title: 'Yeni', assigneeId: 'baska' }], MUFETTIS)).rejects.toThrow('denetim ekibinden');
-        await expect(servis.adimEkle('p1', [{ controlId: 'k9' }], MUFETTIS)).rejects.toThrow('kontrol matrisinde bulunamadı');
+        await expect(servis.adimEkle('p1', [{ controlId: 'k9' }], MUFETTIS)).rejects.toThrow('birimin süreçlerinde bulunamadı');
     });
 
     it('çalışılmaya başlanan adım silinemez, görülemeyen denetim bulunamaz', async () => {

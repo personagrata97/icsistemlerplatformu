@@ -66,12 +66,32 @@ export interface GovernanceSamplingAndRiskConfig {
     annualCpeTargetHours: number;
 }
 
+/** Denetim evrenindeki birimlerin risk puanı. Oranlar yüzde, puanlar 100 üzerindendir. */
+export interface GovernanceEvrenRiskiConfig {
+    agirliklar: Record<'maliEtki' | 'suistimal' | 'islemHacmi' | 'karmasiklik' | 'kritiklik' | 'calisan', number>;
+    calisanEsikleri: { orta: number; yuksek: number };
+    degisimArtisi: number;
+    kalanRiskOrani: Record<'Güçlü' | 'Orta' | 'Zayıf', number>; // Kontrol etkinliğine göre doğal riskin ne kadarının kaldığı
+    acikBulguPuani: Record<'Kritik' | 'Yüksek' | 'Orta' | 'Düşük', number>;
+    acikBulguTavani: number;
+    kapananBulguPuani: Record<'Kritik' | 'Yüksek', number>;
+    kapananBulguTavani: number;
+    kapananBulguYili: number;
+    kontrolPuani: number;
+    kontrolTavani: number;
+    uyariPuani: number;
+    uyariTavani: number;
+    seviyeEsikleri: Record<'Kritik' | 'Yüksek' | 'Orta', number>;
+    degerlendirmeAyi: number; // Risk değerlendirmesinin kaç ayda bir yenileneceği
+}
+
 export interface GovernanceConfig {
     schemaVersion: number;
     identity: GovernanceIdentityConfig;
     workflow: GovernanceWorkflowConfig;
     findingPolicy: GovernanceFindingPolicyConfig;
     samplingAndRisk: GovernanceSamplingAndRiskConfig;
+    evrenRiski: GovernanceEvrenRiskiConfig;
 }
 
 /** Yüklenen prosedür metninden okunan, yürürlükteki değerden farklı kural */
@@ -180,6 +200,23 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         internalQualityReviewYears: 1,
         externalQualityReviewYears: 5,
         annualCpeTargetHours: 40,
+    },
+    evrenRiski: {
+        agirliklar: { maliEtki: 3, suistimal: 3, islemHacmi: 2, karmasiklik: 2, kritiklik: 1, calisan: 1 },
+        calisanEsikleri: { orta: 20, yuksek: 50 },
+        degisimArtisi: 20,
+        kalanRiskOrani: { 'Güçlü': 40, 'Orta': 70, 'Zayıf': 100 },
+        acikBulguPuani: { 'Kritik': 10, 'Yüksek': 6, 'Orta': 3, 'Düşük': 1 },
+        acikBulguTavani: 20,
+        kapananBulguPuani: { 'Kritik': 3, 'Yüksek': 1 },
+        kapananBulguTavani: 10,
+        kapananBulguYili: 3,
+        kontrolPuani: 5,
+        kontrolTavani: 15,
+        uyariPuani: 5,
+        uyariTavani: 15,
+        seviyeEsikleri: { 'Kritik': 85, 'Yüksek': 65, 'Orta': 40 },
+        degerlendirmeAyi: 12,
     },
 };
 

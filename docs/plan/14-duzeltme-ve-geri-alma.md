@@ -24,7 +24,8 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | Bulgu, risk ve kontrol aksiyonu | Yanıtla birlikte düzeltilir | Gerekçeyle düzeltilir ya da yapılmadan kapatılır | Bulgu yeniden açılır |
 | Süre uzatma talebi | - | Gönderen geri çeker | Yeni talep |
 | Örneklem | Kayıtların sonucu değiştirilir ya da kaldırılır; Sil (gerekçe) | - | Yeniden Aç (gerekçe); inceleme sonuçları kalır, kanaat yeniden verilir. Bulguya dönüşen ya da onaylı test adımına bağlı örneklem açılmaz |
-| Resmî yazı, toplantı | Düzenle, Sil | Gönderilen yazı gerekçeyle taslağa döner | Gerçekleşen toplantı düzeltilir, silinmez |
+| Denetim evreni | Birim, süreç, risk ve kontrol düzenlenir; kullanılmamış birim silinir | - | Birim gerekçeyle pasife alınır, Etkinleştir; süreç, risk ve kontrol çıkarılır, Geri Yükle |
+| Yazı, toplantı | Düzenle, Sil | Gönderilen yazı gerekçeyle taslağa döner | Gerçekleşen toplantı düzeltilir, silinmez |
 | Kontrol | Düzenle, Sil (testi yoksa) | - | Yürürlükten Kaldır, Yürürlüğe Al |
 | Kontrol testi, eksiklik, öz değerlendirme | Düzenle, Sil | Geri Çek, İade Et | Yeniden Aç |
 | Risk uyarısı | Birime Ata | Yanıtı İade Et, Birimden Geri Al | Yeniden Aç (yeni açık uyarı yoksa) |
@@ -49,4 +50,3 @@ Ekranda silme, iptal ve geri alma üç nokta menüsündedir (`gorunum: 'kaldirma
 | İmzalanmış raporun gerekçeli revizyonu | T-25 |
 | Kalite değerlendirmesi | T-15 |
 | Kurum içi mevzuat | T-17 |
-| Denetim evreni kaydı | T-07 |

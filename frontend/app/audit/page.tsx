@@ -6,7 +6,7 @@ import { Activity } from 'lucide-react';
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip as GrafikImleci, XAxis, YAxis } from 'recharts';
 import AuditActionCards from '@/components/audit/AuditActionCards';
 import IslerimKarti from '@/components/shared/IslerimKarti';
-import RiskHeatmap from '@/components/audit/RiskHeatmap';
+import EvrenHaritasi from '@/components/audit/evren/EvrenHaritasi';
 import PanelListesi from '@/components/panel/PanelListesi';
 import RiskDagilimi from '@/components/panel/RiskDagilimi';
 import GrafikIpucu from '@/components/shared/GrafikIpucu';
@@ -17,9 +17,9 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
-import { auditApi, type AuditableUnit } from '@/lib/audit-api';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { evrenApi, type Evren } from '@/lib/evren';
 import { acikDurumlar, bulguListesi, SONUCLANMIS } from '@/lib/finding-status';
 import { useGrafik } from '@/lib/grafik';
 import { oran, panelApi, type DenetimPaneli } from '@/lib/panel';
@@ -31,7 +31,7 @@ export default function AuditDashboard() {
     const { showToast } = useToast();
     const grafik = useGrafik();
     const [panel, setPanel] = useState<DenetimPaneli | null>(null);
-    const [birimler, setBirimler] = useState<AuditableUnit[]>([]);
+    const [evren, setEvren] = useState<Evren | null>(null);
     const [yil, setYil] = useState<string>(TUM_YILLAR);
     const [okundu, setOkundu] = useState('');
     const [hata, setHata] = useState(false);
@@ -39,9 +39,9 @@ export default function AuditDashboard() {
 
     const yukle = useCallback(async () => {
         try {
-            const [p, b] = await Promise.all([panelApi.denetim(yil === TUM_YILLAR ? undefined : Number(yil)), auditApi.getAuditableUnits()]);
+            const [p, e] = await Promise.all([panelApi.denetim(yil === TUM_YILLAR ? undefined : Number(yil)), evrenApi.liste()]);
             setPanel(p);
-            setBirimler(b?.items ?? b ?? []);
+            setEvren(e);
             setOkundu(formatDateTime(new Date()));
             setHata(false);
         } catch (e) {
@@ -51,7 +51,7 @@ export default function AuditDashboard() {
     }, [yil, showToast]);
     useEffect(() => { yukle(); }, [yukle]);
 
-    if (!panel) return hata ? <EmptyState variant="error" title="Panel yüklenemedi" action={{ label: 'Yeniden Dene', onClick: yukle }} /> : <LoadingState message="Yükleniyor..." />;
+    if (!panel || !evren) return hata ? <EmptyState variant="error" title="Panel yüklenemedi" action={{ label: 'Yeniden Dene', onClick: yukle }} /> : <LoadingState message="Yükleniyor..." />;
     const g = panel.gostergeler;
 
     return (
@@ -93,7 +93,7 @@ export default function AuditDashboard() {
             </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <RiskHeatmap units={birimler} yol="/audit/universe" />
+                <EvrenHaritasi evren={evren} yol="/audit/universe" />
                 <PanelListesi
                     tur="findings" yol="/audit/findings" kayitlar={panel.sonBulgular} bos="Bulgu yok"
                     satir={b => ({ id: b.id, href: `/audit/findings/${b.id}`, code: b.code ?? undefined, title: b.title, subtitle: [b.department, b.dueDate && `Termin: ${formatDate(b.dueDate)}`].filter(Boolean).join(' · '), status: b.status })}

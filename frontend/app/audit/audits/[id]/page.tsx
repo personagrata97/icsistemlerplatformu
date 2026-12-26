@@ -35,6 +35,7 @@ import DenetimEforu from '@/components/audit/detail/DenetimEforu';
 import AuditIletisimTab from '@/components/audit/detail/AuditIletisimTab';
 import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
+import { surecRiski } from '@/lib/evren';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import { takvimApi } from '@/lib/takvim-api';
@@ -261,7 +262,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                 auditId={id} unitId={auditData.auditableUnitId || null} gorevliler={gorevliler} surum={programSurumu}
                                 onDegisti={() => loadData(false)}
                                 onBulguAc={denetimKapali(auditData.status) ? undefined : adim => {
-                                    setSelectedFinding({ auditTestId: adim.id, description: adim.conclusion, risk: adim.control?.risk.level });
+                                    setSelectedFinding({ auditTestId: adim.id, description: adim.conclusion, risk: adim.control ? surecRiski(adim.control.risk) : undefined });
                                     setShowFindingModal(true);
                                 }}
                             />

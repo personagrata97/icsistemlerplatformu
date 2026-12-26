@@ -17,5 +17,10 @@ describe('İç kontrol sabitleri', () => {
         expect(ekran.DEGERLENDIRME_ADI).toEqual(degerlendirme.DEGERLENDIRME_ADI);
     });
 
+    it('riskin seviyesi ekranda ve belgede aynı hesaplanır', () => {
+        const puanlar = [1, 2, 3, 4, 5], hepsi = (f: (o: number, e: number) => unknown) => puanlar.flatMap(o => puanlar.map(e => f(o, e)));
+        expect(hepsi(ekran.riskSeviyesi)).toEqual(hepsi(sunucu.riskSeviyesi));
+    });
+
     it('ekrandaki her test süzgecinin sunucuda karşılığı vardır', () => expect(Object.keys(ekran.TEST_DURUMU).sort()).toEqual(Object.keys(TEST_DURUMU).sort()));
 });

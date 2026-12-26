@@ -6,7 +6,6 @@ import { ekDurumu, ekOnayIster } from '../common/akis-ayari/ek-durum';
 import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
-import { AuditRiskService } from './audit-risk.service';
 import { gorulebilirBulgu } from './audit-access.util';
 import { AKSIYON, bitmemis } from '../common/aksiyon';
 import { DENETIM } from './denetim-durumu';
@@ -29,7 +28,6 @@ export class FindingWorkflowService implements OnModuleInit {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
-        private auditRiskService: AuditRiskService,
     ) { }
 
     onModuleInit() {
@@ -79,7 +77,6 @@ export class FindingWorkflowService implements OnModuleInit {
             targetType: 'Finding',
             targetId: id,
         });
-        await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
         await this.ilgililereBildir(bulgu, islem, hedef, metin, user);
         await akisIlerledi('BULGU', id);
         return { success: true, durum: hedef };
@@ -104,7 +101,6 @@ export class FindingWorkflowService implements OnModuleInit {
         if (hedef === BULGU.RISK_KABUL) await this.aksiyonlariKapat(id, false);
         const bulgu = await this.prisma.finding.findUniqueOrThrow({ where: { id } });
         await this.auditLogService.createLog({ action: 'Durum Güncellendi', details: neden, targetType: 'Finding', targetId: id });
-        await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
         await akisIlerledi('BULGU', id);
         return true;
     }

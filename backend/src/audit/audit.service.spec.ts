@@ -5,7 +5,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditTeamService } from './audit-team.service';
@@ -53,7 +52,6 @@ describe('AuditService Core Logic & Controls', () => {
 
     const mockAuditron = {};
     const mockAuditLog = { createLog: jest.fn() };
-    const mockAuditRisk = { updateOpenFindingsCount: jest.fn() };
     const mockFinding = {};
     const mockTrash = {};
 
@@ -71,7 +69,6 @@ describe('AuditService Core Logic & Controls', () => {
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('NO-2026-001') } },
                 { provide: AuditLogService, useValue: mockAuditLog },
-                { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: FindingService, useValue: mockFinding },
                 { provide: AuditTrashService, useValue: mockTrash },
                 { provide: AuditTeamService, useValue: {} },

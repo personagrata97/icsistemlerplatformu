@@ -23,7 +23,7 @@ export class SamplingController {
     hazirlik(@CurrentUser() user: any) { return this.orneklemler.hazirlik(user); }
 
     @Get('kurallar') @RequirePermissions('AUDIT:VIEW')
-    kurallar() { return this.orneklemler.mevzuatKurallari(); }
+    kurallar() { return this.orneklemler.kurallar(); }
 
     @Post('buyukluk') @RequirePermissions('AUDIT:VIEW')
     buyukluk(@Body() dto: BuyuklukDto) { return this.orneklemler.buyukluk(dto); }

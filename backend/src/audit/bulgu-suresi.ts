@@ -54,14 +54,10 @@ export function uzatmaKontrolu({ risk, sira, eklenen, yeniTermin, ustOnay }: { r
     if (sira === 1 && eklenen > enFazla + k.toleranceDays) throw new BadRequestException(`${risk} riskli bulguda süre ilk seferde en fazla ${enFazla} gün uzatılabilir.`);
 }
 
-/** Şube bulguları için ayrı üst sınır vardır. Şube olduğu önce organizasyon yapısından, birim orada yoksa denetim evreninden anlaşılır. */
-export async function subeMi(db: Pick<PrismaClient, 'orgUnit' | 'auditableUnit'>, denetimTuru?: string | null, ...birimler: (string | null | undefined)[]): Promise<boolean> {
+/** Şube bulguları için ayrı üst sınır vardır; birimin şube olduğu organizasyondaki türünden anlaşılır. */
+export async function subeMi(db: Pick<PrismaClient, 'orgUnit'>, denetimTuru?: string | null, ...birimler: (string | null | undefined)[]): Promise<boolean> {
     if (ozelligi('DENETIM_TURU', denetimTuru) === 'SUBE') return true;
-    const adlar = birimler.filter((b): b is string => !!b), name = { in: adlar };
+    const adlar = birimler.filter((b): b is string => !!b);
     if (!adlar.length) return false;
-    const [yapi, evren] = await Promise.all([db.orgUnit.findMany({ where: { name }, select: { name: true, type: true } }), db.auditableUnit.findMany({ where: { name }, select: { name: true, type: true } })]);
-    return adlar.some(ad => {
-        const birim = yapi.find(b => b.name === ad);
-        return birim ? ozelligi('BIRIM_TURU', birim.type) === 'SUBE' : evren.some(b => b.name === ad && b.type === 'Şube');
-    });
+    return (await db.orgUnit.findMany({ where: { name: { in: adlar } }, select: { type: true } })).some(b => ozelligi('BIRIM_TURU', b.type) === 'SUBE');
 }

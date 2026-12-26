@@ -33,7 +33,7 @@ export interface ProgramKontrolu {
     description: string | null;
     type: string | null;
     frequency: string | null;
-    risk: { name: string; level: string; process: { name: string } };
+    risk: { name: string; olasilik: number | null; etki: number | null; process: { name: string } };
 }
 export interface ProgramAdimi {
     id: string;

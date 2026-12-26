@@ -84,8 +84,9 @@ export class GovernanceConfigService implements OnModuleInit {
     }
 
     /** Alanların tek başına bakılınca görülmeyen tutarsızlıkları */
-    private denetle({ identity, findingPolicy: f }: GovernanceConfig) {
+    private denetle({ identity, findingPolicy: f, evrenRiski: r }: GovernanceConfig) {
         kimligiDenetle(identity);
+        this.riskiDenetle(r);
         const kategoriler = f.solutionCategories.map(k => k.trim());
         if (!kategoriler.length || kategoriler.some(k => !k)) throw new BadRequestException('En az bir çözüm kategorisi yazın; boş satır bırakmayın.');
         if (new Set(kategoriler.map(k => k.toLocaleLowerCase('tr-TR'))).size !== kategoriler.length) throw new BadRequestException('Aynı çözüm kategorisi iki kez yazılmış.');
@@ -98,6 +99,13 @@ export class GovernanceConfigService implements OnModuleInit {
         for (const [gun, ay] of [[f.yearEndBlackoutStartDay, f.yearEndBlackoutStartMonth], [f.yearEndBlackoutEndDay, f.yearEndBlackoutEndMonth]]) {
             if (gun > AYIN_SON_GUNU(ay)) throw new BadRequestException('Yıl sonu döneminin tarihini düzeltin; seçilen ayda bu gün yok.');
         }
+    }
+
+    private riskiDenetle({ agirliklar, calisanEsikleri: c, kalanRiskOrani: k, seviyeEsikleri: e }: GovernanceConfig['evrenRiski']) {
+        if (!Object.values(agirliklar).some(a => a > 0)) throw new BadRequestException('Risk etkenlerinden en az birine ağırlık verin.');
+        if (c.orta >= c.yuksek) throw new BadRequestException('Orta sayılan çalışan sayısı, yüksek sayılandan az olmalı.');
+        if (k['Güçlü'] > k['Orta'] || k['Orta'] > k['Zayıf']) throw new BadRequestException('Kontrol etkinliği arttıkça kalan risk oranı azalmalı.');
+        if (e['Orta'] >= e['Yüksek'] || e['Yüksek'] >= e['Kritik']) throw new BadRequestException('Risk seviyesi sınırları Orta, Yüksek, Kritik sırasıyla artmalı.');
     }
 
     async kaydet({ config, gerekce, sourceDocumentId }: { config: any; gerekce: string; sourceDocumentId?: string }, user: any) {

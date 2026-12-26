@@ -65,6 +65,8 @@ export interface Portfoy {
     grupUyeSayisi(grupNo: string): number;
     /** Aynı grupta aynı ay içindeki tahsisat sayısı */
     grupAylikTahsisat(grupNo: string, tarih: Date): number;
+    /** Konusu ve planı aynı sözleşmelerde organizasyon ücretinin sözleşme tutarına ortanca oranı (%); karşılaştıracak kadar sözleşme yoksa null */
+    ortancaUcretOrani(s: SozlesmeKaydi): number | null;
 }
 
 export interface KuralBaglami {
@@ -96,6 +98,11 @@ const ASGARI_SURE_ORANI = 40;
 const PORTFOY_KOTASI = 5;
 const ORGANIZASYON_ASGARI_PESIN = 50;
 const ORGANIZASYON_AZAMI_TAKSIT = 4;
+
+const UCRET_TAHSIL_SURESI_GUN = 180;
+const UCRET_SAPMASI = 25;
+const UCRET_KARSILASTIRMA_ENAZ = 20;
+const ILK_TAKSIT_SURESI_GUN = 90;
 
 const GUN_MS = 86400000;
 
@@ -338,6 +345,83 @@ const k15: KuralFonksiyonu = (s, b) => {
     return incelenen.some(o => TAHSILAT_TIPLERI.includes(o.tip) || o.tip === TAHSISAT_TIPI) ? UYGUN : KAPSAM_DISI;
 };
 
+const toplami = (s: SozlesmeKaydi, tipler: string[]) => s.odemeler.filter(o => tipler.includes(o.tip)).reduce((t, o) => t + o.tutar, 0);
+/** İade kuralları yalnızca iadesi olan sözleşmeye, ödeme listesinde de iade satırına uygulanır. */
+const iadesiYok = (s: SozlesmeKaydi, b: KuralBaglami) => (b.odeme ? !IADE_TIPLERI.includes(b.odeme.tip) : !s.odemeler.some(o => IADE_TIPLERI.includes(o.tip)));
+
+const r01: KuralFonksiyonu = (s, b) => {
+    if (iadesiYok(s, b)) return KAPSAM_DISI;
+    if (!s.fesihTalepTarihi) return eksik('Cayma/fesih talep tarihi');
+    const gun = takvimGunFarki(s.baslangic, s.fesihTalepTarihi);
+    if (gun <= CAYMA_SURESI_GUN) return KAPSAM_DISI;
+    const birikim = toplami(s, TASARRUF_TIPLERI), iade = toplami(s, IADE_TIPLERI);
+    return iade - birikim > 0.01
+        ? aykiri(`Müşteri ${gun} gün sonra ayrılmış; ${tl(birikim)} birikimine karşılık ${tl(iade)} iade edilmiş, ${tl(iade - birikim)} fazla ödenmiş.`)
+        : UYGUN;
+};
+
+const r02: KuralFonksiyonu = (s, b) => {
+    if (!s.fesihTalepTarihi || takvimGunFarki(s.baslangic, s.fesihTalepTarihi) > CAYMA_SURESI_GUN || (b.odeme && iadesiYok(s, b))) return KAPSAM_DISI;
+    const talep = gunAnahtari(s.fesihTalepTarihi), sonra = s.odemeler.filter(o => TAHSILAT_TIPLERI.includes(o.tip) && gunAnahtari(o.tarih) > talep);
+    return sonra.length ? aykiri(`Müşteri cayma talebinden sonra ${sonra.length} ödeme daha yapmış (${tl(sonra.reduce((t, o) => t + o.tutar, 0))}).`) : UYGUN;
+};
+
+const r03: KuralFonksiyonu = (s, b) => {
+    if (iadesiYok(s, b)) return KAPSAM_DISI;
+    const odenen = toplami(s, TAHSILAT_TIPLERI), iade = toplami(s, IADE_TIPLERI);
+    if (!odenen) return eksik('Müşterinin ödemeleri');
+    return iade - odenen > 0.01 ? aykiri(`Müşteri toplam ${tl(odenen)} ödemiş, ${tl(iade)} iade edilmiş.`) : UYGUN;
+};
+
+const r04: KuralFonksiyonu = (s, b) => {
+    if (iadesiYok(s, b)) return KAPSAM_DISI;
+    const iadeler = b.odeme ? [b.odeme] : s.odemeler.filter(o => IADE_TIPLERI.includes(o.tip));
+    const baskasi = iadeler.filter(o => o.alacakliTuru && o.alacakliTuru !== 'MUSTERI');
+    if (baskasi.length) return aykiri(`${tl(baskasi.reduce((t, o) => t + o.tutar, 0))} iade müşteri dışında birine ödenmiş.`);
+    return iadeler.some(o => !o.alacakliTuru) ? eksik('Alacaklı türü') : UYGUN;
+};
+
+const r05: KuralFonksiyonu = (s, b) => {
+    if (!s.teslimTarihi && (!aktifMi(s) || takvimGunFarki(s.baslangic, b.bugun) < UCRET_TAHSIL_SURESI_GUN)) return KAPSAM_DISI;
+    if (s.organizasyonUcreti === null) return eksik('Organizasyon ücreti');
+    const alinan = toplami(s, [ORGANIZASYON_TIPI]);
+    return s.organizasyonUcreti - alinan > 0.01
+        ? aykiri(`Organizasyon ücreti ${tl(s.organizasyonUcreti)}, tahsil edilen ${tl(alinan)}; ${tl(s.organizasyonUcreti - alinan)} alınmamış.`)
+        : UYGUN;
+};
+
+const r06: KuralFonksiyonu = (s, b) => {
+    if (s.organizasyonUcreti === null) return eksik('Organizasyon ücreti');
+    const ortanca = b.portfoy.ortancaUcretOrani(s);
+    if (ortanca === null) return KAPSAM_DISI;
+    const oran = (s.organizasyonUcreti / s.tutar) * 100;
+    return oran < ortanca * (1 - UCRET_SAPMASI / 100) - 0.005 ? aykiri(`Ücret oranı ${yuzde(oran)}, benzer sözleşmelerde ${yuzde(ortanca)}.`) : UYGUN;
+};
+
+const r07: KuralFonksiyonu = (s) => {
+    if (!s.teslimTarihi) return KAPSAM_DISI;
+    if (!s.tahsisatHakedisTarihi) return eksik('Tahsisat hak ediş tarihi');
+    const gun = takvimGunFarki(s.teslimTarihi, s.tahsisatHakedisTarihi);
+    return gun > 0 ? aykiri(`Tahsisat, hak ediş tarihinden ${gun} gün önce yapılmış.`) : UYGUN;
+};
+
+const r08: KuralFonksiyonu = (s, b) => {
+    if (!s.teslimTarihi || s.durum === 'TAMAMLANDI') return KAPSAM_DISI;
+    const gun = takvimGunFarki(s.teslimTarihi, b.bugun), teslim = gunAnahtari(s.teslimTarihi);
+    if (gun < ILK_TAKSIT_SURESI_GUN) return KAPSAM_DISI;
+    return s.odemeler.some(o => TAKSIT_TIPLERI.includes(o.tip) && gunAnahtari(o.tarih) > teslim) ? UYGUN : aykiri(`Teslimatın üzerinden ${gun} gün geçmiş, müşteri hiç taksit ödememiş.`);
+};
+
+const r09: KuralFonksiyonu = (s) => {
+    const tahsisatlar = s.odemeler.filter(o => o.tip === TAHSISAT_TIPI);
+    if (!tahsisatlar.length) return s.teslimTarihi ? eksik('Tahsisat ödemeleri') : KAPSAM_DISI;
+    const toplam = tahsisatlar.reduce((t, o) => t + o.tutar, 0), ihlaller: string[] = [];
+    if (toplam - s.tutar > 0.01) ihlaller.push(`sözleşme tutarı ${tl(s.tutar)}, ödenen tahsisat ${tl(toplam)}`);
+    const fesih = s.fesihTalepTarihi && gunAnahtari(s.fesihTalepTarihi), sonra = fesih ? tahsisatlar.filter(o => gunAnahtari(o.tarih) > fesih) : [];
+    if (sonra.length) ihlaller.push(`fesih talebinden sonra ${tl(sonra.reduce((t, o) => t + o.tutar, 0))} tahsisat ödenmiş`);
+    return ihlaller.length ? aykiri(`Tahsisat: ${ihlaller.join('; ')}.`) : UYGUN;
+};
+
 /** Kütüphane kimliği → denetim. null: kural şirket düzeyi oranla ilgilidir, kayıt örneklemesiyle denetlenmez. */
 export const KURAL_DENETIMLERI: Record<string, KuralFonksiyonu | null> = {
     KURAL_01_KISI_BASI_AKTIF_SOZLESME_ADET_SINIRI: k01,
@@ -357,6 +441,15 @@ export const KURAL_DENETIMLERI: Record<string, KuralFonksiyonu | null> = {
     KURAL_15_SOZLESMESIZ_TAHSILAT_PROMOSYON_ACENTE_YASAGI: k15,
     KURAL_16_LIKIDITE_YETERLILIK_ORANI_TEBLIGI: null,
     KURAL_17_KORUYUCU_FINANSAL_RASYOLAR_VE_SUBE_OZKAYNAK: null,
+    RISK_01_SURE_SONRASI_UCRET_IADESI: r01,
+    RISK_02_GERIYE_TARIHLI_CAYMA: r02,
+    RISK_03_FAZLA_IADE: r03,
+    RISK_04_IADENIN_BASKASINA_ODENMESI: r04,
+    RISK_05_EKSIK_UCRET_TAHSILATI: r05,
+    RISK_06_DUSUK_UCRET: r06,
+    RISK_07_HAK_EDISTEN_ONCE_TAHSISAT: r07,
+    RISK_08_TESLIMDEN_SONRA_ODEME_YOK: r08,
+    RISK_09_FAZLA_YA_DA_FESIHTEN_SONRA_TAHSISAT: r09,
 };
 
 export function ornekleDenetlenebilir(kuralId: string): boolean {
@@ -387,6 +480,16 @@ export function portfoyOlustur(sozlesmeler: SozlesmeKaydi[], donemModu: DonemMod
         if (yuksekMi === null) belirsiz = true;
         else if (yuksekMi) yuksek += s.tutar;
     }
+    const benzer = (s: SozlesmeKaydi) => `${s.finansmanKonusu ?? ''}|${s.planTuru ?? ''}`, oranlar = new Map<string, number[]>();
+    for (const s of sozlesmeler) {
+        if (s.organizasyonUcreti === null || !(s.tutar > 0)) continue;
+        const liste = oranlar.get(benzer(s)), oran = (s.organizasyonUcreti / s.tutar) * 100;
+        if (liste) liste.push(oran); else oranlar.set(benzer(s), [oran]);
+    }
+    const ortancalar = new Map([...oranlar].filter(([, l]) => l.length >= UCRET_KARSILASTIRMA_ENAZ).map(([k, l]) => {
+        const sirali = l.sort((x, y) => x - y), n = sirali.length >> 1;
+        return [k, sirali.length % 2 ? sirali[n] : (sirali[n - 1] + sirali[n]) / 2] as const;
+    }));
     const ayAnahtari = (grupNo: string, d: Date) => `${grupNo}|${gunAnahtari(d).slice(0, 7)}`;
     for (const s of sozlesmeler) {
         if (s.grupNo && s.teslimTarihi) {
@@ -399,6 +502,7 @@ export function portfoyOlustur(sozlesmeler: SozlesmeKaydi[], donemModu: DonemMod
         yuksekTutarPayi: belirsiz ? null : toplam > 0 ? (yuksek / toplam) * 100 : 0,
         tuzelPayi: toplam > 0 ? (tuzel / toplam) * 100 : 0,
         grupUyeSayisi: no => uyeler.get(no) ?? 0,
+        ortancaUcretOrani: s => ortancalar.get(benzer(s)) ?? null,
         grupAylikTahsisat: (no, d) => tahsisatlar.get(ayAnahtari(no, d)) ?? 0,
     };
 }

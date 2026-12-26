@@ -2,14 +2,8 @@ import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { Aksiyon, AksiyonListesi } from './aksiyon';
 import type { Kanit } from './kanit-api';
 import type { IslemKaydi } from './logs-api';
-import type { RiskLevel } from './risk-colors';
 
 export * from './kontrol-sabitleri';
-
-export const riskSeviyesi = (olasilik: number, etki: number): RiskLevel => {
-    const puan = olasilik * etki;
-    return puan >= 20 ? 'Kritik' : puan >= 15 ? 'Yüksek' : puan >= 10 ? 'Orta' : 'Düşük';
-};
 
 export interface Kisi { id: string; displayName: string; title: string | null }
 export interface KontrolOzeti { id: string; code: string; title: string; department: string }

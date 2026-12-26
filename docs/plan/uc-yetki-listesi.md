@@ -9,20 +9,17 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
-| DELETE /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
+| DELETE /audit/evren/oge/:tur/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/kagit-sablonlari/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | DELETE /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
-| DELETE /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/program-steps/:stepId | AUDIT:EDIT |  |
 | DELETE /audit/quality/actions/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/quality/assessments/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/quality/metrics/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/raporlar/:id | AUDIT:EXPORT |  |
-| DELETE /audit/risks/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/trash/audits/:id/permanent | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/empty | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/findings/:id/permanent | AUDIT:DELETE_APPROVE |  |
-| DELETE /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /documents/:id | DOCUMENT:DELETE |  |
 | DELETE /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT veya SANCTION:CASE_WORK |  |
@@ -76,7 +73,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/company-documents/references | DOCUMENT:VIEW |  |
 | GET /audit/conciliation | AUDIT:VIEW |  |
 | GET /audit/conciliation/finding/:findingId | AUDIT:VIEW |  |
-| GET /audit/controls | AUDIT:VIEW |  |
 | GET /audit/ekip-uygunlugu | AUDIT:CREATE veya AUDIT:EDIT |  |
 | GET /audit/ethics | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/:id/history | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
@@ -84,6 +80,13 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/ethics/query | Herkese açık |  |
 | GET /audit/ethics/stats | ETHICS:VIEW_ALL |  |
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
+| GET /audit/evren | AUDIT:VIEW |  |
+| GET /audit/evren/:id | AUDIT:VIEW |  |
+| GET /audit/evren/:id/alinabilir | AUDIT:UNIVERSE_MANAGE |  |
+| GET /audit/evren/:id/surecler | AUDIT:VIEW |  |
+| GET /audit/evren/eklenebilir | AUDIT:UNIVERSE_MANAGE |  |
+| GET /audit/evren/kontroller | AUDIT:VIEW |  |
+| GET /audit/evren/secim | AUDIT:VIEW |  |
 | GET /audit/extension-requests | AUDIT:VIEW |  |
 | GET /audit/finding-candidates | AUDIT:CREATE |  |
 | GET /audit/findings | AUDIT:VIEW |  |
@@ -107,7 +110,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/plans/:id/comparison | AUDIT:VIEW |  |
 | GET /audit/plans/:id/document | AUDIT:VIEW |  |
 | GET /audit/plans/:id/suggestions | AUDIT:PLAN_MANAGE |  |
-| GET /audit/processes/:processId/risks | AUDIT:VIEW |  |
 | GET /audit/program-steps/:stepId/evidence | AUDIT:VIEW |  |
 | GET /audit/quality/actions | AUDIT:VIEW |  |
 | GET /audit/quality/actions/:id | AUDIT:VIEW |  |
@@ -123,15 +125,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/raporlar | AUDIT:EXPORT |  |
 | GET /audit/raporlar/:id/dosya | AUDIT:EXPORT |  |
 | GET /audit/raporlar/secenekler | AUDIT:PERIOD_REPORT |  |
-| GET /audit/risks/:riskId/controls | AUDIT:VIEW |  |
 | GET /audit/sampling | AUDIT:VIEW |  |
 | GET /audit/sampling/:id | AUDIT:VIEW |  |
 | GET /audit/sampling/hazirlik | AUDIT:EDIT |  |
 | GET /audit/sampling/kurallar | AUDIT:VIEW |  |
 | GET /audit/trash/audits | AUDIT:DELETE_APPROVE |  |
 | GET /audit/trash/findings | AUDIT:DELETE_APPROVE |  |
-| GET /audit/units | AUDIT:VIEW |  |
-| GET /audit/units/:unitId/processes | AUDIT:VIEW |  |
 | GET /audit/workpapers/:auditId | AUDIT:VIEW |  |
 | GET /audit/workpapers/:id/dosya | AUDIT:VIEW |  |
 | GET /auth/me | Oturum yeterli | Evet |
@@ -281,7 +280,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/company-documents/:id/version | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/link | AUDIT:EDIT |  |
 | POST /audit/company-documents/upload | DOCUMENT:MANAGE |  |
-| POST /audit/controls | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/ethics | Herkese açık |  |
 | POST /audit/ethics/:id/assign | ETHICS:ASSIGN |  |
 | POST /audit/ethics/:id/close | ETHICS:CLOSE |  |
@@ -293,6 +291,16 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/manual | ETHICS:VIEW_ALL veya ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
+| POST /audit/evren/:id/degerlendir | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/:id/islem | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/:id/kontroller-al | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/:id/onizle | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/:id/surecler | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/birimler | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/konular | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/oge/:tur/:id/geri-al | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/riskler/:id/kontroller | AUDIT:UNIVERSE_MANAGE |  |
+| POST /audit/evren/surecler/:id/riskler | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/extension-requests | AUDIT:EDIT |  |
 | POST /audit/extension-requests/:id/geri-cek | AUDIT:EDIT |  |
 | POST /audit/finding-candidates/dismiss | AUDIT:CREATE |  |
@@ -312,7 +320,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/plans/:id/document | AUDIT:PLAN_MANAGE veya AUDIT:PLAN_APPROVE |  |
 | POST /audit/plans/:id/items | AUDIT:PLAN_MANAGE |  |
 | POST /audit/plans/:id/workflow | AUDIT:PLAN_MANAGE veya AUDIT:PLAN_APPROVE |  |
-| POST /audit/processes | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/program-steps/:stepId/evidence | AUDIT:EDIT |  |
 | POST /audit/program-steps/:stepId/workflow | AUDIT:VIEW |  |
 | POST /audit/programs/:programId/steps | AUDIT:EDIT |  |
@@ -328,7 +335,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/raporlar | AUDIT:PERIOD_REPORT |  |
 | POST /audit/raporlar/:id/geri-yukle | AUDIT:DELETE_APPROVE |  |
 | POST /audit/raporlar/bilgi-notu | AUDIT:EXPORT |  |
-| POST /audit/risks | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/sampling | AUDIT:EDIT |  |
 | POST /audit/sampling/:id/dogrula | AUDIT:VIEW |  |
 | POST /audit/sampling/:id/inceleme | AUDIT:EDIT |  |
@@ -338,7 +344,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/sampling/onizle | AUDIT:EDIT |  |
 | POST /audit/trash/audits/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/trash/findings/:id/restore | AUDIT:DELETE_APPROVE |  |
-| POST /audit/units | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/workpapers/:auditId | AUDIT:EDIT |  |
 | POST /audit/workpapers/:auditId/sablon/:sablonId | AUDIT:EDIT |  |
 | POST /audit/workpapers/:id/islem | AUDIT:VIEW |  |
@@ -468,7 +473,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/audits/:id | AUDIT:EDIT |  |
 | PUT /audit/conciliation/:objectionId/decide | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/conciliation/:objectionId/opinion | AUDIT:EDIT |  |
-| PUT /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
+| PUT /audit/evren/:id | AUDIT:UNIVERSE_MANAGE |  |
+| PUT /audit/evren/kontroller/:id | AUDIT:UNIVERSE_MANAGE |  |
+| PUT /audit/evren/riskler/:id | AUDIT:UNIVERSE_MANAGE |  |
+| PUT /audit/evren/surecler/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/extension-requests/:id/status | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/findings/:id | AUDIT:EDIT |  |
 | PUT /audit/follow-up/:id | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
@@ -478,7 +486,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/kagit-sablonlari/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | PUT /audit/plans/:id | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
-| PUT /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/program-steps/:stepId | AUDIT:EDIT |  |
 | PUT /audit/program-steps/:stepId/result | AUDIT:EDIT |  |
 | PUT /audit/programs/:programId | AUDIT:EDIT |  |
@@ -486,8 +493,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/quality/assessments/:id | AUDIT:QUALITY_MANAGE |  |
 | PUT /audit/quality/metrics/:id | AUDIT:QUALITY_MANAGE |  |
 | PUT /audit/quality/review-items/:itemId | AUDIT:QUALITY_MANAGE |  |
-| PUT /audit/risks/:id | AUDIT:UNIVERSE_MANAGE |  |
-| PUT /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/workpapers/:id/dosya | AUDIT:EDIT |  |
 | PUT /control/actions/:id | CONTROL:DEFICIENCY_DECIDE |  |
 | PUT /control/actions/:id/status | CONTROL:DEFICIENCY_DECIDE |  |

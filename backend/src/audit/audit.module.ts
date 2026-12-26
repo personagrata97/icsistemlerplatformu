@@ -36,7 +36,8 @@ import { AuditTeamService } from './audit-team.service';
 import { BagimsizlikService } from './bagimsizlik.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
-import { AuditRiskService } from './audit-risk.service';
+import { EvrenController } from './evren/evren.controller';
+import { EvrenService } from './evren/evren.service';
 import { BulguTakibiService } from './bulgu-takibi.service';
 import { DataRetentionService } from './data-retention.service';
 import { CommunicationController } from './communication.controller';
@@ -60,6 +61,7 @@ import { CompanyDocumentService } from './company-document.service';
         DenetimBelgeleriController,
         RaporlarController,
         PanelController,
+        EvrenController,
         AuditController,
         KagitController,
         QualityController,
@@ -100,7 +102,7 @@ import { CompanyDocumentService } from './company-document.service';
         BagimsizlikService,
         AuditWorkflowService,
         AuditTrashService,
-        AuditRiskService,
+        EvrenService,
         CommunicationService,
         KvkkService,
         FollowUpService,
@@ -108,6 +110,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, AuditRiskService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EthicsService],
+    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EthicsService],
 })
 export class AuditModule { }

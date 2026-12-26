@@ -400,6 +400,23 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Toplantı:** Davet takvim kaydıyla gider. Tarih, yer ya da davetli değişince aynı kayıt güncellenir, iptalde takvimden kalkar.
 - **Etik Hat:** Gelen e-posta bildirim açar; bildirim sahibinin yanıtı aynı bildirime bağlanır, otomatik yanıtlar alınmaz.
 
+## Denetim evreni (26.12.2026, T-07 ve T-11)
+
+- Kod: `backend/src/audit/evren/` (hesap, akış, servis, uçlar), `frontend/components/audit/evren/`, `frontend/lib/evren*.ts`.
+- Risk puanı saklanmaz, istendiğinde kayıtlardan hesaplanır. Dökümdeki satırların toplamı puana eşittir. Ağırlık, eşik ve tavanlar Denetim Kuralları > Risk ve Denetim Sıklığı'ndadır.
+- Altı ölçüt vardır; her seviyenin yazılı karşılığı `DegerlendirmePenceresi.tsx` içindedir. Suistimale Açıklık ayrı bir ölçüttür. Son bir yılda değişenler tek tek işaretlenir.
+- Etik bildirimler, MASAK vakaları ve gizli denetimler puana girmez: puandaki artış, birim hakkında bildirim olduğunu belli ederdi.
+- Danışmanlık, takip ve soruşturma "son denetim" sayılmaz.
+- Eski kayıtların seviyesi korunur; birim yeniden değerlendirilene kadar "değerlendirme bekliyor" görünür.
+- Süreç kontrolleri İç Kontrol envanterine bağlanabilir. Bağlı kontrolün bilgisi İç Kontrol'den okunur, burada değiştirilmez.
+
+## Suistimal ve gelir kaybı kuralları (26.12.2026)
+
+- `backend/src/audit/suistimal-kurallari.ts` dokuz kural içerir (TFS-RSK-01..09); denetimleri `sampling/rules/kural-motoru.ts` içindedir. Mevzuat kurallarından ayrı tutulur: işaretlenen kayıt aykırı değil, incelenecek kayıttır.
+- Örneklemde kural seçilmezse yalnızca mevzuat kuralları uygulanır; böylece eski örneklemler aynı sonucu verir. `BUTUN_SUISTIMAL` seçilirse dokuz kural birlikte uygulanır.
+- Kullanıcı onayı bekleyen eşikler: ücretin tahsili için 180 gün, benzer sözleşmelerden sapma %25 (en az 20 benzer sözleşme varsa), teslimattan sonra ilk taksit için 90 gün.
+- Hazır kontroller (`control/kontrol-kutuphanesi.ts`) aynı bakışla yazıldı: TFS-01 artık süresi geçen ücret iadelerini inceler; TFS-11..15 eklendi.
+
 ## Telefon görünümü
 
 - Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.

@@ -275,24 +275,6 @@ export class AuditController {
         return this.findingService.uzatmaTalebiniGeriCek(id, req.user);
     }
 
-    // AUDITABLE UNITS (UNIVERSE)
-    @Get('units')
-    @RequirePermissions('AUDIT:VIEW')
-    async getUnits(@Query('summary') summary?: string) {
-        // frontend'den /audit/units çağrılırsa default olarak payload bloat'u önlemek için summary=true gibi davranacak
-        const isSummary = summary !== 'false';
-        return this.auditService.getUnits(isSummary);
-    }
-    @Post('units')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async createUnit(@Body() data: any) { return this.auditService.createUnit(data); }
-    @Put('units/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async updateUnit(@Param('id') id: string, @Body() data: any) { return this.auditService.updateUnit(id, data); }
-    @Delete('units/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async deleteUnit(@Param('id') id: string) { return this.auditService.deleteUnit(id); }
-
     // FINDING EVIDENCE (File Upload)
     @Post('findings/:id/evidence')
     @RequirePermissions('AUDIT:EDIT')
@@ -343,53 +325,6 @@ export class AuditController {
     async emptyTrash(@Request() req: any) {
         return this.trashService.emptyTrash(req.user);
     }
-
-    // ==========================================
-    // RCM ENDPOINTS
-    // ==========================================
-
-    @Get('units/:unitId/processes')
-    @RequirePermissions('AUDIT:VIEW')
-    async getProcesses(@Param('unitId') unitId: string) { return this.auditService.getProcesses(unitId); }
-    @Post('processes')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async createProcess(@Body() data: any) { return this.auditService.createProcess(data); }
-    @Put('processes/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async updateProcess(@Param('id') id: string, @Body() data: any) { return this.auditService.updateProcess(id, data); }
-    @Delete('processes/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async deleteProcess(@Param('id') id: string) { return this.auditService.deleteProcess(id); }
-
-    @Get('processes/:processId/risks')
-    @RequirePermissions('AUDIT:VIEW')
-    async getRisks(@Param('processId') processId: string) { return this.auditService.getRisks(processId); }
-    @Post('risks')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async createRisk(@Body() data: any) { return this.auditService.createRisk(data); }
-    @Put('risks/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async updateRisk(@Param('id') id: string, @Body() data: any) { return this.auditService.updateRisk(id, data); }
-    @Delete('risks/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async deleteRisk(@Param('id') id: string) { return this.auditService.deleteRisk(id); }
-
-    @Get('controls')
-    @RequirePermissions('AUDIT:VIEW')
-    async getAllControls(@Query() sorgu: Record<string, string>) { return sorgu.page ? this.auditService.kontrolleriListele(sorgu) : this.auditService.getAllControls(sorgu.unitId); }
-
-    @Get('risks/:riskId/controls')
-    @RequirePermissions('AUDIT:VIEW')
-    async getControls(@Param('riskId') riskId: string) { return this.auditService.getControls(riskId); }
-    @Post('controls')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async createControl(@Body() data: any) { return this.auditService.createControl(data); }
-    @Put('controls/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async updateControl(@Param('id') id: string, @Body() data: any) { return this.auditService.updateControl(id, data); }
-    @Delete('controls/:id')
-    @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
-    async deleteControl(@Param('id') id: string) { return this.auditService.deleteControl(id); }
 
     // ITERATIVE CONCILIATION
     @Get('findings/:findingId/conciliation-messages')

@@ -15,7 +15,7 @@ export async function orneklemExcel(o: OrneklemDetayi) {
         ['Sonuç'], ...(o.sonuc.tarama ? [['Tarama', o.sonuc.tarama]] : []), ['Sonuç', o.sonuc.cumle], ...o.sonuc.satirlar.map(s => [s.ad, s.deger, s.aciklama]),
         ['Müfettişin Kanaati', kanaatAdi(o.conclusions)], ['Değerlendirme', o.testResult ?? '-'], [],
         ['Seçim'], ['Evrendeki Kayıt', o.populationSize], ['Seçilen Kayıt', o.sampleSize], ['Yöntem', yontemAdi(o.method), y ? `${y.nasil} ${y.sonuc}` : ''], ['Seçimin Yapılışı', o.notes ?? '-'],
-        ...(o.kural ? [['Mevzuat Kuralı', `${o.kural.code} ${o.kural.title}`]] : []),
+        ...(o.kural ? [['Taranan Kural', o.kural.ad]] : []),
         ...(y?.genellenir ? [['Güven Düzeyi', yuzde(o.confidenceLevel)], ['Kabul Sınırı', parasal ? `${adet(o.parametreler.tolereTutar)} TL` : yuzde(o.errorRate)]] : []),
         ['Oluşturan', [o.creatorName, formatDateTime(o.created_at)].filter(Boolean).join(', ')],
     ]);

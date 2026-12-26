@@ -4,7 +4,6 @@ import { Evidence, Finding, Prisma } from '@prisma/client';
 import { AlertService, RISK_KANITI } from '../alert-system/alert.service';
 import { UYARI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { AuditRiskService } from '../audit/audit-risk.service';
 import { gostergeDegeri } from '../risk-engine/limitler';
 import { AKSIYON, AKSIYON_BITTI, gelecekTermin } from '../common/aksiyon';
 import { KanitService } from '../common/kanit/kanit.service';
@@ -73,7 +72,6 @@ export class UnitPortalService {
         private readonly findingService: FindingService,
         private readonly eksiklikler: EksiklikService,
         private readonly alertService: AlertService,
-        private readonly auditRiskService: AuditRiskService,
         private readonly auditLogService: AuditLogService,
         private readonly notificationService: NotificationService,
         private readonly kanitServisi: KanitService,
@@ -294,7 +292,6 @@ export class UnitPortalService {
                 else await tx.findingObjection.create({ data: { findingId: bulgu.id, itirazEdenId: b.id, itirazGerekce: dto.aciklama } });
             }
         });
-        await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
         await this.logla(b, 'Birim Yanıtı', `${bulgu.code ?? bulgu.title}: ${GORUS_ETIKETI[dto.gorus]}.`, bulgu.id);
         await this.denetcilereBildir(bulgu, 'Bulguya birim yanıtı', `${b.birim}, ${bulgu.code ?? bulgu.title} için yanıt verdi: ${GORUS_ETIKETI[dto.gorus]}.`);
     }

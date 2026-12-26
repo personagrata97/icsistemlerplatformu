@@ -88,6 +88,7 @@ export class OrganizationService {
                 if (b.moduller) await tx.orgUnit.update({ where: { id: devir.id }, data: { moduller: [...new Set([...liste(devir.moduller), ...liste(b.moduller)])].join(',') } });
             }
             await tx.orgUnit.update({ where: { id }, data: { isActive: false, moduller: '' } });
+            await tx.auditableUnit.updateMany({ where: { orgUnitId: id, status: 'Aktif' }, data: { status: 'Pasif', durumGerekcesi: `Birim organizasyonda pasife alındı. ${gerekce}` } });
             await this.kayitlar.createLog({
                 action: 'Birim pasife alındı', targetType: 'OrgUnit', targetId: id,
                 details: `${b.name}. ${devir ? `Devralan: ${devir.name} (${k.personel} kişi, ${k.surenIs} süren iş). ` : ''}Gerekçe: ${gerekce}`,

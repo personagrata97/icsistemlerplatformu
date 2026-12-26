@@ -1,6 +1,6 @@
 import { EvetHayir, Kimlik, Kismi, Liste, Metin, Metinler, Nesne, Sayi, SayiListesi, SayiTablosu, Secenek } from './alanlar';
 import { YAZI_TIPLERI, type YaziTipi } from './belge/yazi-tipleri';
-import type { GecikmeKademesi, GovernanceConfig } from './governance-config.types';
+import type { GecikmeKademesi, GovernanceConfig, GovernanceEvrenRiskiConfig } from './governance-config.types';
 
 export class OrnekBelgeDto {
     @Secenek('Yazı tipi', Object.keys(YAZI_TIPLERI), { zorunlu: true }) fontFamily: YaziTipi;
@@ -69,12 +69,31 @@ class SiklikDto {
     @Sayi('Yıllık eğitim hedefi', { zorunlu: true, tam: true, enCok: 500 }) annualCpeTargetHours: number;
 }
 
+class EvrenRiskiDto {
+    @SayiTablosu('Etken ağırlıkları', { enCok: 10 }) agirliklar: GovernanceEvrenRiskiConfig['agirliklar'];
+    @SayiTablosu('Çalışan sayısı sınırları', { enAz: 1, enCok: 100000 }) calisanEsikleri: GovernanceEvrenRiskiConfig['calisanEsikleri'];
+    @Sayi('Değişimin artırdığı oran', { zorunlu: true, tam: true, enCok: 100 }) degisimArtisi: number;
+    @SayiTablosu('Kalan risk oranı', { enCok: 100 }) kalanRiskOrani: GovernanceEvrenRiskiConfig['kalanRiskOrani'];
+    @SayiTablosu('Açık bulgu puanı', { enCok: 100 }) acikBulguPuani: GovernanceEvrenRiskiConfig['acikBulguPuani'];
+    @Sayi('Açık bulgularda en çok puan', { zorunlu: true, tam: true, enCok: 100 }) acikBulguTavani: number;
+    @SayiTablosu('Kapanan bulgu puanı', { enCok: 100 }) kapananBulguPuani: GovernanceEvrenRiskiConfig['kapananBulguPuani'];
+    @Sayi('Kapanan bulgularda en çok puan', { zorunlu: true, tam: true, enCok: 100 }) kapananBulguTavani: number;
+    @Sayi('Kapanan bulguların etkisi', { zorunlu: true, tam: true, enAz: 1, enCok: 10 }) kapananBulguYili: number;
+    @Sayi('Etkin olmayan kontrolün puanı', { zorunlu: true, tam: true, enCok: 100 }) kontrolPuani: number;
+    @Sayi('Etkin olmayan kontrollerde en çok puan', { zorunlu: true, tam: true, enCok: 100 }) kontrolTavani: number;
+    @Sayi('Risk uyarısının puanı', { zorunlu: true, tam: true, enCok: 100 }) uyariPuani: number;
+    @Sayi('Risk uyarılarında en çok puan', { zorunlu: true, tam: true, enCok: 100 }) uyariTavani: number;
+    @SayiTablosu('Risk seviyesi sınırları', { enAz: 1, enCok: 100 }) seviyeEsikleri: GovernanceEvrenRiskiConfig['seviyeEsikleri'];
+    @Sayi('Risk değerlendirmesinin aralığı', { zorunlu: true, tam: true, enAz: 1, enCok: 60 }) degerlendirmeAyi: number;
+}
+
 /** Yalnızca değişen alanlar gönderilir. */
 class ParametreDegisikligiDto {
     @Nesne('Kurum bilgileri', () => Kismi(KurumDto)) identity?: Partial<KurumDto>;
     @Nesne('Denetim kuralları', () => Kismi(DenetimKurallariDto)) workflow?: Partial<DenetimKurallariDto>;
     @Nesne('Bulgu süreleri', () => Kismi(BulguSureleriDto)) findingPolicy?: Partial<BulguSureleriDto>;
     @Nesne('Sıklık ve kalite', () => Kismi(SiklikDto)) samplingAndRisk?: Partial<SiklikDto>;
+    @Nesne('Risk değerlendirmesi', () => Kismi(EvrenRiskiDto)) evrenRiski?: Partial<EvrenRiskiDto>;
 }
 export class ParametreOnizlemeDto {
     @Nesne('Değişiklik', () => ParametreDegisikligiDto, { zorunlu: true }) config: ParametreDegisikligiDto;

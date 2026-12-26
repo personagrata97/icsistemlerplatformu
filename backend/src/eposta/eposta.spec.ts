@@ -78,10 +78,10 @@ describe('Gönderim', () => {
         await db.audit.create({ data: { id: 'd', auditCode: 'BİR-1', title: 'Operasyon Denetimi', type: 'Birim Denetimi', department: 'Operasyon', startDate: '2026-01-01', status: 'Devam Ediyor', teamMembers: { create: [{ userId: 'mufettis', rol: 'BASKAN' }] } } });
         bildirimler = new NotificationService(db);
         gonderici = new GondericiService(db, bildirimler);
-        akis = new FindingWorkflowService(db, kayit, { updateOpenFindingsCount: jest.fn() } as any);
+        akis = new FindingWorkflowService(db, kayit);
         akis.onModuleInit();
         const numaralar = { sonraki: async () => `ETK-${++sira}` } as any;
-        bulgular = new FindingService(db, kayit, { updateOpenFindingsCount: jest.fn() } as any, akis, {} as any, numaralar);
+        bulgular = new FindingService(db, kayit, akis, {} as any, numaralar);
         takip = new BulguTakibiService(db, akis, kayit, bildirimler);
         iletisim = new CommunicationService(db, kayit);
         etik = new EthicsService(db, bildirimler, kayit, numaralar);

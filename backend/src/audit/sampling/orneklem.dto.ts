@@ -30,7 +30,7 @@ export class EvrenDto {
     @Secenek('Kayıt türü', ['SOZLESME', 'TESLIMAT', 'ODEME']) sourceTable?: 'SOZLESME' | 'TESLIMAT' | 'ODEME';
     /** Sözleşmenin durumu ya da ödemenin türü */
     @Metin('Durum', { enFazla: 50 }) statusFilter?: string | null;
-    @Kimlik('Mevzuat kuralı') ruleId?: string | null;
+    @Kimlik('Taranan kural') ruleId?: string | null;
     @Secenek('Kural dönemi', ['AUTO', 'PRE_2025', 'POST_2025']) periodMode?: 'AUTO' | 'PRE_2025' | 'POST_2025';
     @Secenek('İncelenecek kayıtlar', ['TUMU', 'AYKIRI', 'AYKIRI_EKSIK']) kapsam?: Kapsam;
 }

@@ -25,8 +25,15 @@ export interface SiklikVeKalite {
     auditFrequencyYears: Record<string, { branch: number; hq: number }>; minSampleSizes: Record<string, number>;
     internalQualityReviewYears: number; externalQualityReviewYears: number; annualCpeTargetHours: number;
 }
+/** Denetim evrenindeki risk puanının kuralları (backend/src/audit/evren/evren-hesabi.ts) */
+export interface EvrenRiski {
+    agirliklar: Record<'maliEtki' | 'suistimal' | 'islemHacmi' | 'karmasiklik' | 'kritiklik' | 'calisan', number>; calisanEsikleri: { orta: number; yuksek: number }; degisimArtisi: number;
+    kalanRiskOrani: Record<'Güçlü' | 'Orta' | 'Zayıf', number>;
+    acikBulguPuani: Record<'Kritik' | 'Yüksek' | 'Orta' | 'Düşük', number>; acikBulguTavani: number; kapananBulguPuani: Record<'Kritik' | 'Yüksek', number>; kapananBulguTavani: number; kapananBulguYili: number;
+    kontrolPuani: number; kontrolTavani: number; uyariPuani: number; uyariTavani: number; seviyeEsikleri: Record<'Kritik' | 'Yüksek' | 'Orta', number>; degerlendirmeAyi: number;
+}
 /** Denetim kuralları Teftiş Kurulu dışındaki kullanıcılara gelmez; onlarda yalnızca kurum bilgileri doludur. */
-export interface Parametreler { identity: KurumKimligi; workflow: DenetimAkisi; findingPolicy: BulguSureleri; samplingAndRisk: SiklikVeKalite }
+export interface Parametreler { identity: KurumKimligi; workflow: DenetimAkisi; findingPolicy: BulguSureleri; samplingAndRisk: SiklikVeKalite; evrenRiski: EvrenRiski }
 export type ParametreDegisikligi = { [B in keyof Parametreler]?: Partial<Parametreler[B]> };
 
 /** Kurumun geneli (sistem yöneticisi) ya da Teftiş Kurulu'nun kuralları */

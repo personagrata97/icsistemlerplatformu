@@ -146,7 +146,6 @@ describe('denetim akışı servisi', () => {
             independenceDeclaration: { findMany: jest.fn().mockResolvedValue([{ userId: 'mufettis' }, { userId: 'gozetmen' }]) },
             auditProgram: { count: jest.fn(async ({ where }: any) => (where.onayDurumu === 'Onaylandı' ? 1 : 0)) }, finding: sayac(), auditWorkpaper: sayac(), auditTest: sayac(),
             auditExtensionRequest: { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 1 }), create: jest.fn() },
-            auditableUnit: { findUnique: jest.fn().mockResolvedValue({ auditCycle: 3 }), update: jest.fn() },
             notification: { createMany: jest.fn() },
         };
         prisma.$transaction = (is: any) => is(prisma);
@@ -165,14 +164,6 @@ describe('denetim akışı servisi', () => {
         prisma.audit.findFirst.mockResolvedValue(denetim());
         prisma.audit.updateMany.mockResolvedValue({ count: 0 });
         await expect(servis.uygula('a1', 'BASLAT', undefined, MUFETTIS)).rejects.toMatchObject({ status: 409 });
-    });
-
-    it('tamamlanınca denetim evrenindeki birimin tarihleri ve sonucu güncellenir', async () => {
-        prisma.audit.findFirst.mockResolvedValue(denetim({ status: DENETIM.MUDURDE, reviewedById: 'gozetmen' }));
-        await servis.uygula('a1', 'TAMAMLA', undefined, MUDUR);
-        const veri = prisma.auditableUnit.update.mock.calls[0][0].data;
-        expect(veri).toMatchObject({ lastAuditId: 'a1', lastAuditResult: 'Yeterli' });
-        expect(Number(veri.nextAuditDate.slice(0, 4))).toBe(new Date().getFullYear() + 3);
     });
 
     it('silme iki kişiliktir; ret önceki duruma döndürür', async () => {
@@ -211,7 +202,7 @@ describe('denetim kaydı ve ekibi', () => {
         gorevler = [];
         prisma = {
             audit: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), create: jest.fn(({ data }) => ({ id: 'a2', ...data })), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-            auditableUnit: { findUnique: jest.fn().mockResolvedValue({ id: 'b1', name: 'Operasyon' }) }, process: { findFirst: jest.fn().mockResolvedValue(null) },
+            auditableUnit: { findUnique: jest.fn().mockResolvedValue({ id: 'b1', name: 'Operasyon', status: 'Aktif' }) }, process: { findFirst: jest.fn().mockResolvedValue(null) },
             user: { findMany: jest.fn(({ where }) => Promise.resolve((where.id ?? where.AND[1].id).in.map((id: string) => ({ id, displayName: id, department: null, promotions: id === 'mufettis' ? gorevler : [], experiences: [] })))) }, orgUnit: { findMany: jest.fn().mockResolvedValue([]) },
             independenceDeclaration: { findMany: jest.fn().mockResolvedValue([]) },
             userLeave: { findMany: jest.fn().mockResolvedValue([]) },
@@ -221,7 +212,7 @@ describe('denetim kaydı ve ekibi', () => {
         prisma.$transaction = (is: any) => is(prisma);
         const gunluk = { createLog: jest.fn() } as any;
         ekip = new AuditTeamService(prisma, gunluk, new BagimsizlikService(prisma));
-        servis = new AuditService(prisma, gunluk, {} as any, {} as any, {} as any, ekip, {} as any, { denetiminSatiri: async () => null, satiraBagla: jest.fn() } as any, { sonraki: async () => 'ŞUB-2026-01' } as any);
+        servis = new AuditService(prisma, gunluk, {} as any, {} as any, ekip, {} as any, { denetiminSatiri: async () => null, satiraBagla: jest.fn() } as any, { sonraki: async () => 'ŞUB-2026-01' } as any);
         jest.spyOn(servis, 'getAudit').mockResolvedValue({} as any);
     });
 

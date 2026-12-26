@@ -137,7 +137,7 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
                     label="Kayıtlar Nereden Alınacak" kart value={form.kaynak} onChange={v => kaynakDegistir({ kaynak: v as 'DOSYA' | 'SISTEM' })}
                     options={[
                         { value: 'DOSYA', label: 'Dosyadan', description: 'Birimden aldığınız Excel ya da CSV listesi' },
-                        { value: 'SISTEM', label: 'Sistemdeki kayıtlardan', description: 'Sözleşme, teslimat ve ödemeler. Kayıtların tamamı mevzuat kurallarına göre taranır.' },
+                        { value: 'SISTEM', label: 'Sistemdeki kayıtlardan', description: 'Sözleşme, teslimat ve ödemeler. Kayıtların tamamı mevzuat ya da suistimal kurallarına göre taranır.' },
                     ]}
                 />
                 <div className={sistem ? 'hidden' : 'space-y-2'}>
@@ -152,15 +152,18 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
                             <CustomSelect label="Kayıt Türü" value={form.tur} onChange={v => kaynakDegistir({ tur: v as VeriKaynagi, durum: '', kural: '' })} options={Object.entries(TURLER).map(([value, { ad }]) => ({ value, label: ad }))} />
                             {tur.daraltma && <CustomSelect label={tur.daraltma.ad} value={form.durum} onChange={v => kaynakDegistir({ durum: v as string })} options={[{ value: '', label: 'Tümü' }, ...tur.daraltma.secenekler]} />}
                             <CustomSelect
-                                label="Mevzuat Kuralı" isSearchable value={form.kural} onChange={v => kaynakDegistir({ kural: v as string })}
-                                options={[{ value: '', label: 'Bütün kurallar' }, ...(hazirlik?.kurallar ?? []).filter(k => k.sourceTables.includes(form.tur)).map(k => ({ value: k.id, label: `${k.code} ${k.title}` }))]}
+                                label="Taranacak Kural" isSearchable value={form.kural} onChange={v => kaynakDegistir({ kural: v as string })}
+                                options={[
+                                    { value: '', label: 'Bütün mevzuat kuralları' }, { value: 'BUTUN_SUISTIMAL', label: 'Bütün suistimal ve gelir kaybı kuralları' },
+                                    ...(hazirlik?.kurallar ?? []).filter(k => k.sourceTables.includes(form.tur)).map(k => ({ value: k.id, label: `${k.code} ${k.title}` })),
+                                ]}
                             />
                             <CustomSelect
                                 label="Kural Dönemi" value={form.donem} onChange={v => kaynakDegistir({ donem: v as string })}
                                 options={[{ value: 'AUTO', label: 'Sözleşme tarihine göre' }, { value: 'PRE_2025', label: '30.05.2025 öncesi' }, { value: 'POST_2025', label: '30.05.2025 ve sonrası' }]}
                             />
                         </div>
-                        {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>Aykırı sayılan kayıt:</strong> {kural.aykirilik}</p>}
+                        {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>{kural.tur ? 'İncelenecek kayıt:' : 'Aykırı sayılan kayıt:'}</strong> {kural.aykirilik}</p>}
                         <RadioGroup label="Hangi Kayıtlar İncelenecek" value={form.kapsam} onChange={v => kaynakDegistir({ kapsam: v as Kapsam })} options={KAPSAMLAR} />
                     </>
                 )}

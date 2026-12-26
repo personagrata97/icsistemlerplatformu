@@ -85,9 +85,9 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
 
     const degisti = () => { yukle(); onDegisti(); };
 
-    const kontrolEkle = async (program: CalismaProgrami, kontroller: Array<{ id: string }>) => {
+    const kontrolEkle = async (program: CalismaProgrami, kontroller: string[]) => {
         try {
-            const { eklenen } = await programApi.adimEkle(program.id, kontroller.map(k => ({ controlId: k.id })));
+            const { eklenen } = await programApi.adimEkle(program.id, kontroller.map(controlId => ({ controlId })));
             showToast(`${eklenen} test adımı eklendi.`, 'success');
             degisti();
         } catch (e) {
@@ -220,10 +220,10 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
             {secilen && <AdimPenceresi key={secilen.adim.id} auditId={auditId} no={secilen.no} adim={secilen.adim} onClose={() => setAcikAdim(null)} onDegisti={degisti} onBulguAc={onBulguAc} />}
             {pencere?.tur === 'program' && <ProgramModal auditId={auditId} program={pencere.program} gorevliler={gorevliler} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
             {pencere?.tur === 'adim' && <AdimModal program={pencere.program} adim={pencere.adim} gorevliler={gorevliler} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
-            {pencere?.tur === 'kontrol' && (
+            {pencere?.tur === 'kontrol' && unitId && (
                 <ControlPickerModal
-                    isOpen unitId={unitId ?? undefined} haricIds={pencere.program.adimlar.flatMap(a => a.controlId ?? [])} altBaslik={pencere.program.baslik}
-                    onClose={() => setPencere(null)} onAddControls={k => kontrolEkle(pencere.program, k)}
+                    birimId={unitId} haricIds={pencere.program.adimlar.flatMap(a => a.controlId ?? [])} altBaslik={pencere.program.baslik}
+                    onClose={() => setPencere(null)} onEkle={k => kontrolEkle(pencere.program, k)}
                 />
             )}
             <ConfirmModal

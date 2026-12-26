@@ -5,7 +5,7 @@ import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
 import { kagitApi, type Kagit } from '@/lib/kagit-api';
-import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
+import { auditApi, Audit, Finding, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -22,6 +22,7 @@ import { enGecTermin, terminHatasi } from '@/lib/bulgu-suresi';
 import { useParametreler } from '@/lib/parametre-api';
 import { formatDate } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { evrenApi, surecRiski, type SurecSecimi } from '@/lib/evren';
 import { denetimKapali } from '@/lib/denetim-durumu';
 import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
 import { organizationApi, type Birim } from '@/lib/organization-api';
@@ -69,10 +70,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     const [inspectorFiles, setInspectorFiles] = useState<File[]>([]);
     const [calismaKagitlari, setCalismaKagitlari] = useState<Kagit[]>([]);
 
-    // RCM Entegrasyonu Eyaleti
-    const [processes, setProcesses] = useState<Process[]>([]);
-    const [risks, setRisks] = useState<Risk[]>([]);
-    const [controls, setControls] = useState<Control[]>([]);
+    const [surecler, setSurecler] = useState<SurecSecimi[]>([]);
     const [inspectors, setInspectors] = useState<EkipKisisi[]>([]);
     const [selectedRuleId, setSelectedRuleId] = useState<string>('');
     const [mevzuatKurallari, setMevzuatKurallari] = useState<SavingsFinanceRule[]>([]);
@@ -238,71 +236,16 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         if (isOpen && form.isRepeatFinding) loadAllFindings();
     }, [isOpen, form.isRepeatFinding]);
 
-    // Denetim değiştiğinde RCM verilerini yükle
+    const denetlenenBirim = audits.find(a => String(a.id) === form.auditId)?.auditableUnitId;
     useEffect(() => {
-        const loadRcmData = async () => {
-            if (!form.auditId) {
-                setProcesses([]);
-                setRisks([]);
-                setControls([]);
-                return;
-            }
-
-            const safeAudits = Array.isArray(audits) ? audits : [];
-            const selectedAudit = safeAudits.find(a => String(a.id) === String(form.auditId));
-            if (!selectedAudit?.unitId) {
-                setProcesses([]);
-                return;
-            }
-
-            try {
-                const procs = await auditApi.getProcesses(selectedAudit.unitId);
-                setProcesses(extractArray<any>(procs));
-            } catch (e) {
-                console.error('Failed to load processes', e);
-                setProcesses([]);
-            }
-        };
-
-        loadRcmData();
-    }, [form.auditId, audits]);
-
-    // Load risks when process changes
-    useEffect(() => {
-        const loadRisks = async () => {
-            if (!form.processId) {
-                setRisks([]);
-                setControls([]);
-                return;
-            }
-            try {
-                const riskData = await auditApi.getRisks(form.processId);
-                setRisks(extractArray<any>(riskData));
-            } catch (e) {
-                console.error('Failed to load risks', e);
-                setRisks([]);
-            }
-        };
-        loadRisks();
-    }, [form.processId]);
-
-    // Load controls when risk changes
-    useEffect(() => {
-        const loadControls = async () => {
-            if (!form.riskId) {
-                setControls([]);
-                return;
-            }
-            try {
-                const controlData = await auditApi.getControls(form.riskId);
-                setControls(extractArray<any>(controlData));
-            } catch (e) {
-                console.error('Failed to load controls', e);
-                setControls([]);
-            }
-        };
-        loadControls();
-    }, [form.riskId]);
+        setSurecler([]);
+        if (!isOpen || !denetlenenBirim) return;
+        let gecerli = true;
+        evrenApi.surecler(denetlenenBirim).then(l => { if (gecerli) setSurecler(l); }).catch(e => showToast(getUserErrorMessage(e, 'Süreçler okunamadı.'), 'error'));
+        return () => { gecerli = false; };
+    }, [isOpen, denetlenenBirim, showToast]);
+    const riskler = surecler.find(s => s.id === form.processId)?.risks ?? [];
+    const kontroller = riskler.find(r => r.id === form.riskId)?.controls ?? [];
 
     useEffect(() => {
         if (!isOpen || !form.auditId) { setCalismaKagitlari([]); return; }
@@ -333,11 +276,11 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             ...prev,
             title: rule.bulgu.baslik,
             risk: rule.riskLevel,
-            categories: Array.from(new Set([...prev.categories, ...kategoriler.filter(k => k.aktif && k.ozellik === 'MEVZUAT').map(k => k.ad)])),
+            categories: Array.from(new Set([...prev.categories, ...kategoriler.filter(k => k.aktif && !rule.tur && k.ozellik === 'MEVZUAT').map(k => k.ad)])),
             criteria: [rule.kural, rule.onceki].filter(Boolean).join('\n\n'),
             effect: rule.bulgu.etki,
             inspectorRecommendation: rule.bulgu.oneri,
-            regulatoryRisk: true,
+            regulatoryRisk: !rule.tur,
         }));
         showToast('Başlık, kriter, etki ve öneri kurala göre dolduruldu.', 'info');
     };
@@ -458,13 +401,13 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             options={audits.filter(a => !denetimKapali(a.status) || String(a.id) === form.auditId).map(a => ({ value: String(a.id), label: `${a.auditCode ? `[${a.auditCode}] ` : ''}${a.title}` }))}
                         />
                         <CustomSelect
-                            label="Mevzuat Kuralı" showSearch
+                            label="Hazır Kural" showSearch
                             value={selectedRuleId}
                             onChange={val => sablonUygula(val as string)}
                             options={[{ value: '', label: 'Kural seçilmedi' }, ...mevzuatKurallari.map(r => ({ value: r.id, label: `${r.code} ${r.title}` }))]}
                         />
                     </div>
-                    {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>Aykırı sayılan kayıt:</strong> {kural.aykirilik}</p>}
+                    {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>{kural.tur ? 'İncelenecek kayıt:' : 'Aykırı sayılan kayıt:'}</strong> {kural.aykirilik}</p>}
                     <FormInput label="Bulgu Başlığı" required placeholder="Bulguyu tek cümleyle özetleyin" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
                     <FormTextarea
                         label="Mevcut Durum" required rows={7}
@@ -556,19 +499,19 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     </Kume>
 
                     <Kume ad="Bağlantılar">
-                        {processes.length > 0 && (
+                        {surecler.length > 0 && (
                             <>
                                 <CustomSelect
                                     label="Süreç" showSearch value={form.processId} onChange={val => setForm({ ...form, processId: val as string, riskId: '', controlId: '' })}
-                                    options={[{ value: '', label: 'Seçin' }, ...processes.map(p => ({ value: p.id, label: p.name }))]}
+                                    options={[{ value: '', label: 'Seçin' }, ...surecler.map(s => ({ value: s.id, label: s.name }))]}
                                 />
                                 <CustomSelect
                                     label="Risk" showSearch disabled={!form.processId} value={form.riskId} onChange={val => setForm({ ...form, riskId: val as string, controlId: '' })}
-                                    options={[{ value: '', label: 'Seçin' }, ...risks.map(r => ({ value: r.id, label: `${r.code ? `[${r.code}] ` : ''}${r.name} (${r.level})` }))]}
+                                    options={[{ value: '', label: 'Seçin' }, ...riskler.map(r => ({ value: r.id, label: r.name, subtitle: [r.code, surecRiski(r)].filter(Boolean).join(' · ') }))]}
                                 />
                                 <CustomSelect
                                     label="Kontrol" showSearch disabled={!form.riskId} value={form.controlId} onChange={val => setForm({ ...form, controlId: val as string })}
-                                    options={[{ value: '', label: 'Seçin' }, ...controls.map(c => ({ value: c.id, label: `${c.code ? `[${c.code}] ` : ''}${c.name}` }))]}
+                                    options={[{ value: '', label: 'Seçin' }, ...kontroller.map(k => ({ value: k.id, label: k.name, subtitle: k.code }))]}
                                 />
                             </>
                         )}

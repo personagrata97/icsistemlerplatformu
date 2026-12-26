@@ -2,6 +2,8 @@
 export interface SavingsFinanceRule {
     id: string;
     code: string;
+    /** Yazılmamışsa mevzuat kuralıdır; RISK, suistimal ve gelir kaybı kuralıdır */
+    tur?: 'RISK';
     title: string;
     konu: string;
     sourceTables: Array<'SOZLESME' | 'TESLIMAT' | 'ODEME'>;

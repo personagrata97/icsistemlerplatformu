@@ -24,7 +24,7 @@ describe('bulgu iş akışı servisi', () => {
             findingAction: { ...sifir(), findMany: jest.fn().mockResolvedValue([]) }, evidence: { updateMany: jest.fn() }, findingObjection: sifir(), extensionRequest: sifir(),
             notification: { createMany: jest.fn() }, reviewNote: { create: jest.fn() },
         };
-        servis = new FindingWorkflowService(prisma, gunluk as any, { updateOpenFindingsCount: jest.fn() } as any);
+        servis = new FindingWorkflowService(prisma, gunluk as any);
     });
 
     it('onay yalnızca okunan durum hâlâ geçerliyse yazılır', async () => {

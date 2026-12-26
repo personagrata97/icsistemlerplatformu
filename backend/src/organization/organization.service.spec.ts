@@ -27,7 +27,7 @@ describe('Organizasyon', () => {
         const id = await birim('Krediler Müdürlüğü'), u = await kisi('ayse', { department: 'Krediler Müdürlüğü' });
         await kontrol('K-1', 'Krediler Müdürlüğü');
         await db.userPromotion.create({ data: { userId: u.id, title: 'Uzman', department: 'X', previousDepartment: 'Krediler Müdürlüğü', promotionDate: new Date() } });
-        await db.auditableUnit.create({ data: { name: 'Krediler Müdürlüğü', type: 'Birim', riskLevel: 'Orta', orgUnitId: id } });
+        await db.auditableUnit.create({ data: { name: 'Krediler Müdürlüğü', code: 'KRE', orgUnitId: id } });
         expect(await birimler.guncelle(id, { name: 'Tahsis  Müdürlüğü', type: 'Müdürlük' })).toEqual({ id, degisenKayit: 3 });
         expect([(await db.user.findFirstOrThrow()).department, (await db.controlItem.findFirstOrThrow()).department, (await db.userPromotion.findFirstOrThrow()).previousDepartment, (await db.auditableUnit.findFirstOrThrow()).name]).toEqual(Array(4).fill('Tahsis Müdürlüğü'));
         expect((await birimler.yonetim()).tanimsiz).toEqual([{ ad: 'X', personel: 0, surenIs: 0, toplam: 1 }]);

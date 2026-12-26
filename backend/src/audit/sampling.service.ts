@@ -23,7 +23,7 @@ import { ornekleDenetlenebilir } from './sampling/rules/kural-motoru';
 import { nitelikOrneklemBuyuklugu, parasalBirimOrneklemBuyuklugu, rngOlustur } from './sampling/sampling-math';
 import { kurallariUygula, ornekleSec } from './sampling/sampling-selection';
 import { YONTEMLER } from './sampling/yontemler';
-import { SAVINGS_FINANCE_RULES } from './savings-finance-rules';
+import { DENETIM_KURALLARI, secilenKural } from './suistimal-kurallari';
 
 /** Örneklem seçme ve incelemenin serbest olduğu denetim durumları */
 const ACIK_DENETIMLER: string[] = [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA];
@@ -112,10 +112,9 @@ export class SamplingService implements OnModuleInit {
         ]);
         const { selectedItems, secimParametreleri: _p, incelemeler, tests, audit: { supervisorId: _s, teamMembers: _t, ...audit }, ...alanlar } = o;
         const isaretler = new Map(incelemeler.map(i => [i.sira, i]));
-        const kural = SAVINGS_FINANCE_RULES.find(k => k.id === o.ruleId);
         return {
             ...alanlar, audit, bulgu, gecmis, parametreler: p,
-            kural: kural ? { code: kural.code, title: kural.title } : null,
+            kural: secilenKural(o.ruleId),
             sonuc: orneklemSonucu(o, p, this.incelenenler(o, p)),
             kayitlar: this.secilenler(selectedItems).map((veri, i) => {
                 const k = isaretler.get(i + 1);
@@ -127,7 +126,7 @@ export class SamplingService implements OnModuleInit {
         };
     }
 
-    /** Yeni örneklem penceresinin seçenekleri: kişinin çalışabildiği denetimler, sıklık kuralları ve mevzuat kuralları */
+    /** Yeni örneklem penceresinin seçenekleri: kişinin çalışabildiği denetimler, sıklık kuralları ve taranabilen kurallar */
     async hazirlik(user: any) {
         const denetimler = await this.prisma.audit.findMany({
             where: { AND: [{ isDeleted: false, status: { in: ACIK_DENETIMLER } }, gorulebilirDenetim(user)] }, orderBy: { created_at: 'desc' },
@@ -136,11 +135,11 @@ export class SamplingService implements OnModuleInit {
         return {
             denetimler: denetimler.filter(d => calisabilir({ gorevliler: this.gorevliler(d) }, user)).map(({ id, auditCode, title }) => ({ id, auditCode, title })),
             sikliklar: Object.entries(getActiveGovernanceConfig().samplingAndRisk.minSampleSizes).map(([ad, enAz]) => ({ ad, enAz })),
-            kurallar: SAVINGS_FINANCE_RULES.filter(k => ornekleDenetlenebilir(k.id)),
+            kurallar: DENETIM_KURALLARI.filter(k => ornekleDenetlenebilir(k.id)),
         };
     }
 
-    mevzuatKurallari() { return SAVINGS_FINANCE_RULES; }
+    kurallar() { return DENETIM_KURALLARI; }
 
     buyukluk(dto: BuyuklukDto) {
         const guvenDuzeyi = dto.guvenDuzeyi / 100;
@@ -293,13 +292,13 @@ export class SamplingService implements OnModuleInit {
         if (!count) throw new ConflictException('Bu örneklemden bulgu oluşturulmuş. Sayfayı yenileyin.');
         try {
             const p = parametreleriOku(o.secimParametreleri), secilen = this.secilenler(o.selectedItems);
-            const kural = SAVINGS_FINANCE_RULES.find(k => k.id === o.ruleId);
+            const kural = DENETIM_KURALLARI.find(k => k.id === o.ruleId);
             const { cumle } = orneklemSonucu(o, p, this.incelenenler(o, p));
             const aykirilar = o.incelemeler.filter(i => i.sonuc !== 'UYGUN')
                 .map((i, n) => `${n + 1}. ${kayitAdi(secilen[i.sira - 1])}: ${i.aciklama ?? '-'}${i.hataliTutar ? ` (hatalı tutar ${Number(i.hataliTutar).toLocaleString('tr-TR')} TL)` : ''}`);
             const liste = aykirilar.length > 50 ? [...aykirilar.slice(0, 50), `Kalan ${aykirilar.length - 50} kayıt örneklem raporundadır.`] : aykirilar;
             const bulgu = await this.bulgular.createFinding({
-                auditId: o.auditId, title: kural?.bulgu.baslik ?? o.title, risk: kural?.riskLevel ?? 'Orta', category: kural && varsayilani('BULGU_KATEGORISI', 'MEVZUAT'),
+                auditId: o.auditId, title: kural?.bulgu.baslik ?? o.title, risk: kural?.riskLevel ?? 'Orta', category: kural && !kural.tur && varsayilani('BULGU_KATEGORISI', 'MEVZUAT'),
                 description: [cumle, liste.length ? `Aykırı kayıtlar:\n${liste.join('\n')}` : '', o.testResult].filter(Boolean).join('\n\n'),
                 // Kök neden ve etki incelemeye dayanır; müfettiş yazar.
                 criteria: kural?.kural, effect: kural?.bulgu.etki, recommendation: kural?.bulgu.oneri,
@@ -329,10 +328,10 @@ export class SamplingService implements OnModuleInit {
         const istenen = { TUMU: null, AYKIRI: ['AYKIRI'], AYKIRI_EKSIK: ['AYKIRI', 'VERİ EKSİK'] }[dto.kapsam ?? 'TUMU'];
         const kalan = istenen ? satirlar.filter(s => istenen.includes(s[SONUC_KOLONU])) : satirlar;
         if (!kalan.length) throw new BadRequestException(`Taramada aykırı kayıt çıkmadı (${adet(satirlar.length)} kayıt denetlendi${tarama.eksik ? `, ${adet(tarama.eksik)} kayıtta bilgi eksik` : ''}).`);
-        const kural = SAVINGS_FINANCE_RULES.find(k => k.id === dto.ruleId);
+        const kural = secilenKural(dto.ruleId);
         return {
             satirlar: kalan, ozet: this.ozet(kalan), tarama,
-            not: `${KAYNAK_ADI[dto.sourceTable]} kayıtları ${kural ? `${kural.code} kuralına` : 'bütün mevzuat kurallarına'} göre denetlendi (kural dönemi ${DONEM_ADI[donemModu]}).${istenen ? ` ${dto.kapsam === 'AYKIRI' ? 'Aykırı' : 'Aykırı ya da bilgisi eksik'} ${adet(kalan.length)} kayıt evreni oluşturdu.` : ''}`,
+            not: `${KAYNAK_ADI[dto.sourceTable]} kayıtları ${kural?.code ? `${kural.code} kuralına` : kural ? 'bütün suistimal ve gelir kaybı kurallarına' : 'bütün mevzuat kurallarına'} göre denetlendi (kural dönemi ${DONEM_ADI[donemModu]}).${istenen ? ` ${dto.kapsam === 'AYKIRI' ? 'Aykırı' : 'Aykırı ya da bilgisi eksik'} ${adet(kalan.length)} kayıt evreni oluşturdu.` : ''}`,
         };
     }
 

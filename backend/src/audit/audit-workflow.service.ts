@@ -71,7 +71,6 @@ export class AuditWorkflowService implements OnModuleInit {
         const { count } = await this.prisma.audit.updateMany({ where: { id, status: denetim.status, isDeleted: false }, data: { ...veri, status: hedef } });
         if (count === 0) throw new ConflictException('Denetim bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         if (islem === 'TAMAMLA') {
-            await this.evreniGuncelle(denetim);
             // Denetim tamamlanmıştır; rapor imzaya açılamazsa müdür rapor sekmesinden yeniden açar.
             await this.belgeler.imzayaAc(id, user).catch(e => this.logger.error(`Rapor imzaya açılamadı (${denetim.auditCode ?? id})`, e?.stack));
         }
@@ -209,19 +208,6 @@ export class AuditWorkflowService implements OnModuleInit {
         });
         await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, metin ? `Not: ${metin}` : geriCekildi ? 'Talep karara bağlanmadan geri çekildi.' : 'Karar kaydedildi.');
         return { success: true, durum: denetim.status };
-    }
-
-    /** Tamamlanan denetim, denetim evrenindeki birimin son ve sonraki denetim bilgisini günceller. */
-    private async evreniGuncelle(d: EkipliAudit) {
-        if (!d.auditableUnitId || ['DANISMANLIK', 'TAKIP'].includes(ozelligi('DENETIM_TURU', d.type) ?? '')) return;
-        const birim = await this.prisma.auditableUnit.findUnique({ where: { id: d.auditableUnitId }, select: { auditCycle: true } });
-        if (!birim) return;
-        const bugun = new Date();
-        const sonraki = birim.auditCycle ? new Date(bugun.getFullYear() + birim.auditCycle, bugun.getMonth(), bugun.getDate(), 12).toISOString().slice(0, 10) : undefined;
-        await this.prisma.auditableUnit.update({
-            where: { id: d.auditableUnitId },
-            data: { lastAuditDate: bugun.toISOString().slice(0, 10), lastAuditId: d.id, lastAuditResult: d.opinion ?? undefined, nextAuditDate: sonraki },
-        });
     }
 
     private async yetkililer(kod: Parameters<typeof etkinYetkili>[0]) {

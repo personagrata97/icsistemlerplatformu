@@ -1,7 +1,7 @@
 import { ekDurumu, ekOnayIster } from '../../common/akis-ayari/ek-durum';
 import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
-import { AKTIF, SONUC } from '../../control/kontrol';
-import { UYARI_BITTI } from '../../alert-system/uyari-akisi';
+import { AKTIF } from '../../control/kontrol';
+import { evreniHesapla } from '../evren/evren-hesabi';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { AuditPlan, AuditPlanItem, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -127,44 +127,20 @@ export class PlanService implements OnModuleInit {
     async oneriler(id: string, user: any) {
         const plan = await this.taslak(id, user);
         const yil = plan.startYear;
-        const [birimler, bulgular, kontroller, uyarilar, dayanak, plandakiler] = await Promise.all([
-            this.prisma.auditableUnit.findMany({
-                where: { status: 'Aktif' },
-                select: {
-                    id: true, name: true, type: true, riskLevel: true, riskScore: true, mandatoryAudit: true, lastAuditDate: true, nextAuditDate: true,
-                    auditCycle: true, estimatedDays: true, previousAuditDays: true,
-                },
-            }),
-            this.prisma.finding.findMany({
-                where: { isDeleted: false, status: { notIn: ACIK_SAYILMAYAN }, audit: { isDeleted: false, auditableUnitId: { not: null } } },
-                select: { audit: { select: { auditableUnitId: true } } },
-            }),
-            this.prisma.controlItem.findMany({ where: { status: AKTIF, sonTestSonucu: SONUC.ETKIN_DEGIL }, select: { department: true } }),
-            this.prisma.uyari.findMany({ where: { durum: { notIn: UYARI_BITTI }, risk_seviyesi: 'RED' }, select: { birimId: true } }),
+        const [birimler, dayanak, plandakiler] = await Promise.all([
+            evreniHesapla(this.prisma, { status: AKTIF }),
             plan.kind === PLAN_TURU.YILLIK ? this.dayanak(plan) : null,
             this.prisma.auditPlanItem.findMany({ where: { planId: id }, select: { auditableUnitId: true } }),
         ]);
         const stratejik = dayanak
             ? new Set((await this.prisma.auditPlanItem.findMany({ where: { planId: dayanak.id, year: yil }, select: { auditableUnitId: true } })).map(s => s.auditableUnitId))
             : new Set<string>();
-        const say = (anahtarlar: Array<string | null | undefined>) => {
-            const sayac = new Map<string, number>();
-            for (const a of anahtarlar) if (a) sayac.set(a, (sayac.get(a) ?? 0) + 1);
-            return sayac;
-        };
-        const [bulguSayisi, kontrolSayisi, uyariSayisi] = [
-            say(bulgular.map(b => b.audit?.auditableUnitId)), say(kontroller.map(k => k.department)), say(uyarilar.map(u => u.birimId)),
-        ];
         const RISK: Record<string, number> = { Kritik: 4, Yüksek: 3, Orta: 2, Düşük: 1 };
+        const sira = (seviye: string | null) => RISK[seviye ?? ''] ?? 0;
         return birimler.map(b => ({
-            id: b.id, name: b.name, type: b.type, riskLevel: b.riskLevel, riskScore: b.riskScore, lastAuditDate: b.lastAuditDate,
-            onerilenGun: b.estimatedDays ?? b.previousAuditDays ?? null,
-            planda: plandakiler.some(p => p.auditableUnitId === b.id),
-            nedenler: planaAlmaNedenleri(b, yil, {
-                acikBulgu: bulguSayisi.get(b.id) ?? 0, basarisizKontrol: kontrolSayisi.get(b.name) ?? 0, riskUyarisi: uyariSayisi.get(b.name) ?? 0,
-                cokYillikPlanda: stratejik.has(b.id),
-            }),
-        })).sort((a, b) => b.nedenler.length - a.nedenler.length || (RISK[b.riskLevel] ?? 0) - (RISK[a.riskLevel] ?? 0) || a.name.localeCompare(b.name, 'tr'));
+            id: b.id, name: b.name, type: b.type, seviye: b.seviye, puan: b.hesap?.puan ?? null, sonDenetim: b.sonDenetim?.tarih ?? null, tahminiGun: b.tahminiGun,
+            planda: plandakiler.some(p => p.auditableUnitId === b.id), nedenler: planaAlmaNedenleri(b, yil, stratejik.has(b.id)),
+        })).sort((a, b) => b.nedenler.length - a.nedenler.length || sira(b.seviye) - sira(a.seviye) || a.name.localeCompare(b.name, 'tr'));
     }
 
     async satirEkle(id: string, satirlar: PlanSatiriDto[], user: any) {
@@ -177,10 +153,10 @@ export class PlanService implements OnModuleInit {
                 year: s.year ?? plan.startYear, startDate: s.startDate ?? denetim?.plannedStartDate, endDate: s.endDate ?? denetim?.plannedEndDate,
             });
             veri.push({
-                planId: id, lineKey: randomUUID(), auditableUnitId: birim.id, unitName: birim.name, riskLevel: birim.riskLevel, auditId: denetim?.id ?? null,
+                planId: id, lineKey: randomUUID(), auditableUnitId: birim.id, unitName: birim.name, riskLevel: birim.seviye, auditId: denetim?.id ?? null,
                 title: s.title?.trim() || denetim?.title || `${birim.name} ${alanlar.year} Yılı Denetimi`,
-                auditType: s.auditType ?? denetim?.type ?? varsayilani('DENETIM_TURU', birim.type === 'Şube' ? 'SUBE' : 'BIRIM'),
-                plannedDays: s.plannedDays ?? birim.estimatedDays ?? birim.previousAuditDays ?? 0, rationale: s.rationale?.trim() || null, ...alanlar,
+                auditType: s.auditType ?? denetim?.type ?? varsayilani('DENETIM_TURU', birim.sube ? 'SUBE' : 'BIRIM'),
+                plannedDays: s.plannedDays ?? birim.tahminiGun ?? 0, rationale: s.rationale?.trim() || null, ...alanlar,
             });
         }
         this.ayniBirimTekrari(plan, [...await this.prisma.auditPlanItem.findMany({ where: { planId: id } }), ...veri]);
@@ -200,7 +176,7 @@ export class PlanService implements OnModuleInit {
             year: dto.year ?? satir.year, startDate: dto.startDate === undefined ? satir.startDate : dto.startDate, endDate: dto.endDate === undefined ? satir.endDate : dto.endDate,
         });
         const veri = {
-            ...(birim ? { auditableUnitId: birim.id, unitName: birim.name, riskLevel: birim.riskLevel } : {}), ...alanlar,
+            ...(birim ? { auditableUnitId: birim.id, unitName: birim.name, riskLevel: birim.seviye } : {}), ...alanlar,
             title: dto.title?.trim() || satir.title, auditType: dto.auditType ?? satir.auditType, plannedDays: dto.plannedDays ?? satir.plannedDays,
             rationale: dto.rationale === undefined ? satir.rationale : dto.rationale.trim() || null,
         };
@@ -366,10 +342,9 @@ export class PlanService implements OnModuleInit {
     }
 
     private async birim(id: string) {
-        const birim = await this.prisma.auditableUnit.findUnique({
-            where: { id }, select: { id: true, name: true, type: true, riskLevel: true, estimatedDays: true, previousAuditDays: true },
-        });
+        const [birim] = await evreniHesapla(this.prisma, { id });
         if (!birim) throw new BadRequestException('Denetlenecek birim denetim evreninde bulunamadı.');
+        if (birim.status !== AKTIF) throw new BadRequestException(`${birim.name} denetim evreninde pasif; plana alınamaz.`);
         return birim;
     }
 

@@ -2,9 +2,10 @@
 
 import { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, ClipboardCheck, Clock, FileText, GraduationCap, History, Layers, ShieldCheck, Users } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Clock, FileText, Gauge, GraduationCap, History, Layers, ShieldCheck, Users } from 'lucide-react';
 import AyarSatiri from '@/components/settings/AyarSatiri';
 import BulguSureleriFormu from '@/components/settings/BulguSureleriFormu';
+import EvrenRiskiFormu from '@/components/settings/EvrenRiskiFormu';
 import KagitSablonlari from '@/components/settings/KagitSablonlari';
 import ParametreKaydi from '@/components/settings/ParametreKaydi';
 import SayiAlani from '@/components/settings/SayiAlani';
@@ -16,12 +17,11 @@ import FormInput from '@/components/ui/FormInput';
 import LoadingState from '@/components/ui/LoadingState';
 import SectionCard from '@/components/ui/SectionCard';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import StatusBadge from '@/components/ui/StatusBadge';
 import useParametreFormu from '@/hooks/useParametreFormu';
 import useUrlTab from '@/hooks/useUrlTab';
 import type { DenetimAkisi, KurumKimligi, SiklikVeKalite } from '@/lib/parametre-api';
 
-const SEKMELER = ['akis', 'sureler', 'siklik', 'sablonlar', 'surumler'] as const;
+const SEKMELER = ['akis', 'risk', 'sureler', 'kalite', 'sablonlar', 'surumler'] as const;
 const ONAYLAR: [keyof DenetimAkisi, string][] = [
     ['requireApprovedProgramForFieldwork', 'Saha çalışmasından önce denetim programı onaylansın'],
     ['requireWorkpaperSupervisorSignOff', 'Çalışma kâğıtlarını gözetim sorumlusu onaylasın'],
@@ -65,34 +65,18 @@ function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: 
     );
 }
 
-const RISKLER = ['Yüksek', 'Orta', 'Düşük'];
-function Siklik({ deger: s, onDegis }: { deger: SiklikVeKalite; onDegis: (a: Partial<SiklikVeKalite>) => void }) {
-    const aralik = (risk: string, alan: 'hq' | 'branch', yil: number) => onDegis({ auditFrequencyYears: { ...s.auditFrequencyYears, [risk]: { ...s.auditFrequencyYears[risk], [alan]: yil } } });
+function OrneklemVeKalite({ deger: s, onDegis }: { deger: SiklikVeKalite; onDegis: (a: Partial<SiklikVeKalite>) => void }) {
     return (
         <>
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                <SectionCard title="Kaç Yılda Bir Denetlenir?" icon={<Clock size={16} />} compact>
-                    <DataTable
-                        data={RISKLER.map(risk => ({ risk }))} rowKey="risk"
-                        columns={[
-                            { key: 'risk', header: 'Birimin Riski', sortable: false, align: 'left', render: r => <StatusBadge type="risk" value={r.risk} /> },
-                            ...([['hq', 'Genel Müdürlük'], ['branch', 'Şube']] as const).map(([alan, ad]) => ({
-                                key: alan, header: `${ad} (yıl)`, sortable: false,
-                                render: (r: { risk: string }) => <SayiAlani ad={`${r.risk}, ${ad}`} gizliAd enAz={1} enCok={20} className="mx-auto w-20" deger={s.auditFrequencyYears[r.risk][alan]} onDegis={yil => aralik(r.risk, alan, yil)} />,
-                            })),
-                        ]}
-                    />
-                </SectionCard>
-                <SectionCard title="Kontrol Testinde En Az Örneklem" icon={<FileText size={16} />} compact>
-                    <DataTable
-                        data={Object.entries(s.minSampleSizes).map(([siklik, adet]) => ({ siklik, adet }))} rowKey="siklik"
-                        columns={[
-                            { key: 'siklik', header: 'Kontrolün Sıklığı', sortable: false, align: 'left', render: r => <span className="cell-title">{r.siklik}</span> },
-                            { key: 'adet', header: 'Kayıt Sayısı', sortable: false, render: r => <SayiAlani ad={r.siklik} gizliAd enAz={1} enCok={1000} className="mx-auto w-24" deger={r.adet} onDegis={adet => onDegis({ minSampleSizes: { ...s.minSampleSizes, [r.siklik]: adet } })} /> },
-                        ]}
-                    />
-                </SectionCard>
-            </div>
+            <SectionCard title="Kontrol Testinde En Az Örneklem" icon={<FileText size={16} />} compact>
+                <DataTable
+                    data={Object.entries(s.minSampleSizes).map(([siklik, adet]) => ({ siklik, adet }))} rowKey="siklik"
+                    columns={[
+                        { key: 'siklik', header: 'Kontrolün Sıklığı', sortable: false, align: 'left', render: r => <span className="cell-title">{r.siklik}</span> },
+                        { key: 'adet', header: 'Kayıt Sayısı', sortable: false, render: r => <SayiAlani ad={r.siklik} gizliAd enAz={1} enCok={1000} className="mx-auto w-24" deger={r.adet} onDegis={adet => onDegis({ minSampleSizes: { ...s.minSampleSizes, [r.siklik]: adet } })} /> },
+                    ]}
+                />
+            </SectionCard>
             <SectionCard title="Kalite ve Eğitim" icon={<GraduationCap size={16} />} compact>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <SayiAlani ad="İç Kalite Değerlendirmesi Aralığı" birim="yıl" enAz={1} enCok={10} deger={s.internalQualityReviewYears} onDegis={internalQualityReviewYears => onDegis({ internalQualityReviewYears })} />
@@ -114,13 +98,14 @@ function DenetimKurallari() {
             <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedTabs
                 activeTab={sekme} onChange={id => setSekme(id as typeof sekme)}
-                tabs={[{ id: 'akis', label: 'Genel Kurallar', icon: ShieldCheck }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'siklik', label: 'Sıklık ve Kalite', icon: Layers }, { id: 'sablonlar', label: 'Şablonlar', icon: FileText }, { id: 'surumler', label: 'Sürümler', icon: History }]}
+                tabs={[{ id: 'akis', label: 'Genel Kurallar', icon: ShieldCheck }, { id: 'risk', label: 'Risk ve Denetim Sıklığı', icon: Gauge }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'kalite', label: 'Örneklem ve Kalite', icon: Layers }, { id: 'sablonlar', label: 'Şablonlar', icon: FileText }, { id: 'surumler', label: 'Sürümler', icon: History }]}
             />
             <Button variant="secondary" yetki="DOCUMENT:VIEW" leftIcon={<BookOpen size={16} />} onClick={() => router.push('/audit/regulations')}>İç Mevzuat Takibi</Button>
             </div>
             {sekme === 'akis' && <Akis kimlik={form.identity} akis={form.workflow} onKimlik={a => degis('identity', a)} onAkis={a => degis('workflow', a)} />}
             {sekme === 'sureler' && <BulguSureleriFormu deger={form.findingPolicy} onDegis={a => degis('findingPolicy', a)} />}
-            {sekme === 'siklik' && <Siklik deger={form.samplingAndRisk} onDegis={a => degis('samplingAndRisk', a)} />}
+            {sekme === 'risk' && <EvrenRiskiFormu risk={form.evrenRiski} siklik={form.samplingAndRisk} onRisk={a => degis('evrenRiski', a)} onSiklik={a => degis('samplingAndRisk', a)} />}
+            {sekme === 'kalite' && <OrneklemVeKalite deger={form.samplingAndRisk} onDegis={a => degis('samplingAndRisk', a)} />}
             {sekme === 'sablonlar' && <KagitSablonlari />}
             {sekme === 'surumler' && <Surumler kapsam="DENETIM" />}
             <ParametreKaydi degisiklik={degisiklik} onVazgec={vazgec} />

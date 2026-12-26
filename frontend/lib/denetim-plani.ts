@@ -70,10 +70,10 @@ export interface PlanOnerisi {
     id: string;
     name: string;
     type: string;
-    riskLevel: string;
-    riskScore: number | null;
-    lastAuditDate: string | null;
-    onerilenGun: number | null;
+    seviye: string | null;
+    puan: number | null;
+    sonDenetim: string | null;
+    tahminiGun: number | null;
     planda: boolean;
     nedenler: string[];
 }

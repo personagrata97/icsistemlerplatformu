@@ -1,112 +1,60 @@
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Layers } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import DataTable from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import CodeBadge from '@/components/ui/CodeBadge';
-import DataTable from '@/components/ui/DataTable';
-import Button from '@/components/ui/Button';
-import { useToast } from '@/components/Toast';
-import { auditApi } from '@/lib/audit-api';
-import { getUserErrorMessage } from '@/lib/error-utils';
-import { Shield, Plus } from 'lucide-react';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { ListeAramasi } from '@/components/ui/SearchInput';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { TestSonuclari } from '@/components/audit/evren/Surecler';
 import useListe from '@/hooks/useListe';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { evrenApi, surecRiski, type KontrolSatiri } from '@/lib/evren';
 
-interface ControlPickerModalProps {
-    isOpen: boolean;
+interface Props {
+    birimId: string;
+    /** Programda zaten bulunan kontroller listelenmez */
+    haricIds: string[];
+    altBaslik: string;
     onClose: () => void;
-    onAddControls: (selectedControls: any[]) => void;
-    /** Verilirse yalnızca bu birimin kontrolleri listelenir */
-    unitId?: string;
-    /** Zaten eklenmiş kontroller listelenmez */
-    haricIds?: string[];
-    altBaslik?: string;
+    onEkle: (kontroller: string[]) => void;
 }
 
-export default function ControlPickerModal({ isOpen, onClose, onAddControls, unitId, haricIds, altBaslik }: ControlPickerModalProps) {
-    const [controls, setControls] = useState<any[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
-    const liste = useListe(controls, { ara: { kontrolKodu: k => k.code, kontrol: k => k.name, surec: k => k.risk?.process?.name, risk: k => k.risk?.name } });
-    const { temizle } = liste;
-    const router = useRouter();
+/** Denetlenen birimin kontrollerinden çalışma programına test adımı ekler */
+export default function ControlPickerModal({ birimId, haricIds, altBaslik, onClose, onEkle }: Props) {
     const { showToast } = useToast();
-
+    const [kontroller, setKontroller] = useState<KontrolSatiri[] | null>(null);
+    const [secili, setSecili] = useState<Set<string>>(new Set());
+    const liste = useListe((kontroller ?? []).filter(k => !haricIds.includes(k.id)), { ara: { kontrol: k => k.name, surec: k => k.surec, risk: k => k.risk.name } });
     useEffect(() => {
-        if (isOpen) {
-            loadControls();
-            setSelectedKeys(new Set());
-            temizle();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen]);
-
-    const loadControls = async () => {
-        setLoading(true);
-        try {
-            const data = await auditApi.getAllControls({ unitId });
-            setControls((Array.isArray(data) ? data : []).filter(k => !haricIds?.includes(k.id)));
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Kontroller okunamadı.'), 'error');
-            setControls([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleAdd = () => {
-        const selectedControls = controls.filter(c => selectedKeys.has(c.id));
-        onAddControls(selectedControls);
-        onClose();
-    };
+        evrenApi.kontroller(birimId).then(setKontroller).catch(e => { setKontroller([]); showToast(getUserErrorMessage(e, 'Kontroller okunamadı.'), 'error'); });
+    }, [birimId, showToast]);
 
     return (
         <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title="Kontrol Ekle"
-            altBaslik={altBaslik}
-            size="2xl"
-            footer={
-                <ModalFooter
-                    extraLeft={
-                        <Button variant="secondary" onClick={() => { onClose(); router.push('/audit/controls'); }} leftIcon={<Plus size={16} />}>
-                            Yeni Kontrol
-                        </Button>
-                    }
-                    onCancel={onClose}
-                    onSubmit={handleAdd}
-                    submitText={selectedKeys.size > 0 ? `${selectedKeys.size} Kontrolü Ekle` : 'Seçilenleri Ekle'}
-                    disabled={selectedKeys.size === 0}
-                />
-            }
+            isOpen onClose={onClose} title="Kontrol Ekle" altBaslik={altBaslik} size="2xl"
+            footer={<ModalFooter onCancel={onClose} submitText={secili.size ? `${secili.size} Kontrolü Ekle` : 'Ekle'} disabled={!secili.size} onSubmit={() => { onEkle([...secili]); onClose(); }} />}
         >
             <div className="space-y-4">
+                <p className="text-sm text-slate-600">Seçtiğiniz her kontrol için bir test adımı açılır. Listede olmayan kontrolü <Link href={`/audit/universe/${birimId}?tab=surecler`} className="font-semibold text-primary hover:underline">birimin sayfasından</Link> ekleyebilirsiniz.</p>
                 <ListeAramasi cubuk={liste.cubuk} />
-                
-                <DataTable
-                    data={liste.satirlar}
-                    loading={loading}
-                    rowKey="id"
-                    selectable={true}
-                    selectedKeys={selectedKeys}
-                    onSelectionChange={setSelectedKeys}
-                    paginated={true}
-                    itemsPerPage={10}
+                <DataTable<KontrolSatiri>
+                    data={liste.satirlar} loading={!kontroller} rowKey="id" selectable selectedKeys={secili} onSelectionChange={setSecili} paginated itemsPerPage={10} itemUnit="kontrol"
                     columns={[
-                        { key: 'code', header: 'Kod', sortable: true, render: (row: any) => <CodeBadge code={row.code || '-'} size="sm" /> },
-                        { key: 'name', header: 'Kontrol', sortable: true, grow: true, align: 'left', render: (row: any) => <span className="font-medium text-slate-800">{row.name}</span> },
-                        { key: 'process', header: 'Süreç', render: (row: any) => row.risk?.process?.name ?? '-' },
-                        { key: 'risk', header: 'Risk', type: 'risk', render: (row: any) => (row.risk?.level ? <StatusBadge type="risk" value={row.risk.level} size="sm" /> : '-') },
-                        { key: 'type', header: 'Tür', sortable: true },
-                        { key: 'frequency', header: 'Sıklık', sortable: true }
+                        {
+                            key: 'name', header: 'Kontrol', sortable: true, grow: true, align: 'left', render: k => (
+                                <div className="min-w-0"><div className="cell-title">{k.name}</div><div className="mt-0.5 text-xs font-normal text-slate-500">{[k.type, k.frequency].filter(Boolean).join(' · ')}</div></div>
+                            ),
+                        },
+                        { key: 'surec', header: 'Süreç', width: '180px', align: 'left', sortable: true, render: k => <span className="text-sm text-slate-700">{k.surec}</span> },
+                        { key: 'risk.name', header: 'Karşıladığı Risk', width: '220px', align: 'left', render: k => <span className="text-sm text-slate-700">{k.risk.name}</span> },
+                        { key: 'seviye', header: 'Risk Seviyesi', type: 'risk', width: '130px', sortable: true, sortValue: k => (k.risk.olasilik ?? 0) * (k.risk.etki ?? 0), render: k => <StatusBadge type="risk" value={surecRiski(k.risk)} /> },
+                        { key: 'sonTest', header: 'Son Test', width: '210px', align: 'left', sortable: false, render: k => <TestSonuclari kontrol={k} /> },
                     ]}
-                    emptyIcon={Shield}
-                    emptyTitle="Eklenecek kontrol yok"
-                    emptyDescription={unitId ? 'Denetlenen birimin risk ve kontrol matrisinde eklenmemiş kontrol bulunmuyor.' : 'Henüz kontrol tanımlanmadı.'}
-                    className="border border-slate-200 rounded-lg shadow-sm"
-                    {...liste.tablo}
+                    emptyIcon={Layers} emptyTitle="Eklenecek kontrol yok" emptyDescription="Birimin bütün kontrolleri programda ya da birime henüz kontrol tanımlanmamış." {...liste.tablo}
                 />
             </div>
         </Modal>

@@ -21,6 +21,7 @@ import { formatDate } from '@/lib/format-utils';
 import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
 import type { PlanSatiri } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { evrenApi, type BirimSecenegi } from '@/lib/evren';
 
 type Sekme = 'genel' | 'kapsam' | 'takvim';
 
@@ -64,7 +65,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
     const cakisma = useCakismaOnayi();
     const [sekme, setSekme] = useState<Sekme>('genel');
     const [form, setForm] = useState(() => baslangic(denetim, birimId, planSatiri));
-    const [birimler, setBirimler] = useState<Array<{ id: string; name: string; type?: string }> | null>(null);
+    const [birimler, setBirimler] = useState<BirimSecenegi[] | null>(null);
     const [surecler, setSurecler] = useState<Array<{ id: string; name: string }>>([]);
     const [eksikler, setEksikler] = useState<string[]>([]);
     const [bekleyen, setBekleyen] = useState<'taslak' | 'kayit' | null>(null);
@@ -79,8 +80,12 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
         setForm(baslangic(denetim, birimId, planSatiri));
         setSekme('genel');
         setEksikler([]);
-        auditApi.getAuditableUnits()
-            .then((d: any) => setBirimler(Array.isArray(d) ? d : d?.items ?? []))
+        evrenApi.secim()
+            .then(liste => {
+                setBirimler(liste);
+                const seviye = !denetim && !planSatiri && liste.find(b => b.id === birimId)?.seviye;
+                if (seviye) setForm(f => ({ ...f, riskLevel: seviye }));
+            })
             .catch(e => { setBirimler([]); showToast(getUserErrorMessage(e, 'Birimler okunamadı.'), 'error'); });
     }, [isOpen, denetim, birimId, planSatiri, showToast]);
 
@@ -90,8 +95,8 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
         setSurecler([]);
         if (!isOpen || !surecDenetimi || !form.auditableUnitId) return;
         let guncel = true;
-        auditApi.getProcesses(form.auditableUnitId)
-            .then((d: any) => { if (guncel) setSurecler(Array.isArray(d) ? d : d?.items ?? []); })
+        evrenApi.surecler(form.auditableUnitId)
+            .then(liste => { if (guncel) setSurecler(liste); })
             .catch(e => showToast(getUserErrorMessage(e, 'Süreçler okunamadı.'), 'error'));
         return () => { guncel = false; };
     }, [isOpen, surecDenetimi, form.auditableUnitId, showToast]);

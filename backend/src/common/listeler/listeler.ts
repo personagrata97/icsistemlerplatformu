@@ -36,7 +36,7 @@ export const LISTELER = listeleriTanimla({
             BILGI_SISTEMLERI: { ad: 'Bilgi sistemleri denetimi', aciklama: 'Bilgi sistemleri dönem raporunda yer alır.' },
             DANISMANLIK: { ad: 'Danışmanlık', aciklama: 'Birimin son denetim tarihini değiştirmez; görev alanlar o birimi bir süre denetleyemez.' },
             TAKIP: { ad: 'Takip', aciklama: 'Birimin son denetim tarihini değiştirmez.' },
-            SORUSTURMA: { ad: 'Soruşturma ya da inceleme', aciklama: 'Soruşturma raporuyla sonuçlanır.' },
+            SORUSTURMA: { ad: 'Soruşturma ya da inceleme', aciklama: 'Soruşturma raporuyla sonuçlanır; birimin son denetim tarihini değiştirmez.' },
         },
         varsayilan: [['Süreç Denetimi', 'SUREC'], ['Şube Denetimi', 'SUBE'], ['Birim Denetimi', 'BIRIM'], ['Bilgi Teknolojileri Denetimi', 'BILGI_SISTEMLERI'], ['Uyum Denetimi', null],
             ['Danışmanlık Denetimi', 'DANISMANLIK'], ['Takip Denetimi', 'TAKIP'], ['Soruşturma', 'SORUSTURMA'], ['İnceleme', 'SORUSTURMA']],

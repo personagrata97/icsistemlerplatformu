@@ -60,6 +60,9 @@ export class NumaraService {
         return onek;
     }
 
+    /** Kayıt türlerinin kullandığı kısaltmalar */
+    kisaltmalar = async () => (await this.hepsi()).map(s => s.onek);
+
     duzen = async (anahtar: string) => this.duzeni(this.tur(anahtar), await this.prisma.numaraDuzeni.findUnique({ where: { anahtar } }));
 
     /** Denetim türünün adı değişince kısaltması ve sırası yeni ada geçer. */

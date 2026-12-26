@@ -7,6 +7,7 @@ import { DENETIM } from '../denetim-durumu';
 import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
 import { tarihYaz } from '../../common/tarih';
+import { evreniHesapla } from '../evren/evren-hesabi';
 
 /** Dönem raporlarının içeriği. Çizim belge motorundadır; burada yalnızca hangi verinin hangi sırayla yazılacağı vardır. */
 export type RaporIcerigi = 'FAALIYET' | 'KURUL' | 'BULGU' | 'YASLANDIRMA' | 'RISK' | 'PLAN' | 'DENETIM';
@@ -129,15 +130,17 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
         });
     },
     async RISK(b, p) {
-        const birimler = await p.auditableUnit.findMany({ orderBy: [{ riskScore: 'desc' }, { name: 'asc' }] });
+        const sira = (u: { seviye: string | null; hesap: { puan: number } | null }) => [riskSirasi(u.seviye ?? ''), -(u.hesap?.puan ?? 0)];
+        const birimler = (await evreniHesapla(p, { status: 'Aktif' })).sort((x, y) => { const [a, b1] = sira(x), [c, d] = sira(y); return a - c || b1 - d; });
+        const bekleyen = birimler.filter(u => !u.seviye).length;
         b.baslik('Denetim Evreninin Risk Dağılımı');
-        b.paragraf(`${tarihYaz(new Date())} günü itibarıyla denetim evrenindeki birim ve süreçler.`);
-        b.sayilar([{ ad: 'Birim ve süreç', deger: birimler.length, renk: 'mavi' }, ...RISKLER.slice(0, 3).map(r => ({ ad: `${r} riskli`, deger: birimler.filter(u => u.riskLevel === r).length, renk: riskRengi(r) }))]);
-        b.dagilim(RISKLER.map(ad => ({ ad, sayi: birimler.filter(u => u.riskLevel === ad).length, renk: riskRengi(ad) })));
-        b.baslik('Birim ve Süreçler');
+        b.paragraf(`${tarihYaz(new Date())} günü itibarıyla denetim evrenindeki birimler.${bekleyen ? ` ${bekleyen} birimin riski henüz değerlendirilmedi.` : ''}`);
+        b.sayilar([{ ad: 'Birim', deger: birimler.length, renk: 'mavi' }, ...RISKLER.slice(0, 3).map(r => ({ ad: `${r} riskli`, deger: birimler.filter(u => u.seviye === r).length, renk: riskRengi(r) }))]);
+        b.dagilim(RISKLER.map(ad => ({ ad, sayi: birimler.filter(u => u.seviye === ad).length, renk: riskRengi(ad) })));
+        b.baslik('Birimler');
         b.tablo({
-            kolonlar: [{ ad: 'Birim', hiza: 'left' }, 'Tür', RISK, 'Doğal Risk', 'Kontrol Etkinliği', 'Risk Puanı', 'Artık Risk Puanı', 'Son Denetim'],
-            satirlar: birimler.map(u => [u.name, u.type, u.riskLevel, u.inherentRisk, u.controlEffectiveness, u.riskScore, u.residualRiskScore, tarihYaz(u.lastAuditDate)]), bos: 'Denetim evreninde birim yok.',
+            kolonlar: [{ ad: 'Birim', hiza: 'left' }, RISK, 'Risk Puanı', 'Doğal Risk', 'Kontrol Etkinliği', 'Açık Bulgu', 'Son Denetim', 'Sıradaki Denetim'],
+            satirlar: birimler.map(u => [[u.name, u.type], u.seviye, u.hesap?.puan, u.hesap?.dogalDuzey, u.kontrolEtkinligi, u.acikBulguSayisi, tarihYaz(u.sonDenetim?.tarih), u.siradakiDenetim?.getFullYear()]), bos: 'Denetim evreninde birim yok.',
         });
     },
     async PLAN(b, p, i) {

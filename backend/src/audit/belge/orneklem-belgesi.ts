@@ -38,7 +38,7 @@ export function orneklemBelgesi(b: Belge, o: Orneklem, sutunlar: string[]) {
     b.baslik('Seçim');
     if (y) b.paragraf(`${y.ad}: ${y.nasil} ${y.sonuc}`);
     b.bilgi([
-        ['Seçimin Yapılışı', o.notes], ['Mevzuat Kuralı', o.kural && `${o.kural.code} ${o.kural.title}`],
+        ['Seçimin Yapılışı', o.notes], ['Taranan Kural', o.kural?.ad],
         ...(y?.genellenir ? [['Güven Düzeyi', yuzde(o.confidenceLevel)], ['Kabul Sınırı', parasal ? tl(p.tolereTutar) : yuzde(o.errorRate)], ['Beklenen', parasal ? tl(p.beklenenTutar) : yuzde(o.expectedErrorRate)]] as [string, Hucre][] : []),
         ['Kontrol Sıklığı', p.siklik && `${p.siklik}, en az ${p.enAzKayit} kayıt`], ['Oluşturan', [o.creatorName, tarihSaatYaz(o.created_at)].filter(Boolean).join(', ')],
     ], { sutun: 3 });

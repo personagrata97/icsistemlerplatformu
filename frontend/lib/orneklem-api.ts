@@ -42,7 +42,7 @@ export interface OrneklemDetayi extends Orneklem {
     parametreler: {
         kaynak?: 'DOSYA' | 'SISTEM'; kapsam?: Kapsam; kurallar?: SecimKurali[]; grupKolonu?: string; tutarKolonu?: string; siklik?: string; enAzKayit?: number; tolereTutar?: number; beklenenTutar?: number;
     };
-    kural: { code: string; title: string } | null;
+    kural: { code: string | null; ad: string } | null;
     bulgu: { id: string; code: string | null; title: string } | null;
     sonuc: { cumle: string; tarama: string | null; satirlar: { ad: string; deger: string; aciklama: string }[]; oneri: 'Kabul' | 'Red' | null };
     kayitlar: OrneklemKaydi[];

@@ -90,8 +90,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/audit/trash': geriDonusum('AUDIT:DELETE_APPROVE'),
             '/audit/notifications': bildirimler(['AUDIT:VIEW', ...ETIK]),
             ...ekipSayfalari('/audit/staff', { sure: ['AUDIT:STAFF_MANAGE'], beyan: ['AUDIT:INDEPENDENCE_REVIEW'] }),
-            '/audit/universe/[id]': { ad: 'Birim Detayı', simge: Globe, aciklama: 'Birimin süreçleri, riskleri ve kontrolleri' },
-            '/audit/controls': { ad: 'Kontrol Kütüphanesi', simge: Layers, aciklama: 'Kontroller, sorumluları ve son test sonuçları' },
+            '/audit/universe/[id]': { ad: 'Birim Detayı', simge: Globe, aciklama: 'Birimin riski, süreçleri, kontrolleri ve denetimleri' },
             '/audit/regulations': { ad: 'İç Mevzuat Takibi', simge: BookOpen, aciklama: 'Yönetmelik, prosedür ve talimatların sürümleri' },
             '/audit/plan/[id]': { ad: 'Plan Detayı', simge: Calendar, aciklama: 'Planın denetimleri, sürümleri ve onayı' },
             '/audit/audits/[id]': { ad: 'Denetim Detayı', simge: ClipboardCheck, aciklama: 'Denetimin ekibi, programı, bulguları ve raporu' },
@@ -107,7 +106,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Planlama',
                 ogeler: [
-                    { href: '/audit/universe', ad: 'Denetim Evreni', simge: Globe, aciklama: 'Denetlenebilir birimler, süreçler ve riskleri', altYollar: ['/audit/controls'] },
+                    { href: '/audit/universe', ad: 'Denetim Evreni', simge: Globe, aciklama: 'Denetlenecek birimler, riskleri ve denetim sırası' },
                     { href: '/audit/plan', ad: 'Denetim Planı', simge: Calendar, aciklama: 'Yıllık ve çok yıllık denetim planları' },
                 ],
             },

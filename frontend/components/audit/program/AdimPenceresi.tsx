@@ -22,6 +22,7 @@ import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import type { Kanit } from '@/lib/kanit-api';
 import { ADIM, ETKINLIK, programApi, TEST_SONUCU, type AdimIslemi, type AdimSonucu, type ProgramAdimi } from '@/lib/calisma-programi';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { surecRiski } from '@/lib/evren';
 import { kimNeZaman } from '@/lib/format-utils';
 
 const BASARILI: Record<AdimIslemi, string> = {
@@ -135,7 +136,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                             ...(adim.expectedEvidence ? [salt('Beklenen Kanıt', adim.expectedEvidence)] : []),
                             ...(kontrol ? [
                                 { label: 'Kontrol', value: <span>{kontrol.code && <CodeBadge code={kontrol.code} size="sm" className="mr-1.5" />}{kontrol.name}</span> },
-                                { label: 'Risk', value: <><StatusBadge type="risk" value={kontrol.risk.level} size="sm" /> {kontrol.risk.name}</> },
+                                { label: 'Risk', value: <><StatusBadge type="risk" value={surecRiski(kontrol.risk)} size="sm" /> {kontrol.risk.name}</> },
                                 salt('Süreç', kontrol.risk.process.name),
                                 salt('Kontrol Türü', kontrol.type),
                                 salt('Sıklık', kontrol.frequency),

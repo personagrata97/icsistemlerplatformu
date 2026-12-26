@@ -42,7 +42,7 @@ describe('İş akışının ekrandan değişmesi', () => {
         await db.audit.create({ data: { id: 'd', title: 'D', type: 'Birim Denetimi', startDate: '2026-01-01', status: 'Devam Ediyor', supervisorId: 'gozetmen', teamMembers: { create: [{ userId: 'mufettis', rol: 'UYE' }] } } });
         akislar = new IsAkisiService(db, kayit as any, bildirim as any);
         onaylar = new EkOnayService(db, kayit as any, bildirim as any);
-        bulgular = new FindingWorkflowService(db, kayit as any, { updateOpenFindingsCount: jest.fn() } as any);
+        bulgular = new FindingWorkflowService(db, kayit as any);
         bulgular.onModuleInit();
     }, 60000);
     afterAll(() => kapat());

@@ -107,8 +107,7 @@ export interface Audit {
     startDate?: string;
     endDate?: string;
     team?: { id: string, name: string, role: string }[];
-    unitId?: string;
-    unit?: AuditableUnit;
+    auditableUnitId?: string | null;
     linkedEthicsReportId?: string;
 }
 
@@ -273,63 +272,13 @@ export interface ExtensionRequest {
     createdAt: string;
 }
 
-export interface AuditableUnit {
-    id: string;
-    name: string;
-    code?: string;
-    type: 'Şube' | 'Birim' | 'Süreç' | 'Departman' | string;
-    riskLevel?: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük' | string;
-    description?: string;
-    manager?: string;
-    location?: string;
-    employeeCount?: number;
-    transactionVolume?: 'Yüksek' | 'Orta' | 'Düşük' | string;
-    financialImpact?: 'Yüksek' | 'Orta' | 'Düşük' | string;
-    riskScore?: number;
-    auditCycle?: number;
-    lastAuditDate?: string;
-    lastAuditResult?: string;
-    openFindingsCount?: number;
-    inherentRisk?: 'Yüksek' | 'Orta' | 'Düşük' | string;
-    controlEffectiveness?: 'Güçlü' | 'Orta' | 'Zayıf' | string;
-    changeRisk?: boolean;
-    mandatoryAudit?: boolean;
-    regulations?: string;
-}
-
-export interface Process {
-    id: string;
-    unitId: string;
-    name: string;
-    risks?: Risk[];
-}
-
-export interface Risk {
-    id: string;
-    processId: string;
-    code?: string;
-    name: string;
-    level: string;
-    controls?: Control[];
-}
-
-export interface Control {
-    id: string;
-    riskId: string;
-    code?: string;
-    name: string;
-    description?: string;
-    frequency?: string;
-    type?: string;
-}
-
 type BeyanSahibi = { id: string; displayName: string; title: string | null; photoUrl: string | null };
 export interface EkipBeyani extends BekleyenBeyan { user: BeyanSahibi }
 export interface YilinBeyanlari { yil: number; beyanlar: EkipBeyani[]; vermeyenler: BeyanSahibi[] }
 
-/** Mevzuat kuralı (backend/src/audit/savings-finance-rules.ts) */
+/** Mevzuat (savings-finance-rules.ts) ya da suistimal ve gelir kaybı kuralı (suistimal-kurallari.ts) */
 export interface SavingsFinanceRule {
-    id: string; code: string; title: string; konu: string; sourceTables: Array<'SOZLESME' | 'TESLIMAT' | 'ODEME'>; riskLevel: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
+    id: string; code: string; tur?: 'RISK'; title: string; konu: string; sourceTables: Array<'SOZLESME' | 'TESLIMAT' | 'ODEME'>; riskLevel: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
     kural: string; onceki: string | null; aykirilik: string; bulgu: { baslik: string; etki: string; oneri: string };
 }
 
@@ -416,13 +365,6 @@ export const auditApi = {
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, { method: 'PUT', body: JSON.stringify(data) })),
     deleteAuditMeeting: async (auditId: string, id: string) =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, { method: 'DELETE' })),
-
-    // ALL CONTROLS (for controls library page)
-    getAllControls: async (params?: any) => {
-        const query = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/audit/controls${query}`);
-        return handleResponse(res);
-    },
 
     getFindings: async (params?: any) => {
         const query = buildQueryString(params);
@@ -612,34 +554,6 @@ export const auditApi = {
 
     withdrawExtensionRequest: async (id: string) => handleResponse(await istek(`${API_BASE_URL}/audit/extension-requests/${id}/geri-cek`, { method: 'POST' })),
 
-    // AUDITABLE UNITS (UNIVERSE)
-
-    getAuditableUnits: async (summaryOnly: boolean = true) => {
-        const query = summaryOnly ? '?summary=true' : '';
-        const res = await istek(`${API_BASE_URL}/audit/units${query}`);
-        return handleResponse(res);
-    },
-    createUnit: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/units`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateUnit: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/units/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteUnit: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/units/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
     // EDUCATION
     getEducations: async () => {
         const res = await istek(`${API_BASE_URL}/audit/educations`);
@@ -686,85 +600,6 @@ export const auditApi = {
     // REPORTS
     getActivityReportStats: async (period: string = '2024') => {
         const res = await istek(`${API_BASE_URL}/audit/reports/activity-stats?period=${period}`);
-        return handleResponse(res);
-    },
-
-    // Duplicates removed
-
-
-    // RCM (RISK CONTROL MATRIX)
-    getProcesses: async (unitId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/units/${unitId}/processes`);
-        return handleResponse(res);
-    },
-    createProcess: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/processes`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateProcess: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/processes/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteProcess: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/processes/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    getRisks: async (processId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/processes/${processId}/risks`);
-        return handleResponse(res);
-    },
-    createRisk: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/risks`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateRisk: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/risks/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteRisk: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/risks/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    getControls: async (riskId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/risks/${riskId}/controls`);
-        return handleResponse(res);
-    },
-    createControl: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/controls`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateControl: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/controls/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteControl: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/controls/${id}`, {
-            method: 'DELETE',
-        });
         return handleResponse(res);
     },
 

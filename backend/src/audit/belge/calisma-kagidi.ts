@@ -2,6 +2,7 @@ import type { Evidence, Prisma } from '@prisma/client';
 import { durumRengi, riskRengi } from '../../common/belge/belge';
 import type { BelgeYazici } from '../../common/belge/word';
 import { tarihSaatYaz } from '../../common/tarih';
+import { riskSeviyesi } from '../../control/kontrol';
 import { gorulebilirBulgu } from '../audit-access.util';
 import { ADIM } from '../program/program-akisi';
 import { aykiri, kanaatAdi, yontemAdi } from './orneklem-belgesi';
@@ -11,7 +12,7 @@ export const KISI = { select: { displayName: true, title: true } } as const;
 
 export const testAdimiIliskileri = (user: any) => ({
     program: { select: { auditId: true, sira: true, baslik: true } }, testedBy: KISI, reviewer: KISI,
-    control: { select: { code: true, name: true, description: true, type: true, frequency: true, risk: { select: { name: true, level: true, process: { select: { name: true } } } } } },
+    control: { select: { code: true, name: true, description: true, type: true, frequency: true, risk: { select: { name: true, olasilik: true, etki: true, process: { select: { name: true } } } } } },
     sample: { select: { title: true, method: true, status: true, sampleSize: true, populationSize: true, incelenen: true, deviationsFound: true, conclusions: true, testResult: true } },
     findings: { where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }, select: { code: true, title: true, risk: true, status: true } },
 }) satisfies Prisma.AuditTestInclude;
@@ -34,7 +35,7 @@ export function testAdiminiYaz(b: BelgeYazici, a: YazilacakAdim, altta = false) 
     const k = a.control, o = a.sample;
     if (k) {
         bolum('Test Edilen Kontrol');
-        b.bilgi([['Kontrol', [k.code, k.name].filter(Boolean).join(' · ')], ['Süreç', k.risk.process.name], ['Risk', k.risk.name], ['Risk Seviyesi', k.risk.level, riskRengi(k.risk.level)], ['Kontrol Türü', k.type], ['Sıklık', k.frequency]]);
+        b.bilgi([['Kontrol', [k.code, k.name].filter(Boolean).join(' · ')], ['Süreç', k.risk.process.name], ['Risk', k.risk.name], ['Risk Seviyesi', riskSeviyesi(k.risk.olasilik, k.risk.etki), riskRengi(riskSeviyesi(k.risk.olasilik, k.risk.etki))], ['Kontrol Türü', k.type], ['Sıklık', k.frequency]]);
         if (k.description) b.paragraf(k.description);
     }
     if (a.procedure) { bolum('Yapılacak Çalışma'); b.paragraf(a.procedure); }

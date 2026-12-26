@@ -1,5 +1,6 @@
 import { AuditPlanItem } from '@prisma/client';
 import { DENETIM } from '../denetim-durumu';
+import type { EvrenBirimi } from '../evren/evren-hesabi';
 
 type Satir = Pick<AuditPlanItem, 'lineKey' | 'title' | 'unitName' | 'auditType' | 'year' | 'startDate' | 'endDate' | 'plannedDays'>;
 export type PlanAlani = 'title' | 'unitName' | 'auditType' | 'year' | 'startDate' | 'endDate' | 'plannedDays';
@@ -42,31 +43,20 @@ export function planGerceklesmesi(satirlar: Array<{ audit: { status: string } | 
     };
 }
 
-export interface OneriBirimi {
-    riskLevel: string | null;
-    mandatoryAudit: boolean | null;
-    lastAuditDate: string | null;
-    nextAuditDate: string | null;
-    auditCycle: number | null;
-}
-const yilOku = (tarih: string | null) => { const m = tarih?.match(/\d{4}/); return m ? Number(m[0]) : null; };
+type OneriBirimi = Pick<EvrenBirimi, 'seviye' | 'zorunluDenetim' | 'sonDenetim' | 'siradakiDenetim' | 'acikBulguSayisi'> & { sinyaller: Pick<EvrenBirimi['sinyaller'], 'etkinOlmayanKontrol' | 'riskUyarisi'> };
 
 /** Birimin plana neden alınması gerektiği; boşsa özel bir neden yoktur. */
-export function planaAlmaNedenleri(
-    b: OneriBirimi, yil: number,
-    veri: { acikBulgu: number; basarisizKontrol: number; riskUyarisi: number; cokYillikPlanda: boolean },
-): string[] {
-    const son = yilOku(b.lastAuditDate);
-    const sonraki = yilOku(b.nextAuditDate) ?? (son && b.auditCycle ? son + b.auditCycle : null);
+export function planaAlmaNedenleri(b: OneriBirimi, yil: number, cokYillikPlanda: boolean): string[] {
+    const sirasi = b.siradakiDenetim?.getFullYear();
     const nedenler: Array<string | false> = [
-        !!b.mandatoryAudit && 'Zorunlu denetim',
-        veri.cokYillikPlanda && 'Çok yıllık planda bu yıla alınmış',
-        ['Yüksek', 'Kritik'].includes(b.riskLevel ?? '') && `Risk seviyesi ${b.riskLevel!.toLocaleLowerCase('tr-TR')}`,
-        !son && 'Sistemde denetim kaydı yok',
-        !!sonraki && sonraki <= yil && `Denetim sırası ${sonraki} yılında`,
-        veri.acikBulgu > 0 && `${veri.acikBulgu} açık bulgu`,
-        veri.basarisizKontrol > 0 && `${veri.basarisizKontrol} etkin olmayan kontrol`,
-        veri.riskUyarisi > 0 && `${veri.riskUyarisi} açık risk göstergesi uyarısı`,
+        b.zorunluDenetim && 'Zorunlu denetim',
+        cokYillikPlanda && 'Çok yıllık planda bu yıla alınmış',
+        ['Yüksek', 'Kritik'].includes(b.seviye ?? '') && `Risk seviyesi ${b.seviye!.toLocaleLowerCase('tr-TR')}`,
+        !b.sonDenetim && 'Daha önce denetlenmemiş',
+        !!sirasi && sirasi <= yil && `Denetim sırası ${sirasi} yılında`,
+        b.acikBulguSayisi > 0 && `${b.acikBulguSayisi} açık bulgu`,
+        b.sinyaller.etkinOlmayanKontrol > 0 && `${b.sinyaller.etkinOlmayanKontrol} etkin olmayan kontrol`,
+        b.sinyaller.riskUyarisi > 0 && `${b.sinyaller.riskUyarisi} açık risk uyarısı`,
     ];
     return nedenler.filter((x): x is string => !!x);
 }

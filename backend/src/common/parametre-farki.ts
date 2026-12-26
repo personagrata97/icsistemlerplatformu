@@ -2,6 +2,7 @@ import type { GecikmeKademesi, GovernanceConfig } from './governance-config.type
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const gun = (v: any) => `${v} gün`, yil = (v: any) => `${v} yıl`, ay = (v: any) => AYLAR[v - 1] ?? String(v);
+const yuzde = (v: any) => `%${v}`, puan = (v: any) => `${v} puan`;
 const secim = (s: Record<string, string>) => (v: any) => s[v] ?? String(v);
 
 const GECIKME_ALICISI: Record<string, string> = { TEFTIS: 'Teftiş Kurulu', UST_BIRIM: 'bağlı olduğu birim' };
@@ -54,6 +55,27 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'samplingAndRisk.internalQualityReviewYears': ['İç kalite değerlendirmesinin aralığı', yil],
     'samplingAndRisk.externalQualityReviewYears': ['Dış kalite değerlendirmesinin aralığı', yil],
     'samplingAndRisk.annualCpeTargetHours': ['Kişi başı yıllık eğitim hedefi', v => `${v} saat`],
+    'evrenRiski.agirliklar.maliEtki': ['Mali etkinin ağırlığı'],
+    'evrenRiski.agirliklar.suistimal': ['Suistimale açıklığın ağırlığı'],
+    'evrenRiski.agirliklar.islemHacmi': ['İşlem hacminin ağırlığı'],
+    'evrenRiski.agirliklar.karmasiklik': ['İşin zorluğunun ağırlığı'],
+    'evrenRiski.agirliklar.kritiklik': ['İş durursa etkisinin ağırlığı'],
+    'evrenRiski.agirliklar.calisan': ['Çalışan sayısının ağırlığı'],
+    'evrenRiski.calisanEsikleri.orta': ['Orta sayılan çalışan sayısı'],
+    'evrenRiski.calisanEsikleri.yuksek': ['Yüksek sayılan çalışan sayısı'],
+    'evrenRiski.degisimArtisi': ['Son bir yıldaki değişimin artırdığı oran', yuzde],
+    'evrenRiski.kalanRiskOrani.*': ['Kontrol etkinliği * iken kalan risk', yuzde],
+    'evrenRiski.acikBulguPuani.*': ['* riskli açık bulgu', puan],
+    'evrenRiski.acikBulguTavani': ['Açık bulgulardan en çok', puan],
+    'evrenRiski.kapananBulguPuani.*': ['* riskli kapanan bulgu', puan],
+    'evrenRiski.kapananBulguTavani': ['Kapanan bulgulardan en çok', puan],
+    'evrenRiski.kapananBulguYili': ['Kapanan bulguların puana girdiği süre', yil],
+    'evrenRiski.kontrolPuani': ['Etkin olmayan kontrol', puan],
+    'evrenRiski.kontrolTavani': ['Etkin olmayan kontrollerden en çok', puan],
+    'evrenRiski.uyariPuani': ['Açık risk uyarısı', puan],
+    'evrenRiski.uyariTavani': ['Risk uyarılarından en çok', puan],
+    'evrenRiski.seviyeEsikleri.*': ['* seviyesinin başladığı puan'],
+    'evrenRiski.degerlendirmeAyi': ['Risk değerlendirmesinin aralığı', (v: any) => `${v} ay`],
 };
 /** Çözüm kategorisi adında nokta geçebildiği için yollar bu işaretle ayrılır. */
 const AYRAC = '§';
@@ -81,9 +103,9 @@ export const kapsami = (yol: string): Kapsam => {
     const [bolum, alan] = yol.split(AYRAC);
     return (bolum === 'identity' && !(TEFTIS_KIMLIGI as readonly string[]).includes(alan)) || alan === 'signatureMethod' ? 'KURUM' : 'DENETIM';
 };
-export function kapsamDegerleri({ identity, workflow, findingPolicy, samplingAndRisk }: GovernanceConfig, kapsam: Kapsam) {
+export function kapsamDegerleri({ identity, workflow, findingPolicy, samplingAndRisk, evrenRiski }: GovernanceConfig, kapsam: Kapsam) {
     const { departmentName, headTitle, ...kurum } = identity, { signatureMethod, ...akis } = workflow;
-    return kapsam === 'KURUM' ? { identity: kurum, workflow: { signatureMethod } } : { identity: { departmentName, headTitle }, workflow: akis, findingPolicy, samplingAndRisk };
+    return kapsam === 'KURUM' ? { identity: kurum, workflow: { signatureMethod } } : { identity: { departmentName, headTitle }, workflow: akis, findingPolicy, samplingAndRisk, evrenRiski };
 }
 
 export interface ParametreFarki { yol: string; ad: string; eski: string; yeni: string }

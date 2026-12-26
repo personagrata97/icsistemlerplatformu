@@ -25,3 +25,8 @@ export const PUAN_ADI = ['Çok Düşük', 'Düşük', 'Orta', 'Yüksek', 'Çok Y
 export const PUANLAR = PUAN_ADI.map((ad, i) => ({ value: String(i + 1), label: `${i + 1} - ${ad}` }));
 
 export const aralikAdi = (ay: number) => (ay % 12 ? `${ay} ayda bir` : ay === 12 ? 'Yılda bir' : `${ay / 12} yılda bir`);
+
+export const riskSeviyesi = (olasilik: number, etki: number): 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük' => {
+    const puan = olasilik * etki;
+    return puan >= 20 ? 'Kritik' : puan >= 15 ? 'Yüksek' : puan >= 10 ? 'Orta' : 'Düşük';
+};

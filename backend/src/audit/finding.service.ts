@@ -4,7 +4,6 @@ import { listedeOlmali } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NumaraService } from '../common/numara/numara.service';
-import { AuditRiskService } from './audit-risk.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu } from './bulgu-suresi';
 import { etkinYetkili } from '../auth/permission.util';
@@ -58,7 +57,6 @@ export class FindingService {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
-        private auditRiskService: AuditRiskService,
         private workflow: FindingWorkflowService,
         private kanitServisi: KanitService,
         private numaralar: NumaraService,
@@ -184,7 +182,7 @@ export class FindingService {
                 throw new BadRequestException('Tamamlanmış, raporlanmış veya iptal edilmiş denetime yeni bulgu eklenemez.');
             }
 
-            const kodOneki = audit.AuditableUnit?.code || audit.AuditableUnit?.name?.replace(/\s/g, '').slice(0, 3).toLocaleUpperCase('tr-TR');
+            const kodOneki = audit.AuditableUnit?.code;
 
             if (data.dueDate) {
                 terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: await subeMi(this.prisma, audit.type, audit.department, data.department) });
@@ -265,7 +263,6 @@ export class FindingService {
                 targetId: finding.id
             });
 
-            await this.auditRiskService.updateOpenFindingsCount(data.auditId);
             return finding;
         } catch (error) {
             this.logger.error('createFinding ERROR:', error);

@@ -30,7 +30,7 @@ type Denetim = Prisma.AuditGetPayload<{ select: typeof DENETIM }>;
 const PROGRAM_ILISKILERI = { sorumlu: KISI, kontrolEden: KISI, onaylayan: KISI } satisfies Prisma.AuditProgramInclude;
 const ADIM_ILISKILERI = {
     assignee: KISI, testedBy: KISI, reviewer: KISI,
-    control: { select: { id: true, code: true, name: true, description: true, type: true, frequency: true, risk: { select: { name: true, level: true, process: { select: { name: true } } } } } },
+    control: { select: { id: true, code: true, name: true, description: true, type: true, frequency: true, risk: { select: { name: true, olasilik: true, etki: true, process: { select: { name: true } } } } } },
     sample: { select: { id: true, title: true, sampleSize: true, populationSize: true, deviationsFound: true, status: true } },
     findings: { where: { isDeleted: false }, select: { id: true, code: true, title: true, status: true, risk: true } },
 } satisfies Prisma.AuditTestInclude;
@@ -392,7 +392,7 @@ export class ProgramService implements OnModuleInit {
         const kayitlar = await this.prisma.control.findMany({
             where: { id: { in: secilen }, risk: { process: { unitId: denetim.auditableUnitId ?? '' } } }, select: { id: true, name: true },
         });
-        if (kayitlar.length !== secilen.length) throw new BadRequestException('Seçilen kontroller denetlenen birimin risk ve kontrol matrisinde bulunamadı.');
+        if (kayitlar.length !== secilen.length) throw new BadRequestException('Seçilen kontroller denetlenen birimin süreçlerinde bulunamadı.');
         return new Map(kayitlar.map(k => [k.id, k]));
     }
 

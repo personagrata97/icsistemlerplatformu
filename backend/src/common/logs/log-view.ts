@@ -1,4 +1,4 @@
-import { ALAN_ADLARI, DEGER_ADLARI, TEKNIK_KAYIT_ALANLARI } from './log-fields';
+import { ALAN_ADLARI, DEGER_ADLARI, ESKI_ALAN_ADLARI, TEKNIK_KAYIT_ALANLARI } from './log-fields';
 
 /** Ekranda gösterilecek tek değişiklik satırı. Eklenen ve silinen kayıtlarda `once` bulunmaz. */
 export interface DegisiklikSatiri { alan: string; once?: string; sonra: string }
@@ -70,7 +70,7 @@ export function degisiklikSatirlari(changeData: any, adlar: Map<string, string> 
     const satirlar: DegisiklikSatiri[] = [];
     for (const [ad, v] of Object.entries<any>(veri)) {
         if (ad === 'id' || TEKNIK_KAYIT_ALANLARI.has(ad)) continue;
-        const alan = ALAN_ADLARI[ad] || ad;
+        const alan = ALAN_ADLARI[ad] || ESKI_ALAN_ADLARI[ad] || ad;
         const satir = cift(v) ? { alan, once: yaz(v.old, adlar), sonra: yaz(v.new, adlar) } : { alan, sonra: yaz(v, adlar) };
         // Adı bulunamayan kimlikler okuyana bir şey söylemez.
         if ([satir.once, satir.sonra].every(s => !s || s === '-' || KIMLIK.test(s))) continue;

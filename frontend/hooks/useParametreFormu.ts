@@ -16,7 +16,7 @@ export default function useParametreFormu() {
     const degisiklik = useMemo(() => {
         if (!form || !yururlukteki) return null;
         const fark: Record<string, Record<string, unknown>> = {};
-        for (const bolum of ['identity', 'workflow', 'findingPolicy', 'samplingAndRisk'] as const) {
+        for (const bolum of ['identity', 'workflow', 'findingPolicy', 'samplingAndRisk', 'evrenRiski'] as const) {
             if (!form[bolum] || !yururlukteki[bolum]) continue;
             const eski = yururlukteki[bolum] as unknown as Record<string, unknown>;
             const alanlar = Object.entries(form[bolum]).filter(([alan, deger]) => !ayni(deger, eski[alan]));

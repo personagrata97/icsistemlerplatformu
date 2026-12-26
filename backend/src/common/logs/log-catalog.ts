@@ -137,7 +137,6 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     GidenEposta: h('E-posta gönderimi', 'settings'),
     Holiday: h('Resmî tatil', 'settings'),
     NumaraDuzeni: h('Numara düzeni', 'settings'),
-    AuditParameter: h('Sistem parametresi', 'settings'),
     GovernanceConfigVersion: h('Kurum ve denetim ayarları', 'settings', 'audit'),
     IsAkisiAudit: h('İş akışı', 'audit'),
     IsAkisiControl: h('İş akışı', 'control'),

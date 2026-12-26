@@ -74,12 +74,11 @@ describe('Plan hesapları', () => {
     });
 
     it('plana alma nedenleri birimin kayıtlarından çıkarılır', () => {
-        const veri = { acikBulgu: 0, basarisizKontrol: 0, riskUyarisi: 0, cokYillikPlanda: false };
-        const b = { riskLevel: 'Düşük', mandatoryAudit: false, lastAuditDate: '2025-06-01', nextAuditDate: null, auditCycle: 3 };
-        expect(planaAlmaNedenleri(b, 2027, veri)).toEqual([]);
-        expect(planaAlmaNedenleri(b, 2028, veri)).toEqual(['Denetim sırası 2028 yılında']);
-        expect(planaAlmaNedenleri({ ...b, riskLevel: 'Yüksek', mandatoryAudit: true }, 2027, { ...veri, acikBulgu: 2 })).toEqual(['Zorunlu denetim', 'Risk seviyesi yüksek', '2 açık bulgu']);
-        expect(planaAlmaNedenleri({ ...b, lastAuditDate: null }, 2027, veri)).toEqual(['Sistemde denetim kaydı yok']);
+        const b = { seviye: 'Düşük' as const, zorunluDenetim: false, acikBulguSayisi: 0, siradakiDenetim: new Date('2028-06-01'), sonDenetim: { id: null, no: null, sonuc: null, tarih: new Date('2025-06-01') }, sinyaller: { etkinOlmayanKontrol: 0, riskUyarisi: 0 } };
+        expect(planaAlmaNedenleri(b, 2027, false)).toEqual([]);
+        expect(planaAlmaNedenleri(b, 2028, false)).toEqual(['Denetim sırası 2028 yılında']);
+        expect(planaAlmaNedenleri({ ...b, seviye: 'Yüksek', zorunluDenetim: true, acikBulguSayisi: 2 }, 2027, false)).toEqual(['Zorunlu denetim', 'Risk seviyesi yüksek', '2 açık bulgu']);
+        expect(planaAlmaNedenleri({ ...b, sonDenetim: null, siradakiDenetim: null }, 2027, true)).toEqual(['Çok yıllık planda bu yıla alınmış', 'Daha önce denetlenmemiş']);
     });
 });
 
@@ -89,8 +88,9 @@ describe('Plan kaydı', () => {
         const prisma: any = {
             auditPlan: { findFirst: jest.fn().mockResolvedValue(kayit), findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn().mockResolvedValue(0) },
             auditPlanItem: { findMany: jest.fn().mockResolvedValue(satirlar), findFirst: jest.fn().mockResolvedValue(satirlar[0]), createMany: jest.fn(), update: jest.fn(), delete: jest.fn() },
-            auditableUnit: { findUnique: jest.fn(({ where }: any) => ({ id: where.id, name: 'Kadıköy Şubesi', type: 'Şube', riskLevel: 'Yüksek', estimatedDays: 15, previousAuditDays: null })) },
-            audit: { findUnique: jest.fn() }, user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]) }, notification: { createMany: jest.fn() },
+            auditableUnit: { findMany: jest.fn(({ where }: any) => [{ id: where.id, name: 'Kadıköy Şubesi', status: 'Aktif', orgUnit: { type: 'Şube' }, elleSeviye: 'Yüksek', tahminiGun: 15, oncekiDenetim: null, denetimAraligi: null }]) },
+            finding: { findMany: jest.fn().mockResolvedValue([]) }, control: { findMany: jest.fn().mockResolvedValue([]) }, controlItem: { findMany: jest.fn().mockResolvedValue([]) }, uyari: { findMany: jest.fn().mockResolvedValue([]) },
+            audit: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) }, user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]) }, notification: { createMany: jest.fn() },
         };
         prisma.$transaction = (is: any) => is(prisma);
         return { prisma, servis: new PlanService(prisma, { createLog: jest.fn() } as any) };

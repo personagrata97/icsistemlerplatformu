@@ -1,4 +1,5 @@
-import { resolveContractPeriodParameters, SAVINGS_FINANCE_RULES } from '../../savings-finance-rules';
+import { resolveContractPeriodParameters } from '../../savings-finance-rules';
+import { DENETIM_KURALLARI } from '../../suistimal-kurallari';
 import { KuralBaglami, KURAL_DENETIMLERI, kuralDenetle, OdemeKaydi, portfoyOlustur, SozlesmeKaydi } from './kural-motoru';
 import { isGunuFarki } from '../../../common/is-gunu';
 
@@ -16,7 +17,7 @@ function sozlesme(degisen: Partial<SozlesmeKaydi> = {}): SozlesmeKaydi {
 }
 
 function denetle(no: string, s: SozlesmeKaydi, digerleri: SozlesmeKaydi[] = [], ek: Partial<KuralBaglami> = {}) {
-    const id = Object.keys(KURAL_DENETIMLERI).find(k => k.startsWith(`KURAL_${no}_`)) as string;
+    const id = Object.keys(KURAL_DENETIMLERI).find(k => k.startsWith(`${/^R/.test(no) ? `RISK_${no.slice(1)}` : `KURAL_${no}`}_`)) as string;
     return kuralDenetle(id, s, {
         donem: resolveContractPeriodParameters(s.baslangic, 'AUTO'), portfoy: portfoyOlustur([s, ...digerleri], 'AUTO'),
         bugun: gun('2026-12-01'), resmiTatiller: new Set<string>(), ...ek,
@@ -25,7 +26,7 @@ function denetle(no: string, s: SozlesmeKaydi, digerleri: SozlesmeKaydi[] = [], 
 
 describe('Mevzuat kural motoru', () => {
     it('kütüphanedeki her kural motorda tanımlıdır', () => {
-        expect(Object.keys(KURAL_DENETIMLERI).sort()).toEqual(SAVINGS_FINANCE_RULES.map(k => k.id).sort());
+        expect(Object.keys(KURAL_DENETIMLERI).sort()).toEqual(DENETIM_KURALLARI.map(k => k.id).sort());
     });
 
     it('örneklenemeyen kural denetlenmek istenirse hata verir', () => {
@@ -111,6 +112,58 @@ describe('Mevzuat kural motoru', () => {
         expect(denetle('15', sozlesme({ odemeler: [odeme('2025-06-30', 10)] })).durum).toBe('AYKIRI');
         expect(denetle('15', sozlesme({ odemeler: [odeme('2025-07-01', 10, 'TAKSIT_ODEMESI', 'MUSTERI')] })).durum).toBe('UYGUN');
         expect(denetle('15', sozlesme({ odemeler: [odeme('2026-07-01', 10, 'TAHSISAT_ODEMESI', 'MUSTERI')] })).durum).toBe('AYKIRI');
+    });
+
+    it('R01: süre geçtikten sonra biriktirdiğinden fazlası iade edilen müşteri işaretlenir; süresinde cayan kapsam dışıdır', () => {
+        const alinan = [odeme('2025-07-01', 40_000, 'ORGANIZASYON_UCRETI'), odeme('2025-08-01', 25_000), odeme('2025-09-01', 25_000)];
+        const ayrilan = (talep: string, iade: number) => sozlesme({ iptal: true, durum: 'IPTAL', fesihTalepTarihi: gun(talep), odemeler: [...alinan, odeme('2025-11-01', iade, 'FESIH_IADESI', 'MUSTERI')] });
+        expect(denetle('R01', ayrilan('2025-10-01', 50_000)).durum).toBe('UYGUN');
+        const s = denetle('R01', ayrilan('2025-10-01', 90_000));
+        expect(s.durum).toBe('AYKIRI'); expect(s.aciklama).toContain('40.000 TL fazla');
+        expect(denetle('R01', ayrilan('2025-07-15', 90_000)).durum).toBe('KAPSAM_DISI');
+        expect(denetle('R01', sozlesme({ odemeler: alinan })).durum).toBe('KAPSAM_DISI');
+        // Aynı dosya mevzuat kuralında uygundur: iade süresinde ve tek seferdedir.
+        expect(denetle('13', ayrilan('2025-10-01', 90_000)).durum).toBe('UYGUN');
+    });
+
+    it('R02: süresinde caymış görünen müşterinin talepten sonraki ödemesi işaretlenir', () => {
+        const s = (odemeler: OdemeKaydi[]) => sozlesme({ fesihTalepTarihi: gun('2025-07-10'), odemeler });
+        expect(denetle('R02', s([odeme('2025-07-01', 40_000)])).durum).toBe('UYGUN');
+        expect(denetle('R02', s([odeme('2025-07-01', 40_000), odeme('2025-08-01', 25_000), odeme('2025-09-01', 25_000)])).aciklama).toContain('2 ödeme');
+        expect(denetle('R02', sozlesme()).durum).toBe('KAPSAM_DISI');
+    });
+
+    it('R03, R04: ödediğinden fazla iade ve başkasına iade işaretlenir', () => {
+        const s = (tutar: number, kime: string | null) => sozlesme({ odemeler: [odeme('2025-07-01', 40_000), odeme('2025-10-01', tutar, 'FESIH_IADESI', kime)] });
+        expect(denetle('R03', s(40_000, 'MUSTERI')).durum).toBe('UYGUN');
+        expect(denetle('R03', s(80_000, 'MUSTERI')).durum).toBe('AYKIRI');
+        expect(denetle('R04', s(40_000, 'MUSTERI')).durum).toBe('UYGUN');
+        expect(denetle('R04', s(40_000, 'UCUNCU_TARAF')).durum).toBe('AYKIRI');
+        expect(denetle('R04', s(40_000, null)).durum).toBe('VERI_EKSIK');
+    });
+
+    it('R05, R06: eksik alınan ve benzerlerinden düşük kalan organizasyon ücreti işaretlenir', () => {
+        const s = (ek: Partial<SozlesmeKaydi>) => sozlesme({ organizasyonUcreti: 80_000, ...ek });
+        expect(denetle('R05', s({ odemeler: [odeme('2025-07-01', 80_000, 'ORGANIZASYON_UCRETI')] })).durum).toBe('UYGUN');
+        expect(denetle('R05', s({ odemeler: [odeme('2025-07-01', 40_000, 'ORGANIZASYON_UCRETI')] })).aciklama).toContain('40.000 TL alınmamış');
+        expect(denetle('R05', s({ baslangic: gun('2026-11-01') })).durum).toBe('KAPSAM_DISI');
+        const benzerler = Array.from({ length: 25 }, (_, i) => s({ sozlesmeId: `B${i}` }));
+        expect(denetle('R06', s({ organizasyonUcreti: 65_000 }), benzerler).durum).toBe('UYGUN');
+        expect(denetle('R06', s({ organizasyonUcreti: 50_000 }), benzerler).durum).toBe('AYKIRI');
+        expect(denetle('R06', s({ organizasyonUcreti: 50_000 }), benzerler.slice(0, 5)).durum).toBe('KAPSAM_DISI');
+    });
+
+    it('R07, R08, R09: hak edilmeden, tutarından fazla ve fesihten sonra yapılan tahsisat; teslimattan sonra hiç ödemeyen müşteri', () => {
+        const t = (ek: Partial<SozlesmeKaydi>) => sozlesme({ teslimTarihi: gun('2026-03-01'), ...ek });
+        expect(denetle('R07', t({ tahsisatHakedisTarihi: gun('2026-04-15') })).aciklama).toContain('45 gün önce');
+        expect(denetle('R07', t({ tahsisatHakedisTarihi: gun('2026-02-20') })).durum).toBe('UYGUN');
+        expect(denetle('R08', t({ odemeler: [odeme('2026-02-01', 25_000)] })).durum).toBe('AYKIRI');
+        expect(denetle('R08', t({ odemeler: [odeme('2026-04-01', 25_000)] })).durum).toBe('UYGUN');
+        expect(denetle('R08', t({ teslimTarihi: gun('2026-11-01') })).durum).toBe('KAPSAM_DISI');
+        const tahsisat = (tutar: number, ek: Partial<SozlesmeKaydi> = {}) => t({ odemeler: [odeme('2026-03-01', tutar, 'TAHSISAT_ODEMESI', 'SATICI')], ...ek });
+        expect(denetle('R09', tahsisat(1_000_000)).durum).toBe('UYGUN');
+        expect(denetle('R09', tahsisat(1_200_000)).durum).toBe('AYKIRI');
+        expect(denetle('R09', tahsisat(900_000, { fesihTalepTarihi: gun('2026-01-01') })).aciklama).toContain('fesih talebinden sonra');
     });
 
     it('geçersiz sözleşme tarihinde güncel dönem uygulanır', () => {

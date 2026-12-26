@@ -28,3 +28,10 @@ export function ayEkle(tarih: Date, ay: number): Date {
 export const kisi = { select: { id: true, displayName: true, title: true } };
 export const kontrolOzeti = { select: { id: true, code: true, title: true, department: true } };
 export const bol = (x?: string) => (x ?? '').split(',').filter(Boolean);
+
+/** Olasılık ve etki puanından (1-5) riskin seviyesi */
+export const riskSeviyesi = (olasilik?: number | null, etki?: number | null) => {
+    if (!olasilik || !etki) return null;
+    const puan = olasilik * etki;
+    return puan >= 20 ? 'Kritik' : puan >= 15 ? 'Yüksek' : puan >= 10 ? 'Orta' : 'Düşük';
+};

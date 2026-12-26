@@ -101,7 +101,7 @@ export default function OrneklemDetaySayfasi() {
         })),
         ...(taranmis ? [{ key: 'tarama', header: 'Tarama', render: (k: OrneklemKaydi) => <StatusBadge value={taramaSonucu(k.veri)?.ad ?? '-'} size="sm" /> }] : []),
         { key: 'sonuc', header: 'Sonuç', sortable: true, render: k => <StatusBadge value={k.sonuc ? INCELEME_SONUCU[k.sonuc] : 'İncelenmedi'} size="sm" /> },
-        { key: 'aciklama', header: 'Açıklama', align: 'left', render: k => <span className="line-clamp-2 min-w-[160px] whitespace-normal">{k.aciklama ?? (k.sonuc ? '-' : taramaSonucu(k.veri)?.aciklama || '-')}</span> },
+        { key: 'aciklama', header: 'Açıklama', align: 'left', render: k => <span className="block min-w-[160px] whitespace-normal py-1">{k.aciklama ?? (k.sonuc ? '-' : taramaSonucu(k.veri)?.aciklama || '-')}</span> },
     ];
 
     return (
@@ -174,7 +174,7 @@ export default function OrneklemDetaySayfasi() {
                             { label: 'Beklenen', value: parasal ? `${hucre(p.beklenenTutar, 'tutar')} TL` : yuzde(o.expectedErrorRate) },
                         ] : []),
                         ...(p.siklik ? [{ label: 'Kontrol Sıklığı', value: `${p.siklik}, en az ${p.enAzKayit} kayıt` }] : []),
-                        ...(o.kural ? [{ label: 'Mevzuat Kuralı', value: `${o.kural.code} ${o.kural.title}`, colSpan: 2 as const }] : []),
+                        ...(o.kural ? [{ label: 'Taranan Kural', value: o.kural.ad, colSpan: 2 as const }] : []),
                         { label: 'Oluşturan', value: kimNeZaman(o.creatorName, o.created_at) }, { label: 'Seçimin Yapılışı', value: o.notes, colSpan: 2 as const },
                         ...o.testAdimlari.map(t => ({ label: 'Bağlı Test Adımı', value: `${t.procedure ?? '-'} (${t.status})`, colSpan: 2 as const })),
                     ]} />

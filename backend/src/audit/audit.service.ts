@@ -7,7 +7,6 @@ import { CronExpression } from '@nestjs/schedule';
 import { listedeOlmali, secenekler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditTeamService } from './audit-team.service';
@@ -22,7 +21,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
-import { ADIM } from './program/program-akisi';
+import { EVREN } from './evren/evren-akisi';
 import { aramaKosulu } from '../common/arama';
 
 /** Denetim listesinin sıralanabildiği alanlar */
@@ -35,7 +34,6 @@ export class AuditService {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
-        private auditRiskService: AuditRiskService,
         private findingService: FindingService,
         private trashService: AuditTrashService,
         private ekipServisi: AuditTeamService,
@@ -52,8 +50,6 @@ export class AuditService {
         return [...new Set([audit.supervisorId, audit.creatorId, ...audit.teamMembers.map(m => m.userId)])].filter((x): x is string => Boolean(x));
     }
 
-    // Risk hesaplama: Sistem, Açık Bulgular/Risk Skoruna (RCM) göre Denetim Evrenini otomatik günceller
-    // Risk hesaplama mantığı AuditRiskService'e taşındı.
     /** Süzme, sıralama ve sayım sunucudadır; ekrandaki kartlar bütün kayıtları sayar, yalnızca açık sayfayı değil. */
     async getAllAudits(user: any, secim: PaginationParams & { search?: string; status?: string; type?: string; kisi?: string } = {}) {
         const liste = (deger?: string) => (deger ? deger.split(',').map(x => x.trim()).filter(Boolean) : []);
@@ -75,7 +71,7 @@ export class AuditService {
                 where, skip, take, orderBy: { [sirala]: sortBy ? sortDir : 'desc' },
                 include: {
                     ...EKIBIYLE,
-                    AuditableUnit: { select: { id: true, name: true, type: true } },
+                    AuditableUnit: { select: { id: true, name: true } },
                     // Birim portalı, tebliğ edilen bulguları listeyle birlikte gösterir.
                     findings: yalnizBirimMi(user) ? { where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } : false,
                 },
@@ -276,14 +272,15 @@ export class AuditService {
     }
 
     private async denetlenecekBirim(id: string) {
-        const birim = await this.prisma.auditableUnit.findUnique({ where: { id }, select: { id: true, name: true } });
+        const birim = await this.prisma.auditableUnit.findUnique({ where: { id }, select: { id: true, name: true, status: true } });
         if (!birim) throw new BadRequestException('Denetlenecek birim denetim evreninde bulunamadı.');
+        if (birim.status !== EVREN.AKTIF) throw new BadRequestException(`${birim.name} denetim evreninde pasif; yeni denetim açılamaz.`);
         return birim;
     }
 
     private async birimSureci(processId: string | null | undefined, birimId: string | null) {
         if (!processId) return null;
-        const surec = await this.prisma.process.findFirst({ where: { id: processId, unitId: birimId ?? '' }, select: { id: true } });
+        const surec = await this.prisma.process.findFirst({ where: { id: processId, unitId: birimId ?? '', aktif: true }, select: { id: true } });
         if (!surec) throw new BadRequestException('Seçilen süreç bu birime ait değil.');
         return surec.id;
     }
@@ -294,70 +291,6 @@ export class AuditService {
         const var_ = await this.prisma.audit.findFirst({ where: { auditCode: kod, ...(haricId ? { id: { not: haricId } } : {}) }, select: { id: true } });
         if (var_) throw new ConflictException('Bu numarayla kayıtlı başka bir denetim var.');
         return kod;
-    }
-
-    // AUDITABLE UNITS
-    async getUnits(summaryOnly: boolean = true) {
-        
-        const includeObj: any = {};
-        if (!summaryOnly) {
-            includeObj.processes = {
-                include: {
-                    risks: {
-                        include: {
-                            controls: {
-                                include: {
-                                    tests: {
-                                        where: { status: ADIM.ONAYLANDI },
-                                        orderBy: { reviewedAt: 'desc' },
-                                        take: 1,
-                                        select: { testResult: true, testDate: true, program: { select: { audit: { select: { auditCode: true, title: true } } } } }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            };
-        }
-
-        return this.prisma.auditableUnit.findMany({
-            orderBy: { name: 'asc' },
-            include: Object.keys(includeObj).length > 0 ? includeObj : undefined
-        });
-    }
-    async createUnit(data: any) {
-        try {
-            const { riskCategory, ...cleanData } = data;
-            // Dinamik Risk Skoru Hesaplama (Etki x Olasılık)
-            if (cleanData.impactScore && cleanData.likelihoodScore) {
-                const impact = Number(cleanData.impactScore);
-                const likelihood = Number(cleanData.likelihoodScore);
-                cleanData.riskScore = impact * likelihood;
-            }
-            return await this.prisma.auditableUnit.create({ data: cleanData });
-        } catch (error: any) {
-            this.logger.error('Failed to create unit:', error);
-            // Throwing error with message so frontend can display it
-            throw new Error(`Birim oluşturulamadı: ${error.message || error}`);
-        }
-    }
-    async updateUnit(id: string, data: any) {
-        const { riskCategory, ...cleanData } = data;
-        // Dinamik Risk Skoru Hesaplama (Etki x Olasılık)
-        if (cleanData.impactScore && cleanData.likelihoodScore) {
-            const impact = Number(cleanData.impactScore);
-            const likelihood = Number(cleanData.likelihoodScore);
-            cleanData.riskScore = impact * likelihood;
-        }
-        return this.prisma.auditableUnit.update({ where: { id }, data: cleanData });
-    }
-    async deleteUnit(id: string) {
-        const [denetim, plan] = await Promise.all([
-            this.prisma.audit.count({ where: { auditableUnitId: id } }), this.prisma.auditPlanItem.count({ where: { auditableUnitId: id } }),
-        ]);
-        if (denetim || plan) throw new BadRequestException('Bu birimin denetim ya da plan kaydı var; silinemez. Birimi pasif duruma alabilirsiniz.');
-        return this.prisma.auditableUnit.delete({ where: { id } });
     }
 
     // CRON JOB: Clean up trash items older than 30 days
@@ -400,80 +333,4 @@ export class AuditService {
         }
         return filePath;
     }
-
-    // ==========================================
-    // RCM METHODS
-    // ==========================================
-
-    // Process
-    async getProcesses(unitId: string) {
-        return this.prisma.process.findMany({
-            where: { unitId },
-            include: { risks: true }
-        });
-    }
-    async createProcess(data: any) {
-        return this.prisma.process.create({ data });
-    }
-    async updateProcess(id: string, data: any) {
-        return this.prisma.process.update({ where: { id }, data });
-    }
-    async deleteProcess(id: string) {
-        return this.prisma.process.delete({ where: { id } });
-    }
-
-    // Risk
-    async getRisks(processId: string) {
-        return this.prisma.risk.findMany({
-            where: { processId },
-            include: { controls: true }
-        });
-    }
-    async createRisk(data: any) {
-        return this.prisma.risk.create({ data });
-    }
-    async updateRisk(id: string, data: any) {
-        return this.prisma.risk.update({ where: { id }, data });
-    }
-    async deleteRisk(id: string) {
-        return this.prisma.risk.delete({ where: { id } });
-    }
-
-    // Control
-    async getAllControls(unitId?: string) {
-        return this.prisma.control.findMany({
-            where: unitId ? { risk: { process: { unitId } } } : undefined,
-            orderBy: { code: 'asc' },
-            include: { risk: { include: { process: { include: { unit: true } } } } }
-        });
-    }
-
-    async kontrolleriListele(sorgu: PaginationParams & { search?: string; tur?: string; siklik?: string }) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(sorgu);
-        const bol = (deger?: string) => String(deger ?? '').split(',').filter(Boolean);
-        const [turler, sikliklar] = [bol(sorgu.tur), bol(sorgu.siklik)];
-        const taban: Prisma.ControlWhereInput = { AND: [aramaKosulu(sorgu.search, ['code', 'name', 'description', 'risk.name', 'risk.process.name']), sikliklar.length ? { frequency: { in: sikliklar } } : {}] };
-        const where: Prisma.ControlWhereInput = { AND: [taban, turler.length ? { type: { in: turler } } : {}] };
-        const [total, items, sayilar, tumSikliklar] = await Promise.all([
-            this.prisma.control.count({ where }),
-            this.prisma.control.findMany({ where, skip, take, orderBy: [{ [['code', 'name', 'type', 'frequency'].includes(sortBy ?? '') ? sortBy! : 'code']: sorgu.sortDir ? sortDir : 'asc' }, { id: 'asc' }], include: { risk: { include: { process: { include: { unit: true } } } } } }),
-            this.prisma.control.groupBy({ by: ['type'], where: taban, _count: true }),
-            this.prisma.control.groupBy({ by: ['frequency'], orderBy: { frequency: 'asc' } }),
-        ]);
-        return { ...buildPaginatedResponse(items, total, page, pageSize), turSayilari: Object.fromEntries(sayilar.filter(x => x.type).map(x => [x.type, x._count])), toplam: sayilar.reduce((t, x) => t + x._count, 0), sikliklar: tumSikliklar.map(x => x.frequency).filter(Boolean) };
-    }
-
-    async getControls(riskId: string) {
-        return this.prisma.control.findMany({ where: { riskId } });
-    }
-    async createControl(data: any) {
-        return this.prisma.control.create({ data });
-    }
-    async updateControl(id: string, data: any) {
-        return this.prisma.control.update({ where: { id }, data });
-    }
-    async deleteControl(id: string) {
-        return this.prisma.control.delete({ where: { id } });
-    }
-
 }

@@ -15,8 +15,8 @@ interface RadioGroupProps {
     onChange: (value: string) => void;
     label?: string;
     direction?: 'horizontal' | 'vertical';
-    /** Her seçenek kendi kutusunda, yan yana ikişer; açıklaması uzun seçenekler için */
-    kart?: boolean;
+    /** Her seçenek kendi kutusunda; açıklaması uzun seçenekler için. Sayı, yan yana kaç kutu olduğudur. */
+    kart?: boolean | 3;
     className?: string;
 }
 
@@ -34,11 +34,11 @@ export default function RadioGroup({
     return (
         <div className={`space-y-2 ${className}`}>
             {label && <FieldLabel label={label} />}
-            <div className={kart ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : `flex ${direction === 'horizontal' ? 'flex-row flex-wrap gap-x-6 gap-y-2' : 'flex-col gap-2'}`}>
+            <div className={kart ? `grid grid-cols-1 ${kart === 3 ? 'gap-2 sm:grid-cols-3' : 'gap-3 sm:grid-cols-2'}` : `flex ${direction === 'horizontal' ? 'flex-row flex-wrap gap-x-6 gap-y-2' : 'flex-col gap-2'}`}>
                 {options.map((option) => (
                     <label
                         key={option.value}
-                        className={`flex items-start gap-3 cursor-pointer select-none ${kart ? `rounded-xl border p-3.5 transition-colors ${value === option.value ? 'border-primary bg-primary/5' : 'border-slate-200 bg-white hover:border-slate-300'}` : ''} ${
+                        className={`flex items-start gap-3 cursor-pointer select-none ${kart ? `rounded-xl border ${kart === 3 ? 'p-3' : 'p-3.5'} transition-colors ${value === option.value ? 'border-primary bg-primary/5' : 'border-slate-200 bg-white hover:border-slate-300'}` : ''} ${
                             option.disabled ? 'opacity-50 cursor-not-allowed' : ''
                         }`}
                     >

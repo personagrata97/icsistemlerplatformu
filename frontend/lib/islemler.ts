@@ -1,5 +1,5 @@
 import {
-    ActivitySquare, ArrowDown, ArrowUp, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Copy, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
+    ArrowDown, ArrowUp, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Copy, Download, Edit2, Eye, FileDown, FilePlus, FileText, FileUp, Gavel, History, LucideIcon,
     KeyRound, Link2, Unlock, LogOut, Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, Plus, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, UserCog, Users, XCircle,
 } from 'lucide-react';
 
@@ -17,7 +17,6 @@ export const ISLEMLER = {
     incele: i('İncele', Eye), // kaydın ayrıntısını açar
     goruntule: i('Görüntüle', FileText), // dosyanın kendisini açar
     tamSayfa: i('Tam Sayfada Aç', Maximize2),
-    karne: i('Karne', ActivitySquare),
     gecmis: i('Geçmiş', History),
     surumler: i('Sürümler', History),
     revizyonNotlari: i('Revizyon Notları', MessageSquare),

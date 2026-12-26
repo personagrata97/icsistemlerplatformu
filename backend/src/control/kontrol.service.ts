@@ -17,7 +17,7 @@ import { KontrolDto, KontrolGuncelleDto, KontrolIslemDto, KontrolListesiDto, Kut
 import { KONTROL_KUTUPHANESI } from './kontrol-kutuphanesi';
 import { TEST } from './test-akisi';
 
-const SAYILAR = { owner: kisi, _count: { select: { tests: true, deficiencies: true, assessments: true } } } satisfies Prisma.ControlItemInclude;
+const SAYILAR = { owner: kisi, _count: { select: { tests: true, deficiencies: true, assessments: true, evren: true } } } satisfies Prisma.ControlItemInclude;
 type Kontrol = Prisma.ControlItemGetPayload<{ include: typeof SAYILAR }>;
 
 /** Test durumu süzgeci; tarihler kontrolde saklandığı için liste sayfalanırken veritabanında süzülür. */
@@ -70,7 +70,7 @@ export class KontrolService implements OnModuleInit {
 
     private async baglam(k: Kontrol) {
         return {
-            durum: k.status, ek: await ekDurumu(this.prisma, 'KONTROL', k), bagliKayit: k._count.tests + k._count.deficiencies + k._count.assessments,
+            durum: k.status, ek: await ekDurumu(this.prisma, 'KONTROL', k), bagliKayit: k._count.tests + k._count.deficiencies + k._count.assessments + k._count.evren,
             acikEksiklik: await this.prisma.controlDeficiency.count({ where: { controlId: k.id, status: { in: EKSIKLIK_ACIK } } }),
         };
     }
@@ -114,7 +114,9 @@ export class KontrolService implements OnModuleInit {
         // Birimi değişen kontrolün eski birimdeki sorumlusu kendiliğinden taşınmaz.
         if (ownerId !== k.ownerId || birim !== k.department) await this.sahibiDenetle(ownerId, birim);
         const aralik = dto.testAraligi ?? k.testAraligi;
-        await this.prisma.controlItem.update({ where: { id }, data: { ...dto, ownerId, ...(aralik !== k.testAraligi && { sonrakiTest: ayEkle(k.sonTestTarihi ?? k.created_at, aralik) }) } });
+        const yeni = await this.prisma.controlItem.update({ where: { id }, data: { ...dto, ownerId, ...(aralik !== k.testAraligi && { sonrakiTest: ayEkle(k.sonTestTarihi ?? k.created_at, aralik) }) }, include: { owner: kisi } });
+        // Denetim evreninde bu kontrole bağlı kayıtlar aynı bilgiyi gösterir.
+        await this.prisma.control.updateMany({ where: { controlItemId: id }, data: { name: yeni.title, description: yeni.description, type: yeni.type, frequency: yeni.frequency, method: yeni.method, owner: yeni.owner?.displayName ?? null } });
         await this.kayitlar.createLog({ action: KONTROL_ISLEMLERI.DUZENLE.kayit, details: `${k.code} ${k.title}`, targetType: 'ControlItem', targetId: id });
         return this.getir(id, user);
     }
@@ -207,11 +209,6 @@ export class KontrolService implements OnModuleInit {
         return kontroller.map(({ assessments: [d], likelihood, impact, ...k }) => ({
             ...k, once: likelihood && impact ? { olasilik: likelihood, etki: impact } : null, kalan: d ? { olasilik: d.likelihood!, etki: d.impact!, donem: d.assessment.donem } : null,
         }));
-    }
-
-    /** Son onaylı testi "Etkin Değil" olan yürürlükteki kontroller */
-    etkinOlmayanlar(department?: string) {
-        return this.prisma.controlItem.findMany({ where: { status: AKTIF, sonTestSonucu: SONUC.ETKIN_DEGIL, ...(department && { department }) }, select: { id: true, department: true } });
     }
 
     /** Onaylanan testten sonra kontrolün test takvimini yeniler. Geriye dönük girilen test, daha yeni bir testin sonucunu ezmez. */

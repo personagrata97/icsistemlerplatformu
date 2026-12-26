@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { TabloSatiri } from '../../common/spreadsheet.util';
 import { resolveContractPeriodParameters, SAVINGS_FINANCE_RULES } from '../savings-finance-rules';
+import { BUTUN_SUISTIMAL, DENETIM_KURALLARI, SUISTIMAL_KURALLARI } from '../suistimal-kurallari';
 import {
     DonemModu, KONU_ETIKETLERI, kuralDenetle, OdemeKaydi, ornekleDenetlenebilir, PLAN_ETIKETLERI,
     portfoyOlustur, SozlesmeKaydi, VeriKaynagi,
@@ -132,7 +133,7 @@ export class KuralEvreniService {
                         ...temel,
                         'Kural Dönemi': donem.periodLabel,
                         [SONUC_KOLONU]: ihlaller.length > 0 ? 'AYKIRI' : eksikler.length > 0 ? 'VERİ EKSİK' : 'UYGUN',
-                        [IHLAL_KOLONU]: ihlaller.join('; ') || '-',
+                        [IHLAL_KOLONU]: ihlaller.join(' ') || '-',
                         [EKSIK_KOLONU]: eksikler.join('; ') || '-',
                     });
                 };
@@ -170,11 +171,11 @@ export class KuralEvreniService {
     }
 
     private uygulanacakKurallar(kaynak: VeriKaynagi, kuralId?: string) {
-        if (!kuralId) {
-            return SAVINGS_FINANCE_RULES.filter(k => k.sourceTables.includes(kaynak) && ornekleDenetlenebilir(k.id));
+        if (!kuralId || kuralId === BUTUN_SUISTIMAL) {
+            return (kuralId ? SUISTIMAL_KURALLARI : SAVINGS_FINANCE_RULES).filter(k => k.sourceTables.includes(kaynak) && ornekleDenetlenebilir(k.id));
         }
-        const kural = SAVINGS_FINANCE_RULES.find(k => k.id === kuralId);
-        if (!kural) throw new BadRequestException('Seçilen mevzuat kuralı bulunamadı.');
+        const kural = DENETIM_KURALLARI.find(k => k.id === kuralId);
+        if (!kural) throw new BadRequestException('Seçilen kural bulunamadı.');
         if (!ornekleDenetlenebilir(kural.id)) {
             throw new BadRequestException(`${kural.code} şirket düzeyindeki oranlarla ilgilidir; sözleşme örneklemiyle değil Risk Yönetimi modülündeki hesaplamayla izlenir.`);
         }

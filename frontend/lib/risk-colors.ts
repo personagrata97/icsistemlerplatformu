@@ -97,64 +97,8 @@ export const getRiskSoftBadgeClass = (risk?: string | null): string => {
     return level ? RISK_PALETTE[level].softBadge : 'bg-slate-100 text-slate-700 border-slate-200';
 };
 
-// Solid Badge arka plan renkleri - tek kaynak
-export const getRiskBadgeClass = (risk: string | undefined | null): string => {
-    if (!risk) return 'hidden';
-    const level = normalizeRiskLevel(risk);
-    if (!level) return 'bg-gray-200 text-gray-700 border-gray-300';
-    return RISK_PALETTE[level].solidBadge;
-};
-
-export const getRiskColorHex = (risk?: string | null): string => {
-    const level = normalizeRiskLevel(risk);
-    return level ? RISK_PALETTE[level].hex : '#64748b';
-};
-
-export const getRiskColor = getRiskColorHex;
-
-// Border renkleri
-export const getRiskBorderColor = (risk?: string | null): string => {
-    const level = normalizeRiskLevel(risk);
-    return level ? RISK_PALETTE[level].border : 'border-gray-300';
-};
-
-// Metin renkleri
-export const getRiskTextColor = (risk?: string | null): string => {
-    const level = normalizeRiskLevel(risk);
-    return level ? RISK_PALETTE[level].text : 'text-gray-500';
-};
-
 // İndikatör nokta renkleri
 export const getRiskDotColor = (risk?: string | null): string => {
     const level = normalizeRiskLevel(risk);
     return level ? RISK_PALETTE[level].dot : 'bg-slate-400';
-};
-
-// Hafif zeminli kart/etiket renkleri
-export const getRiskCardLightClass = (risk?: string | null): string => {
-    const level = normalizeRiskLevel(risk);
-    return level ? RISK_PALETTE[level].cardLight : 'bg-gray-50 text-gray-700 border-gray-200';
-};
-
-// Skor bazlı renkler
-export const getRiskScoreColor = (score: number): string => {
-    if (score >= 85) return 'text-kritik bg-red-100';
-    if (score >= 65) return 'text-red-600 bg-red-50';
-    if (score >= 40) return 'text-orange-600 bg-orange-50';
-    return 'text-yellow-800 bg-yellow-100';
-};
-
-export const getRiskProgressColor = (score: number): string => {
-    if (score >= 85) return 'bg-[#7f1d1d]';
-    if (score >= 65) return 'bg-[#dc2626]';
-    if (score >= 40) return 'bg-[#f97316]';
-    return 'bg-[#facc15]';
-};
-
-// Skora göre risk seviyesi belirleme
-export const getRiskLevelFromScore = (score: number): RiskLevel => {
-    if (score >= 85) return 'Kritik';
-    if (score >= 65) return 'Yüksek';
-    if (score >= 40) return 'Orta';
-    return 'Düşük';
 };
