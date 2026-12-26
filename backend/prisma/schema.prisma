@@ -342,6 +342,7 @@ model Uyari {
   birimYaniti       String?
   yanitGerekcesi    String?
   yanitTarihi       DateTime?
+  yanitlayanId      String?
   kapanisGerekcesi  String?
   kapatanId         String?
   kapanisTarihi     DateTime?
@@ -524,6 +525,9 @@ model Finding {
   isAgreed                    Boolean?
   disagreementReason          String?
   yanitSonTarihi              DateTime? // birimin yanıtlaması gereken son gün, tebliğde ve iadede belirlenir
+  yanitlayanId                String?   // birim adına yanıtı veren kişi
+  katilmadigiNoktalar         String?   // kısmen katılan birimin itiraz ettiği noktalar (JSON, common/birim-gorusu.ts)
+  yanitDegerlendirmesi        String?   // Teftiş Kurulunun bu noktalar hakkındaki değerlendirmesi
   terminBirimden              Boolean               @default(false) // termin, birimin aksiyon planından geldi
   yanitIadeGerekcesi          String?               // birimden yeniden yanıt isteniyorsa nedeni
   closingRemarks              String?
@@ -1188,6 +1192,7 @@ model ExtensionRequest {
   notes             String?
   requestorId       String
   requestorName     String
+  ustOnaylayan      String?  // ilkinden sonraki uzatmayı onaylayan Genel Müdür Yardımcısı; onay belgesi bulgunun kanıtlarındadır
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   finding           Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
@@ -2523,6 +2528,8 @@ model ControlDeficiency {
   unitResponse       String?   // KATILIYOR, KISMEN_KATILIYOR, KATILMIYOR
   unitResponseReason String?
   unitResponseById   String?
+  katilmadigiNoktalar  String? // JSON, common/birim-gorusu.ts
+  yanitDegerlendirmesi String?
   unitRespondedAt    DateTime?
   returnReason       String?
   /// Uzlaşılamayan eksiklikte üst yönetimin kararı

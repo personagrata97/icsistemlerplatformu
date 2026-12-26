@@ -1,4 +1,5 @@
 import { AkisIslemi, akisKur } from '../common/akis';
+import { GORUS, KISMI_NOT, yanitSahibiEngeli } from '../common/birim-gorusu';
 import type { EkDurum } from '../common/akis-ayari/tanim';
 
 export const EKSIKLIK = {
@@ -20,6 +21,7 @@ export interface EksiklikBaglami {
     /** Açan dışında birime gönderebilecek biri var mı? */
     baskaYetkili: boolean;
     gorus: string | null;
+    yanitlayanId?: string | null;
     bitmemisAksiyon: number;
     tamamlananAksiyon: number;
     /** Üst yönetim kararı girilmiş */
@@ -27,6 +29,7 @@ export interface EksiklikBaglami {
 }
 
 const { TASLAK, BIRIMDE, YANITLANDI, UST_YONETIMDE, AKSIYONDA, KAPANDI } = EKSIKLIK;
+const yanitEngeli = (b: EksiklikBaglami, u: any) => yanitSahibiEngeli(b.yanitlayanId, u?.id);
 const katilmadi = (b: EksiklikBaglami) => b.gorus !== null && b.gorus !== 'KATILIYOR';
 
 /**
@@ -50,21 +53,22 @@ export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBagla
     },
     SURE_DEGISTIR: { ad: 'Yanıt Süresini Değiştir', kayit: 'Son yanıt tarihi değiştirildi', kaynak: [BIRIMDE], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', pencere: 'SURE' },
     YANITI_IADE_ET: {
-        ad: 'Yanıtı İade Et', kayit: 'Birim yanıtı iade edildi', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 },
+        ad: 'Yanıtı İade Et', kayit: 'Birim yanıtı iade edildi', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: yanitEngeli,
     },
     UST_YONETIME_SUN: {
         ad: 'Üst Yönetime Sun', kayit: 'Eksiklik üst yönetime sunuldu', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil',
-        not: { etiket: 'İç Kontrolün görüşü', zorunlu: true, enAz: 10 }, kosul: katilmadi,
+        not: { etiket: 'İç Kontrolün görüşü', zorunlu: true, enAz: 10 }, kosul: katilmadi, engel: yanitEngeli,
     },
     PLANI_KABUL_ET: {
         ad: 'Planı Kabul Et', kayit: 'Aksiyon planı kabul edildi', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', kosul: b => b.gorus !== 'KATILMIYOR',
+        kosulluNot: b => (b.gorus === GORUS.KISMEN ? KISMI_NOT : null), engel: yanitEngeli,
         bekle: b => (b.bitmemisAksiyon + b.tamamlananAksiyon ? null : 'Birim aksiyon bildirmedi.'),
     },
-    KARAR_GIR: { ad: 'Kararı Gir', kayit: 'Üst yönetim kararı girildi', kaynak: [UST_YONETIMDE], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', pencere: 'KARAR' },
+    KARAR_GIR: { ad: 'Kararı Gir', kayit: 'Üst yönetim kararı girildi', kaynak: [UST_YONETIMDE], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', pencere: 'KARAR', engel: yanitEngeli },
     KARARI_DUZELT: { ad: 'Kararı Düzelt', kayit: 'Üst yönetim kararı düzeltildi', kaynak: [AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', pencere: 'KARAR', kosul: b => b.kararVar },
     AKSIYON_EKLE: { ad: 'Aksiyon Ekle', kayit: 'Eksikliğe aksiyon eklendi', kaynak: [AKSIYONDA], yetki: ['CONTROL:EDIT'], gorunum: 'ikincil', pencere: 'AKSIYON' },
     KAPAT: {
-        ad: 'Kapat', kayit: 'Eksiklik kapatıldı', kaynak: [AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', not: { etiket: 'Kapanış değerlendirmesi', zorunlu: true, enAz: 10 }, ekOnay: {},
+        ad: 'Kapat', kayit: 'Eksiklik kapatıldı', kaynak: [AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', not: { etiket: 'Kapanış değerlendirmesi', zorunlu: true, enAz: 10 }, ekOnay: { engel: yanitEngeli }, engel: yanitEngeli,
         bekle: b => {
             if (b.bitmemisAksiyon) return `Kapatmak için ${b.bitmemisAksiyon} aksiyonun daha tamamlanması gerekir.`;
             return b.tamamlananAksiyon ? null : 'Tamamlanmış aksiyonu olmayan eksiklik kapatılamaz.';

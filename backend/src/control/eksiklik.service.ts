@@ -7,6 +7,7 @@ import { AKSIYON, AKSIYON_BITTI, aksiyonDuzeltmesi, aksiyonKarari, bitmemis, dur
 import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { aramaKosulu } from '../common/arama';
 import { birimeBildir, yanitBirimiDenetle } from '../common/birim-yanit';
+import { type Gorus, GORUS, type KatilmamaNoktasi, type Nokta, yanitMetni } from '../common/birim-gorusu';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { KanitService, type KanitGirdisi } from '../common/kanit/kanit.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -29,7 +30,10 @@ const ALANLAR = {
     aksiyonlar: { select: { id: true, durum: true, terminTarihi: true } },
 } satisfies Prisma.ControlDeficiencyInclude;
 type Eksiklik = Prisma.ControlDeficiencyGetPayload<{ include: typeof ALANLAR }>;
-export interface BirimYaniti { gorus: string; aciklama: string | null; aksiyonlar: KontrolAksiyonuDto[] }
+export interface BirimYaniti { gorus: Gorus; aciklama?: string; noktalar?: KatilmamaNoktasi[]; aksiyonlar: KontrolAksiyonuDto[] }
+/** Kısmen katılan birimin itiraz edebileceği noktalar */
+export const eksiklikNoktalari = (e: { rootCause: string | null; recommendation: string | null }): Nokta[] =>
+    ['TESPIT', 'ONEM', ...(e.rootCause ? ['KOK_NEDEN' as const] : []), ...(e.recommendation ? ['ONERI' as const] : [])];
 
 /** Yanıt süresi ya da aksiyon termini geçmiş eksiklikler */
 export const GECIKME: Record<string, () => Prisma.ControlDeficiencyWhereInput> = {
@@ -102,7 +106,7 @@ export class EksiklikService implements OnModuleInit {
 
     private async baglam(e: Eksiklik): Promise<EksiklikBaglami> {
         return {
-            durum: e.status, ek: await ekDurumu(this.prisma, 'KONTROL_EKSIKLIGI', e), acanId: e.createdById, gorus: e.unitResponse,
+            durum: e.status, ek: await ekDurumu(this.prisma, 'KONTROL_EKSIKLIGI', e), acanId: e.createdById, gorus: e.unitResponse, yanitlayanId: e.unitResponseById,
             baskaYetkili: (await this.prisma.user.count({ where: { AND: [etkinYetkili('CONTROL:DEFICIENCY_DECIDE'), { id: { not: e.createdById } }] } })) > 0,
             bitmemisAksiyon: e.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).length, tamamlananAksiyon: e.aksiyonlar.filter(a => a.durum === AKSIYON.TAMAMLANDI).length, kararVar: !!e.kararTarihi,
         };
@@ -170,8 +174,8 @@ export class EksiklikService implements OnModuleInit {
             await this.yaz(e, ad, { status: EKSIKLIK.UST_YONETIMDE }, `İç Kontrolün görüşü: ${metin}`);
             await this.birime(e, { title: 'Eksiklik üst yönetime sunuldu', description: konu, type: 'info' });
         } else if (ad === 'PLANI_KABUL_ET') {
-            await this.yaz(e, ad, { status: EKSIKLIK.AKSIYONDA });
-            await this.birime(e, { title: 'Aksiyon planınız kabul edildi', description: konu, type: 'success' });
+            await this.yaz(e, ad, { status: EKSIKLIK.AKSIYONDA, ...(e.unitResponse === GORUS.KISMEN && { yanitDegerlendirmesi: metin }) }, metin ? `Değerlendirme: ${metin}` : undefined);
+            await this.birime(e, { title: 'Aksiyon planınız kabul edildi', description: metin ? `${konu}. ${metin}` : konu, type: 'success' });
         } else if (ad === 'GERI_CEK') {
             await this.yaz(e, ad, { status: EKSIKLIK.IPTAL, closingRemarks: metin, closedById: user.id, closedAt: new Date() }, `Gerekçe: ${metin}`);
             await this.prisma.controlAction.updateMany({ where: { deficiencyId: id, durum: { notIn: AKSIYON_BITTI } }, data: { durum: AKSIYON.KAPATILDI, tamamlanmaTarihi: new Date() } });
@@ -251,12 +255,12 @@ export class EksiklikService implements OnModuleInit {
         return e;
     }
 
-    async birimYaniti(id: string, { gorus, aciklama, aksiyonlar }: BirimYaniti, birim: string, userId: string) {
+    async birimYaniti(id: string, { gorus, aciklama, noktalar, aksiyonlar }: BirimYaniti, birim: string, userId: string) {
         const e = await this.biriminki(id, birim, EKSIKLIK.BIRIMDE, 'Bu eksiklik şu anda yanıt beklemiyor. Sayfayı yenileyin.');
         if (gorus !== 'KATILMIYOR' && !aksiyonlar.length) throw new BadRequestException('Eksikliği nasıl gidereceğinizi en az bir aksiyonla bildirin.');
-        if (gorus !== 'KATILIYOR' && !aciklama?.trim()) throw new BadRequestException('Görüşünüzün gerekçesini yazın.');
+        const yanit = yanitMetni(gorus, aciklama, noktalar, eksiklikNoktalari(e));
         const plan = aksiyonlar.map(a => ({ deficiencyId: id, aksiyonTanimi: a.tanim, sorumlu: a.sorumlu?.trim() || null, terminTarihi: gelecekTermin(a.termin), olusturanId: userId }));
-        await this.yaz(e, null, { status: EKSIKLIK.YANITLANDI, unitResponse: gorus, unitResponseReason: aciklama?.trim() || null, unitResponseById: userId, unitRespondedAt: new Date(), returnReason: null }, undefined, 'Birim eksikliği yanıtladı');
+        await this.yaz(e, null, { status: EKSIKLIK.YANITLANDI, unitResponse: gorus, unitResponseReason: yanit.metin, katilmadigiNoktalar: yanit.noktalar, yanitDegerlendirmesi: null, unitResponseById: userId, unitRespondedAt: new Date(), returnReason: null }, undefined, 'Birim eksikliği yanıtladı');
         // İade edilen yanıttaki plan yerine yenisi geçer; aksiyon aşaması başlamadığından bu aksiyonlarda belge yoktur.
         await this.prisma.$transaction([this.prisma.controlAction.deleteMany({ where: { deficiencyId: id } }), this.prisma.controlAction.createMany({ data: plan })]);
         await this.icKontrole({ title: 'Kontrol eksikliğine birim yanıtı', description: `${birim}: ${e.code} ${e.title}`, type: 'info', link: `/control/deficiencies/${id}` });

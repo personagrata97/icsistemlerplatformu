@@ -1,3 +1,4 @@
+import { ConciliationService } from '../audit/conciliation-new.service';
 import { geciciVeritabani } from '../../test/gecici-veritabani';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { BulguTakibiService } from '../audit/bulgu-takibi.service';
@@ -18,7 +19,7 @@ const gun = (n: number) => new Date(Date.now() + n * GUN).toISOString().slice(0,
 
 describe('Birimi kim yanıtlar', () => {
     let db: PrismaService, kapat: () => Promise<void>, portal: UnitPortalService, bulgular: FindingService, takip: BulguTakibiService;
-    const kayit = { createLog: jest.fn(), getHistory: jest.fn().mockResolvedValue([]) } as any, Y = 'AUDIT:UNIT_RESPOND' as const;
+    const kayit = { getHistoryOf: async () => new Map(), createLog: jest.fn(), getHistory: jest.fn().mockResolvedValue([]) } as any, Y = 'AUDIT:UNIT_RESPOND' as const;
     const mudur = rolKullanicisi(ROL.TEFTIS_MUDURU, { id: 'mudur', displayName: 'mudur' });
     let sira = 0;
     const kisi = (id: string, department: string | null, rol: string | null = ROL.BIRIM) => db.user.create({ data: { id, username: id, displayName: id, department, ...(rol && { roles: { create: { role: { connect: { code: rol } } } } }) } });
@@ -28,7 +29,7 @@ describe('Birimi kim yanıtlar', () => {
         return { id: u.id, ad: u.displayName, birimler: u.birimler, kaynaklar: ['TEFTIS'] as any };
     };
     const bulgu = (ek = {}) => db.finding.create({ data: { code: `B-${++sira}`, auditId: 'd', title: `Bulgu ${sira}`, risk: 'Orta', status: BULGU.TEBLIG_EDILDI, description: 'x', department: 'Operasyon', createdById: 'mufettis', notificationDate: new Date(), ...ek } });
-    const yanit = (termin: string) => ({ gorus: 'KATILIYOR' as const, aciklama: 'Tespite katılıyoruz.', aksiyonlar: [{ tanim: 'Prosedür güncellenecek', termin }] });
+    const yanit = (termin: string) => ({ gorus: 'KATILIYOR' as const, aciklama: 'Tespite katılıyoruz.', aksiyonlar: [{ tanim: 'Prosedür güncellenecek', sorumlu: 'Şube Müdürü', termin }] });
     const okunan = (userId: string) => db.notification.findMany({ where: { userId }, select: { title: true, link: true } });
 
     beforeAll(async () => {
@@ -108,7 +109,7 @@ describe('Birimi kim yanıtlar', () => {
         const f = await bulgu({ dueDate: new Date(gun(20)) }), c = await giris('calisan');
         expect(await portal.detail('TEFTIS', f.id, c)).toMatchObject({ enGecTermin: new Date(gun(20)), islemler: { yanitla: true, sureUzat: true } });
         await expect(portal.respond('TEFTIS', f.id, yanit(gun(21)), c)).rejects.toThrow('bulgunun termininden');
-        await portal.requestExtension(f.id, { yeniTarih: gun(30), gerekce: 'Yazılım değişikliği bu tarihte tamamlanacak.' }, c);
+        await portal.requestExtension(f.id, { yeniTarih: gun(30), gerekce: 'Yazılım değişikliği bu tarihte tamamlanacak.' }, undefined, c);
         const talep = await db.extensionRequest.findFirstOrThrow({ where: { findingId: f.id } });
         await bulgular.handleExtensionRequest(talep.id, 'Onaylandı', '', mudur);
         await portal.respond('TEFTIS', f.id, yanit(gun(30)), c);
@@ -125,7 +126,7 @@ describe('Birimi kim yanıtlar', () => {
         await portal.respond('TEFTIS', f.id, yanit(gun(25)), c);
         expect(await db.finding.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ dueDate: new Date(gun(25)), terminBirimden: true });
         await db.finding.update({ where: { id: f.id }, data: { status: BULGU.TEBLIG_EDILDI } });
-        await portal.respond('TEFTIS', f.id, { gorus: 'KATILMIYOR', aciklama: 'Tespite katılmıyoruz.' }, c);
+        await portal.respond('TEFTIS', f.id, { gorus: 'KATILMIYOR', aciklama: 'Tespite katılmıyoruz, tutanak tam.' }, c);
         expect(await db.finding.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ dueDate: null, terminBirimden: false });
     });
 
@@ -161,6 +162,51 @@ describe('Birimi kim yanıtlar', () => {
         await db.finding.update({ where: { id: f.id }, data: { yanitSonTarihi: null } });
         await (bulgular as any).workflow.yurut(f.id, 'YANITI_IADE_ET', 'Termin gerekçesi eksik.', mudur);
         expect((await oku()).yanitSonTarihi).toEqual(ilk);
+    });
+
+    it('kısmen katılan birim noktaları tek tek gerekçelendirir; değerlendirme yazılmadan ve yanıtı veren kişi tarafından takibe alınamaz', async () => {
+        const f = await bulgu({ rootCause: 'Görevlendirme yok' }), c = await giris('calisan'), akis = (bulgular as any).workflow;
+        const kismen = (noktalar?: any[]) => portal.respond('TEFTIS', f.id, { ...yanit(gun(20)), gorus: 'KISMEN_KATILIYOR', noktalar }, c);
+        expect((await portal.detail('TEFTIS', f.id, c)).katilmamaNoktalari.map(n => n.kod)).toEqual(['TESPIT', 'RISK', 'KOK_NEDEN']);
+        await expect(kismen()).rejects.toThrow('Katılmadığınız noktaları seçin');
+        await expect(kismen([{ nokta: 'RISK', gerekce: 'Yüksek değil' }])).rejects.toThrow('en az 20 karakterle');
+        await expect(kismen([{ nokta: 'ONERI', gerekce: 'Bu bulguda öneri yazılmamış.' }])).rejects.toThrow('bu kayıtta yok');
+        const detay = await kismen([{ nokta: 'RISK', gerekce: 'Üç sayımın ikisi aynı gün düzeltildi.' }]);
+        expect(detay.yanit).toMatchObject({ gorus: 'Kısmen katılıyor', aciklama: 'Risk seviyesi: Üç sayımın ikisi aynı gün düzeltildi.', noktalar: [{ nokta: 'RISK' }] });
+        expect(await bulgular.getFinding(f.id, mudur)).toMatchObject({ birimGorusu: 'KISMEN_KATILIYOR', yanitlayan: expect.any(String) });
+        await expect(akis.uygula(f.id, 'TAKIBE_AL', undefined, mudur)).rejects.toThrow('görüşünüz için en az 20 karakter');
+        const not = 'Düzeltme sonradan yapıldığı için risk seviyesi değişmedi.';
+        await expect(akis.uygula(f.id, 'TAKIBE_AL', not, { ...mudur, id: 'calisan' })).rejects.toThrow('Birimin yanıtını siz verdiniz');
+        await akis.uygula(f.id, 'TAKIBE_AL', not, mudur);
+        expect((await portal.detail('TEFTIS', f.id, c)).yanit).toMatchObject({ degerlendirme: not });
+        expect((await okunan('calisan')).map(b => b.title)).toContain('Yanıtınız incelendi, aksiyonlarınız takibe alındı');
+    });
+
+    it('reddedilen itiraz yinelenemez; kabul edilen itirazda bulgu risk kabulüne değil düzeltmeye döner', async () => {
+        const c = await giris('calisan'), itirazlar = new ConciliationService(db, kayit, (bulgular as any).workflow);
+        const itiraz = { gorus: 'KATILMIYOR' as const, aciklama: 'Sayım tutanakları denetimden önce imzalanmıştı.' };
+        const karar = async (findingId: string, durum: any) => itirazlar.decideObjection((await db.findingObjection.findFirstOrThrow({ where: { findingId } })).id, { durum, karar: mudur, kararGerekce: 'Tutanaklar yeniden incelendi.' });
+        const ret = await bulgu(), kabul = await bulgu();
+        await portal.respond('TEFTIS', ret.id, itiraz, c);
+        await karar(ret.id, 'REDDEDILDI');
+        expect(await portal.detail('TEFTIS', ret.id, c)).toMatchObject({ itirazEdemez: true, iadeGerekcesi: 'Tutanaklar yeniden incelendi.' });
+        await expect(portal.respond('TEFTIS', ret.id, itiraz, c)).rejects.toThrow('yeniden itiraz edemezsiniz');
+        await portal.respond('TEFTIS', kabul.id, itiraz, c);
+        await karar(kabul.id, 'KABUL_EDILDI');
+        expect(await db.finding.findUniqueOrThrow({ where: { id: kabul.id } })).toMatchObject({ status: BULGU.REVIZYON, notificationDate: null, isRiskAccepted: false });
+        expect(await db.findingObjection.findFirstOrThrow({ where: { findingId: kabul.id } })).toMatchObject({ durum: 'KABUL_EDILDI', kararGerekce: 'Tutanaklar yeniden incelendi.' });
+    });
+
+    it('ikinci süre uzatmada onaylayanın adı ve belgesi aranır', async () => {
+        const f = await bulgu({ status: BULGU.TAKIPTE, dueDate: new Date(gun(5)), responseDate: new Date(), isAgreed: true }), c = await giris('calisan');
+        const ekle = jest.fn(); (bulgular as any).kanitServisi = { ekle };
+        await db.extensionRequest.create({ data: { findingId: f.id, currentDeadline: gun(1), requestedDeadline: gun(5), reason: 'x', status: 'Onaylandı', requestorId: 'calisan', requestorName: 'x' } });
+        const talep = { yeniTarih: gun(15), gerekce: 'Yazılım değişikliği henüz tamamlanmadı.' }, belge = { originalname: 'onay.pdf' } as any;
+        await expect(portal.requestExtension(f.id, talep, belge, c)).rejects.toThrow('adını yazın ve onay belgesini ekleyin');
+        await expect(portal.requestExtension(f.id, { ...talep, ustOnaylayan: 'Ali Kaya' }, undefined, c)).rejects.toThrow('onay belgesini ekleyin');
+        await portal.requestExtension(f.id, { ...talep, ustOnaylayan: 'Ali Kaya' }, belge, c);
+        expect(ekle).toHaveBeenCalledWith('BULGU', f.id, belge, expect.objectContaining({ birimden: true, aciklama: 'Süre uzatma onayı: Ali Kaya' }), expect.anything());
+        expect(await db.extensionRequest.findFirstOrThrow({ where: { findingId: f.id, status: 'Beklemede' } })).toMatchObject({ ustOnaylayan: 'Ali Kaya' });
     });
 
     it('organizasyon ekranı kimsenin yanıtlayamayacağı birimi ve rolü olmayan sorumluyu gösterir', async () => {

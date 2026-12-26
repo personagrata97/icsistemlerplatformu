@@ -32,6 +32,7 @@ export interface RiskUyarisiDetayi extends RiskUyarisi {
     sonOlcumTarihi: string;
     atanmaTarihi: string | null;
     birimYaniti: string | null;
+    yanitlayan?: string | null;
     yanitGerekcesi: string | null;
     yanitTarihi: string | null;
     iadeGerekcesi: string | null;

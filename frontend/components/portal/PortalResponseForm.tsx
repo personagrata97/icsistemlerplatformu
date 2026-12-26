@@ -5,7 +5,9 @@ import { MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
+import Checkbox from '@/components/ui/Checkbox';
 import DatePicker from '@/components/ui/DatePicker';
+import FieldLabel from '@/components/ui/FieldLabel';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import RadioGroup from '@/components/ui/RadioGroup';
@@ -13,7 +15,7 @@ import SectionCard from '@/components/ui/SectionCard';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { AksiyonGirdisi } from '@/lib/aksiyon';
-import { Gorus, portalApi, PortalDetayi } from '@/lib/portal-api';
+import { Gorus, KatilmamaNoktasi, portalApi, PortalDetayi } from '@/lib/portal-api';
 
 interface Props {
     kayit: PortalDetayi;
@@ -29,26 +31,33 @@ const oncekiPlan = (kayit: PortalDetayi): AksiyonGirdisi[] => {
     return plan.length ? plan : [BOS_AKSIYON];
 };
 
+const EN_AZ = 20;
+
 export default function PortalResponseForm({ kayit, onSaved }: Props) {
     const { showToast } = useToast();
-    const [gorus, setGorus] = useState<Gorus | ''>(kayit.yanit?.gorusKodu ?? '');
-    const [aciklama, setAciklama] = useState(kayit.yanit?.aciklama ?? '');
+    const olcum = kayit.kaynak === 'RISK';
+    const [gorus, setGorus] = useState<Gorus | ''>(kayit.itirazEdemez && kayit.yanit?.gorusKodu === 'KATILMIYOR' ? '' : kayit.yanit?.gorusKodu ?? '');
+    const [aciklama, setAciklama] = useState(kayit.yanit?.gorusKodu === 'KISMEN_KATILIYOR' ? '' : kayit.yanit?.aciklama ?? '');
+    const [noktalar, setNoktalar] = useState<KatilmamaNoktasi[]>(kayit.yanit?.noktalar ?? []);
     const [aksiyonlar, setAksiyonlar] = useState<AksiyonGirdisi[]>(() => oncekiPlan(kayit));
     const [gonderiliyor, setGonderiliyor] = useState(false);
 
+    const kismen = gorus === 'KISMEN_KATILIYOR';
     // Risk uyarısında aksiyon, yanıttan sonra ayrıca eklenir.
-    const aksiyonIster = kayit.kaynak !== 'RISK' && gorus !== '' && gorus !== 'KATILMIYOR';
-    const aksiyonlarTamam = aksiyonlar.every(a => a.tanim.trim() && a.termin);
+    const aksiyonIster = !olcum && gorus !== '' && gorus !== 'KATILMIYOR';
+    const aksiyonlarTamam = aksiyonlar.every(a => a.tanim.trim() && a.termin && a.sorumlu?.trim());
+    const aciklamaEnAz = gorus === 'KATILMIYOR' ? EN_AZ : olcum ? 1 : 0;
+    const gorusTamam = kismen ? noktalar.length > 0 && noktalar.every(n => n.gerekce.trim().length >= EN_AZ) : aciklama.trim().length >= aciklamaEnAz;
     // Termini müfettiş verdiyse aksiyonlar o tarihe kadar bitmelidir.
     const enGec = kayit.enGecTermin?.slice(0, 10) ?? '', asanVar = aksiyonIster && enGec !== '' && aksiyonlar.some(a => a.termin > enGec);
-    const hazir = !asanVar && gorus !== '' && aciklama.trim().length >= 10 && (!aksiyonIster || aksiyonlarTamam);
+    const hazir = !asanVar && gorus !== '' && gorusTamam && (!aksiyonIster || aksiyonlarTamam);
     const degistir = (i: number, alan: Partial<AksiyonGirdisi>) => setAksiyonlar(aksiyonlar.map((a, j) => (j === i ? { ...a, ...alan } : a)));
 
     const gonder = async () => {
         if (gorus === '') return;
         setGonderiliyor(true);
         try {
-            onSaved(await portalApi.respond(kayit.kaynak, kayit.id, { gorus, aciklama, ...(aksiyonIster && { aksiyonlar }) }), 'Yanıtınız gönderildi.');
+            onSaved(await portalApi.respond(kayit.kaynak, kayit.id, { gorus, ...(kismen ? { noktalar } : { aciklama }), ...(aksiyonIster && { aksiyonlar }) }), 'Yanıtınız gönderildi.');
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Yanıt gönderilemedi.'), 'error');
             setGonderiliyor(false);
@@ -57,27 +66,53 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
 
     return (
         <SectionCard title={kayit.yanit ? 'Yanıtınızı Düzeltin' : 'Yanıt Ver'} subtitle={kayit.yanit?.tarih ? `Önceki yanıt: ${formatDateTime(kayit.yanit.tarih)}` : undefined} icon={<MessageSquare />} bodyClassName="space-y-5">
-            {kayit.iadeGerekcesi && <Alert variant="warning" title="Yanıtınız iade edildi" description={kayit.iadeGerekcesi} />}
+            {kayit.iadeGerekcesi && <Alert variant="warning" title={kayit.itirazEdemez ? 'İtirazınız reddedildi' : 'Yanıtınız iade edildi'} description={kayit.iadeGerekcesi} />}
             <RadioGroup
                 name="gorus"
-                label="Tespite katılıyor musunuz?"
+                label={olcum ? 'Ölçülen değer doğru mu?' : 'Tespite katılıyor musunuz?'}
                 value={gorus}
                 onChange={v => setGorus(v as Gorus)}
-                options={[
-                    { value: 'KATILIYOR', label: 'Katılıyoruz' },
-                    { value: 'KISMEN_KATILIYOR', label: 'Kısmen katılıyoruz' },
-                    { value: 'KATILMIYOR', label: 'Katılmıyoruz' },
+                kart={olcum ? true : 3}
+                options={olcum ? [
+                    { value: 'KATILIYOR', label: 'Doğru', description: 'Limitin neden aşıldığını yazın. Aksiyonları yanıttan sonra ekleyin.' },
+                    { value: 'KATILMIYOR', label: 'Hatalı', description: 'Hesaplamada ya da veride neyin yanlış olduğunu yazın.' },
+                ] : [
+                    { value: 'KATILIYOR', label: 'Katılıyoruz', description: 'Yapacağınız işi, tarihini ve sorumlusunu yazın.' },
+                    { value: 'KATILMIYOR', label: 'Katılmıyoruz', disabled: kayit.itirazEdemez,
+                        description: kayit.itirazEdemez ? 'İtirazınız reddedildi, yeniden itiraz edemezsiniz.' : `Nedenini yazın. ${kayit.kaynak === 'TEFTIS' ? 'Teftiş Kurulu' : 'İç Kontrol'} inceleyip sonucu size bildirir.` },
+                    { value: 'KISMEN_KATILIYOR', label: 'Kısmen katılıyoruz', description: 'Katılmadığınız noktaları seçip nedenini yazın. Aksiyon planı yine gerekir.' },
                 ]}
             />
-            <FormTextarea
-                label={gorus === '' || gorus === 'KATILIYOR' ? 'Açıklama' : 'Katılmadığınız noktalar ve gerekçesi'}
-                helperText="En az 10 karakter"
-                rows={4}
-                maxLength={4000}
-                required
-                value={aciklama}
-                onChange={e => setAciklama(e.target.value)}
-            />
+            {kismen && (
+                <div className="space-y-3">
+                    <FieldLabel label="Hangi noktalara katılmıyorsunuz?" required />
+                    {kayit.katilmamaNoktalari.map(({ kod, ad }) => {
+                        const secili = noktalar.find(n => n.nokta === kod);
+                        return (
+                            <div key={kod} className="space-y-2">
+                                <Checkbox checked={!!secili} label={ad} onChange={v => setNoktalar(v ? [...noktalar, { nokta: kod, gerekce: '' }] : noktalar.filter(n => n.nokta !== kod))} />
+                                {secili && (
+                                    <FormTextarea
+                                        label={`${ad} için gerekçeniz`} helperText={`En az ${EN_AZ} karakter`} required rows={3} maxLength={2000}
+                                        value={secili.gerekce} onChange={e => setNoktalar(noktalar.map(n => (n.nokta === kod ? { ...n, gerekce: e.target.value } : n)))}
+                                    />
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+            {gorus !== '' && !kismen && (
+                <FormTextarea
+                    label={gorus === 'KATILMIYOR' ? 'Gerekçeniz' : olcum ? 'Limitin aşılma nedeni' : 'Açıklama'}
+                    helperText={gorus === 'KATILMIYOR' ? `En az ${EN_AZ} karakter` : undefined}
+                    rows={4}
+                    maxLength={4000}
+                    required={aciklamaEnAz > 0}
+                    value={aciklama}
+                    onChange={e => setAciklama(e.target.value)}
+                />
+            )}
             {aksiyonIster && (
                 <div className="space-y-3">
                     <div>
@@ -88,7 +123,7 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
                         <div key={i} className={`grid gap-3 items-end p-3 rounded-lg border border-slate-200 ${aksiyonlar.length > 1 ? 'md:grid-cols-[1fr_190px_190px_auto]' : 'md:grid-cols-[1fr_190px_190px]'}`}>
                             <FormInput label="Yapılacak iş" required maxLength={2000} value={a.tanim} onChange={e => degistir(i, { tanim: e.target.value })} />
                             <DatePicker label="Termin" required error={!!enGec && a.termin > enGec} value={a.termin} onChange={termin => degistir(i, { termin })} />
-                            <FormInput label="Sorumlu" maxLength={200} value={a.sorumlu} onChange={e => degistir(i, { sorumlu: e.target.value })} />
+                            <FormInput label="Sorumlu" required placeholder="Ad soyad ya da görev" maxLength={200} value={a.sorumlu} onChange={e => degistir(i, { sorumlu: e.target.value })} />
                             {aksiyonlar.length > 1 && (
                                 <Button variant="secondary" leftIcon={<Trash2 size={16} />} onClick={() => setAksiyonlar(aksiyonlar.filter((_, j) => j !== i))}>Çıkar</Button>
                             )}

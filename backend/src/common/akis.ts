@@ -20,6 +20,8 @@ export interface AkisIslemi<B, A, P extends string = string> {
     /** kaldirma: silme, iptal ve geri alma; ekranda üç nokta menüsünde durur */
     gorunum: 'birincil' | 'ikincil' | 'tehlike' | 'kaldirma';
     not?: { etiket: string; zorunlu: boolean | ((ayar: A) => boolean); enAz?: number };
+    /** Kaydın durumuna göre istenen not; varsa `not` yerine geçer */
+    kosulluNot?: (b: B) => { etiket: string; zorunlu: boolean; enAz?: number } | null;
     /** Not dışında bilgi isteyen işlemler kendi penceresini ve ucunu kullanır */
     pencere?: P;
     /** Sağlanmıyorsa işlem hiç sunulmaz */
@@ -56,8 +58,8 @@ export function akisKur<I extends string, B extends { durum: string; ek?: EkDuru
     durumAdlari: Record<string, string> = {},
 ) {
     /** İş akışına eklenen kural notu zorunlu yapabilir ya da en az uzunluğunu artırabilir; gevşetemez. */
-    const notKurali = (islem: I, ayar: A, ek?: EkDurum) => {
-        const not = tablo[islem].not;
+    const notKurali = (islem: I, ayar: A, b: B) => {
+        const not = tablo[islem].kosulluNot?.(b) ?? tablo[islem].not, ek = b.ek;
         if (!not) return null;
         const enAz = ek?.ayar.notlar[islem], zorunlu = typeof not.zorunlu === 'function' ? not.zorunlu(ayar) : not.zorunlu;
         return enAz ? { ...not, zorunlu: true, enAz: Math.max(enAz, not.enAz ?? 1) } : { ...not, zorunlu };
@@ -104,7 +106,7 @@ export function akisKur<I extends string, B extends { durum: string; ek?: EkDuru
             const adlar = Object.keys(tablo) as I[];
             const islemler: SunulanAkisIslemi<I, P>[] = adlar.filter(islem => gecerli(islem, b, kullanici, ayar)).map(islem => {
                 const { ad, gorunum, pencere } = tablo[islem];
-                return { islem, ad, gorunum, pencere: pencere ?? null, not: notKurali(islem, ayar, b.ek), engel: engel(islem, b, kullanici, ayar) };
+                return { islem, ad, gorunum, pencere: pencere ?? null, not: notKurali(islem, ayar, b), engel: engel(islem, b, kullanici, ayar) };
             });
             const ekler = b.ek ? adlar.flatMap(islem => ekOnayi(islem, b, kullanici, ayar) ?? []) : [];
             return [...islemler, ...ekler.map(({ adim, engel: neden }) => ({
@@ -134,7 +136,7 @@ export function akisKur<I extends string, B extends { durum: string; ek?: EkDuru
             const neden = engel(islem, b, kullanici, ayar);
             if (neden) throw bekle(islem, b, kullanici) ? new ConflictException(neden) : new ForbiddenException(neden);
             const metin = not?.trim() || null;
-            const kural = notKurali(islem, ayar, b.ek);
+            const kural = notKurali(islem, ayar, b);
             const enAz = kural?.enAz ?? 1;
             if (kural?.zorunlu && (metin?.length ?? 0) < enAz) {
                 throw new BadRequestException(enAz > 1 ? `${kural.etiket} için en az ${enAz} karakter yazın.` : `${kural.etiket} zorunludur.`);

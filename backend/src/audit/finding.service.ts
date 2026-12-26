@@ -5,6 +5,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NumaraService } from '../common/numara/numara.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { bulguGorusu } from '../common/birim-gorusu';
 import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu, yanitSonGunu } from './bulgu-suresi';
 import { etkinYetkili } from '../auth/permission.util';
 import { kagitKosulu } from './kagit/kagit-akisi';
@@ -137,7 +138,7 @@ export class FindingService {
                 audit: { include: { AuditableUnit: true } },
                 auditTest: { select: { id: true, title: true } },
                 findingActions: { orderBy: { created_at: 'asc' } },
-                findingObjections: { orderBy: { created_at: 'desc' } },
+                findingObjections: { orderBy: { created_at: 'desc' }, include: { itirazEden: { select: { displayName: true } }, kararVeren: { select: { displayName: true } } } },
                 extensionRequests: true,
                 assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
                 submittedBy: { select: { id: true, displayName: true, title: true, department: true } },
@@ -153,10 +154,16 @@ export class FindingService {
             throw new ForbiddenException('Bu bulguya erişim yetkiniz yok.');
         }
 
-        const history = (await this.auditLogService.getHistoryOf('Finding', [finding.id])).get(finding.id) || [];
+        const [gecmis, yanitlayan] = await Promise.all([
+            this.auditLogService.getHistoryOf('Finding', [finding.id]),
+            finding.yanitlayanId ? this.prisma.user.findUnique({ where: { id: finding.yanitlayanId }, select: { displayName: true } }) : null,
+        ]);
+        const history = gecmis.get(finding.id) || [];
 
         return {
             ...finding,
+            birimGorusu: bulguGorusu(finding),
+            yanitlayan: yanitlayan?.displayName ?? null,
             notes: finding.notes,
             riskLevel: finding.risk,
             tags: finding.tags?.split(', ') ?? [],
@@ -494,7 +501,7 @@ export class FindingService {
     }
 
     /** Birim de müfettiş de aynı kurallarla süre uzatma ister. Portaldan gelen istekte bulgunun birime ait olduğunu portal denetler. */
-    async createExtensionRequest(data: SureUzatmaTalebiDto, user: any, portaldan = false) {
+    async createExtensionRequest(data: SureUzatmaTalebiDto, dosya: Express.Multer.File | undefined, user: any, portaldan = false) {
         const finding = portaldan ? await this.prisma.finding.findFirst({ where: { id: data.findingId, isDeleted: false } }) : await this.gorulebilirOlmali(data.findingId, user);
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
         if (!finding.dueDate) throw new BadRequestException('Termin tarihi olmayan bulgu için süre uzatma istenemez.');
@@ -505,23 +512,25 @@ export class FindingService {
         const talepler = await this.prisma.extensionRequest.findMany({ where: { findingId: finding.id }, select: { status: true } });
         if (talepler.some(t => t.status === 'Beklemede')) throw new BadRequestException('Karar bekleyen bir süre uzatma talebi var.');
         const sira = talepler.filter(t => t.status === 'Onaylandı').length + 1;
-        uzatmaKontrolu({ risk: finding.risk, sira, eklenen, yeniTermin: yeni, ustOnay: data.gmyOnayi });
+        const ustOnaylayan = sira > 1 ? data.ustOnaylayan?.trim() || null : null;
+        uzatmaKontrolu({ risk: finding.risk, sira, eklenen, yeniTermin: yeni, ustOnay: !!(ustOnaylayan && dosya) });
 
         const gerekce = data.reason?.trim();
         if (!gerekce) throw new BadRequestException('Uzatma gerekçesi zorunludur.');
+        if (ustOnaylayan) await this.kanitServisi.ekle('BULGU', finding.id, dosya, { kanitTuru: 'Belge', aciklama: `Süre uzatma onayı: ${ustOnaylayan}`, birimden: portaldan }, user);
         const extension = await this.prisma.extensionRequest.create({
             data: {
                 findingId: finding.id,
                 currentDeadline: finding.dueDate.toISOString(),
                 requestedDeadline: yeni.toISOString(),
-                reason: data.gmyOnayi && sira > 1 ? `${gerekce}\n(Genel Müdür Yardımcısı onayının alındığı beyan edildi.)` : gerekce,
+                reason: gerekce, ustOnaylayan,
                 requestorId: user.id,
                 requestorName: user.displayName || user.username,
             }
         });
         await this.auditLogService.createLog({
             action: 'Süre uzatma talep edildi',
-            details: `Yeni termin tarihi olarak ${tarihYaz(yeni)} istendi. Gerekçe: ${gerekce}`,
+            details: `Yeni termin tarihi olarak ${tarihYaz(yeni)} istendi. Gerekçe: ${gerekce}${ustOnaylayan ? ` Onaylayan Genel Müdür Yardımcısı: ${ustOnaylayan}.` : ''}`,
             targetType: 'Finding',
             targetId: finding.id,
         });
@@ -539,7 +548,7 @@ export class FindingService {
         if (!birimBulgusu) await this.gorulebilirOlmali(talep.findingId, user);
         if (talep.requestorId !== user.id) throw new ForbiddenException('Süre uzatma talebini yalnızca gönderen kişi geri çekebilir.');
         const { count } = await this.prisma.extensionRequest.updateMany({ where: { id, status: 'Beklemede' }, data: { status: 'Geri Çekildi' } });
-        if (!count) throw new ConflictException('Karara bağlanan talep geri çekilemez.');
+        if (!count) throw new ConflictException('Kararı verilmiş talep geri çekilemez.');
         await this.auditLogService.createLog({
             action: 'Süre uzatma talebi geri çekildi', details: `${tarihYaz(new Date(talep.requestedDeadline))} tarihli talep.`, targetType: 'Finding', targetId: talep.findingId,
         });
@@ -556,7 +565,7 @@ export class FindingService {
         farkliKisiOlmali([request.requestorId], user.id, 'Kendi süre uzatma talebinize karar veremezsiniz.');
 
         const { count } = await this.prisma.extensionRequest.updateMany({ where: { id: requestId, status: 'Beklemede' }, data: { status, notes: not } });
-        if (count === 0) throw new ConflictException('Bu talep daha önce karara bağlanmış.');
+        if (count === 0) throw new ConflictException('Bu talep için daha önce karar verilmiş.');
         if (status === 'Onaylandı') {
             const yeni = new Date(request.requestedDeadline);
             await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: yeni, terminBirimden: false } });

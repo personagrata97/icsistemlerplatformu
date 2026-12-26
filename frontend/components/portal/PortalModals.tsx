@@ -108,7 +108,7 @@ export function PortalExtensionModal({ kayit, onClose, onSaved }: Props) {
     const { bekliyor, gonder } = useGonder(onSaved);
     return (
         <ExtensionModal
-            onClose={onClose} termin={kayit.sonTarih} bekliyor={bekliyor} ikinciUzatma={kayit.sureUzatmalar.some(s => s.durum === 'Onaylandı')}
+            onClose={onClose} termin={kayit.enGecTermin} bekliyor={bekliyor} ikinciUzatma={kayit.sureUzatmalar.some(s => s.durum === 'Onaylandı')}
             onConfirm={talep => gonder(() => portalApi.requestExtension(kayit.id, talep), 'Süre uzatma talebi gönderildi.')}
         />
     );

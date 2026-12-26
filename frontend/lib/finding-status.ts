@@ -50,6 +50,7 @@ export function bulguAdimlari(b: { status: string; previousStatus?: string | nul
     return { adimlar, sira: Math.max(0, adimlar.indexOf(durum as any)) };
 }
 
+export const itirazBekliyor = (durum: string) => durum === 'BEKLEMEDE' || durum === 'INCELEMEDE';
 export const ITIRAZ_DURUMU: Record<string, string> = {
     BEKLEMEDE: 'Beklemede',
     INCELEMEDE: 'İncelemede',

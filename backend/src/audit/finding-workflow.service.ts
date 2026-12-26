@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Finding, Prisma } from '@prisma/client';
+import { bulguGorusu, GORUS } from '../common/birim-gorusu';
 import { yanitSonGunu } from './bulgu-suresi';
 import { birimiYanitlayanlar } from '../common/birim-yanit';
 import { PrismaService } from '../common/prisma.service';
@@ -147,6 +148,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 bekleyenItiraz: itiraz > 0,
                 bekleyenSureTalebi: sureTalebi > 0,
                 birimVar: Boolean(bulgu.department?.trim()),
+                yanitlayanId: bulgu.yanitlayanId, kismenKatildi: bulguGorusu(bulgu) === GORUS.KISMEN,
                 terminVar: bulgu.dueDate !== null,
             },
         };
@@ -174,7 +176,7 @@ export class FindingWorkflowService implements OnModuleInit {
             case 'MUDUR_ONAY': return { hedef: onaySonrasi, veri: mudur('ONAY') };
             case 'REVIZYONA_AL': return { hedef: BULGU.REVIZYON, veri: mudur('IADE') };
             case 'TEBLIG_ET': return { hedef: BULGU.TEBLIG_EDILDI, veri: { notificationDate: simdi } };
-            case 'TAKIBE_AL': return { hedef: BULGU.TAKIPTE, veri: {} };
+            case 'TAKIBE_AL': return { hedef: BULGU.TAKIPTE, veri: bulguGorusu(bulgu) === GORUS.KISMEN ? { yanitDegerlendirmesi: metin } : {} };
             case 'DOGRULAMAYA_AL': return { hedef: BULGU.DOGRULAMADA, veri: {} };
             case 'DOGRULAMA_RED': return { hedef: BULGU.TAKIPTE, veri: {} };
             case 'KAPAT': return {
@@ -199,7 +201,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 hedef: BULGU.REVIZYON,
                 veri: {
                     ...mudur('IADE'), notificationDate: null, responseDate: null, departmentResponse: null, isAgreed: null, disagreementReason: null, actionPlan: null,
-                    yanitIadeGerekcesi: null,
+                    yanitIadeGerekcesi: null, yanitlayanId: null, katilmadigiNoktalar: null, yanitDegerlendirmesi: null,
                 },
             };
             case 'YENIDEN_AC': {
@@ -295,10 +297,10 @@ export class FindingWorkflowService implements OnModuleInit {
             [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu sonuçlandı: ${hedef}`, 'success'];
         }
         // Birim, kendisine tebliğ edilmiş bulgudaki değişikliği portaldan öğrenir.
-        const birimeBaslik = bulgu.notificationDate && { YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı' }[islem as string];
+        const birimeBaslik = bulgu.notificationDate && { TAKIBE_AL: bulgu.status === BULGU.BIRIM_YANITLADI ? 'Yanıtınız incelendi, aksiyonlarınız takibe alındı' : '', YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı' }[islem as string];
         if (birimeBaslik) {
             const birim = await this.birim(bulgu);
-            await bildir(this.prisma, birim, { title: birimeBaslik, description: `${ad}: ${metin}`, type: 'warning', category: 'Bulgu', link: islem === 'TEBLIGI_GERI_AL' ? '/portal' : `/portal/TEFTIS/${bulgu.id}` });
+            await bildir(this.prisma, birim, { title: birimeBaslik, description: metin ? `${ad}: ${metin}` : ad, type: islem === 'TAKIBE_AL' ? 'info' : 'warning', category: 'Bulgu', link: islem === 'TEBLIGI_GERI_AL' ? '/portal' : `/portal/TEFTIS/${bulgu.id}` });
         }
         await bildir(this.prisma, alicilar.filter(k => k !== user.id), {
             title: baslik, description: `${ad}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Bulgu', epostasiz,

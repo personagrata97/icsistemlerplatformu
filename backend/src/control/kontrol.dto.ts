@@ -120,7 +120,7 @@ export class SureDto {
 export class KontrolAksiyonuDto {
     @Metin('Aksiyon açıklaması', { zorunlu: true, enFazla: 2000 }) tanim: string;
     @Tarih('Termin tarihi', { zorunlu: true }) termin: string;
-    @Metin('Sorumlu', { enFazla: 200 }) sorumlu?: string;
+    @Metin('Aksiyonun sorumlusu', { zorunlu: true, enFazla: 200 }) sorumlu: string;
 }
 
 // ---------------------------------------------------------------- Öz değerlendirme

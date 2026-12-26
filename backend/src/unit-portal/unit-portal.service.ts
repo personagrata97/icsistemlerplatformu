@@ -15,20 +15,23 @@ import { birimeAcikKosulu, birimeAcikMi } from '../audit/finding-visibility';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { EKSIKLIK, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
-import { AKSIYON_KANITI, EksiklikService } from '../control/eksiklik.service';
+import { AKSIYON_KANITI, eksiklikNoktalari, EksiklikService } from '../control/eksiklik.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
 import { Asama, Kaynak, KAYNAK_YETKISI, PortalDetayi, PortalKaydi } from './unit-portal.types';
+import { bulguGorusu, GORUS, GORUS_ADI, Nokta, NOKTA_ADI, noktalariOku, OLCUM_GORUSU, yanitMetni } from '../common/birim-gorusu';
 import { birimiYanitlayan } from '../common/birim-yanit';
 import { tarihYaz } from '../common/tarih';
 
 const GUN_MS = 86400000;
-const GORUS_ETIKETI = { KATILIYOR: 'Katılıyor', KISMEN_KATILIYOR: 'Kısmen katılıyor', KATILMIYOR: 'Katılmıyor' } as const;
 const RISK_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Orta', GREEN: 'Düşük' };
 
 type RiskUyarisi = Prisma.UyariGetPayload<{ include: { kpi: true; aksiyonlar: true } }>;
 type Eksiklik = Prisma.ControlDeficiencyGetPayload<{ include: { control: { select: { code: true; title: true } }; aksiyonlar: true } }>;
 /** Portalı kullanan kişi ve adına yanıt verebileceği birimler */
 export interface PortalKisisi { id: string; ad: string; birimler: string[]; kaynaklar: Kaynak[] }
+
+const bulguNoktalari = (x: Finding): Nokta[] => ['TESPIT', 'RISK', ...(x.criteria ? ['DAYANAK' as const] : []), ...(x.rootCause ? ['KOK_NEDEN' as const] : []), ...(x.recommendation ? ['ONERI' as const] : [])];
+const noktaListesi = (noktalar: Nokta[]) => noktalar.map(kod => ({ kod, ad: NOKTA_ADI[kod] }));
 
 export function bulguAsamasi(b: Pick<Finding, 'status'>): Asama {
     switch (b.status) {
@@ -111,14 +114,17 @@ export class UnitPortalService {
         const detay = await this.detail(kaynak, id, b);
         if (!detay.islemler.yanitla) throw new ConflictException('Bu kayıt şu anda yanıt beklemiyor. Sayfayı yenileyin.');
 
+        if (kaynak !== 'TEFTIS' && kaynak !== 'KONTROL' && dto.gorus === GORUS.KISMEN) throw new BadRequestException('Ölçülen değerin doğru olup olmadığını seçin.');
         if (kaynak === 'TEFTIS') {
             await this.bulguyuYanitla(await this.bulgu(id, b), dto, b);
         } else if (kaynak === 'KONTROL') {
             await this.eksiklikler.birimYaniti(id, { ...dto, aksiyonlar: dto.gorus === 'KATILMIYOR' ? [] : dto.aksiyonlar ?? [] }, detay.birim, b.id);
         } else {
-            await this.alertService.birimYaniti(id, dto, detay.birim, b.id);
+            const { metin } = yanitMetni(dto.gorus, dto.aciklama, undefined, []);
+            if (!metin) throw new BadRequestException('Limit aşımının nedenini yazın.');
+            await this.alertService.birimYaniti(id, { gorus: dto.gorus, aciklama: metin }, detay.birim, b.id);
         }
-        await this.sorumluyaBildir(detay, b, 'Biriminiz adına yanıt verildi', `${b.ad}: ${GORUS_ETIKETI[dto.gorus]}.`);
+        await this.sorumluyaBildir(detay, b, 'Biriminiz adına yanıt verildi', `${b.ad}: ${(kaynak === 'RISK' ? OLCUM_GORUSU : GORUS_ADI)[dto.gorus]}.`);
         return this.detail(kaynak, id, b);
     }
 
@@ -191,13 +197,13 @@ export class UnitPortalService {
         return this.detail('TEFTIS', id, b);
     }
 
-    async requestExtension(id: string, dto: SureUzatmaDto, b: PortalKisisi): Promise<PortalDetayi> {
+    async requestExtension(id: string, dto: SureUzatmaDto, dosya: Express.Multer.File | undefined, b: PortalKisisi): Promise<PortalDetayi> {
         const bulgu = await this.bulgu(id, b);
         const detay = await this.bulguDetayi(bulgu);
         if (!detay.islemler.sureUzat || !bulgu.dueDate) throw new ConflictException('Bu bulgu için şu anda süre uzatma istenemez.');
         const yeni = gelecekTermin(dto.yeniTarih);
         await this.findingService.createExtensionRequest(
-            { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, gmyOnayi: dto.gmyOnayi }, { id: b.id, displayName: b.ad }, true,
+            { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, ustOnaylayan: dto.ustOnaylayan }, dosya, { id: b.id, displayName: b.ad }, true,
         );
         await this.denetcilereBildir(bulgu, 'Süre uzatma talebi', `${bulgu.department}, ${bulgu.code ?? bulgu.title} için süre uzatma istedi.`);
         await this.sorumluyaBildir(detay, b, 'Biriminiz adına süre uzatma istendi', `İsteyen: ${b.ad}. Yeni tarih: ${tarihYaz(yeni)}.`);
@@ -230,8 +236,14 @@ export class UnitPortalService {
         };
     }
 
+    /** Reddedilen itiraz aynı tebliğ için yenilenemez; yenilenirse bulgu sürekli askıda kalır. */
+    private async itirazReddedildi(x: Finding): Promise<boolean> {
+        return !!x.notificationDate && (await this.prisma.findingObjection.count({ where: { findingId: x.id, durum: 'REDDEDILDI', itirazTarihi: { gte: x.notificationDate } } })) > 0;
+    }
+
     private async bulguDetayi(x: Finding): Promise<PortalDetayi> {
-        const [denetim, aksiyonlar, kanitlar, uzatmalar, yazismalar] = await Promise.all([
+        const [itirazBitti, denetim, aksiyonlar, kanitlar, uzatmalar, yazismalar] = await Promise.all([
+            this.itirazReddedildi(x),
             this.prisma.audit.findUnique({ where: { id: x.auditId }, select: { title: true, auditCode: true } }),
             this.prisma.findingAction.findMany({ where: { findingId: x.id }, orderBy: { created_at: 'asc' } }),
             // Müfettişin topladığı kanıtlar iç belgedir; birim yalnızca kendi ilettiklerini görür.
@@ -244,7 +256,7 @@ export class UnitPortalService {
         const kayit = this.bulguKaydi(x);
         const { asama } = kayit;
         const acik = asama !== 'KAPANDI';
-        const gorus = x.isAgreed === null ? null : !x.isAgreed ? 'KATILMIYOR' : x.disagreementReason ? 'KISMEN_KATILIYOR' : 'KATILIYOR';
+        const gorus = bulguGorusu(x);
         return {
             ...kayit,
             enGecTermin: x.terminBirimden && asama === 'YANIT_BEKLIYOR' ? null : x.dueDate,
@@ -254,10 +266,12 @@ export class UnitPortalService {
                 ['Tespit', x.description], ['Dayanak', x.criteria], ['Kök Neden', x.rootCause], ['Öneri', x.recommendation],
                 ['Sonuç', acik ? null : x.closingRemarks],
             ]),
-            yanit: gorus && x.responseDate ? { gorus: GORUS_ETIKETI[gorus], gorusKodu: gorus, aciklama: x.departmentResponse ?? '', tarih: x.responseDate } : null,
+            yanit: gorus && x.responseDate ? { gorus: GORUS_ADI[gorus], gorusKodu: gorus, aciklama: x.departmentResponse ?? '', noktalar: noktalariOku(x.katilmadigiNoktalar), degerlendirme: x.yanitDegerlendirmesi, tarih: x.responseDate } : null,
+            katilmamaNoktalari: noktaListesi(bulguNoktalari(x)),
+            itirazEdemez: itirazBitti,
             aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: belgeler.map(k => this.belge(k, aksiyonlar)),
-            sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, tarih: u.createdAt, isteyenId: u.requestorId })),
+            sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, ustOnaylayan: u.ustOnaylayan, tarih: u.createdAt, isteyenId: u.requestorId })),
             yazismalar: yazismalar.map(m => ({ id: m.id, gonderen: m.senderName, mesaj: m.message, tarih: m.created_at })),
             islemler: {
                 yanitla: asama === 'YANIT_BEKLIYOR', aksiyonEkle: asama === 'AKSIYONDA', kanitYukle: acik, tamamla: asama === 'AKSIYONDA',
@@ -278,17 +292,19 @@ export class UnitPortalService {
         }
         const terminler = aksiyonlar.map(a => new Date(a.termin).getTime());
         const planMetni = aksiyonlar.map((a, i) => `${i + 1}. ${a.tanim}`).join('\n') || null;
-        const gerekce = dto.gorus === 'KATILIYOR' ? null : dto.aciklama;
+        if (dto.gorus === GORUS.KATILMIYOR && await this.itirazReddedildi(bulgu)) throw new BadRequestException('İtirazınız reddedildi, aynı bulguya yeniden itiraz edemezsiniz. Aksiyon planınızı girin.');
+        const { metin, noktalar } = yanitMetni(dto.gorus, dto.aciklama, dto.noktalar, bulguNoktalari(bulgu));
+        const gerekce = dto.gorus === 'KATILIYOR' ? null : metin;
         const mutabakat = {
             status: { KATILIYOR: 'Mutabık', KISMEN_KATILIYOR: 'Kısmen Mutabık', KATILMIYOR: 'Red' }[dto.gorus],
-            response: dto.aciklama, responseDate: new Date().toISOString(), isAgreed: katiliyor, disagreementReason: gerekce, actionPlan: planMetni,
+            response: metin, responseDate: new Date().toISOString(), isAgreed: katiliyor, disagreementReason: gerekce, actionPlan: planMetni,
         };
 
         await this.prisma.$transaction(async tx => {
             const { count } = await tx.finding.updateMany({
                 where: { id: bulgu.id, status: bulgu.status },
                 data: {
-                    status: BULGU.BIRIM_YANITLADI, departmentResponse: dto.aciklama, isAgreed: katiliyor, disagreementReason: gerekce,
+                    status: BULGU.BIRIM_YANITLADI, departmentResponse: metin, yanitlayanId: b.id, katilmadigiNoktalar: noktalar, yanitDegerlendirmesi: null, isAgreed: katiliyor, disagreementReason: gerekce,
                     actionPlan: planMetni, responseDate: new Date(), lastEditedAt: new Date(), yanitIadeGerekcesi: null,
                     // Termini müfettiş vermediyse birimin son aksiyon tarihi bulgunun termini olur; yanıt yenilenirse termin de yenilenir.
                     ...(!sabitTermin && { dueDate: terminler.length ? new Date(Math.max(...terminler)) : null, terminBirimden: terminler.length > 0 }),
@@ -299,12 +315,12 @@ export class UnitPortalService {
             await aksiyonPlaniYaz(tx, bulgu.id, aksiyonlar.map(a => ({ tanim: a.tanim, termin: new Date(a.termin), sorumlu: a.sorumlu })), b.id);
             if (dto.gorus === 'KATILMIYOR') {
                 const bekleyen = await tx.findingObjection.findFirst({ where: { findingId: bulgu.id, durum: 'BEKLEMEDE' } });
-                if (bekleyen) await tx.findingObjection.update({ where: { id: bekleyen.id }, data: { itirazGerekce: dto.aciklama } });
-                else await tx.findingObjection.create({ data: { findingId: bulgu.id, itirazEdenId: b.id, itirazGerekce: dto.aciklama } });
+                if (bekleyen) await tx.findingObjection.update({ where: { id: bekleyen.id }, data: { itirazGerekce: metin! } });
+                else await tx.findingObjection.create({ data: { findingId: bulgu.id, itirazEdenId: b.id, itirazGerekce: metin! } });
             }
         });
-        await this.logla(b, 'Birim yanıtladı', `${bulgu.code ?? bulgu.title}: ${GORUS_ETIKETI[dto.gorus]}.`, bulgu.id);
-        await this.denetcilereBildir(bulgu, 'Bulguya birim yanıtı', `${bulgu.department}, ${bulgu.code ?? bulgu.title} için yanıt verdi: ${GORUS_ETIKETI[dto.gorus]}.`);
+        await this.logla(b, 'Birim yanıtladı', `${bulgu.code ?? bulgu.title}: ${GORUS_ADI[dto.gorus]}.`, bulgu.id);
+        await this.denetcilereBildir(bulgu, 'Bulguya birim yanıtı', `${bulgu.department}, ${bulgu.code ?? bulgu.title} için yanıt verdi: ${GORUS_ADI[dto.gorus]}.`);
     }
 
     private async durumDegistir(bulgu: Finding, data: Prisma.FindingUpdateManyMutationInput) {
@@ -345,7 +361,7 @@ export class UnitPortalService {
     private async eksiklikDetayi(x: Eksiklik): Promise<PortalDetayi> {
         const kayit = this.eksiklikKaydi(x);
         const kanitlar = await this.kanitServisi.kaynaginKanitlari(AKSIYON_KANITI, x.aksiyonlar.map(a => a.id));
-        const gorus = x.unitResponse as keyof typeof GORUS_ETIKETI | null, suruyor = x.status === EKSIKLIK.AKSIYONDA;
+        const gorus = x.unitResponse, suruyor = x.status === EKSIKLIK.AKSIYONDA;
         return {
             ...kayit,
             enGecTermin: null,
@@ -355,7 +371,8 @@ export class UnitPortalService {
                 ['Eksiklik', x.description], ['Kontrol', `${x.control.code} ${x.control.title}`],
                 ['Kök Neden', x.rootCause], ['Öneri', x.recommendation], [`Üst Yönetim Kararı${x.kararMakami ? ` (${x.kararMakami})` : ''}`, x.kararGerekcesi], ['Sonuç', x.closingRemarks],
             ]),
-            yanit: gorus && x.unitRespondedAt ? { gorus: GORUS_ETIKETI[gorus] ?? gorus, gorusKodu: gorus, aciklama: x.unitResponseReason ?? '', tarih: x.unitRespondedAt } : null,
+            yanit: gorus && x.unitRespondedAt ? { gorus: GORUS_ADI[gorus] ?? gorus, gorusKodu: gorus, aciklama: x.unitResponseReason ?? '', noktalar: noktalariOku(x.katilmadigiNoktalar), degerlendirme: x.yanitDegerlendirmesi, tarih: x.unitRespondedAt } : null,
+            katilmamaNoktalari: noktaListesi(eksiklikNoktalari(x)),
             aksiyonlar: x.aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: kanitlar.map(k => this.belge(k, x.aksiyonlar)),
             sureUzatmalar: [],
@@ -399,7 +416,8 @@ export class UnitPortalService {
                 ['Uyarı', x.mesaj],
                 ['Son Ölçüm', `${deger(x.gerceklesen_deger)} (limit ${deger(x.esik_deger)}), ${tarihYaz(x.sonOlcumTarihi)}`], ['Kapatma Gerekçesi', x.kapanisGerekcesi],
             ]),
-            yanit: x.birimYaniti ? { gorus: GORUS_ETIKETI[x.birimYaniti as keyof typeof GORUS_ETIKETI] ?? x.birimYaniti, gorusKodu: x.birimYaniti, aciklama: x.yanitGerekcesi ?? '', tarih: x.yanitTarihi } : null,
+            yanit: x.birimYaniti ? { gorus: OLCUM_GORUSU[x.birimYaniti] ?? x.birimYaniti, gorusKodu: x.birimYaniti, aciklama: x.yanitGerekcesi ?? '', noktalar: [], degerlendirme: null, tarih: x.yanitTarihi } : null,
+            katilmamaNoktalari: [],
             aksiyonlar: x.aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: kanitlar.map(k => this.belge(k, x.aksiyonlar)),
             sureUzatmalar: [],

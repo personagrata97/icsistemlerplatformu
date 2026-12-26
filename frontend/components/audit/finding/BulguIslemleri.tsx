@@ -62,7 +62,7 @@ export default function BulguIslemleri({ bulgu, onDegisti, onDuzenle }: BulguIsl
             aciklama={(islem, akis) => {
                 if (islem === 'KAPAT' && akis.acikAksiyon > 0) return `Bulguyu kapattığınızda açık olan ${akis.acikAksiyon} aksiyon da tamamlanmış sayılır.`;
                 if (islem === 'YANITI_IADE_ET') return 'Birim gerekçenizi portalda görür ve yeniden yanıt verir.';
-                if (islem === 'TEBLIGI_GERI_AL') return 'Bulgu birimin portalından kalkar; birimin yanıtı, bekleyen itirazı ve süre talebi sonuçlanır, açık aksiyonları kapanır. Bulgu düzeltilip onaylandıktan sonra yeniden tebliğ edilir. Eski kayıtlar bulgu geçmişinde kalır.';
+                if (islem === 'TEBLIGI_GERI_AL') return 'Bulgu birimin portalından kalkar. Birimin yanıtı, bekleyen itirazı, süre talebi ve açık aksiyonları kapanır. Bulgu düzeltilip onaylandıktan sonra yeniden tebliğ edilir. Eski kayıtlar bulgu geçmişinde kalır.';
                 if (islem === 'YENIDEN_AC') return 'Kapanış ya da risk kabulü bilgisi kalkar ve bulgu yeniden izlenir. Tebliğ edilmiş bulguda birime de haber verilir.';
                 return islem === 'SILME_ONAY' ? 'Bulgu silinen kayıtlara taşınır.' : null;
             }}
@@ -81,9 +81,7 @@ export default function BulguIslemleri({ bulgu, onDegisti, onDuzenle }: BulguIsl
                     <ExtensionModal
                         termin={bulgu.dueDate} bekliyor={bekliyor} onClose={kapat}
                         ikinciUzatma={!!bulgu.extensionRequests?.some(t => t.status === 'Onaylandı')}
-                        onConfirm={t => calistir('SURE_UZAT', () => auditApi.createExtensionRequest({
-                            findingId: id, requestedDeadline: t.yeniTarih, reason: t.gerekce, gmyOnayi: t.gmyOnayi,
-                        }))}
+                        onConfirm={t => calistir('SURE_UZAT', () => auditApi.createExtensionRequest(id, t))}
                     />
                 );
             }}

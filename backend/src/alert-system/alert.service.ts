@@ -163,7 +163,7 @@ export class AlertService implements OnModuleInit {
             where: { kpi_kodu: u.kpi_kodu, senaryo_kodu: u.senaryo_kodu, uyari_id: { not: u.uyari_id }, durum: { notIn: UYARI_BITTI } },
         }) > 0;
         return {
-            baskaAcik, durum: u.durum, ek: await ekDurumu(this.prisma, 'RISK_UYARISI', { id: u.uyari_id, created_at: u.created_at }), normaleDondu: u.normaleDonme !== null,
+            baskaAcik, durum: u.durum, yanitlayanId: u.yanitlayanId, ek: await ekDurumu(this.prisma, 'RISK_UYARISI', { id: u.uyari_id, created_at: u.created_at }), normaleDondu: u.normaleDonme !== null,
             bitmemisAksiyon: u.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).length,
             tamamlananAksiyon: u.aksiyonlar.filter(a => a.durum === AKSIYON.TAMAMLANDI).length,
         };
@@ -171,11 +171,12 @@ export class AlertService implements OnModuleInit {
 
     async getir(id: string, user: any) {
         const uyari = await this.uyari(id);
-        const [aksiyonlar, history] = await Promise.all([
+        const [yanitlayan, aksiyonlar, history] = await Promise.all([
+            uyari.yanitlayanId ? this.prisma.user.findUnique({ where: { id: uyari.yanitlayanId }, select: { displayName: true } }) : null,
             this.prisma.riskAction.findMany({ where: { alertId: id }, include: { olusturan: kisi }, orderBy: { created_at: 'asc' } }),
             this.auditLogService.getHistory({ targetType: 'Uyari', targetId: id }),
         ]);
-        return { ...uyari, aksiyonlar: await this.kanitlariyla(aksiyonlar), islemler: uyariAkisi.sunulan(await this.baglam(uyari), user, null), history };
+        return { ...uyari, yanitlayan: yanitlayan?.displayName ?? null, aksiyonlar: await this.kanitlariyla(aksiyonlar), islemler: uyariAkisi.sunulan(await this.baglam(uyari), user, null), history };
     }
 
     private async kanitlariyla<T extends { id: string }>(aksiyonlar: T[]) {
@@ -192,7 +193,7 @@ export class AlertService implements OnModuleInit {
             await this.yaz(uyari, ad, { durum: UYARI.ATANDI, iadeGerekcesi: metin }, `Gerekçe: ${metin}`);
             await this.birime(uyari, { title: 'Yanıtınız iade edildi', description: `${uyari.kpi.aciklama} uyarısı. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'BIRIMDEN_GERI_AL') {
-            await this.yaz(uyari, ad, { durum: UYARI.ACIK, birimId: null, atananId: null, atanmaTarihi: null, birimYaniti: null, yanitGerekcesi: null, yanitTarihi: null, iadeGerekcesi: null }, `Birim: ${uyari.birimId}. Gerekçe: ${metin}`);
+            await this.yaz(uyari, ad, { durum: UYARI.ACIK, birimId: null, atananId: null, atanmaTarihi: null, birimYaniti: null, yanitGerekcesi: null, yanitTarihi: null, yanitlayanId: null, iadeGerekcesi: null }, `Birim: ${uyari.birimId}. Gerekçe: ${metin}`);
             await birimeBildir(this.prisma, 'RISK:UNIT_RESPOND', uyari.birimId ?? '', uyari.atananId, {
                 title: 'Risk uyarısı geri alındı', description: `${uyari.kpi.aciklama} uyarısı için yanıtınız beklenmiyor. Gerekçe: ${metin}`, type: 'info', module: 'risk', link: '/portal',
             });
@@ -219,7 +220,7 @@ export class AlertService implements OnModuleInit {
         const degisti = uyari.birimId !== dto.birim;
         await this.yaz(uyari, 'BIRIME_ATA', {
             durum: UYARI.ATANDI, birimId: dto.birim, atananId: dto.atananId ?? null, atanmaTarihi: new Date(),
-            ...(degisti && { birimYaniti: null, yanitGerekcesi: null, yanitTarihi: null, iadeGerekcesi: null }),
+            ...(degisti && { birimYaniti: null, yanitGerekcesi: null, yanitTarihi: null, yanitlayanId: null, iadeGerekcesi: null }),
         }, `Birim: ${dto.birim}${atanan ? `, sorumlu: ${atanan.displayName}` : ''}.`);
         await this.birime({ ...uyari, birimId: dto.birim, atananId: dto.atananId ?? null }, { title: 'Yanıtınız bekleniyor: risk uyarısı', description: uyari.mesaj ?? uyari.kpi.aciklama, type: 'warning' });
         return this.getir(id, user);
@@ -242,7 +243,7 @@ export class AlertService implements OnModuleInit {
     async birimYaniti(id: string, { gorus, aciklama }: Yanit, birim: string, userId: string) {
         const uyari = await this.uyari(id);
         if (uyari.birimId !== birim || uyari.durum !== UYARI.ATANDI) throw new ConflictException('Bu uyarı şu anda yanıt beklemiyor. Sayfayı yenileyin.');
-        await this.yaz(uyari, null, { durum: UYARI.YANITLANDI, birimYaniti: gorus, yanitGerekcesi: aciklama, yanitTarihi: new Date(), iadeGerekcesi: null, atananId: uyari.atananId ?? userId }, aciklama, 'Birim uyarıyı yanıtladı');
+        await this.yaz(uyari, null, { durum: UYARI.YANITLANDI, birimYaniti: gorus, yanitGerekcesi: aciklama, yanitTarihi: new Date(), yanitlayanId: userId, iadeGerekcesi: null, atananId: uyari.atananId ?? userId }, aciklama, 'Birim uyarıyı yanıtladı');
         await this.notificationService.notifyByPermission('RISK:EDIT', { title: 'Risk uyarısına birim yanıtı', description: `${birim}: ${uyari.kpi.aciklama}`, type: 'info', module: 'risk', link: `/risk/alerts/${id}` });
     }
 

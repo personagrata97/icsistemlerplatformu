@@ -1,4 +1,6 @@
 import type { AksiyonGirdisi } from './aksiyon';
+import type { SureUzatmaTalebi } from '@/components/audit/modals/ExtensionModal';
+import { formVerisi } from './cagir';
 import { dosyaIndir } from './dosya-indir';
 import { API_BASE_URL } from './config';
 import { istek, type IstekAyari } from './http';
@@ -8,6 +10,9 @@ export type Kaynak = 'TEFTIS' | 'KONTROL' | 'RISK';
 export type Asama = 'YANIT_BEKLIYOR' | 'AKSIYONDA' | 'INCELEMEDE' | 'KAPANDI';
 export const GORUS_ADI = { KATILIYOR: 'Katılıyor', KISMEN_KATILIYOR: 'Kısmen katılıyor', KATILMIYOR: 'Katılmıyor' } as const;
 export type Gorus = keyof typeof GORUS_ADI;
+/** Limit aşımı bir ölçümdür; birime ölçülen değerin doğru olup olmadığı sorulur. */
+export const OLCUM_GORUSU: Record<Gorus, string> = { ...GORUS_ADI, KATILIYOR: 'Ölçülen değer doğru', KATILMIYOR: 'Ölçülen değer hatalı' };
+export interface KatilmamaNoktasi { nokta: string; gerekce: string }
 
 export interface PortalKaydi {
     kaynak: Kaynak;
@@ -28,10 +33,14 @@ export interface PortalDetayi extends PortalKaydi {
     enGecTermin: string | null;
     iadeGerekcesi: string | null;
     bolumler: { baslik: string; metin: string }[];
-    yanit: { gorus: string; gorusKodu: Gorus; aciklama: string; tarih: string | null } | null;
+    yanit: { gorus: string; gorusKodu: Gorus; aciklama: string; noktalar: KatilmamaNoktasi[]; degerlendirme: string | null; tarih: string | null } | null;
+    /** Kısmen katılan birimin seçebileceği noktalar */
+    katilmamaNoktalari: { kod: string; ad: string }[];
+    /** Bu tebliğe yapılan itiraz reddedildi, birim yeniden itiraz edemez */
+    itirazEdemez?: boolean;
     aksiyonlar: { id: string | null; tanim: string; termin: string | null; sorumlu: string | null; durum: string | null }[];
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: string; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
-    sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; tarih: string; isteyenId: string }[];
+    sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; ustOnaylayan: string | null; tarih: string; isteyenId: string }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: string }[];
     islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean };
 }
@@ -64,10 +73,11 @@ export const portalApi = {
         (await iste(`assessments/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ satirlar, gonder }) })).json(),
     list: async (): Promise<PortalKaydi[]> => (await iste('items')).json(),
     detail: async (kaynak: Kaynak, id: string): Promise<PortalDetayi> => (await iste(kayitYolu(kaynak, id))).json(),
-    respond: (kaynak: Kaynak, id: string, govde: { gorus: Gorus; aciklama: string; aksiyonlar?: AksiyonGirdisi[] }) => gonder(`${kayitYolu(kaynak, id)}/response`, govde),
+    respond: (kaynak: Kaynak, id: string, govde: { gorus: Gorus; aciklama?: string; noktalar?: KatilmamaNoktasi[]; aksiyonlar?: AksiyonGirdisi[] }) => gonder(`${kayitYolu(kaynak, id)}/response`, govde),
     addAction: (kaynak: Kaynak, id: string, govde: AksiyonGirdisi) => gonder(`${kayitYolu(kaynak, id)}/actions`, govde),
     complete: (id: string, aciklama: string) => gonder(`findings/${encodeURIComponent(id)}/complete`, { aciklama }),
-    requestExtension: (id: string, govde: { yeniTarih: string; gerekce: string; gmyOnayi: boolean }) => gonder(`findings/${encodeURIComponent(id)}/extension`, govde),
+    requestExtension: async (id: string, { yeniTarih, gerekce, ustOnaylayan, belge }: SureUzatmaTalebi): Promise<PortalDetayi> =>
+        (await iste(`findings/${encodeURIComponent(id)}/extension`, { method: 'POST', body: formVerisi({ yeniTarih, gerekce, ustOnaylayan }, belge) })).json(),
     withdrawExtension: (id: string, talepId: string) => gonder(`findings/${encodeURIComponent(id)}/extension/${encodeURIComponent(talepId)}/geri-cek`, {}),
     async addEvidence(kaynak: Kaynak, id: string, dosya: File, aciklama: string, aksiyonId?: string): Promise<PortalDetayi> {
         const form = new FormData();

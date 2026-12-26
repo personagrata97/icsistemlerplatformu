@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { CalendarClock, Download, Gavel, ListChecks, Mail, MessageSquare } from 'lucide-react';
+import ItirazPenceresi from '@/components/audit/finding/ItirazPenceresi';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import FormTextarea from '@/components/ui/FormTextarea';
+import MetinBolumu from '@/components/ui/MetinBolumu';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import SectionCard from '@/components/ui/SectionCard';
@@ -13,19 +14,20 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StructuredText from '@/components/ui/StructuredText';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding } from '@/lib/audit-api';
+import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding, type Itiraz } from '@/lib/audit-api';
 import { formatDate, formatDateTime, kimNeZaman } from '@/lib/format-utils';
 import { belgeIndir } from '@/lib/belgeler';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
-import { ITIRAZ_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
+import { ITIRAZ_DURUMU, itirazBekliyor, SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface Props {
-    bulgu: Finding & { findingObjections?: any[] };
+    bulgu: Finding & { findingObjections?: Itiraz[] };
     denetim: any;
     onDegisti: () => void;
 }
 
+const BIRIM_GORUSU = { KATILIYOR: 'Birim bulguya katılıyor', KISMEN_KATILIYOR: 'Birim bulguya kısmen katılıyor', KATILMIYOR: 'Birim bulguya katılmıyor' };
 const Bos = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-slate-500">{children}</p>;
 
 /** Tebliğden sonra birimle yürütülen kısım: yanıt, itiraz, aksiyonlar, süre uzatma talepleri ve yazışma */
@@ -36,6 +38,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
     const [metin, setMetin] = useState('');
     const [bekliyor, setBekliyor] = useState(false);
     const [karar, setKarar] = useState<{ talep: ExtensionRequest; sonuc: 'Onaylandı' | 'Reddedildi' } | null>(null);
+    const [itiraz, setItiraz] = useState<Itiraz | null>(null);
     const [not, setNot] = useState('');
     const id = String(bulgu.id);
 
@@ -104,14 +107,16 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
         <div className="space-y-6">
             <SectionCard
                 title="Birim Yanıtı" icon={<MessageSquare />}
+                subtitle={bulgu.birimGorusu && bulgu.responseDate ? kimNeZaman(bulgu.yanitlayan, bulgu.responseDate) : undefined}
                 actions={
                     <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => belgeIndir.mutabakat(String(bulgu.id)).catch(e => showToast(getUserErrorMessage(e, 'Form indirilemedi.'), 'error'))}>Mutabakat Formu</Button>
                 }
             >
                 {bulgu.departmentResponse || bulgu.isAgreed != null ? (
                     <div className="space-y-2">
-                        {bulgu.isAgreed != null && <p className="text-sm font-bold text-slate-900">{bulgu.isAgreed ? 'Birim bulguya katılıyor' : 'Birim bulguya katılmıyor'}</p>}
+                        {bulgu.isAgreed != null && <p className="text-sm font-bold text-slate-900">{bulgu.birimGorusu && BIRIM_GORUSU[bulgu.birimGorusu]}</p>}
                         <StructuredText text={bulgu.departmentResponse || bulgu.disagreementReason || undefined} emptyText="Açıklama yazılmamış." />
+                        {bulgu.yanitDegerlendirmesi && <MetinBolumu baslik="Teftiş Kurulunun Görüşü">{bulgu.yanitDegerlendirmesi}</MetinBolumu>}
                     </div>
                 ) : <Bos>Birim henüz yanıt vermedi.</Bos>}
             </SectionCard>
@@ -119,17 +124,19 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
             {itirazlar.length > 0 && (
                 <SectionCard
                     title="Birimin İtirazı" icon={<Gavel />}
-                    actions={<Link href="/audit/conciliation"><Button variant="secondary" size="sm">İtirazları Aç</Button></Link>}
                 >
                     <ul className="divide-y divide-slate-100">
                         {itirazlar.map(i => (
                             <li key={i.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                    <p className="text-xs text-slate-500">{formatDateTime(i.itirazTarihi)}</p>
+                                    <p className="text-xs text-slate-500">{kimNeZaman(i.itirazEden?.displayName, i.itirazTarihi)}</p>
                                     <p className="text-sm text-slate-800 whitespace-pre-line">{i.itirazGerekce}</p>
                                     {i.kararGerekce && <p className="text-xs text-slate-600 mt-1"><b>Karar gerekçesi:</b> {i.kararGerekce}</p>}
                                 </div>
-                                <StatusBadge value={ITIRAZ_DURUMU[i.durum] ?? i.durum} />
+                                <div className="flex items-center gap-2">
+                                    <StatusBadge value={ITIRAZ_DURUMU[i.durum] ?? i.durum} />
+                                    {itirazBekliyor(i.durum) && yetkili('AUDIT:EDIT', 'AUDIT:FINDING_APPROVE') && <Button size="sm" variant="secondary" onClick={() => setItiraz(i)}>Değerlendir</Button>}
+                                </div>
                             </li>
                         ))}
                     </ul>
@@ -161,6 +168,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                                     <p className="text-sm font-semibold text-slate-800">{formatDate(t.currentDeadline)} yerine {formatDate(t.requestedDeadline)}</p>
                                     <p className="text-xs text-slate-500">{kimNeZaman(t.requestorName, t.createdAt)}</p>
                                     <p className="text-sm text-slate-700 whitespace-pre-line mt-1">{t.reason}</p>
+                                    {t.ustOnaylayan && <p className="text-xs text-slate-600 mt-1"><b>Onaylayan Genel Müdür Yardımcısı:</b> {t.ustOnaylayan}. Onay belgesi Kanıtlar ve Mevzuat sekmesinde.</p>}
                                     {t.notes && <p className="text-xs text-slate-600 mt-1"><b>Karar notu:</b> {t.notes}</p>}
                                 </div>
                                 {t.status === 'Beklemede' && yetkili('AUDIT:FINDING_APPROVE') && t.requestorId !== user?.id ? (
@@ -203,6 +211,9 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                 </div>
             </SectionCard>
 
+            {itiraz && (
+                <ItirazPenceresi itiraz={itiraz} bulgu={[bulgu.code, bulgu.title].filter(Boolean).join(' · ')} onClose={() => setItiraz(null)} onKaydedildi={() => { setItiraz(null); onDegisti(); }} />
+            )}
             {karar && (
                 <Modal
                     isOpen size="md" isBusy={bekliyor} onClose={() => { setKarar(null); setNot(''); }}

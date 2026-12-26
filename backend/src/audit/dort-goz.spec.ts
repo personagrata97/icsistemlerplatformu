@@ -85,15 +85,15 @@ describe('itiraz kararları', () => {
 
     it('itirazı açan ve bulguyu hazırlayan karar veremez', async () => {
         const itiraz = (ek = {}, bulgu = {}) => ({ id: 'i1', itirazEdenId: 'birim', finding: { id: 'f1', createdById: 'mufettis', ...bulgu }, ...ek });
-        const prisma: any = { findingObjection: { findUnique: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 0 }) } };
+        const prisma: any = { findingObjection: { findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 0 }) } };
         const servis = new ConciliationService(prisma, gunluk as any, akis as any);
         const karar = { durum: 'REDDEDILDI' as const, karar: MUDUR, kararGerekce: 'gerekçe' };
-        prisma.findingObjection.findUnique.mockResolvedValue(itiraz({ itirazEdenId: 'mudur' }));
+        prisma.findingObjection.findFirst.mockResolvedValue(itiraz({ itirazEdenId: 'mudur' }));
         await expect(servis.decideObjection('i1', karar)).rejects.toThrow('Kendi itirazınıza');
-        prisma.findingObjection.findUnique.mockResolvedValue(itiraz({}, { createdById: 'mudur' }));
+        prisma.findingObjection.findFirst.mockResolvedValue(itiraz({}, { createdById: 'mudur' }));
         await expect(servis.decideObjection('i1', karar)).rejects.toThrow('Kendi hazırladığınız bulguya');
-        prisma.findingObjection.findUnique.mockResolvedValue(itiraz());
-        await expect(servis.decideObjection('i1', karar)).rejects.toThrow('daha önce karara bağlanmış');
+        prisma.findingObjection.findFirst.mockResolvedValue(itiraz());
+        await expect(servis.decideObjection('i1', karar)).rejects.toThrow('daha önce karar verilmiş');
         expect(akis.kendiliginden).not.toHaveBeenCalled();
     });
 });

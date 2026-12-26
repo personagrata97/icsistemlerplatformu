@@ -1,3 +1,4 @@
+import { bulguGorusu, GORUS_ADI } from '../../common/birim-gorusu';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { belgeKur, durumRengi, riskRengi, type BelgeAyari, type Hucre, type Kolon } from '../../common/belge/belge';
@@ -42,6 +43,12 @@ export const denetimBelgesiAdi = (durum: string, tur: string): string => {
 };
 
 /** Teftişin tek kayda bağlı belgeleri. Yalnızca kaydı görebilen kişi indirebilir; her indirme işlem kaydına yazılır. */
+/** Birimin görüşü ve gerekçesi; görüş yazılmadan yalnız gerekçe basılırsa kısmi katılım fark edilmez. */
+function birimYanitiMetni(f: { isAgreed: boolean | null; disagreementReason: string | null; departmentResponse: string | null }, yanit?: string | null): string | null {
+    const gorus = bulguGorusu(f), metin = yanit || f.departmentResponse;
+    return gorus ? `${{ KATILIYOR: 'Birim bulguya katılıyor.', KISMEN_KATILIYOR: 'Birim bulguya kısmen katılıyor.', KATILMIYOR: 'Birim bulguya katılmıyor.' }[gorus]}${metin ? `\n${metin}` : ''}` : metin;
+}
+
 @Injectable()
 export class DenetimBelgeleriService {
     constructor(
@@ -179,7 +186,8 @@ export class DenetimBelgeleriService {
                     anahtar: f.id,
                     baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
                     kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarihYaz(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
-                    alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', f.conciliation?.response || f.departmentResponse],
+                    alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', birimYanitiMetni(f, f.conciliation?.response)],
+                        ['Teftiş Kurulunun Görüşü', f.yanitDegerlendirmesi],
                         ['Aksiyon Planı', f.findingActions.map(a => `${a.aksiyonTanimi} (${[a.sorumlu, tarihYaz(a.terminTarihi)].filter(Boolean).join(', ')})`).join('\n')]],
                 });
             }
@@ -204,16 +212,17 @@ export class DenetimBelgeleriService {
             include: { audit: { select: { auditCode: true, title: true } }, conciliation: { select: { response: true, isAgreed: true, signedBy: true, signedAt: true } }, findingActions: { orderBy: { terminTarihi: 'asc' } } },
         });
         if (!f) throw new NotFoundException('Bulgu bulunamadı.');
-        const ad = 'Bulgu Mutabakat Formu', c = f.conciliation;
+        const ad = 'Bulgu Mutabakat Formu', c = f.conciliation, gorus = bulguGorusu(f);
         const b = this.kur({ ad, kayit: [f.code, f.department].filter(Boolean).join(' · ') });
         b.belgeBasligi(f.title, ad);
         b.bilgi([['Bulgu No', f.code], ['Birim', f.department], ['Termin', tarihYaz(f.dueDate)], ['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Denetim', [f.audit?.auditCode, f.audit?.title].filter(Boolean).join(' · ')]], { sutun: 3 });
         b.baslik('Bulgu');
         b.alanlar([['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Öneri', f.recommendation]]);
         b.baslik('Birim Yanıtı');
-        const katildi = c?.isAgreed ?? f.isAgreed;
-        b.bilgi([['Birimin Görüşü', katildi === null || katildi === undefined ? null : katildi ? 'Mutabık' : 'Mutabık Değil', katildi ? 'yesil' : 'kirmizi'], ['Yanıt Tarihi', tarihYaz(f.responseDate)]]);
-        b.paragraf(c?.response || f.departmentResponse || 'Birim henüz yanıt vermedi.');
+        b.bilgi([['Birimin Görüşü', gorus && GORUS_ADI[gorus], gorus ? ({ KATILIYOR: 'yesil', KISMEN_KATILIYOR: 'turuncu', KATILMIYOR: 'kirmizi' } as const)[gorus] : undefined], ['Yanıt Tarihi', tarihYaz(f.responseDate)]]);
+        const yanit = c?.response || f.departmentResponse;
+        if (yanit || !gorus) b.paragraf(yanit || 'Birim henüz yanıt vermedi.');
+        if (f.yanitDegerlendirmesi) { b.altBaslik('Teftiş Kurulunun Görüşü'); b.paragraf(f.yanitDegerlendirmesi); }
         if (f.findingActions.length) {
             b.baslik('Aksiyon Planı');
             b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: f.findingActions.map(a => [a.aksiyonTanimi, a.sorumlu, tarihYaz(a.terminTarihi)]) });

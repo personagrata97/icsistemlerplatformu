@@ -102,8 +102,9 @@ export class UnitPortalController {
 
     @Post('findings/:id/extension')
     @RequirePermissions('AUDIT:UNIT_RESPOND')
-    requestExtension(@Param('id') id: string, @Body() dto: SureUzatmaDto, @Request() req: any) {
-        return this.portal.requestExtension(id, dto, this.kisi(req));
+    @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
+    requestExtension(@Param('id') id: string, @Body() dto: SureUzatmaDto, @UploadedFile() dosya: Express.Multer.File | undefined, @Request() req: any) {
+        return this.portal.requestExtension(id, dto, dosya, this.kisi(req));
     }
 
     @Post('findings/:id/extension/:talepId/geri-cek')

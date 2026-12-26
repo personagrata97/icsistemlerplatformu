@@ -19,7 +19,7 @@ export class ItirazGorusuDto {
 
 export class ItirazKarariDto {
     @Secenek('Karar', ['KABUL_EDILDI', 'REDDEDILDI'], { zorunlu: true }) durum: 'KABUL_EDILDI' | 'REDDEDILDI';
-    @Metin('Karar gerekçesi', { zorunlu: true, enFazla: UZUN_METIN }) kararGerekce: string;
+    @Metin('Karar gerekçesi', { zorunlu: true, enAz: 10, enFazla: UZUN_METIN }) kararGerekce: string;
 }
 
 @Controller('audit/conciliation')
@@ -36,13 +36,6 @@ export class ConciliationNewController {
         @Query('findingId') findingId?: string,
     ) {
         return this.conciliationService.getAllObjections({ durum, findingId }, req.user);
-    }
-
-    // Bir bulguya ait itirazlar
-    @Get('finding/:findingId')
-    @RequirePermissions('AUDIT:VIEW')
-    getObjectionsByFinding(@Param('findingId') findingId: string) {
-        return this.conciliationService.getObjectionsByFinding(findingId);
     }
 
     // Müfettiş görüşü ekle

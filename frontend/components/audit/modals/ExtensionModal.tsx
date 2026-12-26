@@ -3,13 +3,16 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import DatePicker from '@/components/ui/DatePicker';
 import FormTextarea from '@/components/ui/FormTextarea';
-import Checkbox from '@/components/ui/Checkbox';
+import FormInput from '@/components/ui/FormInput';
+import { FileUpload } from '@/components/ui/FileUpload';
 import { formatDate } from '@/lib/format-utils';
 
 export interface SureUzatmaTalebi {
     yeniTarih: string;
     gerekce: string;
-    gmyOnayi: boolean;
+    /** İlkinden sonraki uzatmada onaylayan Genel Müdür Yardımcısı ve onay belgesi */
+    ustOnaylayan?: string;
+    belge?: File;
 }
 
 interface ExtensionModalProps {
@@ -18,7 +21,7 @@ interface ExtensionModalProps {
     onConfirm: (talep: SureUzatmaTalebi) => void | Promise<void>;
     termin?: string | null;
     terminAdi?: string;
-    /** Daha önce bir uzatma onaylandıysa Genel Müdür Yardımcısı onayı beyan edilir */
+    /** Daha önce bir uzatma onaylandıysa Genel Müdür Yardımcısının onayı istenir */
     ikinciUzatma?: boolean;
     bekliyor: boolean;
 }
@@ -29,15 +32,16 @@ const EN_AZ = 20;
 export default function ExtensionModal({ onClose, onConfirm, termin, terminAdi = 'Mevcut termin', ikinciUzatma = false, bekliyor }: ExtensionModalProps) {
     const [yeniTarih, setYeniTarih] = useState('');
     const [gerekce, setGerekce] = useState('');
-    const [gmyOnayi, setGmyOnayi] = useState(false);
+    const [ustOnaylayan, setUstOnaylayan] = useState('');
+    const [belge, setBelge] = useState<File>();
     return (
         <Modal
             isOpen onClose={onClose} title="Süre Uzatma Talebi" size="md" isBusy={bekliyor}
             footer={
                 <ModalFooter
                     onCancel={onClose} submitText="Talebi Gönder" loading={bekliyor}
-                    disabled={!yeniTarih || gerekce.trim().length < EN_AZ || (ikinciUzatma && !gmyOnayi)}
-                    onSubmit={() => onConfirm({ yeniTarih, gerekce: gerekce.trim(), gmyOnayi })}
+                    disabled={!yeniTarih || gerekce.trim().length < EN_AZ || (ikinciUzatma && !(ustOnaylayan.trim() && belge))}
+                    onSubmit={() => onConfirm({ yeniTarih, gerekce: gerekce.trim(), ...(ikinciUzatma && { ustOnaylayan: ustOnaylayan.trim(), belge }) })}
                 />
             }
         >
@@ -48,7 +52,13 @@ export default function ExtensionModal({ onClose, onConfirm, termin, terminAdi =
                     label="Gerekçe" helperText={`En az ${EN_AZ} karakter`} required rows={4} maxLength={2000}
                     value={gerekce} onChange={e => setGerekce(e.target.value)}
                 />
-                {ikinciUzatma && <Checkbox checked={gmyOnayi} onChange={setGmyOnayi} label="Genel Müdür Yardımcısı onayı alındı" />}
+                {ikinciUzatma && (
+                    <>
+                        <p className="text-sm text-slate-600">Süre daha önce uzatıldı. Yeniden uzatmak için birimin bağlı olduğu Genel Müdür Yardımcısının onayı gerekir.</p>
+                        <FormInput label="Onaylayan Genel Müdür Yardımcısı" required maxLength={200} value={ustOnaylayan} onChange={e => setUstOnaylayan(e.target.value)} />
+                        <FileUpload label="Onay belgesi *" description="Onay yazısını ya da e-postasını yükleyin" accept=".pdf,.doc,.docx,.jpg,.png,.msg,.eml" multiple={false} maxSizeMB={25} onFileSelect={d => setBelge(d?.[0])} />
+                    </>
+                )}
             </div>
         </Modal>
     );

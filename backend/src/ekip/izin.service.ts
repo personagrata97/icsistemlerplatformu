@@ -91,7 +91,7 @@ export class IzinService {
         const izin = await this.bul(id);
         const modul = await this.yonetilen(user, izin.user.id);
         const bekliyor = BEKLEYEN_IZIN.includes(izin.status);
-        if (karar === IZIN.IPTAL ? izin.status !== IZIN.ONAYLI : !bekliyor) throw new BadRequestException(karar === IZIN.IPTAL ? 'Yalnızca onaylı izin iptal edilir.' : 'Bu talep daha önce karara bağlandı.');
+        if (karar === IZIN.IPTAL ? izin.status !== IZIN.ONAYLI : !bekliyor) throw new BadRequestException(karar === IZIN.IPTAL ? 'Yalnızca onaylı izin iptal edilir.' : 'Bu talep için daha önce karar verilmiş.');
         if (karar !== IZIN.ONAYLI && !gerekce) throw new BadRequestException('Gerekçe zorunludur.');
         await this.durumYaz(izin, karar, gerekce);
         await this.kaydet(karar === IZIN.ONAYLI ? 'İzin onaylandı' : karar === IZIN.RET ? 'İzin talebi reddedildi' : 'İzin iptal edildi', izin);

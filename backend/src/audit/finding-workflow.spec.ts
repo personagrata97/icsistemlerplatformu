@@ -82,10 +82,10 @@ describe('bulgu akışı', () => {
         expect(engeli('TEBLIG_ET', baglam({ durum: BULGU.TEBLIGE_HAZIR, birimVar: false }), MUFETTIS)).toContain('sorumlu birimi');
     });
 
-    it('itiraz karara bağlanmadan takip, kapatma ve risk kabulü yapılamaz', () => {
+    it('itiraza karar verilmeden takip, kapatma ve risk kabulü yapılamaz', () => {
         const b = baglam({ durum: BULGU.BIRIM_YANITLADI, tebligEdildi: true, bekleyenItiraz: true });
         for (const islem of ['TAKIBE_AL', 'KAPAT', 'RISK_KABUL'] as BulguIslemi[]) {
-            expect(engeli(islem, b, MUDUR)).toBe('Birimin itirazı karara bağlanmadan bu işlem yapılamaz.');
+            expect(engeli(islem, b, MUDUR)).toBe('Birimin itirazına henüz karar verilmedi. Önce itirazı sonuçlandırın.');
         }
     });
 

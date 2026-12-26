@@ -198,7 +198,7 @@ export class AuditWorkflowService implements OnModuleInit {
                 where: { id: talep?.id ?? '', status: 'Beklemede' },
                 data: geriCekildi ? { status: 'Geri Çekildi' } : { status: onay ? 'Onaylandı' : 'Reddedildi', notes: metin, reviewedById: user.id, reviewedAt: new Date() },
             });
-            if (!talep || count === 0) throw new ConflictException('Bu talep daha önce karara bağlanmış.');
+            if (!talep || count === 0) throw new ConflictException('Bu talep için daha önce karar verilmiş.');
             if (onay) {
                 await tx.audit.update({
                     where: { id: denetim.id }, data: { plannedEndDate: talep.requestedEndDate, endDate: talep.requestedEndDate.toISOString().slice(0, 10) },
@@ -206,7 +206,7 @@ export class AuditWorkflowService implements OnModuleInit {
             }
             if (!geriCekildi) await this.bildir([talep.requestedById], denetim, onay ? 'Süre uzatma talebi onaylandı' : 'Süre uzatma talebi reddedildi', metin, onay ? 'success' : 'error', user, tx);
         });
-        await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, metin ? `Not: ${metin}` : geriCekildi ? 'Talep karara bağlanmadan geri çekildi.' : 'Karar kaydedildi.');
+        await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, metin ? `Not: ${metin}` : geriCekildi ? 'Talep, karar verilmeden geri çekildi.' : 'Karar kaydedildi.');
         return { success: true, durum: denetim.status };
     }
 

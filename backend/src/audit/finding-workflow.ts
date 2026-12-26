@@ -1,3 +1,4 @@
+import { KISMI_NOT, yanitSahibiEngeli } from '../common/birim-gorusu';
 import { yetkiliMi } from '../auth/permission.util';
 import type { YetkiKodu } from '../auth/permission-catalog';
 import { AkisIslemi, akisKur, SunulanAkisIslemi } from '../common/akis';
@@ -65,6 +66,10 @@ export interface BulguBaglami {
     acikAksiyon: number;
     bekleyenItiraz: boolean;
     bekleyenSureTalebi: boolean;
+    /** Birim adına yanıtı veren kişi */
+    yanitlayanId?: string | null;
+    /** Birim bulguya kısmen katıldı */
+    kismenKatildi?: boolean;
     birimVar: boolean;
     terminVar: boolean;
 }
@@ -109,7 +114,9 @@ function kapatmaEngeli(b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): st
     return null;
 }
 
-const itirazEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazı karara bağlanmadan bu işlem yapılamaz.' : null);
+const itirazEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazına henüz karar verilmedi. Önce itirazı sonuçlandırın.' : null);
+/** İtiraz karara bağlanmadan ve birim adına yanıtı veren kişinin kendisi tarafından karar verilemez. */
+const yanitEngeli = (b: BulguBaglami, k: any) => itirazEngeli(b) ?? yanitSahibiEngeli(b.yanitlayanId, k?.id);
 const ONAY_ICIN_HAZIR = [BULGU.TASLAK, BULGU.REVIZYON];
 const raporEngeli = (b: BulguBaglami) => (b.denetimTamam ? 'Denetim tamamlandı, bulgu onaylı raporda yer alıyor. Önce denetimi yeniden açın.' : null);
 
@@ -174,11 +181,12 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     },
     YANITI_IADE_ET: {
         ad: 'Yanıtı İade Et', kayit: 'Birimin yanıtı iade edildi', kaynak: [BULGU.BIRIM_YANITLADI], yetki: ['AUDIT:EDIT'], gorunum: 'ikincil',
-        not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: itirazEngeli,
+        not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: yanitEngeli,
     },
     TAKIBE_AL: {
         ad: 'Takibe Al', kayit: 'Bulgu takibe alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.REVIZYON], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
-        kosul: b => b.durum === BULGU.BIRIM_YANITLADI || b.tebligEdildi, engel: itirazEngeli,
+        kosul: b => b.durum === BULGU.BIRIM_YANITLADI || b.tebligEdildi, engel: yanitEngeli,
+        kosulluNot: b => (b.durum === BULGU.BIRIM_YANITLADI && b.kismenKatildi ? KISMI_NOT : null),
     },
     DOGRULAMAYA_AL: {
         ad: 'Doğrulamaya Al', kayit: 'Bulgu doğrulamaya alındı', kaynak: [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
@@ -192,12 +200,12 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         gorunum: 'birincil', not: { etiket: 'Kapanış açıklaması', zorunlu: true, enAz: 20 },
         // Yanıt aşamasındaki bulgu ancak açık aksiyonu yoksa kapatılabilir. Doğrulamada kapatmak, aksiyonların yapıldığını onaylamaktır.
         kosul: b => b.durum === BULGU.DOGRULAMADA || b.acikAksiyon === 0,
-        engel: (b, k, ayar) => itirazEngeli(b) ?? kapatmaEngeli(b, k, ayar),
+        engel: (b, k, ayar) => yanitEngeli(b, k) ?? kapatmaEngeli(b, k, ayar),
     },
     RISK_KABUL: {
         ad: 'Risk Kabulü', kayit: 'Risk kabul edildi', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA],
         yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'ikincil', pencere: 'RISK_KABUL', not: { etiket: 'Karar özeti', zorunlu: true },
-        engel: (b, k) => (ayniKisiMi(b.hazirlayanlar, k.id) ? 'Kendi hazırladığınız bulgu için risk kabulü yapamazsınız.' : itirazEngeli(b)),
+        engel: (b, k) => (ayniKisiMi(b.hazirlayanlar, k.id) ? 'Kendi hazırladığınız bulgu için risk kabulü yapamazsınız.' : yanitEngeli(b, k)),
     },
     YENIDEN_AC: {
         ad: 'Yeniden Aç', kayit: 'Sonuçlanan bulgu yeniden açıldı', kaynak: SONUCLANMIS, yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'ikincil',

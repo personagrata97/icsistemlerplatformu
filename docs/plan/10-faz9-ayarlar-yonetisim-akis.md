@@ -84,5 +84,13 @@
 - Birimin eklediği belge, ekleyen kişi birim değiştirse de portalda kalır. Müfettişin eklediği belge birime görünmez.
 - Doğum günü, kıdem ve terfi kutlamaları yalnızca iç sistemler ekiplerine gösterilir. Birim çalışanından doğum günü istenmez.
 
+**Birimin yanıtı kaçış yolu olmaz (26.12.2026)**
+- Kısmen katılan birim katılmadığı noktaları seçer, her biri için en az 20 karakter gerekçe yazar, aksiyon planı yine zorunludur. Müfettiş bu noktalar hakkında görüş yazmadan bulguyu takibe alamaz, birim bu görüşü portalda okur. İç Kontrol eksikliğinde kural aynıdır.
+- Risk uyarısında "kısmen" yoktur, ölçülen değerin doğru olup olmadığı sorulur.
+- Reddedilen itiraz aynı tebliğ için yinelenemez. Kabul edilen itirazda bulgunun tebliği geri alınır, bulgu düzeltilir ya da silinir.
+- Birim adına yanıt veren kişi o yanıtı değerlendiremez, bulguyu kapatamaz.
+- İlkinden sonraki süre uzatmada onaylayan Genel Müdür Yardımcısının adı ve onay belgesi zorunludur.
+- Aksiyonun sorumlusu boş bırakılamaz.
+
 ## Kabul denemesi
 Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örneği kurulur. İkisinde de plan, denetim, açılış toplantısı, bulgu tebliği, birim yanıtı, aksiyon, kontrol eksikliği, risk uyarısı ve etik bildirim uçtan uca denenir. Birim adı değişikliği, sorumlunun ayrılması, birimlerin birleşmesi ve akış değişikliği açık dosyalar varken yapılır.

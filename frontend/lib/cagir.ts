@@ -11,6 +11,14 @@ export async function cagir<T = unknown>(yol: string, hata: string, method = 'GE
     return (govdeMetni ? JSON.parse(govdeMetni) : undefined) as T;
 }
 
+/** Alanları ve varsa dosyayı tek istekte gönderir; boş alanlar gönderilmez. */
+export function formVerisi(alanlar: Record<string, string | undefined>, dosya?: File): FormData {
+    const form = new FormData();
+    for (const [ad, deger] of Object.entries(alanlar)) if (deger) form.append(ad, deger);
+    if (dosya) form.append('file', dosya);
+    return form;
+}
+
 export const dosyaFormu = (dosya: File) => {
     const form = new FormData();
     form.append('file', dosya);

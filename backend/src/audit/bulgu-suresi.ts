@@ -51,7 +51,7 @@ export function uzatmaKontrolu({ risk, sira, eklenen, yeniTermin, ustOnay }: { r
     const k = kurallar(), enFazla = k.extensionDays[risk] ?? k.extensionDays['Yüksek'];
     yilSonuKontrolu(yeniTermin);
     if (sira > k.maxExtensions) throw new BadRequestException(k.maxExtensions ? `Bir bulguda en fazla ${k.maxExtensions} kez süre uzatılabilir.` : 'Bulgularda süre uzatılmıyor.');
-    if (sira > 1 && k.secondExtensionNeedsApproval && !ustOnay) throw new BadRequestException('İlkinden sonraki süre uzatmaları için bağlı Genel Müdür Yardımcısının onayı gerekir.');
+    if (sira > 1 && k.secondExtensionNeedsApproval && !ustOnay) throw new BadRequestException('Süre daha önce uzatıldı. Yeniden uzatmak için bağlı olduğunuz Genel Müdür Yardımcısının adını yazın ve onay belgesini ekleyin.');
     if (sira === 1 && eklenen > enFazla + k.toleranceDays) throw new BadRequestException(`${risk} riskli bulguda süre ilk seferde en fazla ${enFazla} gün uzatılabilir.`);
 }
 

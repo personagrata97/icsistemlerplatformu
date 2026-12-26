@@ -64,7 +64,7 @@ export type EksiklikIslemi = 'DUZENLE' | 'SIL' | 'BIRIME_GONDER' | 'DUZELTMEYE_A
 export type EksiklikPenceresi = 'FORM' | 'GONDER' | 'KARAR' | 'AKSIYON' | 'SURE';
 export type KontrolAksiyonu = Aksiyon & { olusturanId: string; olusturan: Kisi };
 export interface EksiklikDetayi extends Omit<Eksiklik, 'aksiyonlar'> {
-    createdBy: Kisi; responsibleUserId: string | null; unitResponse: string | null; unitResponseReason: string | null; unitRespondedAt: string | null; yanitlayan: Kisi | null; returnReason: string | null;
+    createdBy: Kisi; responsibleUserId: string | null; unitResponse: string | null; unitResponseReason: string | null; yanitDegerlendirmesi: string | null; unitRespondedAt: string | null; yanitlayan: Kisi | null; returnReason: string | null;
     kararMakami: string | null; kararTarihi: string | null; kararGerekcesi: string | null; riskKabul: boolean;
     closingRemarks: string | null; closedAt: string | null; closedBy: Kisi | null;
     test: { id: string; testDate: string } | null; assessmentItem: { assessment: { id: string; donem: string } } | null;

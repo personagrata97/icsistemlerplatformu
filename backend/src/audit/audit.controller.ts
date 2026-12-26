@@ -259,8 +259,9 @@ export class AuditController {
 
     @Post('extension-requests')
     @RequirePermissions('AUDIT:EDIT')
-    async createExtensionRequest(@Body() data: SureUzatmaTalebiDto, @Request() req: any) {
-        return this.findingService.createExtensionRequest(data, req.user);
+    @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
+    async createExtensionRequest(@Body() data: SureUzatmaTalebiDto, @UploadedFile() dosya: Express.Multer.File | undefined, @Request() req: any) {
+        return this.findingService.createExtensionRequest(data, dosya, req.user);
     }
 
     @Put('extension-requests/:id/status')

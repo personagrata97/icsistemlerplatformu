@@ -291,9 +291,11 @@ export class SureUzatmaTalebiDto {
     @MinLength(20, { message: 'Uzatma gerekçesi için en az 20 karakter yazın.' })
     reason: string;
 
-    @IsBoolean()
+    /** İlkinden sonraki uzatmayı onaylayan Genel Müdür Yardımcısı */
+    @IsString()
     @IsOptional()
-    gmyOnayi?: boolean;
+    @MaxLength(200)
+    ustOnaylayan?: string;
 }
 
 export class SureUzatmaKarariDto {

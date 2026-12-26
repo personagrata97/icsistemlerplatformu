@@ -25,7 +25,7 @@ const BASARILI: Record<VakaIslemi, string> = {
 const ACIKLAMA: Partial<Record<VakaIslemi, string>> = {
     IADE_ET: 'Vaka inceleyene döner; gerekçeniz vakanın notlarında görünür.',
     KARARI_GERI_AL: 'Vaka yeniden incelemeye döner. Hazırlanan bildirim dosyası silinmez, yeniden bildirim kararı verilirse kaldığı yerden sürer.',
-    EK_BILDIRIM: 'Gönderilen bildirim değişmez. Yeni bilgi için bu vakaya bağlı yeni bir vaka açılır; incelenip karara bağlandıktan sonra ek bildirim olarak gönderilir.',
+    EK_BILDIRIM: 'Gönderilen bildirim değişmez. Yeni bilgi için bu vakaya bağlı yeni bir vaka açılır. Vaka incelenip onaylanınca ek bildirim olarak gönderilir.',
     YENIDEN_AC: 'Vaka incelemeye döner ve bildirim süresi bugünden yeniden başlar.',
 };
 type Pencere = { v: VakaDetayi } & Pick<AkisPenceresi<VakaIslemi, VakaDetayi>, 'bekliyor' | 'kapat' | 'calistir'>;

@@ -177,7 +177,7 @@ describe('FindingService', () => {
         it('ikinci kez karara bağlanamaz', async () => {
             mockPrisma.extensionRequest.findUnique.mockResolvedValue(talep);
             mockPrisma.extensionRequest.updateMany.mockResolvedValue({ count: 0 });
-            await expect(service.handleExtensionRequest('t1', 'Onaylandı', '', mudur)).rejects.toThrow('daha önce karara bağlanmış');
+            await expect(service.handleExtensionRequest('t1', 'Onaylandı', '', mudur)).rejects.toThrow('daha önce karar verilmiş');
             expect(mockPrisma.finding.update).not.toHaveBeenCalled();
         });
 

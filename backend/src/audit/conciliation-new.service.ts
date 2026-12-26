@@ -10,6 +10,9 @@ import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from 
 import { gorulebilirBulgu } from './audit-access.util';
 import { bildir } from '../common/notification/bildir';
 
+const BEKLEYEN = ['BEKLEMEDE', 'INCELEMEDE'];
+const KARAR_VAR = 'Bu itiraz için daha önce karar verilmiş.';
+
 @Injectable()
 export class ConciliationService {
     private readonly logger = new Logger(ConciliationService.name);
@@ -19,26 +22,6 @@ export class ConciliationService {
         private auditLogService: AuditLogService,
         private workflow: FindingWorkflowService,
     ) {}
-
-    // ─── İtiraz Listeleme ───────────────────────────────────────────────
-    async getObjectionsByFinding(findingId: string, params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { findingId };
-        const [items, total] = await Promise.all([
-            this.prisma.findingObjection.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    itirazEden: { select: { id: true, displayName: true, title: true, department: true } },
-                    kararVeren: { select: { id: true, displayName: true, title: true } },
-                },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { itirazTarihi: 'desc' },
-            }),
-            this.prisma.findingObjection.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
-    }
 
     // Tüm itirazları listele (uzlaşma dashboard)
     async getAllObjections(filters?: PaginationParams & { durum?: string; findingId?: string }, user?: any) {
@@ -68,63 +51,44 @@ export class ConciliationService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    // ─── Müfettiş Görüşü Ekleme ────────────────────────────────────────
-    async addAuditorOpinion(objectionId: string, mufettisGorusu: string, user: any) {
-        const objection = await this.prisma.findingObjection.findFirst({ where: { id: objectionId, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } });
-        if (!objection) throw new NotFoundException('İtiraz kaydı bulunamadı');
-
-        const updated = await this.prisma.findingObjection.update({
-            where: { id: objectionId },
-            data: { mufettisGorusu },
-        });
-
-        await this.auditLogService.createLog({
-            action: 'İtiraz Müfettiş Görüşü Eklendi',
-            details: `Birimin itirazına müfettiş görüşü yazıldı: ${mufettisGorusu}`,
-            targetType: 'Finding',
-            targetId: objection.findingId,
-        });
-
-        return updated;
+    private async itiraz(id: string, user: any) {
+        const itiraz = await this.prisma.findingObjection.findFirst({ where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } }, include: { finding: true } });
+        if (!itiraz) throw new NotFoundException('İtiraz kaydı bulunamadı.');
+        return itiraz;
     }
 
-    // ─── İtiraz Kararı ─────────────────────────────────────────────────
-    async decideObjection(objectionId: string, data: {
-        durum: 'KABUL_EDILDI' | 'REDDEDILDI';
-        karar: any;
-        kararGerekce: string;
-    }) {
-        const objection = await this.prisma.findingObjection.findUnique({
-            where: { id: objectionId },
-            include: { finding: true },
-        });
-        if (!objection) throw new NotFoundException('İtiraz kaydı bulunamadı.');
-        if (!['KABUL_EDILDI', 'REDDEDILDI'].includes(data.durum)) throw new BadRequestException('Geçersiz itiraz kararı.');
-        const gerekce = data.kararGerekce?.trim();
-        if (!gerekce) throw new BadRequestException('Karar gerekçesi zorunludur.');
-        const { finding } = objection;
-        farkliKisiOlmali([objection.itirazEdenId], data.karar.id, 'Kendi itirazınıza karar veremezsiniz.');
-        farkliKisiOlmali([finding.createdById, finding.lastEditedById, finding.submittedById, finding.assignedUserId], data.karar.id,
+    async addAuditorOpinion(id: string, mufettisGorusu: string, user: any) {
+        const { findingId } = await this.itiraz(id, user);
+        const { count } = await this.prisma.findingObjection.updateMany({ where: { id, durum: { in: BEKLEYEN } }, data: { mufettisGorusu } });
+        if (!count) throw new ConflictException(KARAR_VAR);
+        await this.auditLogService.createLog({ action: 'İtiraza müfettiş görüşü yazıldı', details: mufettisGorusu, targetType: 'Finding', targetId: findingId });
+        return { success: true };
+    }
+
+    /**
+     * İtiraz haklıysa bulgunun tebliği geri alınır; bulgu düzeltilip yeniden tebliğ edilir ya da silinir.
+     * Haklı değilse birim aksiyon planı girer. Riskin üstlenilmesi ayrı bir karardır ve üst yönetimin belgesini gerektirir.
+     */
+    async decideObjection(id: string, { durum, karar, kararGerekce }: { durum: 'KABUL_EDILDI' | 'REDDEDILDI'; karar: any; kararGerekce: string }) {
+        const { finding, itirazEdenId } = await this.itiraz(id, karar);
+        farkliKisiOlmali([itirazEdenId], karar.id, 'Kendi itirazınıza karar veremezsiniz.');
+        farkliKisiOlmali([finding.createdById, finding.lastEditedById, finding.submittedById, finding.assignedUserId], karar.id,
             'Kendi hazırladığınız bulguya yapılan itiraza karar veremezsiniz.');
+        const kabul = durum === 'KABUL_EDILDI', not = `Birimin itirazı kabul edildi. ${kararGerekce}`;
+        if (kabul) await this.workflow.denetle(finding.id, 'TEBLIGI_GERI_AL', not, karar);
 
         const { count } = await this.prisma.findingObjection.updateMany({
-            where: { id: objectionId, durum: { in: ['BEKLEMEDE', 'INCELEMEDE'] } },
-            data: { durum: data.durum, kararVerenId: data.karar.id, kararTarihi: new Date(), kararGerekce: gerekce },
+            where: { id, durum: { in: BEKLEYEN } }, data: { durum, kararVerenId: karar.id, kararTarihi: new Date(), kararGerekce },
         });
-        if (count === 0) throw new ConflictException('Bu itiraz daha önce karara bağlanmış.');
+        if (!count) throw new ConflictException(KARAR_VAR);
+        // Tebliği geri alma, birime ve bulguyu hazırlayana kendi bildirimini gönderir.
+        if (kabul) return this.workflow.yurut(finding.id, 'TEBLIGI_GERI_AL', not, karar);
 
-        const kabul = data.durum === 'KABUL_EDILDI';
-        const kisi = data.karar.displayName || data.karar.username;
-        await this.workflow.kendiliginden(
-            finding.id, [BULGU.BIRIM_YANITLADI], kabul ? BULGU.RISK_KABUL : BULGU.REVIZYON,
-            kabul ? `Birimin itirazı kabul edildi, bulgu risk kabulüyle sonuçlandı. Gerekçe: ${gerekce}`
-                : `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${gerekce}`,
-            kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : { yanitIadeGerekcesi: gerekce, yanitSonTarihi: yanitSonGunu() },
-        );
-        await bildir(this.prisma, [objection.itirazEdenId], {
-            title: kabul ? 'İtirazınız kabul edildi' : 'İtirazınız reddedildi', description: `${finding.code || finding.title}: ${gerekce}`,
-            type: kabul ? 'success' : 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${finding.id}`,
+        await this.workflow.kendiliginden(finding.id, [BULGU.BIRIM_YANITLADI], BULGU.REVIZYON,
+            `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${kararGerekce}`, { yanitIadeGerekcesi: kararGerekce, yanitSonTarihi: yanitSonGunu() });
+        await bildir(this.prisma, [itirazEdenId], {
+            title: 'İtirazınız reddedildi', description: `${finding.code || finding.title}: ${kararGerekce} Aksiyon planınızı girin.`, type: 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${finding.id}`,
         });
-        return this.prisma.findingObjection.findUnique({ where: { id: objectionId } });
+        return { success: true };
     }
 }

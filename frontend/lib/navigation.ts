@@ -1,7 +1,7 @@
 import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2, Hash,
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
-    FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
+    FileText, Gavel, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
     List, Mail, ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
     ShieldQuestion, Trash2, UserCircle, UserCog, Users, Workflow, LucideIcon,
 } from 'lucide-react';
@@ -95,7 +95,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/audit/plan/[id]': { ad: 'Plan Detayı', simge: Calendar, aciklama: 'Planın denetimleri, sürümleri ve onayı' },
             '/audit/audits/[id]': { ad: 'Denetim Detayı', simge: ClipboardCheck, aciklama: 'Denetimin ekibi, programı, bulguları ve raporu' },
             '/audit/findings/[id]': { ad: 'Bulgu Detayı', simge: AlertCircle, aciklama: 'Bulgunun içeriği, birimin yanıtı ve kanıtlar' },
-            '/audit/conciliation': { ad: 'Tebliğ ve Mutabakat', simge: FileSignature, aciklama: 'Birimlerin yanıtları, itirazları ve verilen kararlar' },
+            '/audit/conciliation': { ad: 'Birim İtirazları', simge: Gavel, aciklama: 'Birimlerin bulgulara itirazları ve verilen kararlar' },
             '/audit/follow-up': { ad: 'Aksiyon Takibi', simge: Clock, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
         },
         menu: [

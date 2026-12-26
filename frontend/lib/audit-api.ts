@@ -1,5 +1,6 @@
 import type { Aksiyon, AksiyonDuzeltmesi, AksiyonKarari, AksiyonListesi, AksiyonSuzgeci } from './aksiyon';
-import { cagir } from './cagir';
+import type { SureUzatmaTalebi } from '@/components/audit/modals/ExtensionModal';
+import { cagir, formVerisi } from './cagir';
 import { sorguMetni } from './http';
 import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { yanitiIndir } from './dosya-indir';
@@ -130,6 +131,10 @@ export interface Finding {
     isAgreed?: boolean | null;
     disagreementReason?: string;
     departmentResponse?: string;
+    birimGorusu?: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR' | null;
+    responseDate?: string | null;
+    yanitlayan?: string | null;
+    yanitDegerlendirmesi?: string | null;
     actionPlan?: string;
     actions?: Array<{
         id: string;
@@ -270,7 +275,23 @@ export interface ExtensionRequest {
     notes?: string;
     requestorId: string;
     requestorName: string;
+    ustOnaylayan?: string | null;
     createdAt: string;
+}
+
+/** Birimin bulguya itirazı */
+export interface Itiraz {
+    id: string;
+    findingId: string;
+    itirazTarihi: string;
+    itirazGerekce: string;
+    durum: string;
+    mufettisGorusu: string | null;
+    kararTarihi: string | null;
+    kararGerekce: string | null;
+    itirazEden?: { displayName: string } | null;
+    kararVeren?: { displayName: string } | null;
+    finding?: { id: string; code: string | null; title: string; risk: string; department: string | null };
 }
 
 type BeyanSahibi = { id: string; displayName: string; title: string | null; photoUrl: string | null };
@@ -536,10 +557,10 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    createExtensionRequest: async (data: { findingId: string; requestedDeadline: string; reason: string; gmyOnayi?: boolean }): Promise<ExtensionRequest> => {
+    createExtensionRequest: async (findingId: string, { yeniTarih, gerekce, ustOnaylayan, belge }: SureUzatmaTalebi): Promise<ExtensionRequest> => {
         const res = await istek(`${API_BASE_URL}/audit/extension-requests`, {
             method: 'POST',
-            body: JSON.stringify(data),
+            body: formVerisi({ findingId, requestedDeadline: yeniTarih, reason: gerekce, ustOnaylayan }, belge),
         });
         return handleResponse(res);
     },
@@ -937,7 +958,7 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    getConciliationObjections: async (filters?: { durum?: string; findingId?: string; page?: number; pageSize?: number }) => {
+    getConciliationObjections: async (filters?: { durum?: string; findingId?: string; page?: number; pageSize?: number }): Promise<{ items: Itiraz[] }> => {
         const params = new URLSearchParams(filters as any);
         const res = await istek(`${API_BASE_URL}/audit/conciliation?${params.toString()}`);
         return handleResponse(res);

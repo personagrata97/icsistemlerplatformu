@@ -1,4 +1,5 @@
 import { AkisIslemi, akisKur } from '../common/akis';
+import { yanitSahibiEngeli } from '../common/birim-gorusu';
 import type { EkDurum } from '../common/akis-ayari/tanim';
 
 /** frontend/lib/risk-uyari.ts ile aynı tutulur. */
@@ -19,6 +20,7 @@ export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KA
 export interface UyariBaglami {
     ek?: EkDurum;
     durum: string;
+    yanitlayanId?: string | null;
     bitmemisAksiyon: number;
     tamamlananAksiyon: number;
     /** Gösterge son hesaplamada limitin içine döndü */
@@ -26,6 +28,8 @@ export interface UyariBaglami {
     /** Göstergenin bu uyarıdan sonra açılmış başka uyarısı var */
     baskaAcik: boolean;
 }
+
+const yanitEngeli = (b: UyariBaglami, u: any) => yanitSahibiEngeli(b.yanitlayanId, u?.id);
 
 /**
  * Uyarı akışı: Yeni → Birim Yanıtı Bekleniyor → Birim Yanıtladı → Aksiyon Sürüyor → Kapandı.
@@ -41,7 +45,7 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
     },
     YANITI_IADE_ET: {
         ad: 'Yanıtı İade Et', kayit: 'Birim yanıtı iade edildi', kaynak: [UYARI.YANITLANDI], yetki: ['RISK:EDIT'], gorunum: 'ikincil',
-        not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 },
+        not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: yanitEngeli,
     },
     AKSIYON_EKLE: {
         ad: 'Aksiyon Ekle', kayit: 'Uyarıya aksiyon eklendi', kaynak: [UYARI.YANITLANDI, UYARI.AKSIYONDA], yetki: ['RISK:EDIT'], gorunum: 'ikincil', pencere: 'AKSIYON',
@@ -49,8 +53,7 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
     KAPAT: {
         ad: 'Kapat', kayit: 'Uyarı kapatıldı', kaynak: [UYARI.ACIK, UYARI.ATANDI, UYARI.YANITLANDI, UYARI.AKSIYONDA], yetki: ['RISK:ALERT_CLOSE'], gorunum: 'birincil',
         not: { etiket: 'Kapatma gerekçesi', zorunlu: true, enAz: 10 },
-        // Uyarının durumundan doğan engeldir; kişiye bağlı değildir.
-        ekOnay: {},
+        ekOnay: { engel: yanitEngeli }, engel: yanitEngeli,
         bekle: b => {
             if (b.bitmemisAksiyon) return `Kapatmak için ${b.bitmemisAksiyon} aksiyonun daha tamamlanması gerekir.`;
             return b.tamamlananAksiyon || b.normaleDondu ? null : 'Uyarı, birimin aksiyonu tamamlanınca ya da gösterge limitin içine dönünce kapatılabilir.';

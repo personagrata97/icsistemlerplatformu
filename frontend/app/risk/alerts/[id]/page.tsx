@@ -23,7 +23,7 @@ import useUrlTab from '@/hooks/useUrlTab';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
-import { GORUS_ADI, type Gorus } from '@/lib/portal-api';
+import { OLCUM_GORUSU, type Gorus } from '@/lib/portal-api';
 import { riskApi } from '@/lib/risk-api';
 import { gostergeDegeri, UYARI_ADIMLARI, UYARI_DURUMU, type RiskUyarisiDetayi } from '@/lib/risk-uyari';
 import { RISK_AKSIYON_KURALLARI, uyariKaydi } from '@/lib/risk-uyari-kurallari';
@@ -104,7 +104,7 @@ export default function RiskAlertDetailPage() {
                         />
                         {uyari.iadeGerekcesi && <MetinBolumu baslik="Yanıtın İade Gerekçesi">{uyari.iadeGerekcesi}</MetinBolumu>}
                         {uyari.birimYaniti && (
-                            <MetinBolumu baslik="Birimin Yanıtı" alt={[GORUS_ADI[uyari.birimYaniti as Gorus] ?? uyari.birimYaniti, uyari.yanitTarihi && formatDateTime(uyari.yanitTarihi)].filter(Boolean).join(' · ')}>
+                            <MetinBolumu baslik="Birimin Yanıtı" alt={[OLCUM_GORUSU[uyari.birimYaniti as Gorus] ?? uyari.birimYaniti, uyari.yanitlayan, uyari.yanitTarihi && formatDateTime(uyari.yanitTarihi)].filter(Boolean).join(' · ')}>
                                 {uyari.yanitGerekcesi}
                             </MetinBolumu>
                         )}

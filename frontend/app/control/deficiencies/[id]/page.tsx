@@ -105,6 +105,7 @@ export default function EksiklikDetaySayfasi() {
                                 {e.unitResponseReason ?? 'Açıklama yazılmadı.'}
                             </MetinBolumu>
                         )}
+                        <MetinBolumu baslik="İç Kontrolün Görüşü">{e.yanitDegerlendirmesi}</MetinBolumu>
                         {e.kararTarihi && (
                             <MetinBolumu baslik="Üst Yönetim Kararı" alt={[e.riskKabul ? 'Risk kabul edildi' : 'Aksiyon alınacak', e.kararMakami, formatDate(e.kararTarihi)].filter(Boolean).join(' · ')}>{e.kararGerekcesi}</MetinBolumu>
                         )}

@@ -156,6 +156,9 @@ export const ALAN_ADLARI: Record<string, string> = {
     aksiyonTanimi: 'Aksiyon tanımı',
     sorumluBirimId: 'Sorumlu birim',
     terminTarihi: 'Termin tarihi',
+    yanitlayanId: 'Yanıtlayan',
+    ustOnaylayan: 'Onaylayan Genel Müdür Yardımcısı',
+    yanitDegerlendirmesi: 'Birimin katılmadığı noktalar hakkındaki görüş',
     yanitSonTarihi: 'Birimin yanıt son tarihi',
     terminBirimden: 'Termin birimin aksiyon planından',
     kapanisGerekcesi: 'Kapanış gerekçesi',
@@ -719,6 +722,8 @@ export const ESKI_ALAN_ADLARI: Record<string, string> = {
 
 /** Kayda yazılan ama ekranda karşılığı olmayan teknik alanlar. */
 export const TEKNIK_KAYIT_ALANLARI = new Set([
+    // Okunur hali yanıt gerekçesindedir.
+    'katilmadigiNoktalar',
     'normalizedAd', 'ham', 'storedFilePath', 'filePath', 'storedFileName', 'mimeType', 'sha256Hash',
     'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'digitalSeal', 'photoUrl',
     'evrenOzeti', 'templatePath', 'kanitDosyaUrl', 'dosyaYolu', 'rootId', 'fileUrl', 'evidencePath',
