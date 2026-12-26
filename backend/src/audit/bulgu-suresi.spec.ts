@@ -1,6 +1,6 @@
 import * as ekran from '../../../frontend/lib/bulgu-suresi';
 import { birlestir, DEFAULT_GOVERNANCE_CONFIG, setActiveGovernanceConfig } from '../common/governance-config.types';
-import { enFazlaGun, sonGun, subeMi, terminKontrolu, uzatmaKontrolu, yilSonundaMi } from './bulgu-suresi';
+import { enFazlaGun, sonGun, terminKontrolu, uzatmaKontrolu, yilSonundaMi } from './bulgu-suresi';
 
 const K = DEFAULT_GOVERNANCE_CONFIG.findingPolicy;
 const POLITIKA = 'Politika, prosedür, iş akışı ve kontrol noktası', SISTEM = 'Sistemsel geliştirme';
@@ -20,8 +20,6 @@ describe('Bulgu süreleri', () => {
     it('şube bulgusunda üst sınıra pay eklenmez', () => {
         expect(kontrol('2026-06-30', { sube: true })).not.toThrow();
         expect(kontrol('2026-07-01', { sube: true })).toThrow('en fazla 60 gün');
-        expect(subeMi('KADIKÖY ŞUBESİ')).toBe(true);
-        expect(subeMi('Muhasebe', null)).toBe(false);
     });
 
     it('yıl sonu dönemi iki yıla yayılsa da aradaki ayları kapsar', () => {

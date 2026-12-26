@@ -1,8 +1,6 @@
 import { cagir } from './cagir';
 import { MODULLER, type ModulKodu } from './navigation';
 
-/** backend/src/organization/sema.ts ile aynı tutulur. */
-export const BIRIM_TURLERI = ['Kurul', 'Genel Müdürlük', 'Genel Müdür Yardımcılığı', 'Grup Başkanlığı', 'Direktörlük', 'Bölge Müdürlüğü', 'Müdürlük', 'Birim', 'Servis', 'Şube'];
 export const YURUTULEN_MODULLER = ['audit', 'control', 'risk', 'sanction'] as const satisfies readonly ModulKodu[];
 export const modulAdi = (m: string) => (m === 'genel' ? 'Bütün Birimler' : MODULLER[m as ModulKodu]?.ad ?? m);
 

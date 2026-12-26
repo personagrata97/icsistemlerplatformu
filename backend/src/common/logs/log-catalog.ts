@@ -132,6 +132,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     AktarimSanction: h('Excel aktarımı', 'sanction'),
     OrgUnit: h('Organizasyon birimi', 'settings'),
     JobTitle: h('Ünvan', 'settings'),
+    ListeSecenegi: h('Liste seçeneği', 'settings'),
     Holiday: h('Resmî tatil', 'settings'),
     NumaraDuzeni: h('Numara düzeni', 'settings'),
     AuditParameter: h('Sistem parametresi', 'settings'),

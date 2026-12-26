@@ -58,6 +58,9 @@
 - **Öncelik:** YÜKSEK
 - **Yapılacak:** Birim türleri, ünvanlar, denetim türleri, risk kategorileri, bulgu kategorileri, aksiyon türleri, eğitim ve izin türleri ekrandan yönetilir (ad, sıra, aktiflik). Kullanılmış seçenek silinmez, pasifleştirilir. E-posta, yazı ve davet metinleri şablon olarak düzenlenir; kullanılabilen alanlar listeden eklenir ve önizleme gösterilir. Kodda birim adı ve ünvan sabiti kalmaz.
 
+- **Yapılan (26.12.2026):** On liste (denetim türleri, bulgu kategorileri, kök nedenler, olay türleri, disiplin önerileri, iki modülün çalışma türleri, etik bildirim konuları, birim türleri, izin türleri) `/settings/lists` ekranından yönetilir. Ünvanların kendi ekranı vardır.
+- **Kalan:** Yazı, davet ve e-posta metinlerinin şablonları e-posta altyapısıyla birlikte yapılır (T-16), Y-07'den önce biter. Evrendeki birim türü ve süreç riski kategorileri T-07 ile aynı yapıya bağlanır.
+
 ## Y-06 — Excel'den toplu yükleme
 - **Öncelik:** YÜKSEK
 - **Yapılacak:** Organizasyon, kullanıcılar, ünvanlar, denetim evreni, süreç-risk-kontrol, açık bulgular ve geçmiş denetimler için şablon. Yükleme önce satır satır kontrol edilir, hatalar gösterilir, onaydan sonra tek işlemde yazılır. Aynı dosya ikinci kez yüklenince kayıt çoğalmaz.

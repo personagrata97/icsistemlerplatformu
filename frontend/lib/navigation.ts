@@ -2,7 +2,7 @@ import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2, Hash,
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
-    ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
+    List, ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
     ShieldQuestion, Trash2, UserCircle, UserCog, Users, Workflow, LucideIcon,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
@@ -42,6 +42,8 @@ export interface ModulTanimi {
 }
 
 const DENETIM_EKIBI: YetkiKodu[] = ['AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE'];
+/** Modülünün listelerini ve kayıt numaralarını düzenleyenler; backend/src/common/ayar-sahibi.ts ile aynı */
+const AYAR_SAHIPLERI: YetkiKodu[] = ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'SANCTION:PARAM_EDIT', 'ETHICS:ASSIGN'];
 const AKIS_YONETENLER: YetkiKodu[] = ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'RISK:STAFF_MANAGE', 'SANCTION:PARAM_EDIT'];
 const ETIK: YetkiKodu[] = ['ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED'];
 
@@ -252,6 +254,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW'),
             '/settings/users/[id]': { ad: 'Kullanıcı', simge: UserCog, aciklama: 'Hesap bilgileri, rolleri ve yetkileri', yetki: ['ADMIN:USER_MANAGE'] },
             '/settings/roles/[id]': { ad: 'Rol', simge: Shield, aciklama: 'Rolün yetkileri ve kişileri', yetki: ['ADMIN:ROLE_MANAGE'] },
+            '/settings/lists/[kod]': { ad: 'Liste', simge: List, aciklama: 'Listenin seçenekleri ve sırası', yetki: AYAR_SAHIPLERI },
             '/settings/workflows/[kod]': { ad: 'İş Akışı', simge: Workflow, aciklama: 'Aşamalar, onaylar, notlar ve hatırlatmalar', yetki: AKIS_YONETENLER },
             '/settings/access-requests/[id]': { ad: 'Yetki Talebi', simge: ShieldQuestion, aciklama: 'İstenen değişiklik ve onayları', yetki: YETKI_ONAYI },
         },
@@ -270,7 +273,8 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ogeler: [
                     { href: '/settings/workflows', ad: 'İş Akışları', simge: Workflow, aciklama: 'Kayıtların aşamaları, ek onayları ve hatırlatmaları', yetki: AKIS_YONETENLER },
                     { href: '/settings/governance', ad: 'Denetim Kuralları', simge: ClipboardCheck, aciklama: 'Bağımsızlık, onaylar, bulgu süreleri ve denetim sıklığı', yetki: ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
-                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'SANCTION:PARAM_EDIT', 'ETHICS:ASSIGN'] },
+                    { href: '/settings/lists', ad: 'Listeler', simge: List, aciklama: 'Formlardaki seçim listeleri ve seçenekleri', yetki: AYAR_SAHIPLERI },
+                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: AYAR_SAHIPLERI },
                 ],
             },
             {
@@ -328,6 +332,9 @@ export const SAYFA_SEKMELERI = {
     uyumEkibi: ekipSekmeleri('/sanction/staff'),
     yaptirimListeleri: sekmeler('Tüm Listeler', '/sanction/lists', ...['masak', 'un', 'eu', 'ofac', 'custom'].map(l => `/sanction/lists/${l}`)),
 };
+
+/** Etik Hat ayrı bir modül değildir ama ayarları ayrı yönetilir. */
+export const ayarModulu = (m: ModulKodu | 'ethics') => (m === 'ethics' ? 'Etik Hat' : MODULLER[m].ad);
 
 export function modulBul(pathname: string): ModulKodu {
     const kok = pathname.split('/')[1];

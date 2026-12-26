@@ -7,6 +7,7 @@ import { getActiveGovernanceConfig } from '../../common/governance-config.types'
 import { ImzaService, type ImzaciTanimi } from '../../imza/imza.service';
 import { AuditLogService } from '../../common/logs/audit-log.service';
 import { ORG } from '../../common/org-config';
+import { ozelligi } from '../../common/listeler/listeler';
 import { PrismaService } from '../../common/prisma.service';
 import { gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
 import { EKIBIYLE, ekipGorunumu } from '../denetim-ekibi';
@@ -30,7 +31,6 @@ export interface HazirBelge { icerik: Buffer; ad: string; bicim: BelgeBicimi }
 const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
 const RISK: Kolon = { ad: 'Risk', etiket: riskRengi };
 const DURUM: Kolon = { ad: 'Durum', etiket: durumRengi };
-const SORUSTURMALAR = ['Soruşturma', 'İnceleme'];
 const SORUSTURMA_KISILERI = ['İncelenen', 'Bilgisine Başvurulan'];
 const tutar = (n: unknown, birim = 'TRY') => (n === null || n === undefined ? null : `${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${birim === 'TRY' ? 'TL' : birim}`);
 
@@ -67,7 +67,7 @@ export class DenetimBelgeleriService {
         const d = await this.denetim(id, user);
         if (d.status !== DENETIM.TAMAMLANDI) throw new BadRequestException('Rapor, denetim tamamlanınca imzaya açılır.');
         if (await this.imzalar.aktif('Audit', id)) throw new ConflictException('Rapor daha önce imzaya açılmış.');
-        const { ad, ayar, yaz } = SORUSTURMALAR.includes(d.type) ? this.sorusturmaTaslagi(d) : await this.raporTaslagi(d, user);
+        const { ad, ayar, yaz } = ozelligi('DENETIM_TURU', d.type) === 'SORUSTURMA' ? this.sorusturmaTaslagi(d) : await this.raporTaslagi(d, user);
         const { yazici, metin } = belgeKaydet(ayar);
         yaz(yazici);
         await this.imzalar.imzayaAc('Audit', id, [d.auditCode, ad].filter(Boolean).join(' - '), metin(), this.raporImzacilari(d));

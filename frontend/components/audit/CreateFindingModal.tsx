@@ -23,6 +23,8 @@ import { useParametreler } from '@/lib/parametre-api';
 import { formatDate } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { denetimKapali } from '@/lib/denetim-durumu';
+import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
+import { organizationApi, type Birim } from '@/lib/organization-api';
 
 interface CreateFindingModalProps {
     isOpen: boolean;
@@ -34,18 +36,7 @@ interface CreateFindingModalProps {
     initialFinding?: any;
 }
 
-const RISK_CATEGORIES = [
-    'Operasyonel', 'Finansal', 'Uyum', 'BT', 'İtibar', 'Suistimal', 'Mevzuat',
-    'Suç Gelirleri ve Yaptırım', 'Kişisel Veri Güvenliği', 'Bilgi Sistemleri Mevzuatı',
-    'Sızma Testi', 'İş Sürekliliği', 'Diğer'
-];
-
 const RISK_SEVIYELERI = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
-
-const KOK_NEDENLER = [
-    'Personel Eksikliği / Yetersizliği', 'Süreç / Prosedür Uyumsuzluğu', 'Sistem / Altyapı Yetersizliği', 'Kontrol Ortamının Zafiyeti',
-    'Mevzuat Uyumsuzluğu', 'Eğitim / Farkındalık Eksikliği', 'Diğer',
-];
 
 const secenek = (degerler: string[], bos?: string) => [...(bos ? [{ value: '', label: bos }] : []), ...degerler.map(d => ({ value: d, label: d }))];
 
@@ -86,8 +77,11 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     const [selectedRuleId, setSelectedRuleId] = useState<string>('');
     const [mevzuatKurallari, setMevzuatKurallari] = useState<SavingsFinanceRule[]>([]);
 
+    const kategoriler = useSecenekler('BULGU_KATEGORISI'), kokNedenler = useSecenekler('KOK_NEDEN'), denetimTurleri = useSecenekler('DENETIM_TURU'), birimTurleri = useSecenekler('BIRIM_TURU');
+    const [birimler, setBirimler] = useState<Birim[]>([]);
     useEffect(() => {
         if (!isOpen) return;
+        organizationApi.birimler().then(setBirimler).catch(() => setBirimler([]));
         orneklemApi.kurallar().then(setMevzuatKurallari).catch(() => showToast('Mevzuat kuralları yüklenemedi.', 'error'));
     }, [isOpen, showToast]);
 
@@ -108,7 +102,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         relatedFindingId: '',
         tags: [] as string[],
         workingPaperRef: '',
-        otherDescription: '', // For 'Diğer' category
         resolvedDuringAudit: false, // Denetim Esnasında Giderildi
         // RCM Entegrasyonu Verisi
         processId: '',
@@ -140,7 +133,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     solutionCategory: initialFinding.solutionCategory || '',
                     criteria: initialFinding.criteria || '',
                     content: initialFinding.description || '',
-                    rootCause: initialFinding.rootCause?.startsWith('Diğer: ') ? 'Diğer' : initialFinding.rootCause || '',
+                    rootCause: initialFinding.rootCause || '',
                     effect: initialFinding.effect || '',
                     inspectorRecommendation: initialFinding.recommendation || '',
                     dueDate: initialFinding.dueDate
@@ -153,7 +146,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     relatedFindingId: initialFinding.recurringFindingId || '',
                     tags: initialFinding.tags || [],
                     workingPaperRef: initialFinding.workpaperId || '',
-                    otherDescription: initialFinding.rootCause?.startsWith('Diğer: ') ? initialFinding.rootCause.slice(7) : '',
                     // RCM Entegrasyonu Kontrolü
                     processId: initialFinding.processId || '',
                     riskId: initialFinding.riskId || '',
@@ -188,7 +180,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 relatedFindingId: '',
                 tags: [],
                 workingPaperRef: '',
-                otherDescription: '',
                 resolvedDuringAudit: false,
                 // RCM Integration
                 processId: '',
@@ -342,7 +333,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             ...prev,
             title: rule.bulgu.baslik,
             risk: rule.riskLevel,
-            categories: Array.from(new Set([...prev.categories, 'Mevzuat', 'Uyum'])),
+            categories: Array.from(new Set([...prev.categories, ...kategoriler.filter(k => k.aktif && k.ozellik === 'MEVZUAT').map(k => k.ad)])),
             criteria: [rule.kural, rule.onceki].filter(Boolean).join('\n\n'),
             effect: rule.bulgu.etki,
             inspectorRecommendation: rule.bulgu.oneri,
@@ -364,8 +355,11 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         return safeAudits.find(a => String(a.id) === String(form.auditId));
     }, [audits, form.auditId]);
 
+    // Açıklama isteyen neden "Ad: açıklama" biçiminde tek alanda tutulur.
+    const aciklamaliNeden = kokNedenler.find(n => n.ozellik === 'ACIKLAMA' && (form.rootCause === n.ad || form.rootCause.startsWith(`${n.ad}: `)));
+    const kokNeden = aciklamaliNeden?.ad ?? form.rootCause;
     const sureler = useParametreler()?.findingPolicy;
-    const subeDenetimi = [selectedAudit?.type, selectedAudit?.department].some(m => /şube/.test((m ?? '').toLocaleLowerCase('tr-TR')));
+    const subeDenetimi = ozelligi(denetimTurleri, selectedAudit?.type) === 'SUBE' || ozelligi(birimTurleri, birimler.find(b => b.name === selectedAudit?.department)?.type) === 'SUBE';
     // Tebliğ edilmiş bulguda süre tebliğ tarihinden sayılır.
     const sureBasi = initialFinding?.notificationDate && editFindingId ? new Date(initialFinding.notificationDate) : undefined;
     const terminUyarisi = sureler ? terminHatasi(sureler, form.dueDate, form.risk, form.solutionCategory, subeDenetimi, sureBasi) : null;
@@ -394,7 +388,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 risk: form.risk,
                 description: form.content,
                 criteria: form.criteria,
-                rootCause: form.rootCause === 'Diğer' ? `Diğer: ${form.otherDescription}` : form.rootCause,
+                rootCause: form.rootCause,
                 effect: form.effect,
                 recommendation: form.inspectorRecommendation,
                 dueDate: form.dueDate,
@@ -484,11 +478,11 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         value={form.criteria} onChange={e => setForm({ ...form, criteria: e.target.value })}
                     />
                     <CustomSelect
-                        label="Kök Neden" value={form.rootCause} onChange={val => setForm({ ...form, rootCause: val as string })}
-                        options={secenek(form.rootCause && !KOK_NEDENLER.includes(form.rootCause) ? [form.rootCause, ...KOK_NEDENLER] : KOK_NEDENLER, 'Seçin')}
+                        label="Kök Neden" value={kokNeden} onChange={val => setForm({ ...form, rootCause: val as string })}
+                        options={[{ value: '', label: 'Seçin' }, ...secimler(kokNedenler, kokNeden)]}
                     />
-                    {form.rootCause === 'Diğer' && (
-                        <FormTextarea label="Kök Neden Açıklaması" required rows={2} value={form.otherDescription} onChange={e => setForm({ ...form, otherDescription: e.target.value })} />
+                    {aciklamaliNeden && (
+                        <FormTextarea label="Kök Neden Açıklaması" required rows={2} value={form.rootCause.slice(kokNeden.length + 2)} onChange={e => setForm({ ...form, rootCause: e.target.value ? `${kokNeden}: ${e.target.value}` : kokNeden })} />
                     )}
                     <FormTextarea
                         label="Etki" rows={3}
@@ -513,7 +507,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         <CustomSelect
                             label="Kategoriler" isMulti showSearch placeholder="Seçin"
                             value={form.categories} onChange={val => setForm({ ...form, categories: val as string[] })}
-                            options={secenek(Array.from(new Set([...RISK_CATEGORIES, ...form.categories])))}
+                            options={secimler(kategoriler, ...form.categories)}
                         />
                         <div>
                             <MoneyInput label="Tahmini Finansal Etki" value={form.financialImpact} onChange={e => setForm({ ...form, financialImpact: e.target.value })} />

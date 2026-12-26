@@ -18,7 +18,7 @@ import { auditApi } from '@/lib/audit-api';
 import { getAuditCode } from '@/lib/audit-utils';
 import { formatDate } from '@/lib/format-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
-import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
+import { useSecenekler } from '@/lib/listeler-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 const SUZULEN_DURUMLAR = [DENETIM.TASLAK, ...DENETIM_ETKIN, DENETIM.TAMAMLANDI, DENETIM.IPTAL, DENETIM.SILME_ONAYINDA];
@@ -30,11 +30,12 @@ export default function AuditsPage() {
     const baglantidanDurum = useSearchParams().get('status');
     const [personel, setPersonel] = useState<EkipKisisi[]>([]);
     const [yeniAcik, setYeniAcik] = useState(false);
+    const turler = useSecenekler('DENETIM_TURU');
     const liste = useSunucuListesi(
         ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number; durumSayilari: Record<string, number> }> => auditApi.getAudits({ ...i, search: ara, type: suzgec.denetimTuru.join(','), status: suzgec.durum.join(','), kisi: suzgec.gorevli.join(',') }),
         {
             ara: ['denetimNo', 'baslik', 'birim'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Denetimler okunamadı.',
-            suzgec: { denetimTuru: { secenekler: secenekler(DENETIM_TURLERI) }, durum: { secenekler: secenekler(SUZULEN_DURUMLAR), acilis: baglantidanDurum?.split(',') }, gorevli: { secenekler: personel.map(s => ({ value: s.id, label: s.displayName })) } },
+            suzgec: { denetimTuru: { secenekler: turler.map(t => ({ value: t.ad, label: t.ad })) }, durum: { secenekler: secenekler(SUZULEN_DURUMLAR), acilis: baglantidanDurum?.split(',') }, gorevli: { secenekler: personel.map(s => ({ value: s.id, label: s.displayName })) } },
         },
     );
     const { suz } = liste;

@@ -77,23 +77,8 @@ export function parseScopeBulletItems(scope?: string): string[] {
         .filter(Boolean);
 }
 
-/**
- * Denetim türüne göre 5. maddedeki rapor adını döndürür (örn. "Süreç Denetimi" -> "Süreç Denetim Raporu").
- */
-export function getReportLabelForAuditType(auditType?: string): string {
-    const t = (auditType || 'Süreç Denetimi').trim();
-    const lower = t.toLocaleLowerCase('tr-TR');
-    if (lower.includes('süreç')) return 'Süreç Denetim Raporu';
-    if (lower.includes('şube')) return 'Şube Denetim Raporu';
-    if (lower.includes('bilgi teknoloji') || lower.startsWith('bt')) return 'Bilgi Teknolojileri Denetim Raporu';
-    if (lower.includes('uyum')) return 'Uyum Denetim Raporu';
-    if (lower.includes('birim')) return 'Birim Denetim Raporu';
-    if (lower.includes('inceleme')) return 'İnceleme Raporu';
-    if (lower.includes('soruşturma')) return 'Soruşturma Raporu';
-    if (lower.includes('takip')) return 'Takip Denetim Raporu';
-    if (lower.includes('danışman')) return 'Danışmanlık Raporu';
-    return 'İç Denetim Raporu';
-}
+/** Denetim türünden rapor adı: "Süreç Denetimi" → "Süreç Denetim Raporu", "Soruşturma" → "Soruşturma Raporu" */
+export const getReportLabelForAuditType = (tur?: string) => (tur?.trim() ? `${tur.trim().replace(/ Denetimi$/, ' Denetim')} Raporu` : 'İç Denetim Raporu');
 
 function getAuditPeriodDisplay(audit: any): string {
     if (audit?.period && String(audit.period).trim()) return String(audit.period).trim();
@@ -109,7 +94,7 @@ function getAuditPeriodDisplay(audit: any): string {
 export function buildAssignmentLetterText(audit: any, staffList: any[] = []): string {
     const auditCode = getAuditCode(audit, '-');
     const title = audit?.title || 'Denetim Görevi';
-    const type = audit?.type || 'Süreç Denetimi';
+    const type = audit?.type || 'İç Denetim';
     const period = getAuditPeriodDisplay(audit);
     const unit = audit?.department || audit?.AuditableUnit?.name || audit?.auditableUnit?.name || 'İlgili Birim';
     const startDate = formatDate(audit?.plannedStartDate || audit?.startDate);
@@ -162,7 +147,7 @@ ${ORG.departmentName}`;
  */
 export function buildOpeningScopeLetterText(audit: any, staffList: any[] = []): string {
     const title = audit?.title || 'Denetim Görevi';
-    const type = audit?.type || 'Süreç Denetimi';
+    const type = audit?.type || 'İç Denetim';
     const period = getAuditPeriodDisplay(audit);
     const unit = audit?.department || audit?.AuditableUnit?.name || audit?.auditableUnit?.name || 'İlgili Birim';
     const startDate = formatDate(audit?.plannedStartDate || audit?.startDate);

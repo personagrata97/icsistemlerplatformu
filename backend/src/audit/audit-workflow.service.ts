@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Audit, Prisma } from '@prisma/client';
+import { ozelligi } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { ekDurumu, ekOnayIster } from '../common/akis-ayari/ek-durum';
 import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
@@ -211,7 +212,7 @@ export class AuditWorkflowService implements OnModuleInit {
 
     /** Tamamlanan denetim, denetim evrenindeki birimin son ve sonraki denetim bilgisini günceller. */
     private async evreniGuncelle(d: EkipliAudit) {
-        if (!d.auditableUnitId || d.type.startsWith('Danışmanlık') || d.type.startsWith('Takip')) return;
+        if (!d.auditableUnitId || ['DANISMANLIK', 'TAKIP'].includes(ozelligi('DENETIM_TURU', d.type) ?? '')) return;
         const birim = await this.prisma.auditableUnit.findUnique({ where: { id: d.auditableUnitId }, select: { auditCycle: true } });
         if (!birim) return;
         const bugun = new Date();

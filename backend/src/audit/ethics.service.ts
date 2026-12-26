@@ -4,6 +4,7 @@ import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestEx
 import { ZamanlanmisGorev } from '../common/request-context';
 import { CronExpression } from '@nestjs/schedule';
 import { OnEvent } from '@nestjs/event-emitter';
+import { varsayilani } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
 import { NotificationService } from '../common/notification/notification.service';
@@ -776,7 +777,7 @@ export class EthicsService implements OnModuleInit {
     }) {
         try {
             const report = await this.bildirimYaz({
-                type: this.detectReportType(emailData.subject, emailData.textContent),
+                type: varsayilani('ETIK_KONU', 'E_POSTA'),
                 anonymous: false,
                 name: emailData.fromName || emailData.from.split('@')[0],
                 email: emailData.from,
@@ -818,22 +819,6 @@ export class EthicsService implements OnModuleInit {
             this.logger.error('Failed to create ethics report from email', error);
             throw error;
         }
-    }
-
-    /**
-     * Detect report type from email subject/content
-     */
-    private detectReportType(subject: string, content: string): string {
-        const text = `${subject} ${content}`.toLowerCase();
-
-        if (text.includes('rüşvet') || text.includes('yolsuzluk')) return 'Yolsuzluk';
-        if (text.includes('taciz') || text.includes('mobbing')) return 'Taciz';
-        if (text.includes('hırsızlık') || text.includes('zimmet')) return 'Hırsızlık/Zimmet';
-        if (text.includes('çıkar çatışması')) return 'Çıkar Çatışması';
-        if (text.includes('bilgi güvenliği') || text.includes('veri ihlali')) return 'Bilgi Güvenliği';
-        if (text.includes('ayrımcılık')) return 'Ayrımcılık';
-
-        return 'Genel Şikayet';
     }
 
     /**

@@ -1,5 +1,6 @@
 import { Injectable, ForbiddenException, BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
+import { listedeOlmali } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NumaraService } from '../common/numara/numara.service';
@@ -191,12 +192,14 @@ export class FindingService {
             const kodOneki = audit.AuditableUnit?.code || audit.AuditableUnit?.name?.replace(/\s/g, '').slice(0, 3).toLocaleUpperCase('tr-TR');
 
             if (data.dueDate) {
-                terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: subeMi(audit.type, audit.department, data.department) });
+                terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: await subeMi(this.prisma, audit.type, audit.department, data.department) });
             }
 
             await this.kagitDenetimeAit(data.workpaperId || data.workingPaperRef, audit.id);
             const effectiveDepartment = data.department || audit.department || user?.department || 'Genel';
             const categoryStr = Array.isArray(data.category) ? data.category.join(', ') : (data.category || null);
+            listedeOlmali('BULGU_KATEGORISI', 'Bulgu kategorileri', categoryStr);
+            listedeOlmali('KOK_NEDEN', 'Kök nedenler', data.rootCause);
             let autoRecurring = Boolean(data.isRecurring || data.isRepeatFinding);
             let autoRecurringFindingId = data.recurringFindingId || data.relatedFindingId || null;
             let autoRecurringNote = data.recurringNote || null;
@@ -279,9 +282,10 @@ export class FindingService {
         const finding = await this.gorulebilirOlmali(id, user);
 
         if (data.dueDate && icerikDuzenlenebilir(finding)) {
+            const denetim = await this.prisma.audit.findUnique({ where: { id: finding.auditId }, select: { type: true } });
             terminKontrolu({
                 termin: data.dueDate, baslangic: finding.notificationDate, risk: data.risk || finding.risk,
-                cozum: data.solutionCategory !== undefined ? data.solutionCategory : finding.solutionCategory, sube: subeMi(finding.department, data.department),
+                cozum: data.solutionCategory !== undefined ? data.solutionCategory : finding.solutionCategory, sube: await subeMi(this.prisma, denetim?.type, finding.department, data.department),
             });
         }
 
@@ -306,6 +310,8 @@ export class FindingService {
                 if (ayniDeger((finding as any)[alan], deger)) continue;
                 throw new BadRequestException(`"${finding.status}" durumundaki bulgunun içeriği değiştirilemez.${finding.notificationDate ? '' : ' Değişiklik için revizyon isteyin.'}`);
             }
+            if (alan === 'category') listedeOlmali('BULGU_KATEGORISI', 'Bulgu kategorileri', deger, finding.category);
+            if (alan === 'rootCause') listedeOlmali('KOK_NEDEN', 'Kök nedenler', deger, finding.rootCause);
             updateData[alan] = deger;
         }
         updateData.lastEditedAt = new Date();

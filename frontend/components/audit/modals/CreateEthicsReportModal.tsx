@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
-import { ETHICS_CATEGORIES } from '@/lib/audit-utils';
+import { secimler, useSecenekler } from '@/lib/listeler-api';
 import { Check, AlertCircle } from 'lucide-react';
 import { FileUpload } from '@/components/ui/FileUpload';
 import FormInput from '@/components/ui/FormInput';
@@ -19,11 +19,12 @@ export default function CreateEthicsReportModal({
     onClose,
     onSave
 }: CreateEthicsReportModalProps) {
+    const konular = useSecenekler('ETIK_KONU');
     const [loading, setLoading] = useState(false);
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     const [successData, setSuccessData] = useState<{ trackingCode?: string } | null>(null);
     const [formData, setFormData] = useState({
-        type: ETHICS_CATEGORIES[0].value,
+        type: '',
         source: '',
         priority: 'Orta' as const,
         description: '',
@@ -34,7 +35,7 @@ export default function CreateEthicsReportModal({
 
     const handleClose = () => {
         setFormData({
-            type: ETHICS_CATEGORIES[0].value,
+            type: '',
             source: '',
             priority: 'Orta' as const,
             description: '',
@@ -74,7 +75,7 @@ export default function CreateEthicsReportModal({
             size="lg"
             footer={successData
                 ? <ModalFooter onCancel={handleClose} />
-                : <ModalFooter onCancel={handleClose} submitText="Kaydet" onSubmit={handleSave} loading={loading} disabled={!formData.description.trim() || !formData.source} />
+                : <ModalFooter onCancel={handleClose} submitText="Kaydet" onSubmit={handleSave} loading={loading} disabled={!formData.type || !formData.description.trim() || !formData.source} />
             }
         >
             {successData ? (
@@ -101,10 +102,10 @@ export default function CreateEthicsReportModal({
                 <div className="space-y-5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect
-                            label="Konu" required
+                            label="Konu" required placeholder="Konu seçin"
                             value={formData.type}
                             onChange={(v) => setFormData({ ...formData, type: v as string })}
-                            options={ETHICS_CATEGORIES}
+                            options={secimler(konular)}
                         />
                         <div className="grid grid-cols-2 gap-3">
                             <CustomSelect

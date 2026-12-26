@@ -2,16 +2,24 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { rolKullanicisi } from '../../../test/rol-kullanicisi';
 import { HAZIR_ROLLER, ROL, YETKILER } from '../permission-catalog';
+import { OTURUM_YETERLI_KEY, PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { BIRIME_ACIK_KEY } from '../decorators/unit-access.decorator';
 import { PermissionsGuard } from './permissions.guard';
 
 describe('PermissionsGuard', () => {
-    const reflector = new Reflector();
-    const guard = new PermissionsGuard(reflector);
+    const guard = new PermissionsGuard(new Reflector());
+    interface Isaret { isPublic?: boolean; permissions?: string[]; oturumYeterli?: boolean; birimeAcik?: boolean }
+    let isaretler: { uc: object; sinif: object };
+    const isaretli = (m: Isaret) => {
+        const hedef = () => undefined;
+        for (const [k, d] of Object.entries({ [IS_PUBLIC_KEY]: m.isPublic, [PERMISSIONS_KEY]: m.permissions, [OTURUM_YETERLI_KEY]: m.oturumYeterli, [BIRIME_ACIK_KEY]: m.birimeAcik })) if (d !== undefined) Reflect.defineMetadata(k, d, hedef);
+        return hedef;
+    };
+    const uc = (m: Isaret, sinif: Isaret = {}) => { isaretler = { uc: isaretli(m), sinif: isaretli(sinif) }; };
     const istek = (user: any) => ({
-        getHandler: () => null, getClass: () => null, switchToHttp: () => ({ getRequest: () => ({ user }) }),
+        getHandler: () => isaretler.uc, getClass: () => isaretler.sinif, switchToHttp: () => ({ getRequest: () => ({ user }) }),
     }) as unknown as ExecutionContext;
-    const uc = (meta: { isPublic?: boolean; permissions?: string[]; oturumYeterli?: boolean; birimeAcik?: boolean }) =>
-        jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((k: any) => (meta as any)[k]);
 
     it('herkese açık uca oturumsuz erişilir', () => {
         uc({ isPublic: true });
@@ -36,6 +44,14 @@ describe('PermissionsGuard', () => {
     it('eksik yetkiyi mesajda adıyla söyler', () => {
         uc({ permissions: ['AUDIT:FINDING_APPROVE'] });
         expect(() => guard.canActivate(istek(rolKullanicisi(ROL.MUFETTIS)))).toThrow('Bulguyu onaylama');
+    });
+    it('uçtaki işaret sınıfa konan kuralın önüne geçer', () => {
+        uc({ oturumYeterli: true }, { permissions: ['ADMIN:ORG_MANAGE'] });
+        expect(guard.canActivate(istek(rolKullanicisi(ROL.MUFETTIS)))).toBe(true);
+        uc({ permissions: ['ADMIN:ORG_MANAGE'] }, { oturumYeterli: true });
+        expect(() => guard.canActivate(istek(rolKullanicisi(ROL.MUFETTIS)))).toThrow(ForbiddenException);
+        uc({}, { permissions: ['ADMIN:ORG_MANAGE'] });
+        expect(() => guard.canActivate(istek(rolKullanicisi(ROL.MUFETTIS)))).toThrow(ForbiddenException);
     });
     it('sayılan yetkilerden biri yeterlidir', () => {
         uc({ permissions: ['RISK:VIEW', 'AUDIT:VIEW'] });

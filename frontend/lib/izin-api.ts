@@ -5,7 +5,6 @@ import { istek } from './http';
 import type { CalismaModulu } from './profile-api';
 
 export const IZIN = { BEKLEMEDE: 'Beklemede', ONAYLI: 'Onaylandı', RET: 'Reddedildi', IPTAL: 'İptal Edildi' } as const;
-export const IZIN_TURLERI = ['Yıllık İzin', 'Geçici Görevlendirme', 'Eğitim Görevlendirmesi', 'Sağlık Raporu', 'Mazeret İzni', 'Doğum ya da Babalık İzni', 'Evlilik İzni', 'Ölüm İzni', 'Ücretsiz İzin', 'İdari İzin'];
 export const izinBekliyor = (durum: string) => durum === IZIN.BEKLEMEDE || durum === 'Planlandı';
 
 /** Onaylı izin bugünü kapsıyor mu; son gün de izinlidir. */

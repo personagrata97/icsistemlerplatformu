@@ -4,6 +4,7 @@ import { ZamanlanmisGorev } from '../common/request-context';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
+import { listedeOlmali, secenekler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
@@ -14,8 +15,8 @@ import { PlanService } from './plan/plan.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { calisabilir, DenetimBaglami, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIBIYLE, EKIP_ROLU, ekipGorunumu } from './denetim-ekibi';
+import { denetimAnahtari } from '../common/numara/numara';
 import { NumaraService } from '../common/numara/numara.service';
-import { DENETIM_TURLERI } from './denetim-turleri';
 import type { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -241,7 +242,7 @@ export class AuditService {
             if (denetim.supervisorId && !gozetimId) throw new BadRequestException('Gözetim sorumlusu boş bırakılamaz; yerine geçecek kişiyi seçin.');
         }
         if (kod !== denetim.auditCode) await this.denetimNumarasi(kod ?? undefined, sabitlenen.type, id);
-        if (sabitlenen.type !== denetim.type && !DENETIM_TURLERI.includes(sabitlenen.type)) throw new BadRequestException('Denetim türü geçersiz.');
+        if (sabitlenen.type !== denetim.type && !secenekler('DENETIM_TURU').some(t => t.ad === sabitlenen.type && t.aktif)) throw new BadRequestException('Denetim türü geçersiz.');
         if (birim && !data.allowParallel) await this.birimdeSurenDenetim(birim.id, id);
 
         const mevcutlar = [...uyeler, denetim.supervisorId];
@@ -254,6 +255,8 @@ export class AuditService {
 
         const { objective, scope, methodology, criteria, opinion, executiveSummary, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
             investigationSummary, investigationFindings, investigationOpinion } = data;
+        listedeOlmali('OLAY_TURU', 'Olay türü', fraudType, denetim.fraudType);
+        listedeOlmali('DISIPLIN_ONERISI', 'Disiplin önerisi', disciplinaryAction, denetim.disciplinaryAction);
         const icerik = { objective, scope, methodology, criteria, opinion, executiveSummary, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
             investigationSummary, investigationFindings, investigationOpinion };
 
@@ -307,7 +310,7 @@ export class AuditService {
 
     private async denetimNumarasi(istenen: string | undefined, tur: string, haricId?: string) {
         const kod = istenen?.trim().toLocaleUpperCase('tr-TR');
-        if (!kod) return this.numaralar.sonraki(`DENETIM:${tur}`);
+        if (!kod) return this.numaralar.sonraki(denetimAnahtari(tur));
         const var_ = await this.prisma.audit.findFirst({ where: { auditCode: kod, ...(haricId ? { id: { not: haricId } } : {}) }, select: { id: true } });
         if (var_) throw new ConflictException('Bu numarayla kayıtlı başka bir denetim var.');
         return kod;

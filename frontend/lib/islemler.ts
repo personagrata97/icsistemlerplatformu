@@ -55,6 +55,7 @@ export const ISLEMLER = {
     altBirimEkle: i('Alt Birim Ekle', Plus),
     birimeBagla: i('Birime Bağla', Link2),
     kadroyaBagla: i('Ünvana Bağla', Link2),
+    secenegeBagla: i('Seçeneğe Bağla', Link2),
     listeyeEkle: i('Listeye Ekle', Plus),
     yukariAl: i('Yukarı Al', ArrowUp),
     asagiAl: i('Aşağı Al', ArrowDown),

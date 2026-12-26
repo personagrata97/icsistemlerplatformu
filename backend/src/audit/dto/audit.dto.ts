@@ -4,7 +4,7 @@ import {
 } from 'class-validator';
 import { Kimlik, Metin, Tarih } from '../../common/alanlar';
 import { DENETIM_ISLEMLERI, DenetimIslemi } from '../denetim-akisi';
-import { DENETIM_TURLERI } from '../denetim-turleri';
+import { Listeden } from '../../common/listeler/listeden';
 import { EKIP_ROLU, EkipRolu } from '../denetim-ekibi';
 
 const METIN = 10000;
@@ -68,7 +68,7 @@ export class CreateAuditDto extends DenetimAlanlari {
     @IsString() @IsNotEmpty({ message: 'Denetim başlığı zorunludur.' }) @MaxLength(300, { message: 'Denetim başlığı en fazla 300 karakter olabilir.' })
     title: string;
 
-    @IsIn(DENETIM_TURLERI, { message: 'Denetim türü geçersiz.' })
+    @Listeden('Denetim türü', 'DENETIM_TURU', { zorunlu: true, yeni: true })
     type: string;
 
     @IsString() @IsNotEmpty({ message: 'Denetlenecek birim zorunludur.' })

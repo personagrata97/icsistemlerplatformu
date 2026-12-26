@@ -1,10 +1,10 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ETHICS_CATEGORIES } from '@/lib/audit-utils';
+import { listeApi } from '@/lib/listeler-api';
 import { getRiskDotColor, normalizeRiskLevel } from '@/lib/risk-colors';
 import { Send, AlertTriangle, Shield, CheckCircle, Search, MessageSquare, History, Lock, UserCheck, Copy, Check, Info, X, Paperclip } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -52,6 +52,8 @@ export default function PublicEthicsPortalPage() {
 
     const [mode, setMode] = useState<PortalMode>('landing');
     const [trackingResult, setTrackingResult] = useState<string | null>(null);
+    const [konular, setKonular] = useState<string[]>([]);
+    useEffect(() => { listeApi.etikKonulari().then(setKonular).catch(e => showToast(getUserErrorMessage(e, 'Bildirim konuları okunamadı.'), 'error')); }, [showToast]);
     const [queryCode, setQueryCode] = useState('');
     const [reportDetails, setReportDetails] = useState<any>(null);
     const [sorgulananKod, setSorgulananKod] = useState('');
@@ -371,12 +373,12 @@ export default function PublicEthicsPortalPage() {
                                         rules={{ required: true }}
                                         render={({ field }) => (
                                             <CustomSelect
-                                                label="Bildirim Kategorisi"
+                                                label="Konu"
                                                 required
                                                 value={field.value}
                                                 onChange={field.onChange}
-                                                options={ETHICS_CATEGORIES}
-                                                placeholder="Seçin..."
+                                                options={konular.map(k => ({ value: k, label: k }))}
+                                                placeholder="Konu seçin"
                                                 error={!!errors.type}
                                             />
                                         )}
@@ -404,7 +406,7 @@ export default function PublicEthicsPortalPage() {
                                      label="Detaylı Açıklama"
                                      required
                                      rows={5}
-                                     placeholder="Olay yerini, zamanını, varsa şahitleri ve olayı detaylıca anlatınız..."
+                                     placeholder="Olayı; yerini, zamanını ve varsa tanıklarını yazarak anlatın"
                                      helperText="En az 50 karakter"
                                      error={errors.description ? 'Gerekli karakter sayısına ulaşılmadı' : undefined}
                                      {...register('description', { required: true, minLength: 50 })}
@@ -548,7 +550,7 @@ export default function PublicEthicsPortalPage() {
         timelineItems.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
         // Map Turkish category name
-        const mappedCategory = ETHICS_CATEGORIES.find(c => c.value === reportDetails.type)?.label || reportDetails.type;
+        const mappedCategory = reportDetails.type;
 
         return (
             <div className="min-h-screen max-h-screen bg-slate-50 font-poppins flex flex-col overflow-hidden pb-4">

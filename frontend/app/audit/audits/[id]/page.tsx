@@ -39,6 +39,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import { takvimApi } from '@/lib/takvim-api';
 import { DENETIM, denetimKapali } from '@/lib/denetim-durumu';
+import { ozelligi, useSecenekler } from '@/lib/listeler-api';
 
 const opinionOptions = [
     { value: "Olumlu - Etkin", label: "Olumlu (Etkin)", subtitle: "Kontroller etkin, riskler yeterli düzeyde yönetiliyor", className: "text-emerald-700 bg-emerald-50" },
@@ -60,6 +61,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const router = useRouter();
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
+    const turler = useSecenekler('DENETIM_TURU');
     const id = params.id as string;
 
     const gozetimYetkisi = yetkili('AUDIT:FINDING_SUPERVISE');
@@ -287,7 +289,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
                     {effectiveTab === 'report' && (
                         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                             {auditData.type === 'Soruşturma' || auditData.type === 'İnceleme' ? (
+                             {ozelligi(turler, auditData.type) === 'SORUSTURMA' ? (
                                  <InvestigationReportSection
                                      duzenlenebilir={!!akis?.icerikDuzenlenebilir}
                                      auditId={id}

@@ -20,7 +20,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Switch from '@/components/ui/Switch';
-import { DISCIPLINARY_ACTIONS } from '@/lib/audit-utils';
+import { secimler, useSecenekler } from '@/lib/listeler-api';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import KisiSecimi from '@/components/shared/KisiSecimi';
 import EvidenceList from '@/components/audit/ethics/EvidenceList';
@@ -96,6 +96,7 @@ export default function ViewEthicsReportModal({
     const [disciplinaryActionDetails, setDisciplinaryActionDetails] = useState('');
     // linkedFindingId and linkedAuditIds defined below
     const [findings, setFindings] = useState<any[]>([]);
+    const oneriler = useSecenekler('DISIPLIN_ONERISI');
     const [audits, setAudits] = useState<any[]>([]);
 
     // Assignment states
@@ -183,8 +184,7 @@ export default function ViewEthicsReportModal({
         try {
             const data = await auditApi.getAudits();
             const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
-            // Filter to investigation/review type audits
-            setAudits(list.filter((a: any) => ['Soruşturma', 'İnceleme', 'Süreç Denetimi', 'Şube Denetimi'].includes(a.type)));
+            setAudits(list);
         } catch (error) {
             console.error('Failed to load audits', error);
             setAudits([]);
@@ -318,12 +318,7 @@ export default function ViewEthicsReportModal({
             isOpen={isOpen}
             onClose={onClose}
             title="Bildirim Detayı"
-                altBaslik={[({
- 'Cikar': 'Çıkar Çatışması',
- 'Soruşturma': 'Soruşturma',
- 'Inceleme': 'İnceleme',
- 'Diger': 'Diğer'
-                            } as Record<string, string>)[report.type] || report.type, report.recordNo && `Kayıt No: ${report.recordNo}`].filter(Boolean).join(' · ')}
+            altBaslik={[report.type, report.recordNo && `Kayıt No: ${report.recordNo}`].filter(Boolean).join(' · ')}
             size="xl"
             footer={
                 activeTab === 'close' ? (
@@ -847,7 +842,7 @@ export default function ViewEthicsReportModal({
                                                         parts[0] = v as string;
                                                         setDisciplinaryActionDetails(parts.join('|'));
                                                     }}
-                                                    options={DISCIPLINARY_ACTIONS}
+                                                    options={secimler(oneriler, disciplinaryActionDetails.split('|')[0])}
                                                     placeholder="Seçin..."
                                                 />
                                                 <div>

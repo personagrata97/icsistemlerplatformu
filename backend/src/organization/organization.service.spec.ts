@@ -1,10 +1,8 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { geciciVeritabani } from '../../test/gecici-veritabani';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import type { PrismaService } from '../common/prisma.service';
 import { OrganizationService } from './organization.service';
-import { BIRIM_TURLERI, kodUret, semaSirasi } from './sema';
+import { kodUret, semaSirasi } from './sema';
 import { KadroService } from './kadro.service';
 
 describe('Organizasyon', () => {
@@ -128,10 +126,6 @@ describe('Organizasyon', () => {
 });
 
 describe('Şema yardımcıları', () => {
-    it('ekrandaki birim türleri sunucudakilerle aynıdır', () => {
-        const ekran = fs.readFileSync(path.join(__dirname, '../../../frontend/lib/organization-api.ts'), 'utf8').match(/BIRIM_TURLERI = \[(.*?)\]/)![1];
-        expect(ekran.split(',').map(t => t.trim().replace(/'/g, ''))).toEqual(BIRIM_TURLERI);
-    });
     it('kod addan üretilir', () => {
         expect(kodUret('Bilgi Teknolojileri Müdürlüğü', 'Müdürlük', [])).toBe('BT-MÜD');
         expect(kodUret('Bilgi Teknolojileri Müdürlüğü', 'Müdürlük', ['BT-MÜD'])).toBe('BT-MÜD-2');

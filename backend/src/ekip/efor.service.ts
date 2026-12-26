@@ -7,7 +7,8 @@ import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
-import { ACIK_EFOR, ayAraligi, CALISMA_TURLERI, EFOR, EFOR_YONETICISI, EforDto, EforKarariDto, EforModulu, GOREV_DISI, YeniEforDto } from './efor.dto';
+import { ozelligi, secenekler } from '../common/listeler/listeler';
+import { ACIK_EFOR, ayAraligi, CALISMA_LISTESI, EFOR, EFOR_YONETICISI, EforDto, EforKarariDto, EforModulu, YeniEforDto } from './efor.dto';
 import { EkipService } from './ekip.service';
 import { IZIN } from './izin.dto';
 
@@ -121,7 +122,7 @@ export class EforService {
             ay, bekleyenAylar: [...new Set(bekleyen.map(e => e.date.slice(0, 7)))].sort(),
             ekip: ekip.map(k => {
                 const kayitlar = liste.filter(e => e.userId === k.id).map(e => saatli(denetimi(e)));
-                const gorevDisi = topla(kayitlar.filter(e => GOREV_DISI.includes(e.activityType)));
+                const gorevDisi = topla(kayitlar.filter(e => ozelligi(CALISMA_LISTESI[modul], e.activityType) === 'GOREV_DISI'));
                 const toplam = topla(kayitlar);
                 return { id: k.id, displayName: k.displayName, title: k.title, kendisi: k.id === user.id, toplam, gorevDisi, gorev: Math.round((toplam - gorevDisi) * 100) / 100, bekleyen: kayitlar.filter(e => e.status === EFOR.ONAYDA).length, kayitlar };
             }),
@@ -169,9 +170,10 @@ export class EforService {
         if (!(await this.ekip.ekipteMi(user.id, modul))) throw new ForbiddenException('Bu modülün ekibinde değilsiniz.');
         const date = dto.date.slice(0, 10);
         if (date > gunAnahtari(new Date())) throw new BadRequestException('İleri tarihli efor yazılamaz.');
-        if (!(CALISMA_TURLERI[modul] as readonly string[]).includes(activityType)) throw new BadRequestException('Çalışma türü bu modülde kullanılmıyor.');
+        const tur = secenekler(CALISMA_LISTESI[modul]).find(s => s.ad === activityType);
+        if (!tur) throw new BadRequestException('Çalışma türü bu modülde kullanılmıyor.');
         if (auditId) {
-            if (modul !== 'AUDIT' || GOREV_DISI.includes(activityType)) throw new BadRequestException('Bu çalışma türü bir denetime bağlanmaz.');
+            if (modul !== 'AUDIT' || tur.ozellik === 'GOREV_DISI') throw new BadRequestException('Bu çalışma türü bir denetime bağlanmaz.');
             if (!(await this.prisma.audit.count({ where: { AND: [{ id: auditId }, this.gorevi(user)] } }))) throw new BadRequestException('Yalnızca görevli olduğunuz denetime efor yazabilirsiniz.');
         }
         const ayniGun = await this.prisma.auditTimesheet.findMany({ where: { userId: user.id, date, ...(haricId && { id: { not: haricId } }) }, select: { hours: true } });

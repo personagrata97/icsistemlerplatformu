@@ -1,7 +1,8 @@
 import { EvetHayir, Kimlik, Metin, Eposta, Secenek } from '../common/alanlar';
 import { applyDecorators } from '@nestjs/common';
 import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsOptional } from 'class-validator';
-import { BIRIM_TURLERI, MODUL_KODLARI } from './sema';
+import { Listeden } from '../common/listeler/listeden';
+import { MODUL_KODLARI } from './sema';
 
 const Liste = (ad: string, enCok: number) => applyDecorators(IsOptional(), IsArray({ message: `${ad} geçersiz.` }), ArrayMaxSize(enCok, { message: `${ad} en fazla ${enCok} olabilir.` }));
 
@@ -9,7 +10,7 @@ export class BirimDto {
     @Metin('Birim adı', { zorunlu: true, enAz: 2, enFazla: 200 }) name: string;
     /** Boş bırakılırsa addan üretilir */
     @Metin('Birim kodu', { enFazla: 20 }) code?: string | null;
-    @Secenek('Birim türü', BIRIM_TURLERI, { zorunlu: true }) type: string;
+    @Listeden('Birim türü', 'BIRIM_TURU', { zorunlu: true }) type: string;
     @Kimlik('Bağlı olduğu birim') parentId?: string | null;
     @Liste('Yürüttüğü modüller', 4) @IsIn([...MODUL_KODLARI], { each: true, message: 'Modül geçersiz.' }) moduller?: string[];
     @Kimlik('Birim sorumlusu') sorumluId?: string | null;

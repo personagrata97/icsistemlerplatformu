@@ -27,10 +27,13 @@ const uclar: Uc[] = kaynaklar.filter(f => f.endsWith('.controller.ts')).flatMap(
     .filter(c => typeof c === 'function' && Reflect.hasMetadata(PATH_METADATA, c))
     .flatMap(c => Object.getOwnPropertyNames(c.prototype).map(ad => c.prototype[ad]).filter(m => typeof m === 'function' && Reflect.hasMetadata(METHOD_METADATA, m)).map(m => {
         const oku = (k: string) => Reflect.getMetadata(k, m) ?? Reflect.getMetadata(k, c);
+        // Uca en yakın kural geçerlidir (permissions.guard.ts).
+        const yer = [m, c].find(h => Reflect.hasMetadata(PERMISSIONS_KEY, h) || Reflect.hasMetadata(OTURUM_YETERLI_KEY, h));
+        const oturum = !!yer && !Reflect.hasMetadata(PERMISSIONS_KEY, yer);
         const adres = [Reflect.getMetadata(PATH_METADATA, c), Reflect.getMetadata(PATH_METADATA, m)].map(p => String(p).replace(/^\/|\/$/g, '')).filter(Boolean).join('/');
         return {
             yol: `${RequestMethod[Reflect.getMetadata(METHOD_METADATA, m)]} /${adres}`,
-            acik: Boolean(oku(IS_PUBLIC_KEY)), oturum: Boolean(oku(OTURUM_YETERLI_KEY)), birim: Boolean(oku(BIRIME_ACIK_KEY)), yetkiler: oku(PERMISSIONS_KEY) ?? [],
+            acik: Boolean(oku(IS_PUBLIC_KEY)), oturum, birim: Boolean(oku(BIRIME_ACIK_KEY)), yetkiler: oturum ? [] : oku(PERMISSIONS_KEY) ?? [],
         };
     }));
 

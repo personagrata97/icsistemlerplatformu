@@ -15,6 +15,8 @@ import { JobProgressService } from './job-progress.service';
 import { JobProgressController } from './job-progress.controller';
 import { KanitController } from './kanit/kanit.controller';
 import { KanitService } from './kanit/kanit.service';
+import { ListeController } from './listeler/liste.controller';
+import { ListeService } from './listeler/liste.service';
 import { NumaraController } from './numara/numara.controller';
 import { NumaraService } from './numara/numara.service';
 import { KurumController } from './kurum/kurum.controller';
@@ -23,7 +25,7 @@ import { TakvimService } from './takvim/takvim.service';
 
 @Global()
 @Module({
-    controllers: [LogsController, SecureFileController, GovernanceController, KurumController, JobProgressController, KanitController, TakvimController, NumaraController, AkisController],
+    controllers: [LogsController, SecureFileController, GovernanceController, KurumController, JobProgressController, KanitController, TakvimController, NumaraController, ListeController, AkisController],
     providers: [
         PrismaService,
         AuditLogService,
@@ -33,6 +35,7 @@ import { TakvimService } from './takvim/takvim.service';
         KanitService,
         TakvimService,
         NumaraService,
+        ListeService,
         EkOnayService,
         IsAkisiService,
         {

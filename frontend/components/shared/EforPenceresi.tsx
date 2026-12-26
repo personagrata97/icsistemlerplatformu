@@ -11,7 +11,8 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { gunu } from '@/lib/alanlar';
-import { CALISMA_TURLERI, eforApi, GOREV_DISI, type Efor, type EforDenetimi, type EforModulu } from '@/lib/efor-api';
+import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
+import { CALISMA_LISTESI, eforApi, type Efor, type EforDenetimi, type EforModulu } from '@/lib/efor-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface EforPenceresiProps {
@@ -35,7 +36,8 @@ export default function EforPenceresi({ modul, efor, denetimler, denetim, onKapa
     const [mesgul, setMesgul] = useState(false);
     const yaz = (alan: Partial<typeof form>) => setForm(f => ({ ...f, ...alan }));
     const saat = Number(form.hours);
-    const gorevDisi = GOREV_DISI.includes(form.activityType);
+    const turler = useSecenekler(CALISMA_LISTESI[modul]);
+    const gorevDisi = ozelligi(turler, form.activityType) === 'GOREV_DISI';
     const secenekler = denetim ? [denetim] : efor?.audit && !denetimler.some(d => d.id === efor.audit!.id) ? [efor.audit, ...denetimler] : denetimler;
 
     const kaydet = async () => {
@@ -64,7 +66,7 @@ export default function EforPenceresi({ modul, efor, denetimler, denetim, onKapa
                 {efor?.managerNote && <Alert variant="warning" title="Yönetici notu" description={efor.managerNote} />}
                 <CustomSelect
                     label="Çalışma Türü" required value={form.activityType} onChange={v => yaz({ activityType: String(v) })} placeholder="Tür seçin"
-                    options={CALISMA_TURLERI[modul].filter(t => !denetim || !GOREV_DISI.includes(t)).map(t => ({ value: t, label: t }))}
+                    options={secimler(turler.filter(t => !denetim || t.ozellik !== 'GOREV_DISI'), efor?.activityType)}
                 />
                 {modul === 'audit' && !denetim && (
                     <CustomSelect

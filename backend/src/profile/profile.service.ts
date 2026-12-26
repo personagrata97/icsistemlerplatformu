@@ -6,6 +6,7 @@ import { IndependenceService } from '../audit/independence.service';
 import type { YetkiKodu } from '../auth/permission-catalog';
 import { yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { isGunuSayisi } from '../common/is-gunu';
+import { ozellikliler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { BEKLEYEN_IZIN, IZIN } from '../ekip/izin.dto';
 import { IslerimService, type IsModulu } from './islerim.service';
@@ -71,7 +72,8 @@ export class ProfileService {
         ]);
         // Yıllık iznin bu yıla düşen iş günleri. Kalan hak insan kaynaklarında tutulur, burada hesaplanmaz.
         const yil = new Date().getFullYear(), bas = new Date(Date.UTC(yil, 0, 1)), son = new Date(Date.UTC(yil, 11, 31));
-        const gun = (durumlar: string[]) => kayitlar.filter(i => i.type === 'Yıllık İzin' && durumlar.includes(i.status) && i.startDate <= son && i.endDate >= bas)
+        const yillik = ozellikliler('IZIN_TURU', 'YILLIK');
+        const gun = (durumlar: string[]) => kayitlar.filter(i => yillik.includes(i.type) && durumlar.includes(i.status) && i.startDate <= son && i.endDate >= bas)
             .reduce((t, i) => t + isGunuSayisi(i.startDate < bas ? bas : i.startDate, i.endDate > son ? son : i.endDate), 0);
         const gunlu = <T extends { startDate: Date; endDate: Date }>(l: T[]) => l.map(i => ({ ...i, workdays: isGunuSayisi(i.startDate, i.endDate) }));
         return { yil, onayli: gun([IZIN.ONAYLI]), bekleyen: gun(BEKLEYEN_IZIN), kayitlar: gunlu(kayitlar), vekaletler: gunlu(vekaletler) };

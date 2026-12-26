@@ -14,13 +14,13 @@ import SectionCard from '@/components/ui/SectionCard';
 import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
-import { INVESTIGATION_DISCIPLINARY_OPTIONS } from '@/lib/audit-utils';
 import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { secimler, useSecenekler } from '@/lib/listeler-api';
 
 const KISI_ROLLERI = ['İncelenen', 'Bilgisine Başvurulan'] as const;
 interface DosyaKisisi { name: string; title: string; role: string }
-const OLAY_TURLERI = ['Zimmet', 'Rüşvet ve Yolsuzluk', 'Belgede Sahtecilik', 'Çıkar Çatışması', 'Bilgi Sızdırma', 'Yetki Aşımı', 'Taciz ve Psikolojik Baskı', 'Operasyonel Hata', 'Diğer'];
+const KARAR_YOK = ['Karar Bekleniyor', 'Disiplin Cezası Gerekli Görülmedi'];
 const YENI_KISI: DosyaKisisi = { name: '', title: '', role: KISI_ROLLERI[0] };
 const secenek = (d: readonly string[]) => d.map(x => ({ value: x, label: x }));
 
@@ -45,6 +45,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
     const { yetkili } = useAuth();
     const kilitli = !duzenlenebilir || !yetkili('AUDIT:EDIT');
     const [form, setForm] = useState(() => forma(auditData));
+    const olayTurleri = useSecenekler('OLAY_TURU'), oneriler = useSecenekler('DISIPLIN_ONERISI');
     const [kisi, setKisi] = useState(YENI_KISI);
     const [bekliyor, setBekliyor] = useState(false);
     const kayitli = JSON.stringify(forma(auditData));
@@ -87,10 +88,10 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
                 </>}
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <CustomSelect label="Olay Türü" value={form.fraudType} onChange={v => yaz({ fraudType: v as string })} options={secenek(OLAY_TURLERI.includes(form.fraudType) || !form.fraudType ? OLAY_TURLERI : [form.fraudType, ...OLAY_TURLERI])} disabled={kilitli} />
+                    <CustomSelect label="Olay Türü" value={form.fraudType} onChange={v => yaz({ fraudType: v as string })} options={secimler(olayTurleri, form.fraudType)} disabled={kilitli} />
                     <MoneyInput label="Zarar Tutarı" currency={form.currency === 'TRY' ? '₺' : ''} value={form.financialImpact} onChange={e => yaz({ financialImpact: e.target.value })} disabled={kilitli} />
                     <CustomSelect label="Para Birimi" value={form.currency} onChange={v => yaz({ currency: v as string })} options={secenek(['TRY', 'USD', 'EUR'])} disabled={kilitli} />
-                    <CustomSelect label="Disiplin Önerisi" value={form.disciplinaryAction} onChange={v => yaz({ disciplinaryAction: v as string })} options={INVESTIGATION_DISCIPLINARY_OPTIONS} disabled={kilitli} />
+                    <CustomSelect label="Disiplin Önerisi" value={form.disciplinaryAction} onChange={v => yaz({ disciplinaryAction: v as string })} options={[...secenek(KARAR_YOK), ...secimler(oneriler, KARAR_YOK.includes(form.disciplinaryAction) ? null : form.disciplinaryAction)]} disabled={kilitli} />
                 </div>
             </SectionCard>
 

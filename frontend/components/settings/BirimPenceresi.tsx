@@ -9,7 +9,8 @@ import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { BIRIM_TURLERI, modulAdi, organizationApi, YURUTULEN_MODULLER, type BirimGirdisi, type Calisan, type YonetilenBirim } from '@/lib/organization-api';
+import { secimler, useSecenekler } from '@/lib/listeler-api';
+import { modulAdi, organizationApi, YURUTULEN_MODULLER, type BirimGirdisi, type Calisan, type YonetilenBirim } from '@/lib/organization-api';
 
 const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export interface BirimBaslangici { birim?: YonetilenBirim; ustId?: string | null; ad?: string }
@@ -21,6 +22,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
         name: b?.name ?? ad ?? '', code: b?.code ?? '', type: b?.type ?? '', parentId: b ? b.parentId : ustId ?? null, moduller: b?.moduller ?? [],
         sorumluId: b?.sorumlu?.id ?? null, vekilId: b?.vekil?.id ?? null, eposta: b?.eposta ?? '', bilgiEpostalari: b?.bilgiEpostalari ?? [],
     }), [b, ustId, ad]);
+    const turler = useSecenekler('BIRIM_TURU');
     const [form, setForm] = useState(ilk);
     const [suruyor, setSuruyor] = useState(false);
     const yaz = (alan: Partial<BirimGirdisi>) => setForm(f => ({ ...f, ...alan }));
@@ -59,7 +61,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
             <div className="space-y-6">
                 <Bolum baslik="Birim">
                     <div className="sm:col-span-2"><FormInput label="Birim adı" required maxLength={200} value={form.name} onChange={e => yaz({ name: e.target.value })} placeholder="Örnek: Tahsisat Servisi" helperText={adDegisti && b.kayit.toplam ? `Bu adın geçtiği ${b.kayit.toplam.toLocaleString('tr-TR')} kayıtta da ad değişir.` : undefined} /></div>
-                    <CustomSelect label="Birim türü" required value={form.type} onChange={v => yaz({ type: String(v) })} placeholder="Tür seçin" options={BIRIM_TURLERI.map(t => ({ value: t, label: t }))} />
+                    <CustomSelect label="Birim türü" required value={form.type} onChange={v => yaz({ type: String(v) })} placeholder="Tür seçin" options={secimler(turler, b?.type)} />
                     <FormInput label="Birim kodu" maxLength={20} value={form.code} onChange={e => yaz({ code: e.target.value.toLocaleUpperCase('tr-TR') })} placeholder="Boş bırakılırsa addan üretilir" helperText="Bulgu numaralarının başında yer alır." />
                     <div className="sm:col-span-2">
                         <CustomSelect

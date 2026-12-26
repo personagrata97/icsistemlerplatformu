@@ -5,6 +5,7 @@ import { UYARI_BITTI } from '../../alert-system/uyari-akisi';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { AuditPlan, AuditPlanItem, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import { varsayilani } from '../../common/listeler/listeler';
 import { PrismaService } from '../../common/prisma.service';
 import { AuditLogService } from '../../common/logs/audit-log.service';
 import { isGunuSayisi } from '../../common/is-gunu';
@@ -177,7 +178,7 @@ export class PlanService implements OnModuleInit {
             veri.push({
                 planId: id, lineKey: randomUUID(), auditableUnitId: birim.id, unitName: birim.name, riskLevel: birim.riskLevel, auditId: denetim?.id ?? null,
                 title: s.title?.trim() || denetim?.title || `${birim.name} ${alanlar.year} Yılı Denetimi`,
-                auditType: s.auditType ?? denetim?.type ?? (birim.type === 'Şube' ? 'Şube Denetimi' : 'Birim Denetimi'),
+                auditType: s.auditType ?? denetim?.type ?? varsayilani('DENETIM_TURU', birim.type === 'Şube' ? 'SUBE' : 'BIRIM'),
                 plannedDays: s.plannedDays ?? birim.estimatedDays ?? birim.previousAuditDays ?? 0, rationale: s.rationale?.trim() || null, ...alanlar,
             });
         }

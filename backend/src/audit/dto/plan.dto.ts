@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
     ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
-import { DENETIM_TURLERI } from '../denetim-turleri';
+import { Listeden } from '../../common/listeler/listeden';
 import { PLAN_ISLEMLERI, PLAN_TURU, PlanIslemi } from '../plan/plan-akisi';
 
 const yil = { message: 'Yıl geçersiz.' };
@@ -31,7 +31,7 @@ class PlanSatiriAlanlari {
     @IsString() @IsOptional() @MaxLength(300, { message: 'Denetim başlığı en fazla 300 karakter olabilir.' })
     title?: string;
 
-    @IsOptional() @IsIn(DENETIM_TURLERI, { message: 'Denetim türü geçersiz.' })
+    @Listeden('Denetim türü', 'DENETIM_TURU')
     auditType?: string;
 
     @IsOptional() @IsInt(yil)

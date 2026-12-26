@@ -1,5 +1,6 @@
 import { Kimlik, Kimlikler, Metin, Sayi, Secenek, Tarih } from '../common/alanlar';
 import { BadRequestException } from '@nestjs/common';
+import type { ListeKodu } from '../common/listeler/listeler';
 
 export const EFOR = { TASLAK: 'Taslak', ONAYDA: 'Onay Bekliyor', ONAYLI: 'Onaylandı', REVIZYON: 'Revizyon Gerekli' } as const;
 /** Kişinin değiştirebildiği, silebildiği ve onaya gönderebildiği kayıtlar */
@@ -8,21 +9,17 @@ export const ACIK_EFOR: string[] = [EFOR.TASLAK, EFOR.REVIZYON];
 /** Efor güne çevrilirken bir gün sayılan süre */
 export const GUNLUK_SAAT = 8;
 
-/** Denetim ya da kontrol görevi sayılmayan çalışma */
-export const GOREV_DISI = ['Eğitim', 'İdari İş'];
-export const CALISMA_TURLERI = {
-    AUDIT: ['Planlama', 'Saha Çalışması', 'Raporlama', 'Bulgu Takibi', ...GOREV_DISI],
-    CONTROL: ['Planlama', 'Kontrol Testi', 'Raporlama', 'Eksiklik Takibi', ...GOREV_DISI],
-} as const;
-export type EforModulu = keyof typeof CALISMA_TURLERI;
-export const EFOR_MODULLERI = Object.keys(CALISMA_TURLERI) as EforModulu[];
+/** Her modülün çalışma türleri ayrı listededir (src/common/listeler). */
+export const CALISMA_LISTESI = { AUDIT: 'CALISMA_TURU_AUDIT', CONTROL: 'CALISMA_TURU_CONTROL' } as const satisfies Record<string, ListeKodu>;
+export type EforModulu = keyof typeof CALISMA_LISTESI;
+export const EFOR_MODULLERI = Object.keys(CALISMA_LISTESI) as EforModulu[];
 export const EFOR_YONETICISI = { AUDIT: 'AUDIT:STAFF_MANAGE', CONTROL: 'CONTROL:STAFF_MANAGE' } as const;
 
 export class EforDto {
     @Secenek('Modül', EFOR_MODULLERI, { zorunlu: true }) modul: EforModulu;
     @Tarih('Tarih', { zorunlu: true }) date: string;
     @Sayi('Süre', { zorunlu: true, enAz: 0.25, enCok: 24 }) hours: number;
-    @Secenek('Çalışma türü', [...new Set(Object.values(CALISMA_TURLERI).flat())], { zorunlu: true }) activityType: string;
+    @Metin('Çalışma türü', { zorunlu: true, enFazla: 100 }) activityType: string;
     @Kimlik('Denetim') auditId?: string;
     @Metin('Açıklama', { enFazla: 1000 }) description?: string;
 }

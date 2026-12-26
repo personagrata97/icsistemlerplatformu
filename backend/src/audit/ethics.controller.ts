@@ -3,6 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
+import { secenekler } from '../common/listeler/listeler';
 import { GerekceDto } from '../common/gerekce.dto';
 import { EthicsService } from './ethics.service';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -20,6 +21,11 @@ export class EthicsController {
         const { trackingCode, status } = await this.ethicsService.createReport(body);
         return { trackingCode, status };
     }
+
+    /** Girişsiz bildirim formunun konu listesi */
+    @Public()
+    @Get('konular')
+    konular() { return secenekler('ETIK_KONU').filter(k => k.aktif).map(k => k.ad); }
 
     /** Telefonla, dilekçeyle ya da yüz yüze gelen bildirimin kaydı; kaynağı yalnızca buradan seçilebilir. */
     @Post('manual')

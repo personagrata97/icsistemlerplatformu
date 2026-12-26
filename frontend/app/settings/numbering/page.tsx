@@ -13,10 +13,9 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { MODULLER } from '@/lib/navigation';
+import { ayarModulu } from '@/lib/navigation';
 import { NUMARA_BICIMLERI, numaraApi, numaraYaz, type NumaraDuzeni } from '@/lib/numara-api';
 
-const modulAdi = (m: NumaraDuzeni['modul']) => (m === 'ethics' ? 'Etik Hat' : MODULLER[m].ad);
 const HANELER = [2, 3, 4, 5, 6].map(h => ({ value: String(h), label: `${h} hane` }));
 
 export default function KayitNumaralariSayfasi() {
@@ -45,7 +44,7 @@ export default function KayitNumaralariSayfasi() {
         finally { setIsleniyor(false); }
     };
 
-    const liste = useListe(satirlar, { ara: { kayitTuru: s => s.ad, kisaltma: s => s.onek }, suzgec: { modul: { deger: s => modulAdi(s.modul) } }, yenile: yukle });
+    const liste = useListe(satirlar, { ara: { kayitTuru: s => s.ad, kisaltma: s => s.onek }, suzgec: { modul: { deger: s => ayarModulu(s.modul) } }, yenile: yukle });
     const onek = form?.onek.trim() ?? '';
 
     return (
@@ -57,7 +56,7 @@ export default function KayitNumaralariSayfasi() {
                     { key: 'ad', header: 'Kayıt Türü', sortable: true, align: 'left', render: s => <span className="cell-title">{s.ad}</span> },
                     { key: 'onek', header: 'Kısaltma', sortable: true, render: s => s.onekKaynagi ?? s.onek },
                     { key: 'ornek', header: 'Örnek Numara', render: s => <CodeBadge code={s.ornek} /> },
-                    { key: 'modul', header: 'Modül', sortable: true, render: s => modulAdi(s.modul) },
+                    { key: 'modul', header: 'Modül', sortable: true, render: s => ayarModulu(s.modul) },
                     { key: 'actions', render: s => <TableActions items={[{ islem: 'duzenle', onClick: () => setForm(s) }]} /> },
                 ]}
                 {...liste.tablo}

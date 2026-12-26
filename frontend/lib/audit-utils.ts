@@ -190,37 +190,3 @@ export const hesaplaBirimKarnesi = (birimAdi: string, bulgular: any[]): BirimKar
     };
 };
 
-// Etik Bildirim Kategorileri - Tek Kaynak Doğruluk Noktası
-export const ETHICS_CATEGORIES = [
-    { value: 'Yolsuzluk', label: 'Yolsuzluk ve Rüşvet' },
-    { value: 'Hırsızlık', label: 'Hırsızlık, Zimmet ve Varlıkların Kötüye Kullanımı' },
-    { value: 'MaliSuclar', label: 'Mali Suçlar ve Kayıt Hileleri' },
-    { value: 'Cikar', label: 'Çıkar Çatışması' },
-    { value: 'Mobbing', label: 'Mobbing (Psikolojik Taciz)' },
-    { value: 'Taciz', label: 'Cinsel Taciz ve Şiddet' },
-    { value: 'Ayrimcilik', label: 'Ayrımcılık ve Eşitsizlik' },
-    { value: 'BilgiGuvenligi', label: 'Bilgi Güvenliği ve KVKK İhlali' },
-    { value: 'Tedarikci', label: 'Tedarikçi ve İş Ortağı İhlalleri' },
-    { value: 'Mevzuat', label: 'Mevzuat ve Kurum Politikalarına Aykırılık' },
-    { value: 'ISG', label: 'Çevre, İş Sağlığı ve Güvenliği' },
-    { value: 'Itibar', label: 'Kurum İtibarını Zedeleyici Eylemler' },
-    { value: 'Diger', label: 'Diğer' }
-];
-
-export const DISCIPLINARY_ACTIONS = [
-    { value: 'Dikkat Çekme', label: 'Dikkat Çekme', subtitle: 'Madde 6 — Yazılı ikaz (ceza sayılmaz, özlük dosyasında tutulur)' },
-    { value: 'İhtar', label: 'İhtar', subtitle: 'Madde 8 — Yazılı kusur bildirimi' },
-    { value: 'Kınama', label: 'Kınama', subtitle: 'Madde 9 — Terfi 1 yıl engellenir' },
-    { value: 'Ağır Kınama', label: 'Ağır Kınama', subtitle: 'Madde 10 — Terfi 2 yıl engellenir' },
-    { value: 'İşten Çıkarma', label: 'İşten Çıkarma', subtitle: 'Madde 11 — İhbarsız ve tazminatsız haklı fesih' },
-    { value: 'İkale / Bildirimli Fesih', label: 'İkale / Bildirimli Fesih', subtitle: 'Madde 11 — Disiplin Komitesi önerisi' },
-    { value: 'Görevden Uzaklaştırma', label: 'Görevden Uzaklaştırma', subtitle: 'Madde 14 — Geçici tedbir (Teftiş teklifi + GM onayı)' },
-    { value: 'Şirket Kaybı Tahsilatı', label: 'Şirket Kaybı Tahsilatı', subtitle: 'Madde 18 — Mali sorumluluk / zarar tahsilatı' },
-    { value: 'Savcılığa Suç Duyurusu', label: 'Savcılığa Suç Duyurusu', subtitle: 'Madde 5 / 17 / 18 — Yargı yoluna başvuru' },
-];
-
-export const INVESTIGATION_DISCIPLINARY_OPTIONS = [
-    { value: 'Karar Bekleniyor', label: 'Karar Bekleniyor' },
-    { value: 'Disiplin Cezası Gerekli Görülmedi', label: 'Disiplin Cezası Gerekli Görülmedi' },
-    ...DISCIPLINARY_ACTIONS,
-];

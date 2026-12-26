@@ -1,20 +1,17 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { YetkiKodu } from '../../auth/permission-catalog';
-import { yetkiliMi } from '../../auth/permission.util';
+import type { Prisma } from '@prisma/client';
+import { ayariDuzenler } from '../ayar-sahibi';
 import { AuditLogService } from '../logs/audit-log.service';
 import { PrismaService } from '../prisma.service';
-import { BICIMLER, Bicim, NUMARA_TURLERI, NumaraDuzeni, NumaraTuru, numaraYaz, siraOku } from './numara';
+import { BICIMLER, Bicim, NumaraDuzeni, NumaraTuru, numaraTurleri, numaraYaz, siraOku } from './numara';
 import type { NumaraDuzeniDto } from './numara.dto';
-
-/** Her modülün numaralarını o modülün yöneticisi, hepsini sistem yöneticisi düzenler. */
-const DUZENLEYEN: Record<NumaraTuru['modul'], YetkiKodu> = { audit: 'AUDIT:GOVERNANCE_PUBLISH', control: 'CONTROL:STAFF_MANAGE', sanction: 'SANCTION:PARAM_EDIT', ethics: 'ETHICS:ASSIGN' };
 
 @Injectable()
 export class NumaraService {
     constructor(private readonly prisma: PrismaService, private readonly kayit: AuditLogService) { }
 
     private tur(anahtar: string) {
-        const t = NUMARA_TURLERI.find(x => x.anahtar === anahtar);
+        const t = numaraTurleri().find(x => x.anahtar === anahtar);
         if (!t) throw new NotFoundException('Numara türü bulunamadı.');
         return t;
     }
@@ -42,28 +39,42 @@ export class NumaraService {
 
     /** Kişi yalnızca düzenleyebildiği modüllerin satırlarını görür. */
     async liste(user: any) {
-        const gorunen = new Set(NUMARA_TURLERI.filter(t => this.duzenler(t, user)).map(t => t.anahtar));
+        const gorunen = new Set(numaraTurleri().filter(t => ayariDuzenler(user, t.modul)).map(t => t.anahtar));
         return (await this.hepsi()).filter(s => gorunen.has(s.anahtar));
     }
 
     private async hepsi() {
         const ayarlar = new Map((await this.prisma.numaraDuzeni.findMany()).map(a => [a.anahtar, a])), yil = new Date().getFullYear();
-        return NUMARA_TURLERI.map(t => {
+        return numaraTurleri().map(t => {
             const duzen = this.duzeni(t, ayarlar.get(t.anahtar));
             return { anahtar: t.anahtar, ad: t.ad, modul: t.modul, onekKaynagi: t.onekKaynagi ?? null, ...duzen, ornek: numaraYaz(duzen, yil, 1) };
         });
     }
 
-    private duzenler = (t: NumaraTuru, user: any) => yetkiliMi(user, 'ADMIN:PARAM_EDIT') || yetkiliMi(user, DUZENLEYEN[t.modul]);
+    /** Kısaltmayı büyük harfe çevirir; biçimi bozuksa ya da başka kayıt türü kullanıyorsa kabul etmez. */
+    async kisaltmaDenetle(ham: string, anahtar?: string): Promise<string> {
+        const onek = ham.trim().toLocaleUpperCase('tr-TR');
+        if (!/^[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]{1,4}$/.test(onek)) throw new BadRequestException('Kısaltma 2-5 harf ya da rakamdan oluşur ve harfle başlar.');
+        const ayni = (await this.hepsi()).find(s => s.anahtar !== anahtar && s.onek === onek);
+        if (ayni) throw new ConflictException(`"${onek}" kısaltmasını ${ayni.ad} kullanıyor.`);
+        return onek;
+    }
+
+    duzen = async (anahtar: string) => this.duzeni(this.tur(anahtar), await this.prisma.numaraDuzeni.findUnique({ where: { anahtar } }));
+
+    /** Denetim türünün adı değişince kısaltması ve sırası yeni ada geçer. */
+    async anahtariDegistir(tx: Prisma.TransactionClient, eski: string, yeni: string, duzen: NumaraDuzeni) {
+        await tx.numaraDuzeni.deleteMany({ where: { anahtar: { in: [eski, yeni] } } });
+        await tx.numaraDuzeni.create({ data: { anahtar: yeni, ...duzen } });
+        await tx.numaraSayaci.deleteMany({ where: { anahtar: yeni } });
+        await tx.numaraSayaci.updateMany({ where: { anahtar: eski }, data: { anahtar: yeni } });
+    }
 
     async guncelle(anahtar: string, dto: NumaraDuzeniDto, user: any) {
         const t = this.tur(anahtar);
-        if (!this.duzenler(t, user)) throw new ForbiddenException('Bu kaydın numara düzenini ilgili modülün yöneticisi değiştirir.');
+        if (!ayariDuzenler(user, t.modul)) throw new ForbiddenException('Bu kaydın numara düzenini ilgili modülün yöneticisi değiştirir.');
         const satirlar = await this.hepsi(), onceki = satirlar.find(s => s.anahtar === anahtar)!;
-        const onek = t.onekKaynagi ? t.onek : dto.onek.trim().toLocaleUpperCase('tr-TR');
-        if (!/^[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]{1,4}$/.test(onek)) throw new BadRequestException('Kısaltma 2-5 harf ya da rakamdan oluşur ve harfle başlar.');
-        const ayni = satirlar.find(s => s.anahtar !== anahtar && s.onek === onek);
-        if (ayni) throw new ConflictException(`"${onek}" kısaltmasını ${ayni.ad} kullanıyor.`);
+        const onek = t.onekKaynagi ? t.onek : await this.kisaltmaDenetle(dto.onek, anahtar);
         const veri = { onek, bicim: dto.bicim, hane: dto.hane };
         await this.prisma.numaraDuzeni.upsert({ where: { anahtar }, create: { anahtar, ...veri }, update: veri });
         const yeni = numaraYaz(veri, new Date().getFullYear(), 1);

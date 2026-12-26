@@ -1,8 +1,8 @@
 import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { Listeden } from '../../common/listeler/listeden';
 
 export class EtikBildirimDto {
-    @IsString({ message: 'Bu alan metin olmalı.' }) @IsNotEmpty({ message: 'Bildirim türünü seçin.' }) @MaxLength(100)
-    type: string;
+    @Listeden('Bildirimin konusunu', 'ETIK_KONU', { zorunlu: true, yeni: true }) type: string;
     @IsString({ message: 'Bu alan metin olmalı.' }) @IsNotEmpty({ message: 'Bildirimi açıklayın.' }) @MaxLength(20000, { message: 'Açıklama çok uzun.' })
     description: string;
     @IsOptional() @IsBoolean() anonymous?: boolean;

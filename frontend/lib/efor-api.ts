@@ -1,18 +1,15 @@
 import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
 import { istek } from './http';
+import type { ListeKodu } from './listeler-api';
 
 export const EFOR = { TASLAK: 'Taslak', ONAYDA: 'Onay Bekliyor', ONAYLI: 'Onaylandı', REVIZYON: 'Revizyon Gerekli' } as const;
 /** Kişinin değiştirebildiği ve onaya gönderebildiği kayıt */
 export const eforAcik = (durum: string) => durum === EFOR.TASLAK || durum === EFOR.REVIZYON;
 
 export type EforModulu = 'audit' | 'control';
-/** Denetime bağlanmayan çalışma */
-export const GOREV_DISI = ['Eğitim', 'İdari İş'];
-export const CALISMA_TURLERI: Record<EforModulu, string[]> = {
-    audit: ['Planlama', 'Saha Çalışması', 'Raporlama', 'Bulgu Takibi', ...GOREV_DISI],
-    control: ['Planlama', 'Kontrol Testi', 'Raporlama', 'Eksiklik Takibi', ...GOREV_DISI],
-};
+/** Modülün çalışma türleri listesi */
+export const CALISMA_LISTESI = { audit: 'CALISMA_TURU_AUDIT', control: 'CALISMA_TURU_CONTROL' } as const satisfies Record<EforModulu, ListeKodu>;
 
 export interface EforDenetimi { id: string; auditCode: string | null; title: string }
 export interface Efor {

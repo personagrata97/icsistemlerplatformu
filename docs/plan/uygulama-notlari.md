@@ -379,6 +379,16 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Hatırlatma:** Hafta içi 08.45'te çalışır. Süre iş günüdür; bildirim, sıradaki işlemi yapabilecek kişilere gider ve aynı aralıkla yinelenir.
 - **Uçlardaki yetki:** `workflow` uçları modülün görüntüleme yetkisini ister; hangi işlemi kimin yapacağına akış tablosu karar verir.
 
+## Listeler (26.12.2026)
+
+- **Ekran:** `/settings/lists`. Her modülün yöneticisi kendi listelerini, sistem yöneticisi hepsini görür (`common/ayar-sahibi.ts`; kayıt numaraları da aynı kuralı kullanır). Sunucu tarafı `backend/src/common/listeler`.
+- **Yeni liste eklemek:** `LISTELER` tablosuna adı, modülü, varsayılanları ve hangi kayıtlarda geçtiği yazılır. Ekran, sayım, ad değişikliği ve eşleştirme bu tablodan çalışır. Gelen değer `@Listeden` ya da `listedeOlmali` ile denetlenir; ekranda `useSecenekler` kullanılır.
+- **Sistemdeki etkisi:** Kod seçeneğin adına değil özelliğine bakar (örnek: `SUBE`, `SORUSTURMA`, `YILLIK`). Ad değişince davranış bozulmaz.
+- **Ad değişikliği:** Kayıtlarda da değişir. İmzalı belgelerin içeriği değişmez. Denetim türünde kısaltma ve numara sırası yeni ada geçer.
+- **Silme:** Kayıtta geçen seçenek silinmez, pasife alınır. Listede en az bir etkin seçenek kalır.
+- **Şube bulgusu:** Şube süreleri birimin adına değil, organizasyon yapısındaki türüne ve denetim türüne göre uygulanır.
+- **Uç yetkisi:** Uca konan `@OturumYeterli` ya da `@RequirePermissions`, sınıfa konan kuralın önüne geçer.
+
 ## Telefon görünümü
 
 - Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.

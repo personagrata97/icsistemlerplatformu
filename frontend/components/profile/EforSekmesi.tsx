@@ -10,7 +10,8 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import useListe from '@/hooks/useListe';
 import { secenekler } from '@/lib/alanlar';
-import { CALISMA_TURLERI, EFOR, eforAcik, eforApi, saatYaz, type Eforum, type EforModulu } from '@/lib/efor-api';
+import { useSecenekler } from '@/lib/listeler-api';
+import { CALISMA_LISTESI, EFOR, eforAcik, eforApi, saatYaz, type Eforum, type EforModulu } from '@/lib/efor-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 const ACIK = [EFOR.TASLAK, EFOR.REVIZYON], ONAYDA = [EFOR.ONAYDA];
@@ -18,6 +19,7 @@ const ACIK = [EFOR.TASLAK, EFOR.REVIZYON], ONAYDA = [EFOR.ONAYDA];
 /** Çalışma Alanım > Efor */
 export default function EforSekmesi({ modul }: { modul: EforModulu }) {
     const { showToast } = useToast();
+    const turler = useSecenekler(CALISMA_LISTESI[modul]);
     const [veri, setVeri] = useState<Eforum | null>(null);
     const [yeni, setYeni] = useState(false);
     const [mesgul, setMesgul] = useState(false);
@@ -28,7 +30,7 @@ export default function EforSekmesi({ modul }: { modul: EforModulu }) {
 
     const liste = useListe(veri?.kayitlar ?? [], {
         ara: { denetim: e => [e.audit?.title, e.audit?.auditCode], aciklama: e => e.description },
-        suzgec: { durum: { deger: e => e.status, secenekler: secenekler(Object.values(EFOR)) }, calismaTuru: { deger: e => e.activityType, secenekler: secenekler(CALISMA_TURLERI[modul]) } },
+        suzgec: { durum: { deger: e => e.status, secenekler: secenekler(Object.values(EFOR)) }, calismaTuru: { deger: e => e.activityType, secenekler: turler.map(t => ({ value: t.ad, label: t.ad })) } },
         tarih: { alan: 'islemTarihi', deger: e => e.date }, yenile: yukle,
     });
     const acik = (veri?.kayitlar ?? []).filter(e => eforAcik(e.status));

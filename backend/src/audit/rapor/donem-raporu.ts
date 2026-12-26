@@ -1,6 +1,7 @@
 import type { PrismaService } from '../../common/prisma.service';
 import { durumRengi, riskRengi, type Kolon, type Renk } from '../../common/belge/belge';
 import type { BelgeYazici } from '../../common/belge/word';
+import { ozellikliler } from '../../common/listeler/listeler';
 import { doneminDenetimi } from '../audit-access.util';
 import { DENETIM } from '../denetim-durumu';
 import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
@@ -22,7 +23,7 @@ async function veriler(prisma: PrismaService, { bas, son, bilgiSistemleri }: Rap
     const denetimler = await prisma.audit.findMany({
         where: {
             isDeleted: false, status: { notIn: [DENETIM.TASLAK, DENETIM.IPTAL] },
-            ...(bilgiSistemleri && { type: { contains: 'Bilgi' } }),
+            ...(bilgiSistemleri && { type: { in: ozellikliler('DENETIM_TURU', 'BILGI_SISTEMLERI') } }),
             ...doneminDenetimi(bas, son),
         },
         include: { AuditableUnit: { select: { name: true } }, findings: { where: { isDeleted: false, status: { not: BULGU.TASLAK } }, orderBy: { created_at: 'asc' } } },

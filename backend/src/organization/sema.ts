@@ -1,5 +1,3 @@
-/** Üstten alta doğru birim türleri. frontend/lib/organization-api.ts ile aynı tutulur. */
-export const BIRIM_TURLERI = ['Kurul', 'Genel Müdürlük', 'Genel Müdür Yardımcılığı', 'Grup Başkanlığı', 'Direktörlük', 'Bölge Müdürlüğü', 'Müdürlük', 'Birim', 'Servis', 'Şube'];
 export const MODUL_KODLARI = ['audit', 'control', 'risk', 'sanction'] as const;
 
 interface Dugum { id: string; name: string; parentId: string | null; sortOrder: number }

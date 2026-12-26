@@ -49,16 +49,6 @@ const getSlaStatus = (item: EthicsReport) => {
     return { text: `${diffDays} gün kaldı`, color: 'text-emerald-600', isOverdue: false };
 };
 
-const TYPE_MAP: Record<string, string> = {
- 'Cikar': 'Çıkar Çatışması',
- 'Soruşturma': 'Soruşturma',
- 'Inceleme': 'İnceleme',
- 'Diger': 'Diğer',
- 'Yolsuzluk': 'Yolsuzluk',
- 'Mevzuat': 'Mevzuat İhlali',
- 'Genel Sikayet': 'Genel Şikayet'
-};
-
 const ETIK_SONUCLARI = ['Disiplin Süreci', 'Soruşturma ya da Bulgu', 'Birime Aktarıldı'];
 const sonuclari = (b: any) => [
     b.disciplinaryAction && ETIK_SONUCLARI[0],
@@ -163,7 +153,7 @@ function EthicsPageContent() {
     };
 
     const liste = useListe(items, {
-        ara: { kayitNo: b => b.recordNo, konu: b => TYPE_MAP[b.type] || b.type, aciklama: b => b.description },
+        ara: { kayitNo: b => b.recordNo, konu: b => b.type, aciklama: b => b.description },
         suzgec: {
             durum: { deger: b => b.status, secenekler: secenekler(['Yeni', 'İnceleniyor', 'Sonuçlandı', 'Kapatıldı']) },
             oncelik: { deger: b => b.priority, secenekler: secenekler(RISK_DUZEYLERI) },
@@ -252,7 +242,7 @@ function EthicsPageContent() {
                             const rows = liste.satirlar.map((item) => ({
                                 'Kayıt No': item.recordNo || '-',
                                 'Başlık': item.title || '-',
-                                'Tür': TYPE_MAP[item.type] || item.type || '-',
+                                'Tür': item.type || '-',
                                 'Geliş Yolu': item.source || '-',
                                 'Öncelik': item.priority || '-',
                                 'Durum': item.status || '-',
@@ -275,7 +265,7 @@ function EthicsPageContent() {
                                 sortable: true,
                                 render: (item: any) => (
                                     <div className="flex flex-col items-start gap-1">
-                                        <span className="font-semibold text-slate-900">{TYPE_MAP[item.type] || item.type}</span>
+                                        <span className="font-semibold text-slate-900">{item.type}</span>
                                         <CodeBadge code={item.recordNo} size="sm" />
                                     </div>
                                 )

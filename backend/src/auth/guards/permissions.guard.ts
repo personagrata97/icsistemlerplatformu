@@ -25,9 +25,11 @@ export class PermissionsGuard implements CanActivate {
             throw new ForbiddenException('Bu işlem birim kullanıcılarına kapalıdır.');
         }
 
-        const gereken = oku<YetkiKodu[]>(PERMISSIONS_KEY);
+        // Uca en yakın kural geçerlidir: uçtaki işaret, sınıfa konan yetkinin önüne geçer.
+        const yer = [context.getHandler(), context.getClass()].find(h => this.reflector.get(PERMISSIONS_KEY, h) || this.reflector.get(OTURUM_YETERLI_KEY, h));
+        const gereken = yer && this.reflector.get<YetkiKodu[]>(PERMISSIONS_KEY, yer);
         if (!gereken?.length) {
-            if (oku<boolean>(OTURUM_YETERLI_KEY)) return true;
+            if (yer) return true;
             throw new ForbiddenException('Bu işlem için yetkiniz bulunmuyor.');
         }
         if (!yetkiliMi(user, ...gereken)) {

@@ -8,13 +8,14 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
-import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
+import { secimler, useSecenekler } from '@/lib/listeler-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { PLAN_TURU, planApi, type PlanDetayi, type PlanSatiri } from '@/lib/denetim-plani';
 
 /** Plandaki denetimin türü, tarihi, süresi ve gerekçesi */
 export default function PlanSatiriPenceresi({ plan, satir, onClose, onKaydedildi }: { plan: PlanDetayi; satir: PlanSatiri; onClose: () => void; onKaydedildi: () => void }) {
     const { showToast } = useToast();
+    const turler = useSecenekler('DENETIM_TURU');
     const cokYillik = plan.kind === PLAN_TURU.COK_YILLIK;
     const [form, setForm] = useState({
         title: satir.title, auditType: satir.auditType, year: String(satir.year), startDate: satir.startDate?.slice(0, 10) ?? '', endDate: satir.endDate?.slice(0, 10) ?? '',
@@ -47,7 +48,7 @@ export default function PlanSatiriPenceresi({ plan, satir, onClose, onKaydedildi
             <div className="space-y-4">
                 <FormInput label="Denetim Başlığı" required maxLength={300} value={form.title} onChange={e => yaz({ title: e.target.value })} />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <CustomSelect label="Denetim Türü" required value={form.auditType} onChange={v => yaz({ auditType: v as string })} options={DENETIM_TURLERI.map(t => ({ value: t, label: t }))} />
+                    <CustomSelect label="Denetim Türü" required value={form.auditType} onChange={v => yaz({ auditType: v as string })} options={secimler(turler, satir.auditType)} />
                     <FormInput
                         label="Planlanan Gün" required type="number" min={0} max={5000} value={form.plannedDays} onChange={e => yaz({ plannedDays: e.target.value })}
                         helperText="Ekipteki herkesin çalışacağı iş günlerinin toplamı"

@@ -1,4 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
+import type { PrismaClient } from '@prisma/client';
+import { ozelligi } from '../common/listeler/listeler';
 import { getActiveGovernanceConfig, type GovernanceFindingPolicyConfig } from '../common/governance-config.types';
 
 type Kurallar = GovernanceFindingPolicyConfig;
@@ -52,5 +54,14 @@ export function uzatmaKontrolu({ risk, sira, eklenen, yeniTermin, ustOnay }: { r
     if (sira === 1 && eklenen > enFazla + k.toleranceDays) throw new BadRequestException(`${risk} riskli bulguda süre ilk seferde en fazla ${enFazla} gün uzatılabilir.`);
 }
 
-/** Şube bulguları için ayrı üst sınır vardır. */
-export const subeMi = (...metinler: (string | null | undefined)[]) => metinler.some(m => /şube/.test((m ?? '').toLocaleLowerCase('tr-TR')));
+/** Şube bulguları için ayrı üst sınır vardır. Şube olduğu önce organizasyon yapısından, birim orada yoksa denetim evreninden anlaşılır. */
+export async function subeMi(db: Pick<PrismaClient, 'orgUnit' | 'auditableUnit'>, denetimTuru?: string | null, ...birimler: (string | null | undefined)[]): Promise<boolean> {
+    if (ozelligi('DENETIM_TURU', denetimTuru) === 'SUBE') return true;
+    const adlar = birimler.filter((b): b is string => !!b), name = { in: adlar };
+    if (!adlar.length) return false;
+    const [yapi, evren] = await Promise.all([db.orgUnit.findMany({ where: { name }, select: { name: true, type: true } }), db.auditableUnit.findMany({ where: { name }, select: { name: true, type: true } })]);
+    return adlar.some(ad => {
+        const birim = yapi.find(b => b.name === ad);
+        return birim ? ozelligi('BIRIM_TURU', birim.type) === 'SUBE' : evren.some(b => b.name === ad && b.type === 'Şube');
+    });
+}

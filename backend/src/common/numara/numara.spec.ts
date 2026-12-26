@@ -1,4 +1,4 @@
-import { NUMARA_TURLERI, numaraYaz, siraOku } from './numara';
+import { numaraTurleri, numaraYaz, siraOku } from './numara';
 import { NumaraService } from './numara.service';
 
 const kurgu = (denetimler: string[] = [], ayarlar: any[] = []) => {
@@ -66,7 +66,7 @@ describe('Kayıt numaraları', () => {
     });
 
     it('varsayılan kısaltmalar birbirinden farklıdır', () => {
-        const onekler = NUMARA_TURLERI.map(t => t.onek);
+        const onekler = numaraTurleri().map(t => t.onek);
         expect(new Set(onekler).size).toBe(onekler.length);
     });
 });

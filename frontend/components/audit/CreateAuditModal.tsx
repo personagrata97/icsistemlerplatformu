@@ -18,7 +18,7 @@ import KisiSecimi from '@/components/shared/KisiSecimi';
 import useEkipEngelleri from '@/hooks/useEkipEngelleri';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { formatDate } from '@/lib/format-utils';
-import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
+import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
 import type { PlanSatiri } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -49,7 +49,7 @@ const baslangic = (denetim: any, birimId?: string, plan?: PlanSatiri) => {
     const bugun = new Date();
     const donem = denetim ? donemOku(denetim.period) : { ilk: `${bugun.getFullYear()}-01-01`, son: gun(bugun) };
     return {
-        auditCode: denetim?.auditCode ?? '', title: denetim?.title ?? plan?.title ?? '', type: denetim?.type ?? plan?.auditType ?? 'Süreç Denetimi',
+        auditCode: denetim?.auditCode ?? '', title: denetim?.title ?? plan?.title ?? '', type: denetim?.type ?? plan?.auditType ?? '',
         auditableUnitId: denetim?.auditableUnitId ?? plan?.auditableUnitId ?? birimId ?? '', processId: denetim?.processId ?? '', riskLevel: denetim?.riskLevel ?? plan?.riskLevel ?? 'Orta',
         donemIlk: donem.ilk, donemSon: donem.son,
         objective: denetim?.objective ?? '', scope: denetim?.scope ?? '', methodology: denetim?.methodology ?? '', criteria: denetim?.criteria ?? '',
@@ -84,7 +84,8 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
             .catch(e => { setBirimler([]); showToast(getUserErrorMessage(e, 'Birimler okunamadı.'), 'error'); });
     }, [isOpen, denetim, birimId, planSatiri, showToast]);
 
-    const surecDenetimi = form.type === 'Süreç Denetimi';
+    const turler = useSecenekler('DENETIM_TURU');
+    const surecDenetimi = ozelligi(turler, form.type) === 'SUREC';
     useEffect(() => {
         setSurecler([]);
         if (!isOpen || !surecDenetimi || !form.auditableUnitId) return;
@@ -100,6 +101,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
     const eksikleriBul = (taslak: boolean): Array<[Sekme, string]> => {
         const liste: Array<[Sekme, string | false]> = [
             ['genel', !form.title.trim() && 'Denetim başlığı'],
+            ['genel', !form.type && 'Denetim türü'],
             ['genel', !form.auditableUnitId && !denetim?.department && 'Denetlenecek birim'],
             ['genel', !!form.donemIlk !== !!form.donemSon && 'Denetim döneminin iki tarihi'],
             ['genel', form.donemIlk > form.donemSon && 'Bitişi başlangıcından sonra olan bir denetim dönemi'],
@@ -182,9 +184,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                         )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <CustomSelect
-                                label="Denetim Türü" required value={form.type} disabled={!planAcik || !!planSatiri}
+                                label="Denetim Türü" required placeholder="Tür seçin" value={form.type} disabled={!planAcik || !!planSatiri}
                                 onChange={v => yaz({ type: v as string })}
-                                options={[...new Set([form.type, ...DENETIM_TURLERI])].map(t => ({ value: t, label: t }))}
+                                options={secimler(turler, denetim?.type, planSatiri?.auditType)}
                             />
                             <FormInput
                                 label="Denetim No" value={form.auditCode} maxLength={40} disabled={!planAcik}

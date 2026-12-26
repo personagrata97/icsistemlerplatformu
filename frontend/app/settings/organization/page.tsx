@@ -17,7 +17,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { BIRIM_TURLERI, modulAdi, organizationApi, type Calisan, type TanimsizBirim, type YonetilenBirim } from '@/lib/organization-api';
+import { useSecenekler } from '@/lib/listeler-api';
+import { modulAdi, organizationApi, type Calisan, type TanimsizBirim, type YonetilenBirim } from '@/lib/organization-api';
 
 const VAR = 'Girilmiş', YOK = 'Girilmemiş', AKTIF = 'Aktif', PASIF = 'Pasif';
 const sayi = (n: number) => n.toLocaleString('tr-TR');
@@ -69,10 +70,11 @@ function Icerik() {
     const birimler = useMemo(() => veri?.birimler ?? [], [veri]), tanimsiz = veri?.tanimsiz ?? [];
     const altiOlan = useMemo(() => new Set(birimler.map(b => b.parentId)), [birimler]);
     const kardesler = (b: YonetilenBirim) => birimler.filter(x => x.parentId === b.parentId);
+    const turler = useSecenekler('BIRIM_TURU');
     const liste = useListe(birimler, {
         ara: { birim: b => b.name, birimKodu: b => b.code, sorumlu: b => b.sorumlu?.ad, ePosta: b => b.eposta },
         suzgec: {
-            birimTuru: { deger: b => b.type, secenekler: BIRIM_TURLERI.map(t => ({ value: t, label: t })) },
+            birimTuru: { deger: b => b.type, secenekler: turler.map(t => ({ value: t.ad, label: t.ad })) },
             sorumlu: { deger: b => (eksik(b) ? YOK : VAR) }, ePosta: { deger: b => (epostasiz(b) ? YOK : VAR) }, durum: { deger: b => (b.isActive ? AKTIF : PASIF) },
         },
         yenile: yukle,

@@ -1,5 +1,5 @@
 import type { PrismaService } from '../prisma.service';
-import { DENETIM_TURU_ONEKI } from '../../audit/denetim-turleri';
+import { secenekler } from '../listeler/listeler';
 
 export const BICIMLER = ['{ÖNEK}-{YIL}-{SIRA}', '{ÖNEK}.{SIRA}.{YIL}', '{YIL}-{ÖNEK}-{SIRA}'] as const;
 export type Bicim = typeof BICIMLER[number];
@@ -12,11 +12,20 @@ export interface NumaraTuru {
     mevcut: (p: PrismaService, onek: string) => Promise<(string | null)[]>;
 }
 
+/** İlk kurulumdaki denetim türlerinin kısaltmaları; eklenen türün kısaltması türle birlikte girilir. */
+const DENETIM_ONEKI: Record<string, string> = {
+    'Süreç Denetimi': 'SÜR', 'Şube Denetimi': 'ŞUB', 'Birim Denetimi': 'BİR', 'Bilgi Teknolojileri Denetimi': 'BİS', 'Uyum Denetimi': 'UYM',
+    'Danışmanlık Denetimi': 'DAN', 'Takip Denetimi': 'İZL', 'Soruşturma': 'SOR', 'İnceleme': 'İNC',
+};
+export const denetimAnahtari = (tur: string) => `DENETIM:${tur}`;
 const denetimler: NumaraTuru['mevcut'] = async (p, onek) => (await p.audit.findMany({ where: { auditCode: { contains: onek } }, select: { auditCode: true } })).map(k => k.auditCode);
 
 /** Numarası sistemde verilen bütün kayıtlar. Ayarlar ekranı, sıra ve benzersizlik buradan okunur. */
-export const NUMARA_TURLERI: NumaraTuru[] = [
-    ...Object.entries(DENETIM_TURU_ONEKI).map(([ad, onek]) => ({ anahtar: `DENETIM:${ad}`, ad, modul: 'audit' as const, onek, hane: 2, mevcut: denetimler })),
+export const numaraTurleri = (): NumaraTuru[] => [
+    ...secenekler('DENETIM_TURU').map(({ ad }) => ({ anahtar: denetimAnahtari(ad), ad, modul: 'audit' as const, onek: DENETIM_ONEKI[ad] ?? 'DEN', hane: 2, mevcut: denetimler })),
+    ...DIGERLERI,
+];
+const DIGERLERI: NumaraTuru[] = [
     { anahtar: 'BULGU', ad: 'Bulgu', modul: 'audit', onek: 'BUL', hane: 3, onekKaynagi: 'Birim kodu', mevcut: async (p, onek) => (await p.finding.findMany({ where: { code: { contains: onek } }, select: { code: true } })).map(k => k.code) },
     { anahtar: 'BILGI_NOTU', ad: 'Bilgi Notu', modul: 'audit', onek: 'BLG', hane: 2, mevcut: async (p, onek) => (await p.generatedReport.findMany({ where: { reportNo: { contains: onek } }, select: { reportNo: true } })).map(k => k.reportNo) },
     { anahtar: 'KONTROL', ad: 'Kontrol', modul: 'control', onek: 'KNT', hane: 3, mevcut: async (p, onek) => (await p.controlItem.findMany({ where: { code: { contains: onek } }, select: { code: true } })).map(k => k.code) },

@@ -125,7 +125,7 @@ export class UnitPortalService {
         if (!detay.islemler.aksiyonEkle) throw new ConflictException('Bu kayda şu anda aksiyon girilemez.');
         if (kaynak === 'TEFTIS') {
             const bulgu = await this.bulgu(id, b);
-            const terminTarihi = this.terminiDenetle(bulgu, dto.termin);
+            const terminTarihi = await this.terminiDenetle(bulgu, dto.termin);
             if (bulgu.dueDate && terminTarihi > bulgu.dueDate) {
                 throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${tarihYaz(bulgu.dueDate)}) sonra olamaz. Daha geç bir tarih için süre uzatma isteyin.`);
             }
@@ -267,7 +267,7 @@ export class UnitPortalService {
         const katiliyor = dto.gorus !== 'KATILMIYOR';
         const aksiyonlar = katiliyor ? dto.aksiyonlar ?? [] : [];
         if (katiliyor && aksiyonlar.length === 0) throw new BadRequestException('En az bir aksiyon ve termin tarihi girin.');
-        for (const a of aksiyonlar) this.terminiDenetle(bulgu, a.termin);
+        for (const a of aksiyonlar) await this.terminiDenetle(bulgu, a.termin);
         const terminler = aksiyonlar.map(a => new Date(a.termin).getTime());
         const planMetni = aksiyonlar.map((a, i) => `${i + 1}. ${a.tanim}`).join('\n') || null;
         const gerekce = dto.gorus === 'KATILIYOR' ? null : dto.aciklama;
@@ -415,9 +415,10 @@ export class UnitPortalService {
         return liste.filter((x): x is [string, string] => Boolean(x[1]?.trim())).map(([baslik, metin]) => ({ baslik, metin }));
     }
 
-    private terminiDenetle(bulgu: Finding, termin: string): Date {
+    private async terminiDenetle(bulgu: Finding, termin: string): Promise<Date> {
         const dueDate = gelecekTermin(termin);
-        terminKontrolu({ termin: dueDate, baslangic: bulgu.notificationDate, risk: bulgu.risk, cozum: bulgu.solutionCategory, sube: subeMi(bulgu.department) });
+        const denetim = await this.prisma.audit.findUnique({ where: { id: bulgu.auditId }, select: { type: true } });
+        terminKontrolu({ termin: dueDate, baslangic: bulgu.notificationDate, risk: bulgu.risk, cozum: bulgu.solutionCategory, sube: await subeMi(this.prisma, denetim?.type, bulgu.department) });
         return dueDate;
     }
 

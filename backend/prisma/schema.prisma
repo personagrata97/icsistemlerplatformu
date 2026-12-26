@@ -2645,6 +2645,22 @@ model OrgUnit {
   @@map("org_unit")
 }
 
+/// Formlardaki seçim listelerinin seçenekleri (src/common/listeler)
+model ListeSecenegi {
+  id         String   @id @default(cuid())
+  liste      String
+  ad         String
+  aciklama   String?
+  ozellik    String?
+  sira       Int
+  isActive   Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@unique([liste, ad])
+  @@map("liste_secenegi")
+}
+
 /// Kayıt numaralarının kısaltması ve biçimi; satırı olmayan tür varsayılan düzenle numaralanır.
 model NumaraDuzeni {
   anahtar String @id

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { ORG } from '../common/org-config';
+import { ozellikliler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
 import { ENGELLI_BEYAN_DURUMLARI } from './audit-access.util';
 import { calismaDonemleri, engelleyenDonem, ilgiliBirimler, sade, yilEkle } from './bagimsizlik';
@@ -19,7 +20,7 @@ export class BagimsizlikService {
     async engeller(kisiler: string[], h: BagimsizlikHedefi): Promise<Map<string, string>> {
         const nedenler = new Map<string, string>();
         if (!kisiler.length) return nedenler;
-        const secilen = { in: kisiler }, bas = h.baslangic ?? new Date(), wf = getActiveGovernanceConfig().workflow;
+        const secilen = { in: kisiler }, bas = h.baslangic ?? new Date(), wf = getActiveGovernanceConfig().workflow, danismanlik = ozellikliler('DENETIM_TURU', 'DANISMANLIK');
         const [beyanlar, kayitlar, sema, danismanliklar] = await Promise.all([
             this.prisma.independenceDeclaration.findMany({
                 where: {
@@ -35,8 +36,8 @@ export class BagimsizlikService {
                 },
             }),
             h.birim ? this.prisma.orgUnit.findMany({ select: { id: true, name: true, parentId: true } }) : [],
-            h.birim && !h.tur.startsWith('Danışmanlık') ? this.prisma.audit.findMany({
-                where: { type: { startsWith: 'Danışmanlık' }, isDeleted: false, status: { notIn: [DENETIM.IPTAL, DENETIM.TASLAK] }, ...(h.auditId && { id: { not: h.auditId } }), teamMembers: { some: { userId: secilen, aktif: true } } },
+            h.birim && !danismanlik.includes(h.tur) ? this.prisma.audit.findMany({
+                where: { type: { in: danismanlik }, isDeleted: false, status: { notIn: [DENETIM.IPTAL, DENETIM.TASLAK] }, ...(h.auditId && { id: { not: h.auditId } }), teamMembers: { some: { userId: secilen, aktif: true } } },
                 select: { auditCode: true, title: true, department: true, auditableUnitId: true, status: true, plannedEndDate: true, actualEndDate: true, teamMembers: { where: { userId: secilen, aktif: true }, select: { userId: true } } },
             }) : [],
         ]);
