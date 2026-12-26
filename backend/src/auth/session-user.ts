@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
 
-/** Kullanıcıyı silinmemiş rolleri ve yetkileriyle okur. */
+const ETKIN_BIRIM = { where: { isActive: true }, select: { name: true } } as const;
+/** Kullanıcıyı silinmemiş rolleri, yetkileri ve sorumlusu ya da vekili olduğu birimlerle okur. */
 export const ROLLERIYLE = {
+    sorumluBirimler: ETKIN_BIRIM, vekilBirimler: ETKIN_BIRIM,
     roles: {
         where: { role: { isDeleted: false } },
         include: { role: { include: { permissions: { include: { permission: true } } } } },
@@ -26,6 +28,8 @@ export function oturumKullanicisi(user: RolleriyleKullanici) {
         displayName: user.displayName,
         email: user.email,
         department: user.department,
+        /** Adına yanıt verebileceği birimler: çalıştığı birim ile sorumlusu ya da vekili olduğu birimler */
+        birimler: [...new Set([user.department, ...user.sorumluBirimler.map(b => b.name), ...user.vekilBirimler.map(b => b.name)].filter((b): b is string => !!b?.trim()))],
         photoUrl: user.photoUrl,
         sirketHesabi: user.isAdUser,
         sifreDegismeli: !user.isAdUser && Boolean(user.geciciSifreBitis),

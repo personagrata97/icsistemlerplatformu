@@ -19,6 +19,8 @@ export interface User {
     displayName: string;
     email: string | null;
     department: string | null;
+    /** Adına yanıt verebileceği birimler */
+    birimler: string[];
     photoUrl?: string | null;
     roles: string[];
     roleNames: string[];

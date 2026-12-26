@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
 import { ozelligi } from '../common/listeler/listeler';
 import { getActiveGovernanceConfig, type GovernanceFindingPolicyConfig } from '../common/governance-config.types';
+import { isGunuEkle } from '../common/is-gunu';
 
 type Kurallar = GovernanceFindingPolicyConfig;
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -61,3 +62,6 @@ export async function subeMi(db: Pick<PrismaClient, 'orgUnit'>, denetimTuru?: st
     if (!adlar.length) return false;
     return (await db.orgUnit.findMany({ where: { name: { in: adlar } }, select: { type: true } })).some(b => ozelligi('BIRIM_TURU', b.type) === 'SUBE');
 }
+
+/** Bugün tebliğ ya da iade edilen bulguyu birimin yanıtlaması gereken son gün */
+export const yanitSonGunu = () => new Date(isGunuEkle(new Date(), getActiveGovernanceConfig().findingPolicy.unitResponseDeadlineDays));

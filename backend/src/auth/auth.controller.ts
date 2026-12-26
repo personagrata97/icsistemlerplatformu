@@ -14,7 +14,7 @@ import { OturumKullanicisi } from './session-user';
 /** Çerezi sayfadaki betikler okuyamaz. Şifresiz (http) bağlantıda gönderilmesi yalnızca COOKIE_SECURE=false ile açılır. */
 const cerezAyari = () => ({ httpOnly: true, secure: process.env.COOKIE_SECURE !== 'false', sameSite: 'lax' as const, path: '/' });
 const ekranIcin = (user: OturumKullanicisi) => ({
-    id: user.id, username: user.username, displayName: user.displayName, email: user.email, department: user.department, photoUrl: user.photoUrl,
+    id: user.id, username: user.username, displayName: user.displayName, email: user.email, department: user.department, birimler: user.birimler, photoUrl: user.photoUrl,
     roles: user.roles, roleNames: user.roleNames, permissions: user.permissions, bostaKalmaDakika: OTURUM.bostaKalmaDakika,
     sirketHesabi: user.sirketHesabi, sifreDegismeli: user.sifreDegismeli,
 });

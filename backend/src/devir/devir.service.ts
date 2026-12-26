@@ -11,6 +11,7 @@ import type { YetkiKodu } from '../auth/permission-catalog';
 import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
+import { birimden } from '../common/birim-yanit';
 import { PrismaService } from '../common/prisma.service';
 import { EKSIKLIK_ACIK, EKSIKLIK_ADI } from '../control/eksiklik-akisi';
 import { TEST, TEST_ADI } from '../control/test-akisi';
@@ -140,7 +141,7 @@ export class DevirService {
 
     private adaylar(tur: Tur, birim: string | null, kisiId: string) {
         return this.prisma.user.findMany({
-            where: { AND: [tur.aday ? etkinYetkili(tur.aday) : { isActive: true }, { isDeleted: false, id: { not: kisiId } }, birim ? { department: birim } : {}] }, select: KISI, orderBy: { displayName: 'asc' },
+            where: { AND: [tur.aday ? etkinYetkili(tur.aday) : { isActive: true }, { isDeleted: false, id: { not: kisiId } }, birim ? birimden(birim) : {}] }, select: KISI, orderBy: { displayName: 'asc' },
         });
     }
 

@@ -2,6 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
+import { useAuth } from '@/context/AuthContext';
+import { kullaniciApi } from '@/lib/erisim-api';
 import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FieldLabel from '@/components/ui/FieldLabel';
@@ -18,6 +21,8 @@ export interface BirimBaslangici { birim?: YonetilenBirim; ustId?: string | null
 /** Yeni birim ya da birimin düzenlenmesi */
 export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, birimler, kisiler, onClose, onKaydedildi }: { baslangic: BirimBaslangici; birimler: YonetilenBirim[]; kisiler: Calisan[]; onClose: () => void; onKaydedildi: () => void }) {
     const { showToast } = useToast();
+    const { yetkili, user } = useAuth();
+    const [rolVer, setRolVer] = useState(true);
     const ilk = useMemo<BirimGirdisi>(() => ({
         name: b?.name ?? ad ?? '', code: b?.code ?? '', type: b?.type ?? '', parentId: b ? b.parentId : ustId ?? null, moduller: b?.moduller ?? [],
         sorumluId: b?.sorumlu?.id ?? null, vekilId: b?.vekil?.id ?? null, eposta: b?.eposta ?? '', bilgiEpostalari: b?.bilgiEpostalari ?? [],
@@ -38,6 +43,9 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
         ...(secili && !kisiler.some(k => k.id === secili.id) ? [{ value: secili.id, label: secili.ad, subtitle: 'Görevden ayrıldı' }] : []),
         ...kisiler.map(k => ({ value: k.id, label: k.ad, subtitle: [k.unvan, k.birim].filter(Boolean).join(' · ') || undefined, disabled: k.id === digerId })),
     ];
+    // Sorumlu e-postayı alır, kaydı açıp yanıtlayabilmesi için ayrıca Birim Kullanıcısı rolü gerekir.
+    const yanitlayamayan = (form.sorumluId ? [[form.sorumluId, 'sorumlusu'], [form.vekilId, 'vekili']] : []).flatMap(([id, gorev]) => { const k = kisiler.find(x => x.id === id && !x.yanitlar); return k ? [{ ...k, gorev }] : []; });
+    const verilecek = yetkili('ADMIN:USER_MANAGE') ? yanitlayamayan.filter(k => !k.rolBekliyor && k.id !== user?.id) : [];
     const adDegisti = !!b && form.name.trim() !== b.name;
     const bozuk = form.bilgiEpostalari.filter(e => !EPOSTA.test(e));
 
@@ -45,6 +53,15 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
         setSuruyor(true);
         try {
             const s = await organizationApi.kaydet(b?.id ?? null, { ...form, name: form.name.trim(), vekilId: form.sorumluId ? form.vekilId : null });
+            const adi = form.name.trim();
+            for (const k of rolVer ? verilecek : []) {
+                try {
+                    await kullaniciApi.yanitYetkisi(k.id, `${adi} biriminin ${k.gorev} olarak tanımlandı.`);
+                    showToast(`${k.ad} artık birime gelen kayıtları yanıtlayabilir.`, 'success');
+                } catch (e) {
+                    showToast(`Birim kaydedildi, ${k.ad} için rol verilemedi. ${getUserErrorMessage(e, '')}`, 'warning');
+                }
+            }
             showToast(b ? (s.degisenKayit ? `Birim güncellendi, ${s.degisenKayit.toLocaleString('tr-TR')} kayıtta adı değişti.` : 'Birim güncellendi.') : 'Birim eklendi.', 'success');
             onKaydedildi();
         } catch (e) {
@@ -84,6 +101,12 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
                 <Bolum baslik="Sorumlular ve iletişim">
                     <CustomSelect label="Birim sorumlusu" showSearch value={form.sorumluId ?? ''} onChange={v => yaz({ sorumluId: String(v) || null })} options={kisiSecenekleri(b?.sorumlu, form.vekilId)} />
                     <CustomSelect label="Vekil" showSearch disabled={!form.sorumluId} value={form.sorumluId ? form.vekilId ?? '' : ''} onChange={v => yaz({ vekilId: String(v) || null })} options={kisiSecenekleri(b?.vekil, form.sorumluId)} />
+                    {yanitlayamayan.length > 0 && (
+                        <div className="space-y-2 sm:col-span-2">
+                            <Alert variant="warning" size="sm" title="Birime gelen kayıtları yanıtlayamaz" description={`${yanitlayamayan.map(k => `${k.ad}${k.rolBekliyor ? ' (rol değişikliği onay bekliyor)' : ''}`).join(', ')} e-postaları alır. Kaydı portalda açıp yanıtlaması için Birim Kullanıcısı rolü de gerekir.${verilecek.length || yanitlayamayan.every(k => k.rolBekliyor) ? '' : ' Rolü kullanıcıları yöneten başka bir sistem yöneticisi verebilir.'}`} />
+                            {verilecek.length > 0 && <Checkbox id="rol-ver" checked={rolVer} onChange={setRolVer} label="Kaydederken bu rolü ver" />}
+                        </div>
+                    )}
                     <FormInput label="Birim e-postası" type="email" maxLength={200} value={form.eposta} onChange={e => yaz({ eposta: e.target.value })} placeholder="birim@kurum.com.tr" />
                     <div>
                         <CustomSelect label="Bilgi için adresler" isMulti isCreatable value={form.bilgiEpostalari} onChange={v => yaz({ bilgiEpostalari: [v].flat().map(e => e.trim()) })} placeholder="Adres yazıp ekleyin" options={form.bilgiEpostalari.map(e => ({ value: e, label: e }))} error={bozuk.length > 0} />

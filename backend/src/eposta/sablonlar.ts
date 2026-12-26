@@ -38,14 +38,14 @@ export const METINLER = tanimla({
         metin: 'Aşağıdaki denetim bulgusu biriminize tebliğ edildi. Yanıtınızı ve aksiyon planınızı {Yanıt Son Tarihi} tarihine kadar sisteme girmenizi rica ederiz.\n\nBulgu No: {Bulgu No}\nBulgu: {Bulgu Başlığı}\nRisk Seviyesi: {Risk Seviyesi}\nDenetim: {Denetim}\nBirim: {Birim}',
     },
     BULGU_HATIRLATMA: {
-        ad: 'Bulgu Termini Hatırlatması', modul: 'audit', aciklama: 'Termini yaklaşan ya da geçen bulgular için birime gider; aynı günün bulguları tek e-postada toplanır.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo }, dugme: 'Bulguları Aç',
-        konu: 'Bulgu termini hatırlatması: {Birim}',
-        metin: 'Biriminizin termini yaklaşan ya da geçen bulguları aşağıdadır. Tamamladığınız aksiyonları sisteme girmenizi, ek süreye ihtiyacınız varsa süre uzatma talebinde bulunmanızı rica ederiz.\n\n{Kayıtlar}',
+        ad: 'Bulgu Hatırlatması', modul: 'audit', aciklama: 'Yanıt ya da termin tarihi yaklaşan veya geçen bulgular için birime gider. Aynı günün bulguları tek e-postada toplanır.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo }, dugme: 'Bulguları Aç',
+        konu: 'Denetim bulguları hatırlatması: {Birim}',
+        metin: 'Biriminizin yanıt ya da termin tarihi yaklaşan veya geçen bulguları aşağıdadır. Bulguları yanıtlamanızı ve tamamladığınız aksiyonların belgelerini sisteme eklemenizi rica ederiz.\n\n{Kayıtlar}',
     },
     BULGU_GECIKME: {
         ad: 'Geciken Bulguların Üst Kademeye Bildirilmesi', modul: 'audit', aciklama: 'Denetim Kuralları ekranındaki gün dolunca orada seçilen birime gider.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo },
         konu: 'Geciken denetim bulguları: {Birim}',
-        metin: '{Birim} için termini geçen ve henüz sonuçlanmayan bulgular aşağıdadır.\n\n{Kayıtlar}\n\nBilginize sunarız.',
+        metin: '{Birim} için yanıt ya da termin tarihi geçen ve henüz sonuçlanmayan bulgular aşağıdadır.\n\n{Kayıtlar}\n\nBilginize sunarız.',
     },
     TOPLANTI_DAVETI: {
         ad: 'Toplantı Daveti', modul: 'audit', aciklama: 'Açılış, ara ve kapanış toplantılarında katılımcılara takvim davetiyle gider. Tarih ya da yer değişince yeniden gönderilir.', alanlar: toplanti, kapanmaz: true,

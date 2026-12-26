@@ -10,7 +10,7 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import RadioGroup from '@/components/ui/RadioGroup';
 import SectionCard from '@/components/ui/SectionCard';
-import { formatDateTime } from '@/lib/format-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { AksiyonGirdisi } from '@/lib/aksiyon';
 import { Gorus, portalApi, PortalDetayi } from '@/lib/portal-api';
@@ -39,7 +39,9 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
     // Risk uyarısında aksiyon, yanıttan sonra ayrıca eklenir.
     const aksiyonIster = kayit.kaynak !== 'RISK' && gorus !== '' && gorus !== 'KATILMIYOR';
     const aksiyonlarTamam = aksiyonlar.every(a => a.tanim.trim() && a.termin);
-    const hazir = gorus !== '' && aciklama.trim().length >= 10 && (!aksiyonIster || aksiyonlarTamam);
+    // Termini müfettiş verdiyse aksiyonlar o tarihe kadar bitmelidir.
+    const enGec = kayit.enGecTermin?.slice(0, 10) ?? '', asanVar = aksiyonIster && enGec !== '' && aksiyonlar.some(a => a.termin > enGec);
+    const hazir = !asanVar && gorus !== '' && aciklama.trim().length >= 10 && (!aksiyonIster || aksiyonlarTamam);
     const degistir = (i: number, alan: Partial<AksiyonGirdisi>) => setAksiyonlar(aksiyonlar.map((a, j) => (j === i ? { ...a, ...alan } : a)));
 
     const gonder = async () => {
@@ -78,11 +80,14 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
             />
             {aksiyonIster && (
                 <div className="space-y-3">
-                    <h4 className="text-sm font-bold text-slate-800">Aksiyon Planı</h4>
+                    <div>
+                        <h4 className="text-sm font-bold text-slate-800">Aksiyon Planı</h4>
+                        {enGec && <p className={`text-xs ${asanVar ? 'font-semibold text-red-700' : 'text-slate-600'}`}>Aksiyonların termini en geç {formatDate(enGec)} olabilir.{asanVar && ' Daha geç bir tarih gerekiyorsa önce süre uzatma isteyin.'}</p>}
+                    </div>
                     {aksiyonlar.map((a, i) => (
                         <div key={i} className={`grid gap-3 items-end p-3 rounded-lg border border-slate-200 ${aksiyonlar.length > 1 ? 'md:grid-cols-[1fr_190px_190px_auto]' : 'md:grid-cols-[1fr_190px_190px]'}`}>
                             <FormInput label="Yapılacak iş" required maxLength={2000} value={a.tanim} onChange={e => degistir(i, { tanim: e.target.value })} />
-                            <DatePicker label="Termin" required value={a.termin} onChange={termin => degistir(i, { termin })} />
+                            <DatePicker label="Termin" required error={!!enGec && a.termin > enGec} value={a.termin} onChange={termin => degistir(i, { termin })} />
                             <FormInput label="Sorumlu" maxLength={200} value={a.sorumlu} onChange={e => degistir(i, { sorumlu: e.target.value })} />
                             {aksiyonlar.length > 1 && (
                                 <Button variant="secondary" leftIcon={<Trash2 size={16} />} onClick={() => setAksiyonlar(aksiyonlar.filter((_, j) => j !== i))}>Çıkar</Button>

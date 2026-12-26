@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { HesapService } from '../auth/hesap.service';
 import { LdapService } from '../auth/ldap.service';
+import { ROL } from '../auth/permission-catalog';
 import { yetkiliMi } from '../auth/permission.util';
 import { SIFRE } from '../auth/session-policy';
 import { aramaKosulu } from '../common/arama';
@@ -148,6 +149,16 @@ export class KullaniciService {
     }
 
     rolleriDegistir = (id: string, { roller, gerekce }: KullaniciRolleriDto, user: any) => this.talepler.iste('ROL', { kullaniciId: id }, roller ?? [], gerekce, user);
+
+    /** Kişinin rollerine Birim Kullanıcısı rolünü ekler; başka rollerine dokunmaz. */
+    async yanitYetkisiVer(id: string, gerekce: string, user: any) {
+        const [rol, eski] = await Promise.all([
+            this.prisma.role.findFirst({ where: { code: ROL.BIRIM, isDeleted: false }, select: { id: true } }),
+            this.prisma.userRole.findMany({ where: { userId: id, role: { isDeleted: false } }, select: { roleId: true } }),
+        ]);
+        if (!rol) throw new BadRequestException('Birim Kullanıcısı rolü pasif. Önce Roller ekranından etkinleştirin.');
+        return this.talepler.iste('ROL', { kullaniciId: id }, [...eski.map(r => r.roleId), rol.id], gerekce, user);
+    }
 
     async kullaniciAdiDegistir(id: string, { username, gerekce }: KullaniciAdiDto, user: any) {
         const ad = username.toLowerCase();

@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Finding, Prisma } from '@prisma/client';
+import { yanitSonGunu } from './bulgu-suresi';
+import { birimiYanitlayanlar } from '../common/birim-yanit';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { ekDurumu, ekOnayIster } from '../common/akis-ayari/ek-durum';
@@ -9,7 +11,6 @@ import { etkinYetkili } from '../auth/permission.util';
 import { gorulebilirBulgu } from './audit-access.util';
 import { AKSIYON, bitmemis } from '../common/aksiyon';
 import { DENETIM } from './denetim-durumu';
-import { isGunuEkle } from '../common/is-gunu';
 import { bildir, NotificationPayload } from '../common/notification/bildir';
 import { tarihYaz } from '../common/tarih';
 import { birimAlicilari, epostaEkle } from '../eposta/kuyruk';
@@ -221,8 +222,11 @@ export class FindingWorkflowService implements OnModuleInit {
     }
 
     private async durumYaz(bulgu: BulguKaydi, hedef: string, veri: Prisma.FindingUncheckedUpdateManyInput) {
+        // Sıra birime geçtiğinde yanıt süresi baştan işler; silme talebinden dönüşte önceki süre geçerlidir.
+        const teblig = veri.notificationDate === undefined ? bulgu.notificationDate : veri.notificationDate;
+        const birimde = !!teblig && veri.previousStatus !== null && [BULGU.TEBLIG_EDILDI, BULGU.REVIZYON].some(d => d === hedef);
         const { count } = await this.prisma.finding.updateMany({
-            where: { id: bulgu.id, status: bulgu.status, isDeleted: false }, data: { ...veri, status: hedef },
+            where: { id: bulgu.id, status: bulgu.status, isDeleted: false }, data: { ...veri, status: hedef, ...(birimde && { yanitSonTarihi: yanitSonGunu() }) },
         });
         if (count === 0) throw new ConflictException('Bulgu bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
     }
@@ -258,8 +262,7 @@ export class FindingWorkflowService implements OnModuleInit {
 
     /** Yanıt verebilecek birim kullanıcıları */
     private async birim(bulgu: BulguKaydi) {
-        const kisiler = await this.prisma.user.findMany({ where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: bulgu.department ?? '' }] }, select: { id: true } });
-        return kisiler.map(k => k.id);
+        return birimiYanitlayanlar(this.prisma, 'AUDIT:UNIT_RESPOND', bulgu.department);
     }
 
     private async ilgililereBildir(bulgu: BulguKaydi, islem: BulguIslemi, hedef: string, metin: string | null, user: any) {
@@ -310,7 +313,7 @@ export class FindingWorkflowService implements OnModuleInit {
             ...alicilar, yol: `/portal/TEFTIS/${bulgu.id}`, gonderenId: user.id, hedef: { tur: 'Finding', id: bulgu.id },
             alanlar: {
                 'Bulgu No': bulgu.code, 'Bulgu Başlığı': bulgu.title, 'Risk Seviyesi': bulgu.risk, Birim: bulgu.department, Denetim: denetim?.title,
-                'Yanıt Son Tarihi': tarihYaz(new Date(isGunuEkle(new Date(), getActiveGovernanceConfig().findingPolicy.unitResponseDeadlineDays))),
+                'Yanıt Son Tarihi': tarihYaz(yanitSonGunu()),
             },
         });
     }

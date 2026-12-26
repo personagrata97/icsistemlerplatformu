@@ -26,6 +26,8 @@ export class KullaniciController {
         return this.talepler.onizle(tur, { kullaniciId: id }, tur === 'ROL' ? roller ?? [] : null, user.id);
     }
     @Patch(':id/roller') roller(@Param('id') id: string, @Body() dto: KullaniciRolleriDto, @CurrentUser() user: any) { return this.kullanicilar.rolleriDegistir(id, dto, user); }
+    /** Birim sorumlusu ya da vekili olan kişi, birimine gelen kayıtları yanıtlayabilsin */
+    @Post(':id/yanit-yetkisi') yanitYetkisi(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.kullanicilar.yanitYetkisiVer(id, gerekce, user); }
     @Patch(':id/kullanici-adi') kullaniciAdi(@Param('id') id: string, @Body() dto: KullaniciAdiDto, @CurrentUser() user: any) { return this.kullanicilar.kullaniciAdiDegistir(id, dto, user); }
     @Post(':id/sifre') sifre(@Param('id') id: string, @Body() { gerekce }: GerekceDto, @CurrentUser() user: any) { return this.kullanicilar.sifreSifirla(id, gerekce, user); }
     @Post(':id/sirket-hesabi') sirketHesabi(@Param('id') id: string) { return this.kullanicilar.sirketeBagla(id); }

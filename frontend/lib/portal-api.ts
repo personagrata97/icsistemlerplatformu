@@ -12,6 +12,7 @@ export type Gorus = keyof typeof GORUS_ADI;
 export interface PortalKaydi {
     kaynak: Kaynak;
     id: string;
+    birim: string;
     kod: string | null;
     baslik: string;
     seviye: string;
@@ -23,6 +24,8 @@ export interface PortalKaydi {
 
 export interface PortalDetayi extends PortalKaydi {
     denetim: string | null;
+    /** Aksiyonlara verilebilecek en geç tarih */
+    enGecTermin: string | null;
     iadeGerekcesi: string | null;
     bolumler: { baslik: string; metin: string }[];
     yanit: { gorus: string; gorusKodu: Gorus; aciklama: string; tarih: string | null } | null;
@@ -50,7 +53,7 @@ const gonder = async (yol: string, govde: object): Promise<PortalDetayi> => (awa
 const kayitYolu = (kaynak: Kaynak, id: string) => `items/${kaynak}/${encodeURIComponent(id)}`;
 
 /** Birimin doldurduğu öz değerlendirme */
-export interface PortalDegerlendirme { id: string; donem: string; sonTarih: string | null; status: 'BIRIMDE' | 'YANITLANDI' | 'ONAYLANDI'; returnReason: string | null; respondedAt: string | null; kontrol: number }
+export interface PortalDegerlendirme { id: string; birim: string; donem: string; sonTarih: string | null; status: 'BIRIMDE' | 'YANITLANDI' | 'ONAYLANDI'; returnReason: string | null; respondedAt: string | null; kontrol: number }
 export interface PortalDegerlendirmeSatiri { id: string; rating: string | null; justification: string | null; likelihood: number | null; impact: number | null; control: { code: string; title: string; description: string | null; riskTitle: string | null } }
 export interface PortalDegerlendirmeDetayi extends Omit<PortalDegerlendirme, 'kontrol'> { respondedBy: string | null; items: PortalDegerlendirmeSatiri[] }
 

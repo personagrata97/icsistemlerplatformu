@@ -142,27 +142,27 @@ export class DegerlendirmeService implements OnModuleInit {
 
     // ------------------------------------------------------------ Birim (portaldan)
 
-    async biriminListesi(birim: string) {
-        const liste = await this.prisma.controlAssessment.findMany({ where: { department: birim, status: { not: DEGERLENDIRME.IPTAL } }, include: { _count: { select: { items: true } } }, orderBy: { created_at: 'desc' } });
-        return liste.map(({ _count, ...d }) => ({ id: d.id, donem: d.donem, sonTarih: d.sonTarih, status: d.status, returnReason: d.returnReason, respondedAt: d.respondedAt, kontrol: _count.items }));
+    async biriminListesi(birimler: string[]) {
+        const liste = await this.prisma.controlAssessment.findMany({ where: { department: { in: birimler }, status: { not: DEGERLENDIRME.IPTAL } }, include: { _count: { select: { items: true } } }, orderBy: { created_at: 'desc' } });
+        return liste.map(({ _count, ...d }) => ({ id: d.id, birim: d.department, donem: d.donem, sonTarih: d.sonTarih, status: d.status, returnReason: d.returnReason, respondedAt: d.respondedAt, kontrol: _count.items }));
     }
 
-    async biriminDetayi(id: string, birim: string) {
-        const d = await this.biriminki(id, birim);
+    async biriminDetayi(id: string, birimler: string[]) {
+        const d = await this.biriminki(id, birimler);
         return {
-            id: d.id, donem: d.donem, sonTarih: d.sonTarih, status: d.status, returnReason: d.status === DEGERLENDIRME.BIRIMDE ? d.returnReason : null, respondedAt: d.respondedAt, respondedBy: d.respondedBy?.displayName ?? null,
+            id: d.id, birim: d.department, donem: d.donem, sonTarih: d.sonTarih, status: d.status, returnReason: d.status === DEGERLENDIRME.BIRIMDE ? d.returnReason : null, respondedAt: d.respondedAt, respondedBy: d.respondedBy?.displayName ?? null,
             items: d.items.map(({ id: satir, rating, justification, likelihood, impact, control: { code, title, description, riskTitle } }) => ({ id: satir, rating, justification, likelihood, impact, control: { code, title, description, riskTitle } })),
         };
     }
 
-    private async biriminki(id: string, birim: string) {
+    private async biriminki(id: string, birimler: string[]) {
         const d = await this.bul(id);
-        if (d.department !== birim || d.status === DEGERLENDIRME.IPTAL) throw new NotFoundException('Öz değerlendirme bulunamadı.');
+        if (!birimler.includes(d.department) || d.status === DEGERLENDIRME.IPTAL) throw new NotFoundException('Öz değerlendirme bulunamadı.');
         return d;
     }
 
-    async yanitla(id: string, { satirlar, gonder }: DegerlendirmeYanitiDto, birim: string, userId: string) {
-        const d = await this.biriminki(id, birim);
+    async yanitla(id: string, { satirlar, gonder }: DegerlendirmeYanitiDto, birimler: string[], userId: string) {
+        const d = await this.biriminki(id, birimler);
         if (d.status !== DEGERLENDIRME.BIRIMDE) throw new ConflictException('Bu değerlendirme şu anda doldurulamaz. Sayfayı yenileyin.');
         const yeni = new Map(satirlar.map(s => [s.id, s]));
         if (satirlar.some(s => !d.items.some(i => i.id === s.id))) throw new BadRequestException('Değerlendirmede olmayan bir kontrol gönderildi.');
@@ -175,7 +175,7 @@ export class DegerlendirmeService implements OnModuleInit {
         await this.prisma.$transaction(satirlar.map(({ id: satir, rating, justification, likelihood, impact }) => this.prisma.controlAssessmentItem.update({
             where: { id: satir }, data: { rating: rating || null, justification: justification?.trim() || null, likelihood: likelihood ?? null, impact: impact ?? null },
         })));
-        if (gonder) await this.bildirimler.notifyByPermission('CONTROL:ASSESSMENT_REVIEW', { title: 'Öz değerlendirme onayınızı bekliyor', description: `${birim}, ${d.donem}`, type: 'info', module: 'control', link: `/control/rcsa/${id}` });
+        if (gonder) await this.bildirimler.notifyByPermission('CONTROL:ASSESSMENT_REVIEW', { title: 'Öz değerlendirme onayınızı bekliyor', description: `${d.department}, ${d.donem}`, type: 'info', module: 'control', link: `/control/rcsa/${id}` });
         return { success: true };
     }
 }

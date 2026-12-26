@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { EKIP_YETKILERI, yetkiliMi, yetkisiOlan } from '../auth/permission.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
@@ -16,12 +17,12 @@ export class KutlamaService {
 
     private acik = () => getActiveGovernanceConfig().identity.celebrationsEnabled !== false;
 
-    /** Kişinin görmediği kendi kutlamaları ve aynı birimdekilerin gizlemediği kutlamalar */
+    /** Kişinin görmediği kendi kutlamaları ve ekip arkadaşlarının gizlemediği kutlamalar. Yalnızca iç sistemler ekiplerinde vardır. */
     async oku(user: any) {
-        const ben = this.acik() ? await this.prisma.user.findUnique({ where: { id: user.id }, select: { ...TARIHLER, department: true } }) : null;
+        const ben = this.acik() && yetkiliMi(user, ...EKIP_YETKILERI) ? await this.prisma.user.findUnique({ where: { id: user.id }, select: { ...TARIHLER, department: true } }) : null;
         if (!ben) return { benim: [], ekip: [] };
         const arkadaslar = ben.department ? await this.prisma.user.findMany({
-            where: { department: ben.department, id: { not: ben.id }, isActive: true, isDeleted: false, celebrationsHidden: false },
+            where: { ...yetkisiOlan(...EKIP_YETKILERI), department: ben.department, id: { not: ben.id }, isActive: true, celebrationsHidden: false },
             select: { ...TARIHLER, displayName: true, photoUrl: true }, orderBy: { displayName: 'asc' },
         }) : [];
         const benim = kutlamalari(ben), ekip = arkadaslar.flatMap(({ id, displayName, photoUrl, ...t }) => kutlamalari({ id, ...t }).map(k => ({ ...k, cumle: ekipCumlesi(k, displayName), kisi: { id, displayName, photoUrl } })));

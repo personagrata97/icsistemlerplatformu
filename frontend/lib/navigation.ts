@@ -291,6 +291,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     portal: {
         ad: 'Birim Portalı',
+        aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarılarını yanıtlayın.',
         simge: Building2,
         yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
         digerSayfalar: {

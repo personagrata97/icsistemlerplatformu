@@ -60,7 +60,7 @@ export class EvidenceService implements OnModuleInit {
         return b && {
             tur: 'Finding', id, ad: b.code || b.title, module: 'audit',
             // Belgeyi birim yüklediyse bağlantı portala, müfettiş yüklediyse bulguya gider.
-            adres: birim => (birimin || (b.notificationDate !== null && birim === b.department) ? `/portal/TEFTIS/${id}` : `/audit/findings/${id}`),
+            adres: birimden => (birimin || birimden ? `/portal/TEFTIS/${id}` : `/audit/findings/${id}`),
         };
     }
 

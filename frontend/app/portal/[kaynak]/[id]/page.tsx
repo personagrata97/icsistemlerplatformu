@@ -29,12 +29,12 @@ const BELGE_DURUMU = {
 type AcikPencere = 'aksiyon' | 'belge' | 'tamamla' | 'sure' | null;
 
 function siradakiAdim(k: PortalDetayi): string {
-    if (k.asama === 'YANIT_BEKLIYOR') return 'Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.';
+    if (k.asama === 'YANIT_BEKLIYOR') return `Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.${k.islemler.sureUzat ? ' Termine yetişemeyecekseniz önce süre uzatma isteyin.' : ''}`;
     if (k.asama === 'INCELEMEDE') return 'Gönderdikleriniz inceleniyor. Sonucu bildirim olarak alacaksınız.';
     if (k.asama === 'KAPANDI') return 'Bu kayıt kapatıldı. Yapmanız gereken bir işlem yok.';
-    if (k.islemler.tamamla) return 'Her aksiyonu tamamladığınızda belgesini ekleyin; belgeler tamamlanınca bulguyu doğrulamaya gönderin.';
+    if (k.islemler.tamamla) return 'Her aksiyonu tamamladığınızda belgesini ekleyin. Belgeler tamamlanınca bulguyu doğrulamaya gönderin.';
     if (k.aksiyonlar.length === 0) return 'Yapacağınız işi ve termin tarihini aksiyon olarak ekleyin.';
-    return 'Aksiyonu tamamladığınızda belgesini ekleyin; kayıt inceleme sonrası kapatılır.';
+    return 'Aksiyonu tamamladığınızda belgesini ekleyin. Kayıt inceleme sonrası kapatılır.';
 }
 
 export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; id: string } }) {
@@ -105,9 +105,11 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                     items={[
                         { label: 'Tebliğ Tarihi', value: kayit.tebligTarihi && formatDateTime(kayit.tebligTarihi) },
                         {
-                            label: kaynak === 'KONTROL' && kayit.asama === 'YANIT_BEKLIYOR' ? 'Son Yanıt Tarihi' : 'Termin Tarihi',
+                            label: kayit.asama === 'YANIT_BEKLIYOR' ? 'Yanıt Son Tarihi' : 'Termin Tarihi',
                             value: kayit.sonTarih && <span className={kayit.gecikti ? 'text-red-700 font-bold' : ''}>{formatDate(kayit.sonTarih)}{kayit.gecikti && ' (gecikti)'}</span>,
                         },
+                        ...(kayit.asama === 'YANIT_BEKLIYOR' && kayit.enGecTermin ? [{ label: 'Bulgunun Termini', value: formatDate(kayit.enGecTermin) }] : []),
+                        ...((user?.birimler.length ?? 0) > 1 ? [{ label: 'Birim', value: kayit.birim }] : []),
                         ...(kayit.denetim ? [{ label: 'Denetim', value: kayit.denetim }] : []),
                     ]}
                 />

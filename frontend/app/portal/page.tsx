@@ -14,11 +14,14 @@ import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { ASAMA, Asama, Kaynak, KAYNAK_ADI, portalApi, PortalKaydi } from '@/lib/portal-api';
-import useListe from '@/hooks/useListe';
+import { useAuth } from '@/context/AuthContext';
+import useListe, { type Suzgec } from '@/hooks/useListe';
 import { secenekler } from '@/lib/alanlar';
 
 export default function BirimPortaliPage() {
     const router = useRouter();
+    const { user } = useAuth();
+    const cokBirimli = (user?.birimler.length ?? 0) > 1;
     const [kayitlar, setKayitlar] = useState<PortalKaydi[] | null>(null);
     const [hata, setHata] = useState<string | null>(null);
 
@@ -35,7 +38,7 @@ export default function BirimPortaliPage() {
     const tumu = kayitlar ?? [];
     const liste = useListe(tumu, {
         ara: { kayitNo: k => k.kod, baslik: k => k.baslik },
-        suzgec: { kaynak: { deger: k => k.kaynak, secenekler: secenekler(KAYNAK_ADI) }, durum: { deger: k => [k.asama, ...(k.gecikti ? ['GECIKEN'] : [])], secenekler: [...(Object.keys(ASAMA) as Asama[]).map(a => ({ value: a as string, label: ASAMA[a].ad })), { value: 'GECIKEN', label: 'Geciken' }] } },
+        suzgec: { ...(cokBirimli ? { birim: { deger: (k: PortalKaydi) => k.birim } } : {} as { birim: Suzgec<PortalKaydi> }), kaynak: { deger: k => k.kaynak, secenekler: secenekler(KAYNAK_ADI) }, durum: { deger: k => [k.asama, ...(k.gecikti ? ['GECIKEN'] : [])], secenekler: [...(Object.keys(ASAMA) as Asama[]).map(a => ({ value: a as string, label: ASAMA[a].ad })), { value: 'GECIKEN', label: 'Geciken' }] } },
         yenile: yukle,
     });
     const kart = (s: Asama | 'GECIKEN') => ({ value: kayitlar ? liste.say('durum', [s]) : '-', ...liste.kart('durum', [s]) });
@@ -47,7 +50,7 @@ export default function BirimPortaliPage() {
             render: k => (
                 <div className="space-y-1">
                     <div className="font-semibold text-slate-900">{k.baslik}</div>
-                    <div className="flex items-center gap-2 text-xs text-slate-500">{k.kod && <CodeBadge code={k.kod} />}{KAYNAK_ADI[k.kaynak]}</div>
+                    <div className="flex items-center gap-2 text-xs text-slate-500">{k.kod && <CodeBadge code={k.kod} />}{KAYNAK_ADI[k.kaynak]}{cokBirimli && ` · ${k.birim}`}</div>
                 </div>
             ),
         },

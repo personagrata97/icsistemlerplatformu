@@ -8,8 +8,7 @@ import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common
 import { aramaKosulu } from '../common/arama';
 import { birimeBildir, yanitBirimiDenetle } from '../common/birim-yanit';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
-import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
-import { KanitService } from '../common/kanit/kanit.service';
+import { KanitService, type KanitGirdisi } from '../common/kanit/kanit.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationPayload, NotificationService } from '../common/notification/notification.service';
 import { NumaraService } from '../common/numara/numara.service';
@@ -59,7 +58,7 @@ export class EksiklikService implements OnModuleInit {
                 const a = await aksiyon(id);
                 return a && {
                     tur: 'ControlDeficiency', id: a.deficiencyId, ad: `${a.eksiklik.code} numaralı eksiklik`, module: 'control',
-                    adres: birim => (birim === a.eksiklik.responsibleUnit ? `/portal/KONTROL/${a.deficiencyId}` : `/control/deficiencies/${a.deficiencyId}`),
+                    adres: birimden => (birimden ? `/portal/KONTROL/${a.deficiencyId}` : `/control/deficiencies/${a.deficiencyId}`),
                 };
             },
             kararEngeli: async id => ((await aksiyon(id))?.eksiklik.status === EKSIKLIK.AKSIYONDA ? null : 'Belge hakkında karar, aksiyonlar sürerken verilir.'),
@@ -313,7 +312,7 @@ export class EksiklikService implements OnModuleInit {
     }
 
     /** Birim Portalı'ndan yüklenen belge */
-    async kanitEkle(aksiyonId: string, dosya: Express.Multer.File | undefined, bilgi: KanitBilgisiDto, user: any, birim: string) {
+    async kanitEkle(aksiyonId: string, dosya: Express.Multer.File | undefined, bilgi: KanitGirdisi, user: any, birim: string) {
         const a = await this.acikAksiyon(aksiyonId);
         if (a.eksiklik.responsibleUnit !== birim) throw new NotFoundException('Aksiyon bulunamadı.');
         if (AKSIYON_BITTI.includes(a.durum)) throw new BadRequestException('Tamamlanan aksiyona belge eklenemez.');

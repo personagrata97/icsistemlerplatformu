@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, MailX, Network, UserX, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronRight, MailX, UserRoundX, Network, UserX } from 'lucide-react';
 import BirimPasifPenceresi from '@/components/settings/BirimPasifPenceresi';
 import BirimPenceresi, { type BirimBaslangici } from '@/components/settings/BirimPenceresi';
 import EslestirmePenceresi from '@/components/settings/EslestirmePenceresi';
@@ -20,10 +20,12 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { useSecenekler } from '@/lib/listeler-api';
 import { modulAdi, organizationApi, type Calisan, type TanimsizBirim, type YonetilenBirim } from '@/lib/organization-api';
 
-const VAR = 'Girilmiş', YOK = 'Girilmemiş', AKTIF = 'Aktif', PASIF = 'Pasif';
+const VAR = 'Girilmiş', YOK = 'Girilmemiş', KIMSE_VAR = 'Belli', KIMSE_YOK = 'Kimse yok', AKTIF = 'Aktif', PASIF = 'Pasif';
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 /** Ayrılmış kişi sorumlu sayılmaz; yerine yenisi seçilir. */
 const eksik = (b: YonetilenBirim) => b.isActive && !b.sorumlu?.aktif;
+/** Birime gelen bulgu, eksiklik ya da uyarıyı yanıtlayacak kimse yok */
+const yanitsiz = (b: YonetilenBirim) => b.yanitsiz.length > 0;
 const epostasiz = (b: YonetilenBirim) => b.isActive && !b.eposta;
 
 export default function OrganizasyonYapisi() {
@@ -75,7 +77,7 @@ function Icerik() {
         ara: { birim: b => b.name, birimKodu: b => b.code, sorumlu: b => b.sorumlu?.ad, ePosta: b => b.eposta },
         suzgec: {
             birimTuru: { deger: b => b.type, secenekler: turler.map(t => ({ value: t.ad, label: t.ad })) },
-            sorumlu: { deger: b => (eksik(b) ? YOK : VAR) }, ePosta: { deger: b => (epostasiz(b) ? YOK : VAR) }, durum: { deger: b => (b.isActive ? AKTIF : PASIF) },
+            sorumlu: { deger: b => (eksik(b) ? YOK : VAR) }, yanitlayacaklar: { deger: b => (yanitsiz(b) ? KIMSE_YOK : KIMSE_VAR) }, ePosta: { deger: b => (epostasiz(b) ? YOK : VAR) }, durum: { deger: b => (b.isActive ? AKTIF : PASIF) },
         },
         yenile: yukle,
     });
@@ -98,7 +100,7 @@ function Icerik() {
                 <StatCard title="Aktif Birim" value={veri ? birimler.filter(b => b.isActive).length : '-'} icon={Network} tone="success" {...liste.kart('durum', [AKTIF])} />
                 <StatCard title="Sorumlusu Olmayan" value={veri ? birimler.filter(eksik).length : '-'} icon={UserX} tone="warning" infoTooltip="Sorumlusu seçilmemiş ya da sorumlusu görevden ayrılmış aktif birimler" {...liste.kart('sorumlu', [YOK])} />
                 <StatCard title="E-postası Olmayan" value={veri ? birimler.filter(epostasiz).length : '-'} icon={MailX} tone="warning" infoTooltip="Pasif birimler sayılmaz" {...liste.kart('ePosta', [YOK])} />
-                <StatCard title="Pasif Birim" value={veri ? birimler.filter(b => !b.isActive).length : '-'} icon={XCircle} tone="neutral" {...liste.kart('durum', [PASIF])} />
+                <StatCard title="Yanıtlayanı Olmayan" value={veri ? birimler.filter(yanitsiz).length : '-'} icon={UserRoundX} tone="warning" infoTooltip="Gönderilen bulgu, eksiklik ya da risk uyarısından en az birini yanıtlayacak kimsesi olmayan aktif birimler" {...liste.kart('yanitlayacaklar', [KIMSE_YOK])} />
             </div>
 
             {tanimsiz.length > 0 && birimler.length > 0 && (
@@ -135,16 +137,21 @@ function Icerik() {
                                                 <span className="shrink-0"><CodeBadge code={b.code} /></span>
                                                 {b.moduller.map(m => <Badge key={m} size="sm" variant="info">{modulAdi(m)}</Badge>)}
                                             </div>
-                                            {liste.suzulu && ustAdi(b) && <span className="cell-subtitle block">{ustAdi(b)}</span>}
+                                            <span className="cell-subtitle block">{[b.type, liste.suzulu && ustAdi(b)].filter(Boolean).join(' · ')}</span>
                                         </div>
                                     </div>
                                 );
                             },
                         },
-                        { key: 'type', header: 'Tür', sortable: false, width: '190px', align: 'left' },
                         { key: 'sorumlu', header: 'Sorumlu', sortable: false, width: '190px', align: 'left', render: b => (b.sorumlu ? <div className="whitespace-nowrap text-sm text-slate-800">{b.sorumlu.ad}<span className="block text-xs text-slate-600">{b.sorumlu.aktif ? b.vekil && `Vekil: ${b.vekil.ad}` : 'Görevden ayrıldı'}</span></div> : '-') },
                         { key: 'eposta', header: 'E-posta', sortable: false, width: '200px', align: 'left', render: b => b.eposta ?? '-' },
-                        { key: 'personel', header: 'Kişi', sortable: false, width: '80px', align: 'right', render: b => sayi(b.kayit.personel) },
+                        {
+                            key: 'yanitlayanlar', header: 'Yanıtlayacaklar', sortable: false, width: '190px', align: 'left', render: b => (!b.isActive ? '-' : !b.yanitlayanlar.length ? <Badge size="sm" variant="warning">Kimse yok</Badge> : (
+                                <div className="text-sm text-slate-800">{b.yanitlayanlar.slice(0, 2).join(', ')}{b.yanitlayanlar.length > 2 && ` ve ${b.yanitlayanlar.length - 2} kişi daha`}
+                                    {yanitsiz(b) && <span className="block text-xs text-slate-600">{b.yanitsiz.map(modulAdi).join(', ')} için kimse yok</span>}
+                                </div>
+                            )),
+                        },
                         { key: 'durum', header: 'Durum', sortable: false, width: '110px', render: b => <StatusBadge value={b.isActive ? AKTIF : PASIF} /> },
                         {
                             key: 'actions', render: b => {

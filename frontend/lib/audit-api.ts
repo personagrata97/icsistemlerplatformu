@@ -78,7 +78,7 @@ export interface DenetimYazisi {
     created_at: string;
 }
 export interface YaziTaslagi { konu: string; metin: string; kime: string[]; bilgi: string[]; eksik: string | null }
-export interface TebligBilgisi { birim: string; kime: string[]; bilgi: string[]; eksik: string | null; yanitlayanlar: { id: string; ad: string; unvan: string | null }[]; yanitSonu: string }
+export interface TebligBilgisi { birim: string; kime: string[]; bilgi: string[]; eksik: string | null; yanitlayanlar: { id: string; ad: string; unvan: string | null }[]; /** E-postayı alıp bulguyu açamayacak sorumlu ya da vekil */ yanitlayamayanlar: string[]; yanitSonu: string }
 export interface ToplantiListesi { duzenlenebilir: boolean; items: DenetimToplantisi[]; /** Ekibin ve birimin adresleri */ onerilenDavetliler: string[]; /** Birimin adresi yoksa nedeni */ eksik: string | null }
 export interface DenetimToplantisi {
     id: string;
@@ -159,6 +159,7 @@ export interface Finding {
     previousStatus?: string | null;
     deletionReason?: string | null;
     notificationDate?: string | null;
+    yanitSonTarihi?: string | null;
     supervisorNote?: string | null;
     managerNote?: string | null;
     reviewerId?: string | null;

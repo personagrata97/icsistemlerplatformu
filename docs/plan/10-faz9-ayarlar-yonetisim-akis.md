@@ -74,5 +74,15 @@
 - **Öncelik:** ORTA
 - **Yapılacak:** Ayarlar (parola ve anahtarlar hariç) dosyaya alınır; deneme ortamında hazırlanan kurulum gerçek ortama onayla aktarılır.
 
+## Y-13 — Birimi kim yanıtlar
+- **Öncelik:** KRİTİK
+- **Durum: YAPILDI (26.12.2026).**
+- Birim adına yanıt verebilenler: birimde çalışanlar ile organizasyon kartındaki sorumlu ve vekil. Üçünde de Birim Kullanıcısı rolü aranır. Rol, organizasyon penceresinden sorumlu atanırken tek kutuyla verilir. Yanıtlayanı olmayan birim, Organizasyon ekranında ayrı kartta görünür.
+- Birden çok birimden sorumlu kişi portalda birim sütununu ve filtresini görür. Her kayıt kendi biriminin adıyla işlenir. Pasif birimin sorumlusu erişimi kaybeder.
+- Yanıtın son günü tebliğde yazılır, yanıt iade edilince baştan işler (`finding.yanitSonTarihi`). Portalda ve bulgu ekranında görünür, yaklaşınca ve geçince birime hatırlatılır, gecikirse üst kademeye bildirilir.
+- Termini müfettiş verdiyse birimin aksiyonları o tarihi aşamaz. Daha geç tarih için önce süre uzatma istenir.
+- Birimin eklediği belge, ekleyen kişi birim değiştirse de portalda kalır. Müfettişin eklediği belge birime görünmez.
+- Doğum günü, kıdem ve terfi kutlamaları yalnızca iç sistemler ekiplerine gösterilir. Birim çalışanından doğum günü istenmez.
+
 ## Kabul denemesi
 Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örneği kurulur. İkisinde de plan, denetim, açılış toplantısı, bulgu tebliği, birim yanıtı, aksiyon, kontrol eksikliği, risk uyarısı ve etik bildirim uçtan uca denenir. Birim adı değişikliği, sorumlunun ayrılması, birimlerin birleşmesi ve akış değişikliği açık dosyalar varken yapılır.

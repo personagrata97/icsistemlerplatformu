@@ -32,7 +32,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
         if (isLoading || !user || yonlen) return <LoadingState message="Yükleniyor..." />;
         if (menu.length === 0 || !yetkili(...sayfaYetkisi(modul, pathname))) return <AccessDeniedState onBack={() => router.push('/')} />;
         // Ekip kutlamaları modülün ilk ekranında ve Çalışma Alanım'da görünür.
-        return <>{(pathname === kok || pathname === `${kok}/profile`) && <KutlamaSeridi modul={modul} />}{children}</>;
+        return <>{modul !== 'portal' && (pathname === kok || pathname === `${kok}/profile`) && <KutlamaSeridi modul={modul} />}{children}</>;
     };
 
     useEffect(() => {
@@ -68,7 +68,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
                     <div className="content-area">{icerik()}</div>
                 </main>
             </div>
-            <KutlamaPenceresi />
+            {modul !== 'portal' && <KutlamaPenceresi />}
         </div>
     );
 }

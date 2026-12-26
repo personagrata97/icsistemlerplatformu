@@ -1,6 +1,7 @@
 import { ayGunGecerli, ekipCumlesi, iyelik, kutlamalari } from './kutlama';
 import { KutlamaService } from './kutlama.service';
 
+const EKIP = { permissions: [{ module: 'AUDIT', action: 'VIEW', scope: 'ALL' }] };
 const g = (s: string) => new Date(`${s}T09:00:00`);
 const kisi = (ek: object = {}) => ({ id: 'u1', birthDay: null, jobStartDate: null, promotions: [], ...ek });
 const tur = (ek: object, gun: string) => kutlamalari(kisi(ek), g(gun)).map(k => [k.tur, k.yil ?? k.unvan ?? null, k.gun]);
@@ -56,17 +57,22 @@ describe('Kutlamalar', () => {
 
         it('görülen kutlama yeniden açılmaz, ekipten gizleyenler ve ayrılanlar okunmaz, doğum günü dışarı verilmez', async () => {
             const { servis, prisma } = kur([anahtar('ben')]);
-            const { benim, ekip } = await servis.oku({ id: 'ben' });
+            const { benim, ekip } = await servis.oku({ id: 'ben', ...EKIP });
             expect(benim).toEqual([]);
             expect(JSON.stringify(ekip)).not.toContain('birthDay');
             expect(prisma.user.findMany.mock.calls[0][0].where).toMatchObject({ department: 'Teftiş', isActive: true, celebrationsHidden: false });
         });
+        it('birim çalışanına kutlama gösterilmez', async () => {
+            const { servis, prisma } = kur();
+            expect(await servis.oku({ id: 'ben', permissions: [{ module: 'AUDIT', action: 'UNIT_RESPOND', scope: 'DEPARTMENT' }] })).toEqual({ benim: [], ekip: [] });
+            expect(prisma.user.findMany).not.toHaveBeenCalled();
+        });
         it('tebrik bir kez gider; listede olmayan kişiye gitmez', async () => {
             const { servis, bildirim } = kur();
-            await servis.tebrikEt({ id: 'ben', displayName: 'Mert' }, { anahtar: anahtar('o'), mesaj: ' İyi ki varsın ' });
+            await servis.tebrikEt({ id: 'ben', displayName: 'Mert', ...EKIP }, { anahtar: anahtar('o'), mesaj: ' İyi ki varsın ' });
             expect(bildirim.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'o', title: 'Mert sizi kutladı', description: 'İyi ki varsın' }));
-            await expect(servis.tebrikEt({ id: 'ben' }, { anahtar: 'DOGUM-baska-2026', mesaj: 'x' })).rejects.toThrow('listede değil');
-            await expect(kur([anahtar('o')]).servis.tebrikEt({ id: 'ben' }, { anahtar: anahtar('o'), mesaj: 'x' })).rejects.toThrow('daha önce');
+            await expect(servis.tebrikEt({ id: 'ben', ...EKIP }, { anahtar: 'DOGUM-baska-2026', mesaj: 'x' })).rejects.toThrow('listede değil');
+            await expect(kur([anahtar('o')]).servis.tebrikEt({ id: 'ben', ...EKIP }, { anahtar: anahtar('o'), mesaj: 'x' })).rejects.toThrow('daha önce');
         });
     });
 });

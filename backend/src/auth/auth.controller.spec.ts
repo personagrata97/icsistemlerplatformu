@@ -1,7 +1,7 @@
 import { AuthController } from './auth.controller';
 
 describe('giriş ve çıkış uçları', () => {
-    const user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', email: null, department: null, roles: [], roleNames: [], permissions: [] };
+    const user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', email: null, department: null, birimler: [], roles: [], roleNames: [], permissions: [] };
     const servis: any = { girisYap: jest.fn().mockResolvedValue(user), cikisYap: jest.fn() };
     const oturumlar: any = { ac: jest.fn().mockResolvedValue('anahtar'), kapat: jest.fn(), anahtarlaKapat: jest.fn() };
     const res: any = { cookie: jest.fn(), clearCookie: jest.fn() };

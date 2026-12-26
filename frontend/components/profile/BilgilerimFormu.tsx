@@ -10,7 +10,7 @@ import SectionCard from '@/components/ui/SectionCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { profileApi, type Bilgilerim } from '@/lib/profile-api';
 
-interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim portalında mesleki bilgiler sorulmaz */ yalnizIletisim?: boolean; actions?: React.ReactNode }
+interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim Portalı'nda mesleki bilgiler ve doğum günü sorulmaz */ yalnizIletisim?: boolean; actions?: React.ReactNode }
 
 const YOK = { value: '', label: 'Seçilmedi' };
 const iki = (n: number) => String(n).padStart(2, '0');
@@ -32,7 +32,7 @@ export default function BilgilerimFormu({ kisi, onKaydedildi, yalnizIletisim, ac
     const kaydet = async () => {
         setMesgul(true);
         try {
-            await profileApi.guncelle({ phoneNumber: form.telefon, birthDay: form.ay && form.gun ? `${form.ay}-${form.gun}` : '', celebrationsHidden: !form.gorunsun, epostaBildirimi: form.eposta, ...(!yalnizIletisim && { summary: form.ozet, skills: liste(form.uzmanlik), languages: liste(form.diller) }) });
+            await profileApi.guncelle({ phoneNumber: form.telefon, epostaBildirimi: form.eposta, ...(!yalnizIletisim && { birthDay: form.ay && form.gun ? `${form.ay}-${form.gun}` : '', celebrationsHidden: !form.gorunsun, summary: form.ozet, skills: liste(form.uzmanlik), languages: liste(form.diller) }) });
             showToast('Bilgileriniz kaydedildi.', 'success');
             await onKaydedildi();
         } catch (e) {
@@ -47,16 +47,16 @@ export default function BilgilerimFormu({ kisi, onKaydedildi, yalnizIletisim, ac
             <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormInput label="Telefon" type="tel" maxLength={30} value={form.telefon} onChange={e => setForm({ ...form, telefon: e.target.value })} />
-                    <div className="grid grid-cols-2 items-end gap-3">
+                    {!yalnizIletisim && <div className="grid grid-cols-2 items-end gap-3">
                         <CustomSelect label="Doğum Günü" placeholder="Gün" value={form.gun} options={[YOK, ...sayilar(aydakiGun)]} onChange={v => setForm({ ...form, gun: String(v) })} />
                         <CustomSelect ariaLabel="Doğum Ayı" placeholder="Ay" value={form.ay} options={[YOK, ...AYLAR]} onChange={v => setForm(f => ({ ...f, ay: String(v), gun: v && Number(f.gun) > new Date(2024, Number(v), 0).getDate() ? '' : f.gun }))} />
-                    </div>
+                    </div>}
                     {!yalnizIletisim && <FormInput label="Yabancı Diller" helperText="Virgülle ayırın" value={form.diller} onChange={e => setForm({ ...form, diller: e.target.value })} />}
                     {!yalnizIletisim && <FormInput label="Uzmanlık Alanları" helperText="Virgülle ayırın" value={form.uzmanlik} onChange={e => setForm({ ...form, uzmanlik: e.target.value })} />}
                 </div>
                 {!yalnizIletisim && <FormTextarea label="Mesleki Özet" rows={3} maxLength={2000} value={form.ozet} onChange={e => setForm({ ...form, ozet: e.target.value })} />}
                 <div className="divide-y divide-slate-100">
-                    <AyarSatiri ad="Doğum günümü, kıdem yılımı ve terfimi ekip arkadaşlarım görsün" acik={form.gorunsun} onDegis={gorunsun => setForm({ ...form, gorunsun })} />
+                    {!yalnizIletisim && <AyarSatiri ad="Doğum günümü, kıdem yılımı ve terfimi ekip arkadaşlarım görsün" acik={form.gorunsun} onDegis={gorunsun => setForm({ ...form, gorunsun })} />}
                     <AyarSatiri ad="Okumadığım iş bildirimleri e-postayla da gelsin" acik={form.eposta} onDegis={eposta => setForm({ ...form, eposta })} />
                 </div>
                 <div className="flex justify-end"><Button size="sm" disabled={!degisti || yarimTarih} isLoading={mesgul} onClick={kaydet}>Kaydet</Button></div>

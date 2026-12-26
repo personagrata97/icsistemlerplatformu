@@ -5,6 +5,9 @@ import { birimeAcikKosulu } from './finding-visibility';
 
 const HICBIRI = { id: { in: [] as string[] } };
 
+/** Birim kullanıcısının adına yanıt verebileceği birimler */
+const birimleri = (user: any): string[] => user.birimler ?? (user.department ? [user.department] : []);
+
 /** Yönetici kararı bekleyen ya da engel konmuş beyan */
 export const ENGELLI_BEYAN_DURUMLARI = ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'];
 /** Çıkar çatışması bildirilen denetim, karar olumlu sonuçlanana kadar o kişiye hiçbir ekrandan görünmez. */
@@ -32,12 +35,12 @@ export function gozetimindeki(user: any): Prisma.AuditWhereInput {
 /** Kullanıcının görebileceği denetimler; liste, tek kayıt, dosya ve arama aynı koşulu kullanır. */
 export function gorulebilirDenetim(user: any): Prisma.AuditWhereInput {
     if (yalnizBirimMi(user)) {
-        if (!user.department) return HICBIRI;
-        const bulgu = { department: user.department, isDeleted: false, isConfidential: false, ...birimeAcikKosulu() };
+        const department = { in: birimleri(user) };
+        const bulgu = { department, isDeleted: false, isConfidential: false, ...birimeAcikKosulu() };
         return {
             isConfidential: false,
             status: { notIn: ['Taslak', 'İptal', 'Silindi'] },
-            OR: [{ department: user.department }, { findings: { some: bulgu } }],
+            OR: [{ department }, { findings: { some: bulgu } }],
         };
     }
     const kapsam = yetkiKapsami(user, 'AUDIT:VIEW');
@@ -57,8 +60,7 @@ export function gorulebilirDenetim(user: any): Prisma.AuditWhereInput {
 /** Kullanıcının görebileceği bulgular */
 export function gorulebilirBulgu(user: any): Prisma.FindingWhereInput {
     if (yalnizBirimMi(user)) {
-        if (!user.department) return HICBIRI;
-        return { isConfidential: false, department: user.department, ...birimeAcikKosulu() };
+        return { isConfidential: false, department: { in: birimleri(user) }, ...birimeAcikKosulu() };
     }
     const kapsam = yetkiKapsami(user, 'AUDIT:VIEW');
     if (!kapsam) return HICBIRI;

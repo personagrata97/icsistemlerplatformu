@@ -98,6 +98,7 @@ export const ALANLAR = {
     silinmeTarihi: 'Silinme Tarihi',
     siklik: 'Sıklık',
     sorumlu: 'Sorumlu',
+    yanitlayacaklar: 'Yanıtlayacaklar',
     surec: 'Süreç',
     sozlesmeNo: 'Sözleşme No',
     talepTuru: 'Talep Türü',

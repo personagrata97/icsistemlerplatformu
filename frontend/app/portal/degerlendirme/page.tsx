@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/EmptyState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import { useAuth } from '@/context/AuthContext';
 import useListe from '@/hooks/useListe';
 import { gunu, secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -18,6 +19,7 @@ const DURUM: Record<PortalDegerlendirme['status'], string> = { BIRIMDE: 'Yanıt 
 
 export default function PortalDegerlendirmeleriSayfasi() {
     const router = useRouter();
+    const cokBirimli = (useAuth().user?.birimler.length ?? 0) > 1;
     const [kayitlar, setKayitlar] = useState<PortalDegerlendirme[] | null>(null);
     const [hata, setHata] = useState<string | null>(null);
     const yukle = useCallback(async () => {
@@ -41,6 +43,7 @@ export default function PortalDegerlendirmeleriSayfasi() {
                 data={liste.satirlar} loading={!kayitlar} rowKey="id" onRowClick={ac} paginated itemsPerPage={15} itemUnit="değerlendirme"
                 columns={[
                     { key: 'donem', header: 'Dönem', grow: true, align: 'left', sortable: true },
+                    ...(cokBirimli ? [{ key: 'birim', header: 'Birim', align: 'left' as const, width: '220px', sortable: true }] : []),
                     { key: 'kontrol', header: 'Kontrol', width: '110px' },
                     {
                         key: 'sonTarih', header: 'Son Tarih', width: '140px', sortable: true, render: d => {

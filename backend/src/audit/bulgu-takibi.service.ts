@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Finding } from '@prisma/client';
-import { etkinYetkili } from '../auth/permission.util';
 import { bitmemis } from '../common/aksiyon';
 import { GecikmeKademesi, getActiveGovernanceConfig } from '../common/governance-config.types';
 import { gunAnahtari, isGunuSayisi, kalanGun } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { bildir } from '../common/notification/bildir';
 import { NotificationService } from '../common/notification/notification.service';
+import { birimiYanitlayanlar } from '../common/birim-yanit';
 import { PrismaService } from '../common/prisma.service';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { tarihYaz } from '../common/tarih';
@@ -26,9 +26,12 @@ export function gelenAdimlar(kalan: number, once: number[], sonra: number[], kad
     };
 }
 
+const YANIT = 'Birimin yanıtı bekleniyor';
+/** Sırası birimde olan durumlar */
+const YANIT_BEKLEYEN: string[] = [BULGU.TEBLIG_EDILDI, BULGU.REVIZYON];
 const sure = (kalan: number) => (kalan > 0 ? `${kalan} gün kaldı` : kalan === 0 ? 'Bugün' : `${-kalan} gün geçti`);
 const no = (b: Izlenen['bulgu']) => b.code ?? b.title;
-const tablo = (liste: Izlenen[]): Tablo => ({ basliklar: ['Bulgu No', 'Konu', 'Termin', 'Durum'], satirlar: [...liste].sort((a, b) => a.kalan - b.kalan).map(i => [i.bulgu.code ?? '-', i.konu, tarihYaz(i.termin), sure(i.kalan)]) });
+const tablo = (liste: Izlenen[]): Tablo => ({ basliklar: ['Bulgu No', 'Konu', 'Son Tarih', 'Durum'], satirlar: [...liste].sort((a, b) => a.kalan - b.kalan).map(i => [i.bulgu.code ?? '-', i.konu, tarihYaz(i.termin), sure(i.kalan)]) });
 const grupla = <T>(liste: T[], anahtar: (x: T) => string) => liste.reduce((m, x) => m.set(anahtar(x), [...(m.get(anahtar(x)) ?? []), x]), new Map<string, T[]>());
 
 /** Bulgu terminlerinin izlenmesi: geciken bulgunun durumu, birime hatırlatma ve gecikmenin üst kademelere bildirilmesi. Günler Denetim Kuralları'ndadır. */
@@ -61,6 +64,7 @@ export class BulguTakibiService {
         return bulgular.flatMap(bulgu => {
             const gunler = new Map<string, Izlenen>();
             const ekle = (termin: Date, konu: string) => { const g = gunAnahtari(termin); if (!gunler.has(g)) gunler.set(g, { bulgu, termin, konu, kalan: kalanGun(termin, bugun) }); };
+            if (bulgu.yanitSonTarihi && YANIT_BEKLEYEN.includes(bulgu.status)) ekle(bulgu.yanitSonTarihi, YANIT);
             if (bulgu.dueDate) ekle(bulgu.dueDate, bulgu.title);
             for (const a of bulgu.findingActions) ekle(a.terminTarihi, a.aksiyonTanimi);
             return [...gunler.values()];
@@ -87,13 +91,13 @@ export class BulguTakibiService {
 
     private async birimeHatirlat(birim: string, liste: Izlenen[]) {
         const tek = new Set(liste.map(i => i.bulgu.id)).size === 1 ? liste[0].bulgu : null, yol = tek ? `/portal/TEFTIS/${tek.id}` : '/portal', geciken = liste.filter(i => i.kalan < 0).length;
-        const alicilar = await birimAlicilari(this.prisma, birim), kisiler = await this.prisma.user.findMany({ where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: birim }] }, select: { id: true } });
+        const alicilar = await birimAlicilari(this.prisma, birim), kisiler = await birimiYanitlayanlar(this.prisma, 'AUDIT:UNIT_RESPOND', birim);
         const gitti = await epostaEkle(this.prisma, 'BULGU_HATIRLATMA', { ...alicilar, yol, alanlar: { Birim: birim, Kayıtlar: tablo(liste) } });
-        await bildir(this.prisma, kisiler.map(k => k.id), {
-            title: geciken ? 'Bulgu termini geçti' : 'Bulgu termini yaklaşıyor', type: 'warning', category: 'Bulgu', link: yol, epostasiz: gitti,
+        await bildir(this.prisma, kisiler, {
+            title: liste.every(i => i.konu === YANIT) ? (geciken ? 'Bulgu yanıtı gecikti' : 'Bulgu yanıtınız bekleniyor') : geciken ? 'Bulgu termini geçti' : 'Bulgu termini yaklaşıyor', type: 'warning', category: 'Bulgu', link: yol, epostasiz: gitti,
             description: liste.slice(0, 3).map(i => `${no(i.bulgu)}: ${sure(i.kalan)}`).join(', ') + (liste.length > 3 ? ` ve ${liste.length - 3} kayıt daha` : ''),
         });
-        await this.kaydet(liste, 'Termin hatırlatması gönderildi', `${birim} birimine hatırlatıldı`);
+        await this.kaydet(liste, 'Bulgu hatırlatması gönderildi', `${birim} birimine hatırlatıldı`);
     }
 
     private async ustKademeye(birim: string, k: GecikmeKademesi, liste: Izlenen[]) {
@@ -116,7 +120,7 @@ export class BulguTakibiService {
     }
 
     private async kaydet(liste: Izlenen[], action: string, ayrinti: string) {
-        for (const i of liste) await this.kayitlar.createLog({ action, details: `${ayrinti}. Termin: ${tarihYaz(i.termin)}, ${sure(i.kalan).toLocaleLowerCase('tr-TR')}.`, targetType: 'Finding', targetId: i.bulgu.id });
+        for (const i of liste) await this.kayitlar.createLog({ action, details: `${ayrinti}. Son tarih: ${tarihYaz(i.termin)}, ${sure(i.kalan).toLocaleLowerCase('tr-TR')}.`, targetType: 'Finding', targetId: i.bulgu.id });
     }
 
     private async isaretle(liste: (Izlenen & { adim: string })[]) {

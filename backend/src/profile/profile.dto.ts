@@ -17,5 +17,5 @@ export class KutlamaDto {
 
 export class TebrikDto extends KutlamaDto {
     @Metin('Mesaj', { zorunlu: true, enFazla: 300 }) mesaj: string;
-    @Secenek('Modül', ['audit', 'control', 'risk', 'sanction', 'ethics', 'portal', 'settings']) modul?: string;
+    @Secenek('Modül', ['audit', 'control', 'risk', 'sanction', 'ethics', 'settings']) modul?: string;
 }

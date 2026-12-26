@@ -5,7 +5,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NumaraService } from '../common/numara/numara.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu } from './bulgu-suresi';
+import { gunFarki, subeMi, terminKontrolu, uzatmaKontrolu, yanitSonGunu } from './bulgu-suresi';
 import { etkinYetkili } from '../auth/permission.util';
 import { kagitKosulu } from './kagit/kagit-akisi';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
@@ -22,9 +22,7 @@ import { denetimKapali } from './denetim-durumu';
 import { aramaKosulu } from '../common/arama';
 import { tarihSaatYaz, tarihYaz } from '../common/tarih';
 import { bildir } from '../common/notification/bildir';
-import { yanitBirimiDenetle, yanitVerenBirimler } from '../common/birim-yanit';
-import { getActiveGovernanceConfig } from '../common/governance-config.types';
-import { isGunuEkle } from '../common/is-gunu';
+import { birimiYanitlayanlar, yanitBirimiDenetle, yanitVerenBirimler } from '../common/birim-yanit';
 import { birimAlicilari } from '../eposta/kuyruk';
 
 /** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
@@ -306,6 +304,7 @@ export class FindingService {
             if (alan === 'rootCause') listedeOlmali('KOK_NEDEN', 'Kök nedenler', deger, finding.rootCause);
             updateData[alan] = deger;
         }
+        if (updateData.dueDate !== undefined) updateData.terminBirimden = false;
         updateData.lastEditedAt = new Date();
         if (duzenlenebilir) updateData.lastEditedById = user.id;
         const updatedFinding = await this.prisma.finding.update({ where: { id }, data: updateData });
@@ -343,9 +342,13 @@ export class FindingService {
 
     /** Tebliğ penceresinde gösterilir: bulgu kime gidecek, birimde eksik ne var */
     async tebligAlicilari(id: string, user: any) {
+        const AD = { select: { id: true, displayName: true, email: true, isActive: true } } as const;
         const { department } = await this.gorulebilirOlmali(id, user), { kime, bilgi, eksik } = await birimAlicilari(this.prisma, department);
         const yanitlayanlar = (await yanitVerenBirimler(this.prisma, 'AUDIT:UNIT_RESPOND')).find(b => b.birim === department)?.kisiler ?? [];
-        return { birim: department, kime, bilgi, eksik, yanitlayanlar, yanitSonu: isGunuEkle(new Date(), getActiveGovernanceConfig().findingPolicy.unitResponseDeadlineDays) };
+        // Sorumlu ya da vekil e-postayı alıp bulguyu açamayacaksa tebliğden önce bilinir.
+        const kart = await this.prisma.orgUnit.findUnique({ where: { name: department ?? '' }, select: { sorumlu: AD, vekil: AD } });
+        const yanitlayamayanlar = [kart?.sorumlu, kart?.vekil].flatMap(k => (k?.isActive && kime.includes(k.email ?? '') && !yanitlayanlar.some(y => y.id === k.id) ? [k.displayName] : []));
+        return { birim: department, kime, bilgi, eksik, yanitlayanlar, yanitlayamayanlar, yanitSonu: yanitSonGunu() };
     }
 
     async notifyFinding(id: string, user: any) {
@@ -478,10 +481,7 @@ export class FindingService {
             data: { findingId, senderId: user.id, senderName: user.displayName || user.username, senderRole: 'Auditor', message: metin, status: 'Submitted' },
         });
         await this.auditLogService.createLog({ action: 'Birime mesaj yazıldı', details: metin, targetType: 'Finding', targetId: findingId });
-        const birim = await this.prisma.user.findMany({
-            where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: finding.department ?? '' }] }, select: { id: true },
-        });
-        await bildir(this.prisma, birim.map(b => b.id), {
+        await bildir(this.prisma, await birimiYanitlayanlar(this.prisma, 'AUDIT:UNIT_RESPOND', finding.department), {
             title: 'Bulguya ilişkin mesaj', description: `${finding.code || finding.title}: ${metin.slice(0, 140)}`, type: 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${findingId}`,
         });
         return message;
@@ -559,7 +559,7 @@ export class FindingService {
         if (count === 0) throw new ConflictException('Bu talep daha önce karara bağlanmış.');
         if (status === 'Onaylandı') {
             const yeni = new Date(request.requestedDeadline);
-            await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: yeni } });
+            await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: yeni, terminBirimden: false } });
             // Bulgunun aksiyonları da yeni tarihe taşınır; daha geç terminli olanlara dokunulmaz.
             await this.prisma.findingAction.updateMany({
                 where: { findingId: request.findingId, ...bitmemis(), terminTarihi: { lt: yeni } }, data: { terminTarihi: yeni },

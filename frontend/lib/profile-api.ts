@@ -44,7 +44,7 @@ async function cagir<T>(yol: string, hata: string, method = 'GET', govde?: objec
 export const profileApi = {
     bilgilerim: () => cagir<Bilgilerim>('', 'Bilgileriniz okunamadı.'),
     calismaAlani: (modul: CalismaModulu) => cagir<CalismaAlani>(`/workspace/${modul}`, 'Çalışma alanınız okunamadı.'),
-    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[]; languages?: string[]; birthDay: string; celebrationsHidden: boolean; epostaBildirimi: boolean }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
+    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[]; languages?: string[]; birthDay?: string; celebrationsHidden?: boolean; epostaBildirimi: boolean }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
     /** Yürürlükteki beyandan sonra ortaya çıkan çıkar çatışması */
     degisiklikBildir: async (beyanId: string, bildirim: { conflictDetails: string }) => {
         const res = await istek(`${API_BASE_URL}/audit/independence/${beyanId}`, { method: 'PUT', body: JSON.stringify({ ...bildirim, hasConflict: true }) });

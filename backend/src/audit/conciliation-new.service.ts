@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, ConflictException, BadRequestExc
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { FindingWorkflowService } from './finding-workflow.service';
+import { yanitSonGunu } from './bulgu-suresi';
 import { BULGU } from './finding-workflow';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 
@@ -118,7 +119,7 @@ export class ConciliationService {
             finding.id, [BULGU.BIRIM_YANITLADI], kabul ? BULGU.RISK_KABUL : BULGU.REVIZYON,
             kabul ? `Birimin itirazı kabul edildi, bulgu risk kabulüyle sonuçlandı. Gerekçe: ${gerekce}`
                 : `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${gerekce}`,
-            kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : { yanitIadeGerekcesi: gerekce },
+            kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : { yanitIadeGerekcesi: gerekce, yanitSonTarihi: yanitSonGunu() },
         );
         await bildir(this.prisma, [objection.itirazEdenId], {
             title: kabul ? 'İtirazınız kabul edildi' : 'İtirazınız reddedildi', description: `${finding.code || finding.title}: ${gerekce}`,

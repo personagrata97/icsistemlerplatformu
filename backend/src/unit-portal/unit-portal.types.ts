@@ -10,6 +10,7 @@ export type Asama = 'YANIT_BEKLIYOR' | 'AKSIYONDA' | 'INCELEMEDE' | 'KAPANDI';
 export interface PortalKaydi {
     kaynak: Kaynak;
     id: string;
+    birim: string;
     kod: string | null;
     baslik: string;
     seviye: string;
@@ -21,6 +22,8 @@ export interface PortalKaydi {
 
 export interface PortalDetayi extends PortalKaydi {
     denetim: string | null;
+    /** Birimin aksiyonlarına verebileceği en geç tarih; bulgunun kesinleşmiş termini */
+    enGecTermin: Date | null;
     /** Yanıtı iade edildiyse nedeni */
     iadeGerekcesi: string | null;
     bolumler: { baslik: string; metin: string }[];

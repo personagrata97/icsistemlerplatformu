@@ -2,6 +2,9 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { OrgUnit, Prisma } from '@prisma/client';
 import { sade } from '../audit/bagimsizlik';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import type { YetkiKodu } from '../auth/permission-catalog';
+import { etkinYetkili } from '../auth/permission.util';
+import { yanitVerenBirimler } from '../common/birim-yanit';
 import { PrismaService } from '../common/prisma.service';
 import { acikKayitlariDevret, birimAdiniDegistir, birimKayitlari, BirimKayitlari } from './birim-adlari';
 import { BirimDto, BirimPasifDto } from './organizasyon.dto';
@@ -19,6 +22,8 @@ const ozet = (k?: BirimKayitlari) => ({
     surenIs: k?.acik.filter(a => a.ad !== 'personel').reduce((t, a) => t + a.sayi, 0) ?? 0,
     toplam: k?.toplam ?? 0,
 });
+/** Birime kayıt gönderen modüller ve yanıt yetkileri */
+const YANIT_YETKILERI = { audit: 'AUDIT:UNIT_RESPOND', control: 'CONTROL:UNIT_RESPOND', risk: 'RISK:UNIT_RESPOND' } as const satisfies Partial<Record<string, YetkiKodu>>;
 const SURE = { timeout: 60_000 };
 
 /** Kurumun organizasyon yapısı. Kayıtlar birimi adıyla tuttuğu için ad değişikliği ve devir bütün kayıtlarda birlikte yapılır. */
@@ -34,12 +39,18 @@ export class OrganizationService {
 
     /** Ayarlar ekranı: birimler, sorumluları, iletişim adresleri ve kayıt sayıları; bir de şemada karşılığı olmayan birim adları */
     async yonetim() {
-        const [satirlar, kayitlar] = await Promise.all([this.prisma.orgUnit.findMany({ include: { sorumlu: KISI, vekil: KISI } }), birimKayitlari(this.prisma)]);
+        const yetkiler = Object.entries(YANIT_YETKILERI);
+        const [satirlar, kayitlar, ...yanitlar] = await Promise.all([
+            this.prisma.orgUnit.findMany({ include: { sorumlu: KISI, vekil: KISI } }), birimKayitlari(this.prisma), ...yetkiler.map(([, y]) => yanitVerenBirimler(this.prisma, y)),
+        ]);
+        const yanitlayan = yanitlar.map(l => new Map(l.map(b => [b.birim, b.kisiler])));
         const adlar = new Set(satirlar.map(b => b.name));
         return {
             birimler: semaSirasi(satirlar).map(b => ({
                 id: b.id, code: b.code, name: b.name, type: b.type, parentId: b.parentId, isActive: b.isActive, derinlik: b.derinlik, moduller: liste(b.moduller),
-                sorumlu: kisi(b.sorumlu), vekil: kisi(b.vekil), eposta: b.eposta, bilgiEpostalari: adresler(b.bilgiEpostalari), kayit: ozet(kayitlar.get(b.name)),
+                sorumlu: kisi(b.sorumlu), vekil: kisi(b.vekil), eposta: b.eposta, bilgiEpostalari: adresler(b.bilgiEpostalari),
+                yanitlayanlar: [...new Set(yanitlayan.flatMap(m => m.get(b.name)?.map(k => k.ad) ?? []))], yanitsiz: b.isActive ? yetkiler.filter((_, i) => !yanitlayan[i].get(b.name)?.length).map(([modul]) => modul) : [],
+                kayit: ozet(kayitlar.get(b.name)),
             })),
             tanimsiz: [...kayitlar].filter(([ad]) => !adlar.has(ad)).map(([ad, k]) => ({ ad, ...ozet(k) })).sort((a, b) => b.toplam - a.toplam || a.ad.localeCompare(b.ad, 'tr')),
         };
@@ -47,8 +58,13 @@ export class OrganizationService {
 
     /** Birim sorumlusu ve vekil seçimi için çalışanlar */
     async kisiler() {
-        const l = await this.prisma.user.findMany({ where: { isActive: true, isDeleted: false }, select: { id: true, displayName: true, title: true, department: true }, orderBy: { displayName: 'asc' } });
-        return l.map(k => ({ id: k.id, ad: k.displayName, unvan: k.title, birim: k.department }));
+        const [l, bekleyen, ...yetkililer] = await Promise.all([
+            this.prisma.user.findMany({ where: { isActive: true, isDeleted: false }, select: { id: true, displayName: true, title: true, department: true }, orderBy: { displayName: 'asc' } }),
+            this.prisma.yetkiTalebi.findMany({ where: { tur: 'ROL', durum: 'Onay Bekliyor' }, select: { hedefKullaniciId: true } }),
+            ...Object.values(YANIT_YETKILERI).map(y => this.prisma.user.findMany({ where: etkinYetkili(y), select: { id: true } })),
+        ]);
+        const bekler = new Set(bekleyen.map(t => t.hedefKullaniciId)), kumeler = yetkililer.map(y => new Set(y.map(k => k.id)));
+        return l.map(k => ({ id: k.id, ad: k.displayName, unvan: k.title, birim: k.department, yanitlar: kumeler.every(y => y.has(k.id)), rolBekliyor: bekler.has(k.id) }));
     }
 
     async ekle(dto: BirimDto) {

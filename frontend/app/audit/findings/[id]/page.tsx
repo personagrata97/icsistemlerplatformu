@@ -102,6 +102,7 @@ export default function FindingDetailPage() {
                                 { label: 'Çözüm Kategorisi', value: bulgu.solutionCategory },
                                 { label: 'Termin Tarihi', value: bulgu.dueDate && formatDate(bulgu.dueDate) },
                                 { label: 'Tebliğ Tarihi', value: bulgu.notificationDate && formatDateTime(bulgu.notificationDate) },
+                                ...(bulgu.notificationDate && bulgu.yanitSonTarihi && ['Tebliğ Edildi', 'Revizyon Gerekli'].includes(bulgu.status) ? [{ label: 'Yanıt Son Tarihi', value: formatDate(bulgu.yanitSonTarihi) }] : []),
                                 ...(bulgu.auditTest ? [{
                                     label: 'Test Adımı',
                                     colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${bulgu.auditTest.id}`} ad={bulgu.auditTest.title} />,

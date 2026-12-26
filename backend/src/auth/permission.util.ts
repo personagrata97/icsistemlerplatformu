@@ -15,6 +15,9 @@ export function yetkiKapsami(user: any, kod: YetkiKodu): YetkiKapsami | null {
     return yetki ? ((yetki.scope as YetkiKapsami) || 'ALL') : null;
 }
 
+/** İç sistemler ekiplerinin yetkileri. Birim Portalı'na giren çalışanlarda bulunmaz. */
+export const EKIP_YETKILERI = ['AUDIT:VIEW', 'CONTROL:VIEW', 'RISK:VIEW', 'SANCTION:VIEW'] as const satisfies readonly YetkiKodu[];
+
 /** Bütün yetkisi "birimine iletilene yanıt verme" olan kullanıcı; Birim Portalı dışındaki uçlara giremez. */
 export function yalnizBirimMi(user: any): boolean {
     const yetkiler = yetkileri(user);

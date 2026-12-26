@@ -259,6 +259,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /admin/users/:id/pasif | ADMIN:USER_MANAGE |  |
 | POST /admin/users/:id/sifre | ADMIN:USER_MANAGE |  |
 | POST /admin/users/:id/sirket-hesabi | ADMIN:USER_MANAGE |  |
+| POST /admin/users/:id/yanit-yetkisi | ADMIN:USER_MANAGE |  |
 | POST /admin/yetki-talepleri/:id | ADMIN:USER_MANAGE veya ADMIN:ROLE_MANAGE veya ADMIN:ROLE_APPROVE veya AUDIT:ROLE_APPROVE veya CONTROL:ROLE_APPROVE veya RISK:ROLE_APPROVE veya SANCTION:ROLE_APPROVE veya ETHICS:ROLE_APPROVE |  |
 | POST /alerts/:id/actions | RISK:EDIT |  |
 | POST /alerts/:id/assign | RISK:EDIT |  |
@@ -416,8 +417,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ozluk/:kisi/ogrenimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/ozgecmis | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/sertifikalar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
-| POST /portal/findings/:id/complete | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
-| POST /portal/findings/:id/extension | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
+| POST /portal/findings/:id/complete | AUDIT:UNIT_RESPOND | Evet |
+| POST /portal/findings/:id/extension | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension/:talepId/geri-cek | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/actions | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/evidence | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |

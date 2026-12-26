@@ -50,6 +50,7 @@ export const kullaniciApi = {
     guncelle: (id: string, g: KisiBilgisi) => cagir(`${K}/${id}`, 'Kullanıcı kaydedilemedi.', 'PUT', g),
     onizle: (id: string, tur: 'ROL' | 'SIFRE' | 'KULLANICI_ADI', roller?: string[]) => cagir<YetkiEtkisi>(`${K}/${id}/onizle`, 'Değişikliğin etkisi hesaplanamadı.', 'POST', { tur, roller }),
     roller: (id: string, roller: string[], gerekce: string) => cagir<TalepYaniti>(`${K}/${id}/roller`, 'Roller değiştirilemedi.', 'PATCH', { roller, gerekce }),
+    yanitYetkisi: (id: string, gerekce: string) => cagir<TalepYaniti>(`${K}/${id}/yanit-yetkisi`, 'Rol verilemedi.', 'POST', { gerekce }),
     kullaniciAdi: (id: string, username: string, gerekce: string) => cagir<TalepYaniti>(`${K}/${id}/kullanici-adi`, 'Kullanıcı adı değiştirilemedi.', 'PATCH', { username, gerekce }),
     sifre: (id: string, gerekce: string) => cagir<TalepYaniti>(`${K}/${id}/sifre`, 'Şifre sıfırlanamadı.', 'POST', { gerekce }),
     islem: (id: string, yol: 'sirket-hesabi' | 'kilit-ac' | 'oturum-kapat' | 'pasif' | 'etkin', gerekce?: string) => cagir(`${K}/${id}/${yol}`, 'İşlem yapılamadı.', 'POST', { gerekce }),

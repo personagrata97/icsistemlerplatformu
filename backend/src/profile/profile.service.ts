@@ -4,7 +4,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { IndependenceService } from '../audit/independence.service';
 import type { YetkiKodu } from '../auth/permission-catalog';
-import { yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
+import { EKIP_YETKILERI, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { isGunuSayisi } from '../common/is-gunu';
 import { ozellikliler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
@@ -49,7 +49,9 @@ export class ProfileService {
         return { profil, ...is, izin: { ...izin, vekiller }, beyanlar };
     }
 
-    async guncelle(user: any, { skills, languages, birthDay, ...dto }: ProfilimDto) {
+    async guncelle(user: any, { skills, languages, birthDay: gun, ...dto }: ProfilimDto) {
+        // Birim çalışanının doğum günü tutulmaz; kutlamalar iç sistemler ekipleri içindir.
+        const birthDay = yetkiliMi(user, ...EKIP_YETKILERI) ? gun : '';
         if (birthDay && !ayGunGecerli(birthDay)) throw new BadRequestException('Doğum gününüzün gün ve ayını seçin.');
         const liste = (l: string[]) => JSON.stringify([...new Set(l.map(s => s.trim()).filter(Boolean))]);
         await this.prisma.user.update({ where: { id: user.id }, data: { ...dto, ...(birthDay !== undefined && { birthDay: birthDay || null }), ...(skills && { skills: liste(skills) }), ...(languages && { languages: liste(languages) }) }, select: { id: true } });

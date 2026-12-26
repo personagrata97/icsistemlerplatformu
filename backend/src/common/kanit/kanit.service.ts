@@ -21,9 +21,12 @@ export interface KanitKaydi {
     id: string;
     ad: string;
     module: string;
-    /** Yükleyen kişinin kaydı açacağı adres */
-    adres: (yukleyenBirimi: string | null) => string;
+    /** Yükleyen kişinin kaydı açacağı adres. Birimin ilettiği belgede Birim Portalı'na gider. */
+    adres: (birimden: boolean) => string;
 }
+
+/** `birimden` istekten alınmaz, yalnızca Birim Portalı yazar. */
+export type KanitGirdisi = KanitBilgisiDto & { birimden?: boolean };
 
 /** Kanıt bağlanabilen kayıt türü. Her modül kendi türünü tanımlar; saklama, indirme ve karar kuralları ortaktır. */
 export interface KanitKaynagi {
@@ -119,10 +122,9 @@ export class KanitService {
         });
         await kaynak.kararSonrasi?.(kanit.kaynakId, !gerekce, kanit.ad);
         if (gerekce && kayit) {
-            const yukleyen = await this.prisma.user.findUnique({ where: { id: kanit.yukleyenId }, select: { department: true } });
             await this.bildirim.create({
                 userId: kanit.yukleyenId, title: 'Belgeniz kabul edilmedi', description: `${kayit.ad}: "${kanit.ad}". Gerekçe: ${gerekce}`,
-                type: 'warning', module: kayit.module, link: kayit.adres(yukleyen?.department ?? null),
+                type: 'warning', module: kayit.module, link: kayit.adres(kanit.birimden),
             });
         }
         return { success: true };
@@ -145,14 +147,14 @@ export class KanitService {
     }
 
     /** Dosyayı saklar ve kanıt kaydını açar; kaydın çalışmaya açık olduğunu çağıran denetler. */
-    async ekle(kaynakTuru: string, kaynakId: string, dosya: Express.Multer.File | undefined, bilgi: KanitBilgisiDto, user: { id: string }) {
+    async ekle(kaynakTuru: string, kaynakId: string, dosya: Express.Multer.File | undefined, bilgi: KanitGirdisi, user: { id: string }) {
         const klasor = this.kaynak(kaynakTuru).klasor ?? VARSAYILAN_KLASOR;
         const saklanan = dosyayiSakla(dosya, klasor, KANIT_UZANTILARI);
         try {
             return await this.prisma.evidence.create({
                 data: {
                     kaynakTuru, kaynakId, dosyaId: saklanan.dosya, ad: bilgi.ad?.trim() || saklanan.ad, aciklama: bilgi.aciklama?.trim() || null,
-                    kanitTuru: bilgi.kanitTuru || 'Belge', eldeEdilmeYontemi: bilgi.eldeEdilmeYontemi?.trim() || null, kaynagi: bilgi.kaynagi?.trim() || null, yukleyenId: user.id,
+                    kanitTuru: bilgi.kanitTuru || 'Belge', eldeEdilmeYontemi: bilgi.eldeEdilmeYontemi?.trim() || null, kaynagi: bilgi.kaynagi?.trim() || null, yukleyenId: user.id, birimden: bilgi.birimden ?? false,
                 },
             });
         } catch (hata) {

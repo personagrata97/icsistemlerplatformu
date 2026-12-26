@@ -7,9 +7,9 @@ export const modulAdi = (m: string) => (m === 'genel' ? 'Bütün Birimler' : MOD
 export interface Birim { id: string; code: string; name: string; type: string; parentId: string | null; isActive: boolean; moduller: string[]; derinlik: number }
 export interface BirimKisisi { id: string; ad: string; aktif: boolean }
 export interface KayitSayisi { personel: number; surenIs: number; toplam: number }
-export interface YonetilenBirim extends Birim { sorumlu: BirimKisisi | null; vekil: BirimKisisi | null; eposta: string | null; bilgiEpostalari: string[]; kayit: KayitSayisi }
+export interface YonetilenBirim extends Birim { sorumlu: BirimKisisi | null; vekil: BirimKisisi | null; eposta: string | null; bilgiEpostalari: string[]; kayit: KayitSayisi; /** Birim adına yanıt verebilecekler */ yanitlayanlar: string[]; /** Kaydını yanıtlayacak kimse olmayan modüller */ yanitsiz: string[] }
 export interface TanimsizBirim extends KayitSayisi { ad: string }
-export interface Calisan { id: string; ad: string; unvan: string | null; birim: string | null }
+export interface Calisan { id: string; ad: string; unvan: string | null; birim: string | null; /** Birim adına yanıt verebilen rolü var */ yanitlar: boolean; rolBekliyor: boolean }
 export interface BirimGirdisi { name: string; code: string; type: string; parentId: string | null; moduller: string[]; sorumluId: string | null; vekilId: string | null; eposta: string; bilgiEpostalari: string[] }
 export interface Kadro { id: string; name: string; module: string; cadre: number }
 export interface KadroSatiri extends Kadro { isActive: boolean; kisi: number }

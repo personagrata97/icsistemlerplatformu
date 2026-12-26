@@ -523,6 +523,8 @@ model Finding {
   actionPlan                  String?
   isAgreed                    Boolean?
   disagreementReason          String?
+  yanitSonTarihi              DateTime? // birimin yanıtlaması gereken son gün, tebliğde ve iadede belirlenir
+  terminBirimden              Boolean               @default(false) // termin, birimin aksiyon planından geldi
   yanitIadeGerekcesi          String?               // birimden yeniden yanıt isteniyorsa nedeni
   closingRemarks              String?
   // reviewNotes                 String? // REMOVED: Use ReviewNote relation
@@ -713,6 +715,7 @@ model Evidence {
   eldeEdilmeYontemi   String?
   eldeEdilmeTarihi    DateTime  @default(now())
   kaynagi             String?   // hangi birimden/kimden
+  birimden            Boolean   @default(false) // Birim Portalı'ndan iletildi
   yukleyenId          String
   yukleyen            User      @relation("AuditEvidenceUploader", fields: [yukleyenId], references: [id])
   dogrulandiMi        Boolean   @default(false)

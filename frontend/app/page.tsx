@@ -27,6 +27,10 @@ const KARTLAR: { modul: ModulKodu; renk: { cerceve: string; simge: string; yazi:
         renk: { cerceve: 'hover:border-blue-700', simge: 'bg-blue-50 text-blue-700 group-hover:bg-blue-700', yazi: 'text-blue-700' },
     },
     {
+        modul: 'portal',
+        renk: { cerceve: 'hover:border-emerald-600', simge: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600', yazi: 'text-emerald-600' },
+    },
+    {
         modul: 'settings',
         renk: { cerceve: 'hover:border-slate-600', simge: 'bg-slate-100 text-slate-600 group-hover:bg-slate-600', yazi: 'text-slate-600' },
     },

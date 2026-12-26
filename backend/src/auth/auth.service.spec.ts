@@ -10,7 +10,7 @@ describe('giriş', () => {
     const giris = (password = 'Dogru1234!', username = 'ayse') => servis.girisYap({ username, password });
 
     beforeEach(() => {
-        user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', email: null, department: null, passwordHash, isActive: true, isDeleted: false, isAdUser: false, failedLoginAttempts: 0, lockedUntil: null, roles: [] };
+        user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', email: null, department: null, passwordHash, isActive: true, isDeleted: false, isAdUser: false, failedLoginAttempts: 0, lockedUntil: null, roles: [], sorumluBirimler: [], vekilBirimler: [] };
         prisma = {
             user: {
                 findFirst: jest.fn(async ({ where }) => (where.username.in.includes('ayse') ? { ...user } : null)),

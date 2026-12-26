@@ -27,7 +27,7 @@ describe('sunucu oturumu', () => {
     };
     beforeEach(async () => {
         oturumlar = [];
-        user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', isActive: true, isDeleted: false, passwordHash: 'gizli', roles: [] };
+        user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', isActive: true, isDeleted: false, passwordHash: 'gizli', roles: [], sorumluBirimler: [], vekilBirimler: [] };
         const m = await Test.createTestingModule({
             controllers: [DenemeController],
             providers: [SessionService, { provide: PrismaService, useValue: { userSession } }, { provide: APP_GUARD, useClass: SessionGuard }],

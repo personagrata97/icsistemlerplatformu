@@ -5,8 +5,7 @@ import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis, gelecekTerm
 import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { birimeBildir, yanitBirimiDenetle, yanitVerenBirimler } from '../common/birim-yanit';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
-import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
-import { KanitService } from '../common/kanit/kanit.service';
+import { KanitService, type KanitGirdisi } from '../common/kanit/kanit.service';
 import { ekDurumu } from '../common/akis-ayari/ek-durum';
 import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -54,7 +53,7 @@ export class AlertService implements OnModuleInit {
                 return a && {
                     tur: 'Uyari', id: a.alertId, ad: `${a.uyari.kpi.aciklama} uyarısı`, module: 'risk',
                     // Belgeyi birim yüklediyse bağlantı portala, risk ekibi yüklediyse uyarıya gider.
-                    adres: birim => (birim === a.uyari.birimId ? `/portal/RISK/${a.alertId}` : `/risk/alerts/${a.alertId}`),
+                    adres: birimden => (birimden ? `/portal/RISK/${a.alertId}` : `/risk/alerts/${a.alertId}`),
                 };
             },
             kararEngeli: async id => {
@@ -298,7 +297,7 @@ export class AlertService implements OnModuleInit {
         return aksiyon;
     }
 
-    async kanitEkle(aksiyonId: string, dosya: Express.Multer.File | undefined, bilgi: KanitBilgisiDto, user: any) {
+    async kanitEkle(aksiyonId: string, dosya: Express.Multer.File | undefined, bilgi: KanitGirdisi, user: any) {
         const aksiyon = await this.acikAksiyon(aksiyonId);
         if (AKSIYON_BITTI.includes(aksiyon.durum)) throw new BadRequestException('Tamamlanan aksiyona belge eklenemez.');
         const kanit = await this.kanitlar.ekle(RISK_KANITI, aksiyonId, dosya, bilgi, user);
