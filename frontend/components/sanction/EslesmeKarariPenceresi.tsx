@@ -13,6 +13,7 @@ import RadioGroup from '@/components/ui/RadioGroup';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
+import { ekOnayVer } from '@/lib/is-akisi-api';
 import { sanctionApi } from '@/lib/sanction-api';
 import { dogumYaz, ESLESME_DURUMU, ESLESME_TURU, KAYIT_TURU, type EslesmeDetayi, type EslesmeIslemi, type EslesmeSonucu } from '@/lib/yaptirim';
 import NotListesi from './NotListesi';
@@ -34,12 +35,13 @@ export default function EslesmeKarariPenceresi({ id, onClose, onKaydedildi }: { 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
-    const uygula = async (islem: EslesmeIslemi) => {
+    const uygula = async ({ islem, ekOnay }: EslesmeDetayi['islemler'][number]) => {
         setSuren(islem);
         try {
-            if (islem === 'KARAR') await sanctionApi.decideMatch(id, sonuc as EslesmeSonucu, gerekce.trim());
+            if (ekOnay) await ekOnayVer(ekOnay);
+            else if (islem === 'KARAR') await sanctionApi.decideMatch(id, sonuc as EslesmeSonucu, gerekce.trim());
             else await sanctionApi.matchWorkflow(id, islem, gerekce.trim() || undefined);
-            showToast(islem === 'KARAR' && onayaGider ? 'Sonuç onaya gönderildi.' : BASARILI[islem], 'success');
+            showToast(ekOnay ? 'Onay verildi.' : islem === 'KARAR' && onayaGider ? 'Sonuç onaya gönderildi.' : BASARILI[islem], 'success');
             onKaydedildi();
         } catch (hata) {
             showToast(getUserErrorMessage(hata, 'İşlem yapılamadı.'), 'error');
@@ -51,9 +53,9 @@ export default function EslesmeKarariPenceresi({ id, onClose, onKaydedildi }: { 
     const islemler = e?.islemler ?? [];
     const karar = islemler.some(i => i.islem === 'KARAR');
     const birincil = islemler.find(i => i.gorunum === 'birincil') ?? islemler[0];
-    const kapali = (i: typeof birincil) => !!suren || (i.islem === 'KARAR' && !sonuc) || (!!i.not?.zorunlu && gerekce.trim().length < (i.not.enAz ?? 1));
+    const kapali = (i: typeof birincil) => !!suren || !!i.engel || (i.islem === 'KARAR' && !sonuc) || (!!i.not?.zorunlu && gerekce.trim().length < (i.not.enAz ?? 1));
     const sonuclandi = birincil?.islem === 'YENIDEN_AC' && !yeniden;
-    const notIster = sonuclandi ? undefined : islemler.find(i => i.not);
+    const notIster = sonuclandi ? undefined : islemler.find(i => i.not && !i.ekOnay);
 
     const satirlar: [string, React.ReactNode, React.ReactNode][] = e ? [
         ['Ad', e.musteri.ad, e.kayit.ad],
@@ -71,8 +73,8 @@ export default function EslesmeKarariPenceresi({ id, onClose, onKaydedildi }: { 
             footer={sonuclandi ? (
                 <ModalFooter onCancel={onClose} cancelText="Kapat"><Button variant="secondary" onClick={() => setYeniden(true)}>{birincil.ad}</Button></ModalFooter>
             ) : birincil ? (
-                <ModalFooter onCancel={onClose} submitText={birincil.islem === 'KARAR' && onayaGider ? 'Onaya Gönder' : birincil.ad} loading={suren === birincil.islem} disabled={kapali(birincil)} onSubmit={() => uygula(birincil.islem)}>
-                    {islemler.filter(i => i !== birincil).map(i => <Button key={i.islem} variant="secondary" isLoading={suren === i.islem} disabled={kapali(i)} onClick={() => uygula(i.islem)}>{i.ad}</Button>)}
+                <ModalFooter onCancel={onClose} submitText={birincil.islem === 'KARAR' && onayaGider ? 'Onaya Gönder' : birincil.ad} loading={suren === birincil.islem} disabled={kapali(birincil)} onSubmit={() => uygula(birincil)}>
+                    {islemler.filter(i => i !== birincil).map(i => <Button key={i.islem} variant="secondary" isLoading={suren === i.islem} disabled={kapali(i)} onClick={() => uygula(i)}>{i.ad}</Button>)}
                 </ModalFooter>
             ) : <ModalFooter onCancel={onClose} cancelText="Kapat" />}
         >
@@ -112,6 +114,7 @@ export default function EslesmeKarariPenceresi({ id, onClose, onKaydedildi }: { 
                             helperText={birincil === notIster ? 'En az 10 karakter' : 'Yalnızca iade ederken yazılır, en az 10 karakter'} placeholder={karar ? 'Doğum tarihi, uyruk ve kimlik karşılaştırmasının sonucunu yazın' : undefined}
                         />
                     )}
+                    {birincil?.engel && !sonuclandi && <Alert size="sm" variant="warning" title={birincil.engel} />}
                     <NotListesi baslik="Önceki Değerlendirmeler" notlar={e.notlar} />
                 </div>
             )}

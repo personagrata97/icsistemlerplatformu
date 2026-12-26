@@ -368,6 +368,17 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Kural:** Denetimde bağımsızlık kuralı aranır; gözetim sorumlusu aynı denetimin çalışmasını, ekipteki kişi aynı denetimin gözetimini devralamaz. Sonucu onaya gitmiş test adımı hazırlayanın üzerinde kalır. Birimin sorumluluğu aynı birimdeki birine geçer. Etik bildirimi yalnızca atama yetkisi olan devreder.
 - **Sonuç:** Devredilemeyen iş yerinde kalır, nedeni kaydın altında yazar.
 
+## İş akışları (26.12.2026)
+
+- **Ekran:** `/settings/workflows`. Her modülün yöneticisi yalnızca kendi modülünün akışlarını görür. Sunucu tarafı `backend/src/common/akis-ayari`.
+- **Yeni akış eklemek:** `akisKur` çağrısına tanım verilir, servis açılışta `akisBagla` ile kaydını bağlar ve her durum değişikliğinden sonra `akisIlerledi` çağırır. Ek onay alabilen işlemin tablosuna `ekOnay` yazılır. Akışın kodu `AKIS_KODLARI` listesine eklenir.
+- **Sürüm:** Kayıt, açıldığı gün yürürlükte olan kurallarla ilerler. "Devam eden kayıtlar da" seçilen sürüm eski kayıtlara da uygulanır; takılan kayıt da bu yolla açılır.
+- **Onay:** Değişikliği hazırlayandan başka bir yetkili onaylar. Yetki tek kişideyse değişiklik hemen yürürlüğe girer.
+- **Ek onay:** Kaydı hazırlayan veremez, veren kişi asıl işlemi yapamaz. Kayıt durum değiştirince ya da iade edilince önceki ek onaylar geçersiz olur. Ayrı kişi sayısı yetmiyorsa kural kaydedilmez. Akışta görevli rol pasife alınmaz ve silinmez.
+- **Not:** Zorunluluk yalnızca sıkılaştırılır.
+- **Hatırlatma:** Hafta içi 08.45'te çalışır. Süre iş günüdür; bildirim, sıradaki işlemi yapabilecek kişilere gider ve aynı aralıkla yinelenir.
+- **Uçlardaki yetki:** `workflow` uçları modülün görüntüleme yetkisini ister; hangi işlemi kimin yapacağına akış tablosu karar verir.
+
 ## Telefon görünümü
 
 - Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.

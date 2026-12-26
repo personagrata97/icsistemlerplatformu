@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ekDurumu } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { yanitVerenBirimler } from '../common/birim-yanit';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -30,8 +32,16 @@ export const TEST_DURUMU: Record<string, () => Prisma.ControlItemWhereInput> = {
 
 /** Kontrol envanteri */
 @Injectable()
-export class KontrolService {
+export class KontrolService implements OnModuleInit {
     constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private numaralar: NumaraService) { }
+
+    onModuleInit() {
+        akisBagla('KONTROL', {
+            targetType: 'ControlItem',
+            oku: async id => { const k = await this.bul(id); return { baglam: await this.baglam(k), ad: `${k.code} ${k.title}`, link: `/control/inventory/${id}` }; },
+            bekleyenler: durumlar => this.prisma.controlItem.findMany({ where: { status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...k }) => ({ ...k, durum }))),
+        });
+    }
 
     async listele(f: KontrolListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams(f);
@@ -60,7 +70,7 @@ export class KontrolService {
 
     private async baglam(k: Kontrol) {
         return {
-            durum: k.status, bagliKayit: k._count.tests + k._count.deficiencies + k._count.assessments,
+            durum: k.status, ek: await ekDurumu(this.prisma, 'KONTROL', k), bagliKayit: k._count.tests + k._count.deficiencies + k._count.assessments,
             acikEksiklik: await this.prisma.controlDeficiency.count({ where: { controlId: k.id, status: { in: EKSIKLIK_ACIK } } }),
         };
     }
@@ -124,6 +134,7 @@ export class KontrolService {
             throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         }
         await this.kayitlar.createLog({ action: kayit, details: ayrinti, targetType: 'ControlItem', targetId: id });
+        await akisIlerledi('KONTROL', id);
         return { success: true };
     }
 

@@ -1,4 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ekDurumlari, ekDurumu, ekOnayIster } from '../../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
+import type { EkDurum } from '../../common/akis-ayari/tanim';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { KanitBilgisiDto } from '../../common/kanit/kanit.dto';
 import { AuditProgram, AuditTest, Prisma } from '@prisma/client';
 import { etkinYetkili } from '../../auth/permission.util';
@@ -41,13 +44,36 @@ const dolu = (idler: Array<string | null | undefined>): string[] => [...new Set(
 
 /** Denetimin çalışma programı: başlıklar, test adımları, sahada girilen sonuçlar ve bunların onayı. Kurallar program-akisi.ts içindedir. */
 @Injectable()
-export class ProgramService {
+export class ProgramService implements OnModuleInit {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
         private denetimAkisi: AuditWorkflowService,
         private kanitServisi: KanitService,
     ) { }
+
+    onModuleInit() {
+        const link = (d: Denetim, adim?: string) => `/audit/audits/${d.id}?tab=audit_program${adim ? `&adim=${adim}` : ''}`;
+        akisBagla('CALISMA_PROGRAMI', {
+            targetType: 'Audit',
+            oku: async (id, user) => {
+                const { denetim, program, adimlar } = await this.program(id, user);
+                return { baglam: this.programBaglami(denetim, program, adimlar, await this.yetkililer(), await this.programEki(program)), ad: `${denetim.auditCode || denetim.title}, ${program.baslik}`, link: link(denetim), hedefId: denetim.id };
+            },
+            bekleyenler: durumlar => this.prisma.auditProgram.findMany({ where: { onayDurumu: { in: durumlar }, audit: { isDeleted: false } }, select: { id: true, onayDurumu: true, createdAt: true } })
+                .then(l => l.map(p => ({ id: p.id, durum: p.onayDurumu, created_at: p.createdAt }))),
+        });
+        akisBagla('TEST_ADIMI', {
+            targetType: 'Audit',
+            oku: async (id, user) => {
+                const { adim, denetim } = await this.adim(id, user);
+                return { baglam: this.adimBaglami(denetim, adim, await this.yetkililer(), await ekDurumu(this.prisma, 'TEST_ADIMI', adim)), ad: `${denetim.auditCode || denetim.title}, ${adim.title}`, link: link(denetim, id), hedefId: denetim.id };
+            },
+            bekleyenler: durumlar => this.prisma.auditTest.findMany({ where: { status: { in: durumlar }, program: { audit: { isDeleted: false } } }, select: { id: true, status: true, created_at: true } })
+                .then(l => l.map(({ status: durum, ...a }) => ({ ...a, durum }))),
+        });
+    }
+    private programEki = (p: Pick<AuditProgram, 'id' | 'createdAt'>) => ekDurumu(this.prisma, 'CALISMA_PROGRAMI', { id: p.id, created_at: p.createdAt });
 
     async listele(auditId: string, user: any) {
         const denetim = await this.denetim(auditId, user);
@@ -62,12 +88,15 @@ export class ProgramService {
             by: ['kaynakId'], _count: { _all: true },
             where: { kaynakTuru: 'PROGRAM_ADIMI', gecersizMi: false, kaynakId: { in: programlar.flatMap(p => p.steps.map(a => a.id)) } },
         });
+        const [programEki, adimEki] = await Promise.all([
+            ekDurumlari(this.prisma, 'CALISMA_PROGRAMI', programlar.map(p => ({ id: p.id, created_at: p.createdAt }))), ekDurumlari(this.prisma, 'TEST_ADIMI', programlar.flatMap(p => p.steps)),
+        ]);
         const kanitSayisi = new Map(kanitlar.map(k => [k.kaynakId, k._count._all]));
         const calisir = calisabilir({ gorevliler: this.gorevliler(denetim) }, user) && icerikDegisebilir(denetim.status);
         return {
             eklenebilir: calisir,
             programlar: programlar.map(({ steps, ...p }) => {
-                const baglam = this.programBaglami(denetim, p, steps, yetkililer);
+                const baglam = this.programBaglami(denetim, p, steps, yetkililer, programEki(p.id));
                 return {
                     ...p,
                     duzenlenebilir: calisir && programDuzenlenebilir(p.onayDurumu),
@@ -77,7 +106,7 @@ export class ProgramService {
                         kanitSayisi: kanitSayisi.get(a.id) ?? 0,
                         sonucGirilebilir: calisir && !this.sonucEngeli(denetim, p, a),
                         sonucEngeli: this.sonucEngeli(denetim, p, a),
-                        islemler: ADIM_AKISI.sunulan(this.adimBaglami(denetim, a, yetkililer), user, null),
+                        islemler: ADIM_AKISI.sunulan(this.adimBaglami(denetim, a, yetkililer, adimEki(a.id)), user, null),
                     })),
                 };
             }),
@@ -116,7 +145,7 @@ export class ProgramService {
 
     async islem(id: string, islem: ProgramIslemi, not: string | undefined, user: any) {
         const { denetim, program, adimlar } = await this.program(id, user);
-        const baglam = this.programBaglami(denetim, program, adimlar, await this.yetkililer());
+        const baglam = this.programBaglami(denetim, program, adimlar, await this.yetkililer(), await this.programEki(program));
         const metin = PROGRAM_AKISI.denetle(islem, baglam, user, null, not, 'Çalışma programının');
         const { kayit } = PROGRAM_ISLEMLERI[islem];
         if (islem === 'SIL') {
@@ -125,6 +154,7 @@ export class ProgramService {
                 if (count === 0) throw new ConflictException('Çalışma programı bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
             });
             await this.kaydet(denetim, kayit, `"${program.baslik}" programı ve ${adimlar.length} test adımı silindi.`);
+            await akisIlerledi('CALISMA_PROGRAMI', id);
             return { success: true };
         }
 
@@ -143,6 +173,7 @@ export class ProgramService {
         if (count === 0) throw new ConflictException('Çalışma programı bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.kaydet(denetim, kayit, `"${program.baslik}": ${metin ?? `${veri.onayDurumu}.`}`);
         await this.programBildirimi(denetim, program, baglam, islem, metin, user);
+        await akisIlerledi('CALISMA_PROGRAMI', id);
         return { success: true, durum: veri.onayDurumu };
     }
 
@@ -214,7 +245,7 @@ export class ProgramService {
 
     async adimIslemi(id: string, islem: AdimIslemi, not: string | undefined, user: any) {
         const { adim, denetim, program } = await this.adim(id, user);
-        const baglam = this.adimBaglami(denetim, adim, await this.yetkililer());
+        const baglam = this.adimBaglami(denetim, adim, await this.yetkililer(), await ekDurumu(this.prisma, 'TEST_ADIMI', adim));
         const metin = ADIM_AKISI.denetle(islem, baglam, user, null, not, 'Test adımının');
         const engel = islem === 'ONAYA_GONDER' ? this.sonucEngeli(denetim, program, adim) : null;
         if (engel) throw new BadRequestException(engel);
@@ -236,11 +267,12 @@ export class ProgramService {
         await this.denetimAkisi.ilerlemeyiGuncelle(denetim.id);
         await this.kaydet(denetim, ADIM_ISLEMLERI[islem].kayit, `"${program.baslik}", "${adim.title}"${metin ? `. Gerekçe: ${metin}` : ''}`);
         const calisanlar = dolu([adim.testedById, adim.submittedById]);
-        const [alicilar, baslik, tur] = islem === 'ONAYA_GONDER' ? [baglam.gozetimSorumlulari.length ? baglam.gozetimSorumlulari : baglam.onaylayanlar, 'Onay bekleyen test adımı', 'info'] as const
-            : islem === 'REVIZYON_ISTE' ? [calisanlar, 'Test Adımı İçin Revizyon İstendi', 'warning'] as const
-            : islem === 'YENIDEN_AC' ? [calisanlar, 'Test Adımı Yeniden Açıldı', 'warning'] as const
-            : islem === 'ONAYLA' ? [calisanlar, 'Test Adımı Onaylandı', 'success'] as const : [[], '', 'info'] as const;
+        const [alicilar, baslik, tur] = islem === 'ONAYA_GONDER' ? [ekOnayIster('TEST_ADIMI', 'ONAYLA', adim.created_at) ? [] : baglam.gozetimSorumlulari.length ? baglam.gozetimSorumlulari : baglam.onaylayanlar, 'Onay bekleyen test adımı', 'info'] as const
+            : islem === 'REVIZYON_ISTE' ? [calisanlar, 'Test adımı için revizyon istendi', 'warning'] as const
+            : islem === 'YENIDEN_AC' ? [calisanlar, 'Test adımı yeniden açıldı', 'warning'] as const
+            : islem === 'ONAYLA' ? [calisanlar, 'Test adımı onaylandı', 'success'] as const : [[], '', 'info'] as const;
         await this.bildir([...alicilar], denetim, baslik, `${adim.title}${metin ? `. ${metin}` : ''}`, tur, user, id);
+        await akisIlerledi('TEST_ADIMI', id);
         return { success: true, durum: veri[islem].status };
     }
 
@@ -331,17 +363,17 @@ export class ProgramService {
         return { program, adim };
     }
 
-    private programBaglami(d: Denetim, p: AuditProgram, adimlar: Array<Pick<AuditTest, 'status'>>, y: Yetkililer): ProgramBaglami {
+    private programBaglami(d: Denetim, p: AuditProgram, adimlar: Array<Pick<AuditTest, 'status'>>, y: Yetkililer, ek?: EkDurum): ProgramBaglami {
         return {
-            durum: p.onayDurumu, denetimAcik: icerikDegisebilir(d.status), adimSayisi: adimlar.length, baslananAdim: adimlar.filter(a => a.status !== ADIM.PLANLANDI).length,
+            durum: p.onayDurumu, ek, denetimAcik: icerikDegisebilir(d.status), adimSayisi: adimlar.length, baslananAdim: adimlar.filter(a => a.status !== ADIM.PLANLANDI).length,
             hazirlayanlar: dolu([p.createdById, p.submittedById, p.sorumluId]), gonderenId: p.submittedById, kontrolEdenId: p.kontrolEdenId,
             gorevliler: this.gorevliler(d), gozetimSorumlulari: this.gozetim(d), onaylayanlar: y.program,
         };
     }
 
-    private adimBaglami(d: Denetim, a: AuditTest | Adim, y: Yetkililer): AdimBaglami {
+    private adimBaglami(d: Denetim, a: AuditTest | Adim, y: Yetkililer, ek?: EkDurum): AdimBaglami {
         return {
-            durum: a.status, denetimDurumu: d.status, kontrolTesti: Boolean(a.controlId), sonuc: a.testResult, degerlendirme: a.conclusion,
+            durum: a.status, ek, denetimDurumu: d.status, kontrolTesti: Boolean(a.controlId), sonuc: a.testResult, degerlendirme: a.conclusion,
             tasarimEtkinligi: a.designEffectiveness, isleyisEtkinligi: a.operatingEffectiveness, calisanlar: dolu([a.testedById, a.submittedById]), gonderenId: a.submittedById,
             gorevliler: this.gorevliler(d), gozetimSorumlulari: this.gozetim(d), onaylayanlar: [...y.adim, ...this.gozetim(d)],
         };
@@ -368,8 +400,8 @@ export class ProgramService {
         const karar = (idler: string[]) => idler.filter(id => !hazirlayanlar.includes(id));
         const gonder = (alicilar: string[], baslik: string, tur: string) => this.bildir(alicilar, d, baslik, `${p.baslik}${metin ? `. ${metin}` : ''}`, tur, user);
         switch (islem) {
-            case 'GOZETIME_GONDER': return gonder(karar(b.gozetimSorumlulari), 'Gözetim onayı bekleyen çalışma programı', 'info');
-            case 'MUDURE_GONDER': case 'GOZETIM_ONAY': return gonder(karar(b.onaylayanlar), 'Müdür onayı bekleyen çalışma programı', 'info');
+            case 'GOZETIME_GONDER': return !ekOnayIster('CALISMA_PROGRAMI', 'GOZETIM_ONAY', p.createdAt) && gonder(karar(b.gozetimSorumlulari), 'Gözetim onayı bekleyen çalışma programı', 'info');
+            case 'MUDURE_GONDER': case 'GOZETIM_ONAY': return !ekOnayIster('CALISMA_PROGRAMI', 'MUDUR_ONAY', p.createdAt) && gonder(karar(b.onaylayanlar), 'Müdür onayı bekleyen çalışma programı', 'info');
             case 'REVIZYON_ISTE': return gonder(b.hazirlayanlar, 'Çalışma programı için revizyon istendi', 'warning');
             case 'MUDUR_ONAY': return gonder(b.gorevliler, 'Çalışma programı onaylandı', 'success');
             case 'REVIZYONA_AL': return gonder(b.gorevliler, 'Çalışma programı revizyona alındı', 'warning');

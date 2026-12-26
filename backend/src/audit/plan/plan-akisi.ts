@@ -1,4 +1,5 @@
 import { AkisIslemi, akisKur } from '../../common/akis';
+import type { EkDurum } from '../../common/akis-ayari/tanim';
 import { yetkiliMi } from '../../auth/permission.util';
 
 /** frontend/lib/denetim-plani.ts ile aynı tutulur. */
@@ -13,6 +14,7 @@ export const PLAN_TURU = { YILLIK: 'Yıllık', COK_YILLIK: 'Çok Yıllık' } as 
 export type PlanIslemi = 'SIL' | 'ONAYA_GONDER' | 'GERI_CEK' | 'IADE_ET' | 'ONAYLA' | 'REVIZYON';
 
 export interface PlanBaglami {
+    ek?: EkDurum;
     durum: string;
     satirSayisi: number;
     /** Tarihi ya da süresi girilmemiş satırlar */
@@ -50,6 +52,7 @@ export const PLAN_ISLEMLERI: Record<PlanIslemi, AkisIslemi<PlanBaglami, null, 'O
     },
     ONAYLA: {
         ad: 'Onayla', kayit: 'Denetim planı onaylandı', kaynak: [PLAN.ONAYDA], yetki: ['AUDIT:PLAN_APPROVE'], gorunum: 'birincil', pencere: 'ONAY',
+        ekOnay: { iade: 'IADE_ET', engel: (b, k) => (gonderen(b, k) ? 'Planı onaya siz gönderdiniz; başka bir yetkili onaylayabilir.' : null) },
         engel: (b, k) => {
             if (gonderen(b, k)) return 'Planı onaya siz gönderdiniz; başka bir yetkili onaylayabilir.';
             return b.belgeVar ? null : 'Onaydan önce imzalı plan belgesini yükleyin.';
@@ -62,7 +65,11 @@ export const PLAN_ISLEMLERI: Record<PlanIslemi, AkisIslemi<PlanBaglami, null, 'O
     },
 };
 
-export const PLAN_AKISI = akisKur(PLAN_ISLEMLERI);
+export const PLAN_AKISI = akisKur(PLAN_ISLEMLERI, {
+    kod: 'DENETIM_PLANI', ad: 'Denetim planı', modul: 'audit', yol: [PLAN.TASLAK, PLAN.ONAYDA, PLAN.ONAYLANDI],
+    // Onaylanmamış planı yalnızca bu yetkiler görür.
+    gorur: ['AUDIT:PLAN_MANAGE', 'AUDIT:PLAN_APPROVE'],
+});
 
 /** Onaylanmamış sürümleri yalnızca planı hazırlayan ve onaylayanlar görür. */
 export const taslakPlaniGorebilir = (k: any) => yetkiliMi(k, 'AUDIT:PLAN_MANAGE', 'AUDIT:PLAN_APPROVE');

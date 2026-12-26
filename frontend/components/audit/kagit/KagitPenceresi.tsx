@@ -46,7 +46,7 @@ export default function KagitPenceresi({ kagit: k, onClose, onDegisti }: { kagit
         <Modal isOpen onClose={onClose} title={k.ekTuru ? 'Rapor Eki' : 'Çalışma Kâğıdı'} altBaslik={k.baslik} size="xl"
             footer={
                 <AkisIslemleri<KagitIslemi, { islemler: Kagit['islemler'] }>
-                    kayit={k.baslik} surum={`${k.id}|${k.durum}|${k.surum}|${k.duzenleyen}`} oku={async () => ({ islemler: k.islemler })}
+                    kayit={k.baslik} surum={JSON.stringify([k.id, k.surum, k.duzenleyen, k.islemler])} oku={async () => ({ islemler: k.islemler })}
                     uygula={(islem, not) => kagitApi.islem(k.id, islem, not)} basarili={BASARILI} onDegisti={onDegisti} silmeAciklamasi=""
                     onceki={() => <Button variant="secondary" onClick={onClose}>Kapat</Button>}
                     aciklama={islem => (islem === 'REVIZYON_ISTE' ? `Çalışma kâğıdı ${k.hazirlayan ?? 'hazırlayan kişi'} tarafından düzeltilmek üzere geri gönderilir.` : islem === 'YENIDEN_AC' ? 'Onay kalkar ve çalışma kâğıdı revizyona döner. Yeni sürüm yeniden gözden geçirilip onaylanır.' : null)}

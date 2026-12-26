@@ -7,6 +7,8 @@ import { birimeBildir, yanitBirimiDenetle, yanitVerenBirimler } from '../common/
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { KanitService } from '../common/kanit/kanit.service';
+import { ekDurumu } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationPayload, NotificationService } from '../common/notification/notification.service';
 import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
@@ -38,6 +40,11 @@ export class AlertService implements OnModuleInit {
     ) { }
 
     onModuleInit() {
+        akisBagla('RISK_UYARISI', {
+            targetType: 'Uyari',
+            oku: async id => { const u = await this.uyari(id); return { baglam: await this.baglam(u), ad: `${u.kpi.aciklama} uyarısı`, link: `/risk/alerts/${id}` }; },
+            bekleyenler: async durumlar => (await this.prisma.uyari.findMany({ where: { durum: { in: durumlar } }, select: { uyari_id: true, durum: true, created_at: true } })).map(({ uyari_id: id, ...u }) => ({ id, ...u })),
+        });
         this.kanitlar.kaynakTanimla(RISK_KANITI, {
             klasor: 'risk-evidence',
             kararYetkisi: 'RISK:ALERT_CLOSE',
@@ -157,7 +164,7 @@ export class AlertService implements OnModuleInit {
             where: { kpi_kodu: u.kpi_kodu, senaryo_kodu: u.senaryo_kodu, uyari_id: { not: u.uyari_id }, durum: { notIn: UYARI_BITTI } },
         }) > 0;
         return {
-            baskaAcik, durum: u.durum, normaleDondu: u.normaleDonme !== null,
+            baskaAcik, durum: u.durum, ek: await ekDurumu(this.prisma, 'RISK_UYARISI', { id: u.uyari_id, created_at: u.created_at }), normaleDondu: u.normaleDonme !== null,
             bitmemisAksiyon: u.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).length,
             tamamlananAksiyon: u.aksiyonlar.filter(a => a.durum === AKSIYON.TAMAMLANDI).length,
         };
@@ -224,6 +231,7 @@ export class AlertService implements OnModuleInit {
         const { count } = await this.prisma.uyari.updateMany({ where: { uyari_id: uyari.uyari_id, durum: uyari.durum }, data });
         if (count === 0) throw new ConflictException('Uyarı bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.auditLogService.createLog({ action: kayit ?? UYARI_ISLEMLERI[islem as UyariIslemi].kayit, details: ayrinti, targetType: 'Uyari', targetId: uyari.uyari_id });
+        await akisIlerledi('RISK_UYARISI', uyari.uyari_id);
     }
 
     private birime(u: Pick<Uyari, 'uyari_id' | 'birimId' | 'atananId'>, veri: Omit<NotificationPayload, 'module' | 'link'>) {

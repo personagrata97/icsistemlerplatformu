@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ekDurumu } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash, randomInt } from 'crypto';
 import { aramaKosulu } from '../common/arama';
@@ -58,7 +60,7 @@ function kayitAdi(veri: TabloSatiri): string {
 }
 
 @Injectable()
-export class SamplingService {
+export class SamplingService implements OnModuleInit {
     constructor(
         private readonly prisma: PrismaService,
         private readonly kagitlar: KagitService,
@@ -66,6 +68,14 @@ export class SamplingService {
         private readonly kuralEvreni: KuralEvreniService,
         private readonly bulgular: FindingService,
     ) { }
+
+    onModuleInit() {
+        akisBagla('ORNEKLEM', {
+            targetType: 'AuditSample',
+            oku: async (id, user) => { const o = await this.bul(id, user); return { baglam: await this.baglam(o), ad: o.title, link: `/audit/sampling/${id}`, auditId: o.auditId }; },
+            bekleyenler: durumlar => this.prisma.auditSample.findMany({ where: { status: { in: durumlar }, audit: { isDeleted: false } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...o }) => ({ ...o, durum }))),
+        });
+    }
 
     async listele(f: OrneklemListesiDto, user: any) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(f);
@@ -380,7 +390,7 @@ export class SamplingService {
     private async baglam(o: Ayrintili): Promise<OrneklemBaglami> {
         const bulgu = await this.bulgusu(o.findingId);
         return {
-            durum: o.status, denetimAcik: ACIK_DENETIMLER.includes(o.audit.status), gorevliler: this.gorevliler(o.audit),
+            durum: o.status, ek: await ekDurumu(this.prisma, 'ORNEKLEM', o), denetimAcik: ACIK_DENETIMLER.includes(o.audit.status), gorevliler: this.gorevliler(o.audit),
             kalan: o.sampleSize - o.incelenen, incelenen: o.incelenen, aykiri: o.deviationsFound,
             bulgu: bulgu && (bulgu.code ?? bulgu.title), onayliAdim: o.tests.some(t => t.status === ADIM.ONAYLANDI),
         };
@@ -411,7 +421,8 @@ export class SamplingService {
         return h.digest('hex');
     }
 
-    private yaz(action: string, details: string, id: string, auditId: string) {
-        return this.kayitlar.createLog({ action, details, targetType: 'AuditSample', targetId: id, auditId });
+    private async yaz(action: string, details: string, id: string, auditId: string) {
+        await this.kayitlar.createLog({ action, details, targetType: 'AuditSample', targetId: id, auditId });
+        await akisIlerledi('ORNEKLEM', id);
     }
 }

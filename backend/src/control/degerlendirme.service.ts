@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ekDurumu } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { gelecekTermin, terminSiniri } from '../common/aksiyon';
 import { aramaKosulu } from '../common/arama';
@@ -24,12 +26,23 @@ const ALANLAR = {
     },
 } satisfies Prisma.ControlAssessmentInclude;
 type Degerlendirme = Prisma.ControlAssessmentGetPayload<{ include: typeof ALANLAR }>;
-const baglam = (d: Degerlendirme) => ({ durum: d.status, yanitlayanId: d.respondedById, eksiklik: d.items.reduce((n, i) => n + i.deficiencies.length, 0) });
 
 /** Birimlerin kendi kontrollerini dönemlik değerlendirmesi */
 @Injectable()
-export class DegerlendirmeService {
+export class DegerlendirmeService implements OnModuleInit {
     constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private bildirimler: NotificationService) { }
+
+    onModuleInit() {
+        akisBagla('OZ_DEGERLENDIRME', {
+            targetType: 'ControlAssessment',
+            oku: async id => { const d = await this.bul(id); return { baglam: await this.baglam(d), ad: `${d.department}, ${d.donem}`, link: `/control/rcsa/${id}` }; },
+            bekleyenler: durumlar => this.prisma.controlAssessment.findMany({ where: { status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...d }) => ({ ...d, durum }))),
+        });
+    }
+
+    private baglam = async (d: Degerlendirme) => ({
+        durum: d.status, ek: await ekDurumu(this.prisma, 'OZ_DEGERLENDIRME', d), yanitlayanId: d.respondedById, eksiklik: d.items.reduce((n, i) => n + i.deficiencies.length, 0),
+    });
 
     async listele(f: DegerlendirmeListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams(f);
@@ -60,7 +73,7 @@ export class DegerlendirmeService {
         const history = await this.kayitlar.getHistory({ targetType: 'ControlAssessment', targetId: id });
         // Birim göndermeden önceki taslak cevaplar İç Kontrol'e gösterilmez.
         const items = d.status === DEGERLENDIRME.BIRIMDE && !d.respondedAt ? d.items.map(i => ({ ...i, rating: null, justification: null, likelihood: null, impact: null })) : d.items;
-        return { ...d, items, history, islemler: degerlendirmeAkisi.sunulan(baglam(d), user, null) };
+        return { ...d, items, history, islemler: degerlendirmeAkisi.sunulan(await this.baglam(d), user, null) };
     }
 
     /** Birimler ve değerlendirecekleri kontrol sayısı */
@@ -92,7 +105,7 @@ export class DegerlendirmeService {
     async islem(id: string, { islem, not }: DegerlendirmeIslemDto, user: any) {
         const d = await this.bul(id);
         const ad = islem as DegerlendirmeIslemi;
-        const metin = degerlendirmeAkisi.denetle(ad, baglam(d), user, null, not, 'Öz değerlendirme');
+        const metin = degerlendirmeAkisi.denetle(ad, await this.baglam(d), user, null, not, 'Öz değerlendirme');
         const karar = { reviewerId: user.id, reviewedAt: new Date() };
         const sonuc = {
             ONAYLA: { data: { status: DEGERLENDIRME.ONAYLANDI, returnReason: null, ...karar }, baslik: 'Öz değerlendirmeniz onaylandı', tur: 'success' as const },
@@ -109,7 +122,7 @@ export class DegerlendirmeService {
 
     async sureDegistir(id: string, { tarih, gerekce }: SureDto, user: any) {
         const d = await this.bul(id);
-        degerlendirmeAkisi.denetle('SURE_DEGISTIR', baglam(d), user, null, undefined, 'Öz değerlendirme');
+        degerlendirmeAkisi.denetle('SURE_DEGISTIR', await this.baglam(d), user, null, undefined, 'Öz değerlendirme');
         const sonTarih = gelecekTermin(tarih), gun = tarihYaz(sonTarih);
         await this.yaz(d, DEGERLENDIRME_ISLEMLERI.SURE_DEGISTIR.kayit, { sonTarih }, `Yeni tarih: ${gun}. Gerekçe: ${gerekce}`);
         await this.birime(d, { title: 'Öz değerlendirmenin son tarihi değişti', description: `${d.donem}: ${gun}`, type: 'info' });
@@ -120,6 +133,7 @@ export class DegerlendirmeService {
         const { count } = await this.prisma.controlAssessment.updateMany({ where: { id: d.id, status: d.status }, data });
         if (!count) throw new ConflictException('Değerlendirme bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.kayitlar.createLog({ action: kayit, details: [`${d.department}, ${d.donem}.`, ayrinti].filter(Boolean).join(' '), targetType: 'ControlAssessment', targetId: d.id });
+        await akisIlerledi('OZ_DEGERLENDIRME', d.id);
     }
 
     private birime(d: Pick<Degerlendirme, 'id' | 'department'>, veri: Omit<NotificationPayload, 'module' | 'link'>) {

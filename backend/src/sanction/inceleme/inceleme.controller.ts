@@ -34,7 +34,8 @@ export class IncelemeController {
     @Post('reviews/:id/result') @RequirePermissions('SANCTION:MATCH_DECIDE')
     oner(@Param('id') id: string, @Body() dto: IncelemeSonucuDto, @CurrentUser() user: any) { return this.incelemeler.oner(id, dto, user); }
 
-    @Post('reviews/:id/workflow') @RequirePermissions('SANCTION:MATCH_DECIDE', 'SANCTION:MATCH_APPROVE')
+    /** Hangi işlemi kimin yapabileceği inceleme-akisi.ts içindedir. */
+    @Post('reviews/:id/workflow') @RequirePermissions('SANCTION:VIEW')
     islem(@Param('id') id: string, @Body() dto: IncelemeIslemDto, @CurrentUser() user: any) { return this.incelemeler.islem(id, dto, user); }
 
     @Post('reviews/:id/evidence') @RequirePermissions('SANCTION:MATCH_DECIDE') @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))

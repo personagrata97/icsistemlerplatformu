@@ -1,5 +1,6 @@
 import { yetkiliMi } from '../auth/permission.util';
 import { AkisIslemi, akisKur } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 import { ayniKisiMi } from '../common/four-eyes.util';
 import { DENETIM } from './denetim-durumu';
 
@@ -9,6 +10,7 @@ export type DenetimIslemi =
     | 'GERI_CEK' | 'SURE_GERI_CEK' | 'SILME_GERI_CEK';
 
 export interface DenetimBaglami {
+    ek?: EkDurum;
     durum: string;
     olusturanId: string | null;
     gozetimSorumlusuId: string | null;
@@ -75,6 +77,13 @@ const kagitEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireW
     ? `Gözetim onayı verilmemiş ${b.onaysizKagit} çalışma kâğıdı var.` : null);
 const iadeGerekcesi = { etiket: 'İade gerekçesi', zorunlu: (a: DenetimAyarlari) => a.requireJustificationOnStatusReturn };
 
+/** Gözden geçirmenin bitmesi için denetimde tamamlanmış olması gerekenler */
+const incelemeEksigi = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.closingRequiresAllFindingsApproved && b.hazirlananBulgu
+    ? `Müdür onayına ulaşmamış ${b.hazirlananBulgu} bulgu var.` : adimEngeli(b) ?? kagitEngeli(b, ayar));
+const kapanisEksigi = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.closingRequiresAllFindingsApproved && b.onaysizBulgu
+    ? `Onayı tamamlanmamış ${b.onaysizBulgu} bulgu var.` : beyanEngeli(b, ayar) ?? adimEngeli(b) ?? kagitEngeli(b, ayar));
+const EKIPTE = 'Ekibinde yer aldığınız denetime onay veremezsiniz.';
+
 export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami, DenetimAyarlari, DenetimPenceresi>> = {
     PLANLA: {
         ad: 'Plana Al', kayit: 'Denetim plana alındı', kaynak: [DENETIM.TASLAK], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
@@ -110,13 +119,13 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
     MUDURE_GONDER: {
         ad: 'Müdür Onayına Gönder', kayit: 'Denetim müdür onayına gönderildi', kaynak: [DENETIM.INCELEMEDE], yetki: ['AUDIT:FINDING_SUPERVISE'],
         gorevliYapabilir: gozetimSorumlusu, gorunum: 'birincil',
+        ekOnay: { iade: 'SAHAYA_IADE', engel: (b, k, ayar) => (ayniKisiMi(b.ekip, k.id) ? EKIPTE : incelemeEksigi(b, ayar)) },
         engel: (b, k, ayar) => {
             if (ayniKisiMi(b.ekip, k.id)) return 'Ekibinde yer aldığınız denetimin gözden geçirmesini siz tamamlayamazsınız.';
             if (!b.onaylayanlar.some(id => id !== k.id && !b.ekip.includes(id))) {
                 return 'Müdür onayını verebilecek başka yetkili yok. Gözden geçirmeyi başka bir gözetim yetkilisi tamamlasın.';
             }
-            if (ayar.closingRequiresAllFindingsApproved && b.hazirlananBulgu) return `Müdür onayına ulaşmamış ${b.hazirlananBulgu} bulgu var.`;
-            return adimEngeli(b) ?? kagitEngeli(b, ayar);
+            return incelemeEksigi(b, ayar);
         },
     },
     MUDUR_IADE: {
@@ -126,11 +135,14 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
     TAMAMLA: {
         ad: 'Onayla ve Tamamla', kayit: 'Denetim tamamlandı', kaynak: [DENETIM.MUDURDE], yetki: ['AUDIT:AUDIT_APPROVE'], gorunum: 'birincil',
         not: { etiket: 'Değerlendirme notu', zorunlu: false },
+        ekOnay: {
+            iade: 'MUDUR_IADE',
+            engel: (b, k, ayar) => (ayniKisiMi(b.ekip, k.id) ? EKIPTE : ayniKisiMi([b.gozdenGecirenId], k.id) ? 'Gözden geçirmeyi siz yaptınız; bu onayı başka bir yetkili verir.' : kapanisEksigi(b, ayar)),
+        },
         engel: (b, k, ayar) => {
             if (ayniKisiMi(b.ekip, k.id)) return 'Ekibinde yer aldığınız denetimi onaylayamazsınız.';
             if (ayniKisiMi([b.gozdenGecirenId], k.id)) return 'Gözden geçirmesini yaptığınız denetimi ayrıca müdür olarak onaylayamazsınız.';
-            if (ayar.closingRequiresAllFindingsApproved && b.onaysizBulgu) return `Onayı tamamlanmamış ${b.onaysizBulgu} bulgu var.`;
-            return beyanEngeli(b, ayar) ?? adimEngeli(b) ?? kagitEngeli(b, ayar);
+            return kapanisEksigi(b, ayar);
         },
     },
     YENIDEN_AC: {
@@ -186,7 +198,10 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
     },
 };
 
-export const DENETIM_AKISI = akisKur(DENETIM_ISLEMLERI);
+export const DENETIM_AKISI = akisKur(DENETIM_ISLEMLERI, {
+    kod: 'DENETIM', ad: 'Denetim', modul: 'audit', gorur: ['AUDIT:VIEW'],
+    yol: [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI],
+});
 
 /** Kapsam, görüş gibi içerik alanları müdür onayına kadar değişebilir. */
 export const icerikDegisebilir = (durum: string): boolean =>

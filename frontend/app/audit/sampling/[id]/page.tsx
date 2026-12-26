@@ -114,7 +114,7 @@ export default function OrneklemDetaySayfasi() {
                     {o.bulgu && <div className="text-sm"><KayitBaglantisi href={`/audit/findings/${o.bulgu.id}`} kod={o.bulgu.code} ad={o.bulgu.title} /></div>}
                 </div>
                 <AkisIslemleri<OrneklemIslemi, { islemler: OrneklemDetayi['islemler'] }>
-                    kayit={o.title} oku={async () => ({ islemler: o.islemler })} surum={`${o.updated_at}-${o.incelenen}-${o.deviationsFound}`} uygula={uygula} basarili={BASARILI} onDegisti={yukle} silmeAciklamasi=""
+                    kayit={o.title} oku={async () => ({ islemler: o.islemler })} surum={JSON.stringify([o.updated_at, o.incelenen, o.deviationsFound, o.islemler])} uygula={uygula} basarili={BASARILI} onDegisti={yukle} silmeAciklamasi=""
                     aciklama={i => ACIKLAMA[i]}
                     onceki={() => (
                         <>

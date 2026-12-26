@@ -46,7 +46,7 @@ export class ControlController {
     @Put('inventory/:id') @RequirePermissions('CONTROL:EDIT')
     kontrolGuncelle(@Param('id') id: string, @Body() dto: KontrolGuncelleDto, @CurrentUser() user: any) { return this.kontroller.guncelle(id, dto, user); }
 
-    @Post('inventory/:id/workflow') @RequirePermissions('CONTROL:EDIT', 'CONTROL:DELETE')
+    @Post('inventory/:id/workflow') @RequirePermissions('CONTROL:VIEW')
     kontrolIslemi(@Param('id') id: string, @Body() dto: KontrolIslemDto, @CurrentUser() user: any) { return this.kontroller.islem(id, dto, user); }
 
     // ------------------------------------------------------------ Testler
@@ -62,7 +62,7 @@ export class ControlController {
     @Put('tests/:id') @RequirePermissions('CONTROL:TEST_EXECUTE')
     testGuncelle(@Param('id') id: string, @Body() dto: TestDto, @CurrentUser() user: any) { return this.testler.guncelle(id, dto, user); }
 
-    @Post('tests/:id/workflow') @RequirePermissions('CONTROL:TEST_EXECUTE', 'CONTROL:TEST_APPROVE')
+    @Post('tests/:id/workflow') @RequirePermissions('CONTROL:VIEW')
     testIslemi(@Param('id') id: string, @Body() dto: TestIslemDto, @CurrentUser() user: any) { return this.testler.islem(id, dto, user); }
 
     @Post('tests/:id/evidence') @RequirePermissions('CONTROL:TEST_EXECUTE') @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
@@ -93,7 +93,7 @@ export class ControlController {
     @Put('deficiencies/:id') @RequirePermissions('CONTROL:CREATE', 'CONTROL:EDIT')
     eksiklikGuncelle(@Param('id') id: string, @Body() dto: EksiklikDto, @CurrentUser() user: any) { return this.eksiklikler.guncelle(id, dto, user); }
 
-    @Post('deficiencies/:id/workflow') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE', 'CONTROL:CREATE')
+    @Post('deficiencies/:id/workflow') @RequirePermissions('CONTROL:VIEW')
     eksiklikIslemi(@Param('id') id: string, @Body() dto: EksiklikIslemDto, @CurrentUser() user: any) { return this.eksiklikler.islem(id, dto, user); }
 
     @Post('deficiencies/:id/send') @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
@@ -124,6 +124,6 @@ export class ControlController {
     @Post('assessments/:id/deadline') @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
     degerlendirmeSuresi(@Param('id') id: string, @Body() dto: SureDto, @CurrentUser() user: any) { return this.degerlendirmeler.sureDegistir(id, dto, user); }
 
-    @Post('assessments/:id/workflow') @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
+    @Post('assessments/:id/workflow') @RequirePermissions('CONTROL:VIEW')
     degerlendirmeIslemi(@Param('id') id: string, @Body() dto: DegerlendirmeIslemDto, @CurrentUser() user: any) { return this.degerlendirmeler.islem(id, dto, user); }
 }

@@ -166,6 +166,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /governance/versions/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /health | Herkese açık |  |
 | GET /health/ready | Herkese açık |  |
+| GET /is-akislari | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:PARAM_EDIT |  |
+| GET /is-akislari/:kod | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:PARAM_EDIT |  |
 | GET /jobs/:jobId | Oturum yeterli |  |
 | GET /kanit/:id/file | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:CASE_WORK veya SANCTION:CASE_DECIDE |  |
 | GET /kurum/kimlik | Herkese açık |  |
@@ -252,7 +254,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /admin/yetki-talepleri/:id | ADMIN:USER_MANAGE veya ADMIN:ROLE_MANAGE veya ADMIN:ROLE_APPROVE veya AUDIT:ROLE_APPROVE veya CONTROL:ROLE_APPROVE veya RISK:ROLE_APPROVE veya SANCTION:ROLE_APPROVE veya ETHICS:ROLE_APPROVE |  |
 | POST /alerts/:id/actions | RISK:EDIT |  |
 | POST /alerts/:id/assign | RISK:EDIT |  |
-| POST /alerts/:id/workflow | RISK:EDIT veya RISK:ALERT_CLOSE |  |
+| POST /alerts/:id/workflow | RISK:VIEW |  |
 | POST /alerts/actions/:id/evidence | RISK:EDIT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
 | POST /audit/:auditId/communications/:id/geri-cek | AUDIT:EDIT |  |
@@ -324,7 +326,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/sampling/:id/dogrula | AUDIT:VIEW |  |
 | POST /audit/sampling/:id/inceleme | AUDIT:EDIT |  |
 | POST /audit/sampling/:id/sonuc | AUDIT:EDIT |  |
-| POST /audit/sampling/:id/workflow | AUDIT:EDIT |  |
+| POST /audit/sampling/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/sampling/buyukluk | AUDIT:VIEW |  |
 | POST /audit/sampling/onizle | AUDIT:EDIT |  |
 | POST /audit/trash/audits/:id/restore | AUDIT:DELETE_APPROVE |  |
@@ -332,25 +334,25 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/units | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/workpapers/:auditId | AUDIT:EDIT |  |
 | POST /audit/workpapers/:auditId/sablon/:sablonId | AUDIT:EDIT |  |
-| POST /audit/workpapers/:id/islem | AUDIT:EDIT veya AUDIT:FINDING_SUPERVISE |  |
+| POST /audit/workpapers/:id/islem | AUDIT:VIEW |  |
 | POST /auth/login | Herkese açık | Evet |
 | POST /auth/logout | Oturum yeterli | Evet |
 | POST /auth/sifre | Oturum yeterli | Evet |
 | POST /control/assessments | CONTROL:ASSESSMENT_REVIEW |  |
 | POST /control/assessments/:id/deadline | CONTROL:ASSESSMENT_REVIEW |  |
-| POST /control/assessments/:id/workflow | CONTROL:ASSESSMENT_REVIEW |  |
+| POST /control/assessments/:id/workflow | CONTROL:VIEW |  |
 | POST /control/deficiencies | CONTROL:CREATE |  |
 | POST /control/deficiencies/:id/actions | CONTROL:EDIT |  |
 | POST /control/deficiencies/:id/deadline | CONTROL:DEFICIENCY_DECIDE |  |
 | POST /control/deficiencies/:id/decision | CONTROL:DEFICIENCY_DECIDE |  |
 | POST /control/deficiencies/:id/send | CONTROL:DEFICIENCY_DECIDE |  |
-| POST /control/deficiencies/:id/workflow | CONTROL:DEFICIENCY_DECIDE veya CONTROL:CREATE |  |
+| POST /control/deficiencies/:id/workflow | CONTROL:VIEW |  |
 | POST /control/inventory | CONTROL:CREATE |  |
-| POST /control/inventory/:id/workflow | CONTROL:EDIT veya CONTROL:DELETE |  |
+| POST /control/inventory/:id/workflow | CONTROL:VIEW |  |
 | POST /control/inventory/library | CONTROL:CREATE |  |
 | POST /control/tests | CONTROL:TEST_EXECUTE |  |
 | POST /control/tests/:id/evidence | CONTROL:TEST_EXECUTE |  |
-| POST /control/tests/:id/workflow | CONTROL:TEST_EXECUTE veya CONTROL:TEST_APPROVE |  |
+| POST /control/tests/:id/workflow | CONTROL:VIEW |  |
 | POST /devir/:modul/:kisiId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /documents | DOCUMENT:MANAGE |  |
 | POST /documents/:id/surumler | DOCUMENT:MANAGE |  |
@@ -366,6 +368,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /governance/versions/:id/onayla | AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /imza/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
 | POST /imza/:id/imzacilar/:imzaId/cikar | AUDIT:AUDIT_APPROVE veya CONTROL:STAFF_MANAGE |  |
+| POST /is-akislari/:kod | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:PARAM_EDIT |  |
+| POST /is-akislari/:kod/:id/ek-onay | Oturum yeterli |  |
+| POST /is-akislari/:kod/onizle | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:PARAM_EDIT |  |
+| POST /is-akislari/surumler/:id/geri-cevir | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:PARAM_EDIT |  |
+| POST /is-akislari/surumler/:id/onayla | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:PARAM_EDIT |  |
 | POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /leaves | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
@@ -420,7 +427,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/lists/custom/entities/:id/remove | SANCTION:LIST_UPDATE |  |
 | POST /sanction/lists/import | SANCTION:LIST_UPDATE |  |
 | POST /sanction/matches/:id/decision | SANCTION:MATCH_DECIDE |  |
-| POST /sanction/matches/:id/workflow | SANCTION:MATCH_DECIDE veya SANCTION:MATCH_APPROVE |  |
+| POST /sanction/matches/:id/workflow | SANCTION:VIEW |  |
 | POST /sanction/parameters/:kod | SANCTION:PARAM_EDIT |  |
 | POST /sanction/parameters/:kod/approve | SANCTION:PARAM_EDIT |  |
 | POST /sanction/parameters/:kod/preview | SANCTION:PARAM_EDIT |  |
@@ -430,7 +437,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/reviews | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/reviews/:id/evidence | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/reviews/:id/result | SANCTION:MATCH_DECIDE |  |
-| POST /sanction/reviews/:id/workflow | SANCTION:MATCH_DECIDE veya SANCTION:MATCH_APPROVE |  |
+| POST /sanction/reviews/:id/workflow | SANCTION:VIEW |  |
 | POST /sanction/screening/customer/:id | SANCTION:SCREEN |  |
 | POST /sanction/screening/portfolio | SANCTION:SCREEN |  |
 | POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |

@@ -1,4 +1,5 @@
 import { AkisIslemi, akisKur } from '../../common/akis';
+import type { EkDurum } from '../../common/akis-ayari/tanim';
 
 export const VAKA = { INCELEMEDE: 'INCELEMEDE', KARARDA: 'KARARDA', HAZIRLIK: 'HAZIRLIK', HAZIR: 'HAZIR', BILDIRILDI: 'BILDIRILDI', KAPANDI: 'KAPANDI' } as const;
 export const VAKA_ADI: Record<string, string> = {
@@ -12,6 +13,7 @@ export const KARAR_ADI: Record<string, string> = { BILDIRILSIN: 'MASAK’a bildi
 
 export type VakaIslemi = 'BILGI_DUZENLE' | 'ONER' | 'ONERIYI_GERI_CEK' | 'IADE_ET' | 'KARAR_VER' | 'TAMAMLA' | 'DUZELTMEYE_AL' | 'KARARI_GERI_AL' | 'BILDIRIMI_KAYDET' | 'BILDIRIMI_DUZELT' | 'EK_BILDIRIM' | 'YENIDEN_AC';
 export interface VakaBaglami {
+    ek?: EkDurum;
     durum: string;
     onerenId: string | null;
     /** Öneren dışında karar verebilecek biri var mı? */
@@ -37,6 +39,7 @@ export const VAKA_ISLEMLERI: Record<VakaIslemi, AkisIslemi<VakaBaglami, null, 'B
     },
     KARAR_VER: {
         ad: 'Karar Ver', kayit: 'Karar verildi', kaynak: [KARARDA], yetki: ['SANCTION:CASE_DECIDE'], gorunum: 'birincil', pencere: 'KARAR',
+        ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Öneriyi siz yaptınız; bu onayı başka bir yetkili verir.' : null) },
         engel: (b, u) => (b.onerenId === u?.id && b.baskaYetkili ? 'Öneriyi siz yaptınız; kararı başka bir yetkili verir.' : null),
     },
     TAMAMLA: {
@@ -50,4 +53,6 @@ export const VAKA_ISLEMLERI: Record<VakaIslemi, AkisIslemi<VakaBaglami, null, 'B
     EK_BILDIRIM: { ad: 'Ek Bildirim Başlat', kayit: 'Ek bildirim için vaka açıldı', kaynak: [BILDIRILDI], yetki: ['SANCTION:CASE_WORK'], gorunum: 'ikincil', not: gerekce('Ek bildirimin nedeni') },
     YENIDEN_AC: { ad: 'Yeniden Aç', kayit: 'Vaka yeniden açıldı', kaynak: [KAPANDI], yetki: ['SANCTION:CASE_DECIDE'], gorunum: 'ikincil', not: gerekce('Yeniden açma gerekçesi') },
 };
-export const vakaAkisi = akisKur(VAKA_ISLEMLERI, VAKA_ADI);
+export const vakaAkisi = akisKur(VAKA_ISLEMLERI, {
+    kod: 'SUPHELI_ISLEM', ad: 'Şüpheli işlem', modul: 'sanction', gorur: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'], yol: [INCELEMEDE, KARARDA, HAZIRLIK, HAZIR, BILDIRILDI],
+}, VAKA_ADI);

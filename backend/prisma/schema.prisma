@@ -761,6 +761,60 @@ model CompanyDocument {
   @@map("company_document")
 }
 
+/// İş akışına ekrandan eklenen kuralların sürümleri
+model IsAkisiSurumu {
+  id           String    @id @default(cuid())
+  akis         String    // AkisKodu
+  surumNo      Int
+  durum        String    // ONAYDA, ONAYLI, GERI_CEVRILDI, GERI_CEKILDI
+  ayar         String    // JSON: AkisAyari
+  acikKayitlar Boolean   @default(false) // Yürürlük tarihinden önce açılmış kayıtlara da uygulanır
+  yururluk     DateTime
+  gerekce      String
+  hazirlayanId String
+  hazirlayan   User      @relation("AkisHazirlayan", fields: [hazirlayanId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  kararVerenId String?
+  kararVeren   User?     @relation("AkisKararVeren", fields: [kararVerenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  kararTarihi  DateTime?
+  kararNotu    String?
+  created_at   DateTime  @default(now())
+
+  @@unique([akis, surumNo])
+  @@map("is_akisi_surumu")
+}
+
+/// Asıl onaydan önce alınan ek onaylar. Kayıt ilerleyince ya da iade edilince kapanır.
+model EkOnay {
+  id           String   @id @default(cuid())
+  akis         String
+  kayitId      String
+  islem        String   // Ek onayın önünde durduğu işlem
+  adim         String
+  ad           String
+  durum        String   // Kaydın onay verildiği andaki durumu
+  acikAnahtar  String   @unique // Aynı adım aynı kayıtta iki kez onaylanamaz; kapanan satırda kendi kimliği yazar
+  acik         Boolean  @default(true)
+  onaylayanId  String
+  onaylayan    User     @relation(fields: [onaylayanId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  aciklama     String?
+  created_at   DateTime @default(now())
+
+  @@index([akis, kayitId, acik])
+  @@map("ek_onay")
+}
+
+/// Hatırlatması olan akışlarda kaydın şu anki durumuna ne zaman geldiği
+model BekleyenIs {
+  akis          String
+  kayitId       String
+  durum         String
+  giris         DateTime  @default(now())
+  sonHatirlatma DateTime?
+
+  @@id([akis, kayitId])
+  @@map("bekleyen_is")
+}
+
 model GovernanceConfigVersion {
   id               String    @id @default(cuid())
   kapsam           String    @default("DENETIM") // KURUM, DENETIM
@@ -1357,6 +1411,9 @@ model User {
   createdFindingActions   FindingAction[]        @relation("ActionCreator")
   submittedObjections     FindingObjection[]     @relation("ObjectionSubmitter")
   decidedObjections       FindingObjection[]     @relation("ObjectionDecider")
+  ekOnaylar            EkOnay[]
+  akisHazirlanan       IsAkisiSurumu[] @relation("AkisHazirlayan")
+  akisKararlari        IsAkisiSurumu[] @relation("AkisKararVeren")
 
   @@map("user")
 }

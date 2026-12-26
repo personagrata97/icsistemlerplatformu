@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Audit, Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
+import { ekDurumu, ekOnayIster } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
@@ -19,10 +21,18 @@ type EkipliAudit = Audit & { teamMembers: Array<{ userId: string; rol: string; u
 
 /** Denetimin durumunu değiştiren tek yer. Kurallar denetim-akisi.ts içindedir. */
 @Injectable()
-export class AuditWorkflowService {
+export class AuditWorkflowService implements OnModuleInit {
     private readonly logger = new Logger(AuditWorkflowService.name);
 
     constructor(private prisma: PrismaService, private auditLogService: AuditLogService, private belgeler: DenetimBelgeleriService, private imzalar: ImzaService) { }
+
+    onModuleInit() {
+        akisBagla('DENETIM', {
+            targetType: 'Audit',
+            oku: async (id, user) => { const { denetim, baglam } = await this.yukle(id, user); return { baglam, ayar: getActiveGovernanceConfig().workflow, ad: denetim.auditCode || denetim.title, link: `/audit/audits/${id}` }; },
+            bekleyenler: durumlar => this.prisma.audit.findMany({ where: { isDeleted: false, status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...d }) => ({ ...d, durum }))),
+        });
+    }
 
     /** Kullanıcının bu denetimde yapabileceği işlemler ve değiştirebileceği bölümler */
     async sunulanlar(id: string, user: any) {
@@ -67,6 +77,7 @@ export class AuditWorkflowService {
 
         await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, `"${denetim.status}" durumundan "${hedef}" durumuna alındı.${metin ? ` Not: ${metin}` : ''}`);
         await this.ilgililereBildir(denetim, islem, hedef, metin, user);
+        await akisIlerledi('DENETIM', id);
         return { success: true, durum: hedef };
     }
 
@@ -134,7 +145,7 @@ export class AuditWorkflowService {
             denetim,
             sureTalebi,
             baglam: {
-                durum: denetim.status,
+                durum: denetim.status, ek: await ekDurumu(this.prisma, 'DENETIM', denetim),
                 olusturanId: denetim.creatorId,
                 gozetimSorumlusuId: denetim.supervisorId,
                 ekip: uyeler.map(u => u.userId),
@@ -221,9 +232,9 @@ export class AuditWorkflowService {
         switch (islem) {
             case 'PLANLA': case 'TASLAGA_AL': return gonder(ekip, islem === 'PLANLA' ? 'Denetim plana alındı' : 'Denetim taslağa alındı');
             case 'BASLAT': return gonder(ekip, 'Denetim başladı');
-            case 'INCELEMEYE_GONDER': return gonder(d.supervisorId ? [d.supervisorId] : await this.yetkililer('AUDIT:FINDING_SUPERVISE'), 'Gözden geçirme bekleyen denetim', 'warning');
+            case 'INCELEMEYE_GONDER': return !ekOnayIster('DENETIM', 'MUDURE_GONDER', d.created_at) && gonder(d.supervisorId ? [d.supervisorId] : await this.yetkililer('AUDIT:FINDING_SUPERVISE'), 'Gözden geçirme bekleyen denetim', 'warning');
             case 'SAHAYA_IADE': return gonder(ekip, 'Denetim sahaya iade edildi', 'warning');
-            case 'MUDURE_GONDER': return gonder(await this.yetkililer('AUDIT:AUDIT_APPROVE'), 'Müdür onayı bekleyen denetim', 'warning');
+            case 'MUDURE_GONDER': return !ekOnayIster('DENETIM', 'TAMAMLA', d.created_at) && gonder(await this.yetkililer('AUDIT:AUDIT_APPROVE'), 'Müdür onayı bekleyen denetim', 'warning');
             case 'MUDUR_IADE': return gonder([...ekip, d.reviewedById], 'Denetim gözden geçirmeye iade edildi', 'warning');
             case 'TAMAMLA': return gonder(ekip, 'Denetim tamamlandı', 'success');
             case 'YENIDEN_AC': return gonder(ekip, 'Denetim yeniden açıldı', 'warning');

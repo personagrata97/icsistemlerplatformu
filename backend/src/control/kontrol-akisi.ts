@@ -1,8 +1,10 @@
 import { AkisIslemi, akisKur } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 import { AKTIF, PASIF } from './kontrol';
 
 export type KontrolIslemi = 'DUZENLE' | 'YURURLUKTEN_KALDIR' | 'YURURLUGE_AL' | 'SIL';
 export interface KontrolBaglami {
+    ek?: EkDurum;
     durum: string;
     /** Bu kontrole bağlı test, eksiklik ve öz değerlendirme sayısı */
     bagliKayit: number;
@@ -23,4 +25,4 @@ export const KONTROL_ISLEMLERI: Record<KontrolIslemi, AkisIslemi<KontrolBaglami,
         kosul: b => b.bagliKayit === 0,
     },
 };
-export const kontrolAkisi = akisKur(KONTROL_ISLEMLERI, { Aktif: 'Yürürlükte', Pasif: 'Yürürlükten Kaldırıldı' });
+export const kontrolAkisi = akisKur(KONTROL_ISLEMLERI, { kod: 'KONTROL', ad: 'Kontrol', modul: 'control', gorur: ['CONTROL:VIEW'], yol: [AKTIF, PASIF] }, { Aktif: 'Yürürlükte', Pasif: 'Yürürlükten Kaldırıldı' });

@@ -1,10 +1,11 @@
 import { AkisIslemi, akisKur } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 
 export const DEGERLENDIRME = { BIRIMDE: 'BIRIMDE', YANITLANDI: 'YANITLANDI', ONAYLANDI: 'ONAYLANDI', IPTAL: 'IPTAL' } as const;
 export const DEGERLENDIRME_ADI: Record<string, string> = { BIRIMDE: 'Birimde', YANITLANDI: 'Onay Bekliyor', ONAYLANDI: 'Onaylandı', IPTAL: 'İptal Edildi' };
 
 export type DegerlendirmeIslemi = 'IPTAL_ET' | 'IADE_ET' | 'ONAYLA' | 'SURE_DEGISTIR' | 'YENIDEN_AC';
-export interface DegerlendirmeBaglami { durum: string; yanitlayanId: string | null; /** Değerlendirmeden açılmış eksiklik sayısı */ eksiklik: number }
+export interface DegerlendirmeBaglami { ek?: EkDurum; durum: string; yanitlayanId: string | null; /** Değerlendirmeden açılmış eksiklik sayısı */ eksiklik: number }
 
 /** Öz değerlendirmeyi İç Kontrol başlatır, birim portaldan doldurur, İç Kontrol onaylar ya da iade eder. */
 export const DEGERLENDIRME_ISLEMLERI: Record<DegerlendirmeIslemi, AkisIslemi<DegerlendirmeBaglami, null, 'SURE'>> = {
@@ -17,6 +18,7 @@ export const DEGERLENDIRME_ISLEMLERI: Record<DegerlendirmeIslemi, AkisIslemi<Deg
     },
     ONAYLA: {
         ad: 'Onayla', kayit: 'Öz değerlendirme onaylandı', kaynak: [DEGERLENDIRME.YANITLANDI], yetki: ['CONTROL:ASSESSMENT_REVIEW'], gorunum: 'birincil',
+        ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.yanitlayanId === u?.id ? 'Kendi doldurduğunuz değerlendirmeye onay veremezsiniz.' : null) },
         engel: (b, u) => (b.yanitlayanId === u?.id ? 'Kendi doldurduğunuz değerlendirmeyi onaylayamazsınız.' : null),
     },
     YENIDEN_AC: {
@@ -24,4 +26,6 @@ export const DEGERLENDIRME_ISLEMLERI: Record<DegerlendirmeIslemi, AkisIslemi<Deg
         bekle: b => (b.eksiklik ? 'Bu değerlendirmeden eksiklik açılmış. Değerlendirme değişecekse önce eksikliği geri çekin.' : null),
     },
 };
-export const degerlendirmeAkisi = akisKur(DEGERLENDIRME_ISLEMLERI, DEGERLENDIRME_ADI);
+export const degerlendirmeAkisi = akisKur(DEGERLENDIRME_ISLEMLERI, {
+    kod: 'OZ_DEGERLENDIRME', ad: 'Öz değerlendirme', modul: 'control', gorur: ['CONTROL:VIEW'], yol: [DEGERLENDIRME.BIRIMDE, DEGERLENDIRME.YANITLANDI, DEGERLENDIRME.ONAYLANDI],
+}, DEGERLENDIRME_ADI);

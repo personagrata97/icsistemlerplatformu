@@ -1,10 +1,12 @@
 import { AkisIslemi, akisKur } from '../../common/akis';
+import type { EkDurum } from '../../common/akis-ayari/tanim';
 import { calisabilir } from '../program/program-akisi';
 
 export const ORNEKLEM = { INCELENIYOR: 'İnceleniyor', TAMAMLANDI: 'Tamamlandı', BULGUDA: 'Bulguya Dönüştürüldü' } as const;
 
 export type OrneklemIslemi = 'SONUCU_KAYDET' | 'BULGU_OLUSTUR' | 'YENIDEN_AC' | 'SIL';
 export interface OrneklemBaglami {
+    ek?: EkDurum;
     durum: string;
     denetimAcik: boolean;
     gorevliler: string[];
@@ -36,4 +38,4 @@ export const ORNEKLEM_ISLEMLERI: Record<OrneklemIslemi, AkisIslemi<OrneklemBagla
         bekle: b => (b.onayliAdim ? 'Örneklem onaylanmış bir test adımına bağlı.' : null),
     },
 };
-export const orneklemAkisi = akisKur(ORNEKLEM_ISLEMLERI);
+export const orneklemAkisi = akisKur(ORNEKLEM_ISLEMLERI, { kod: 'ORNEKLEM', ad: 'Örneklem', modul: 'audit', gorur: ['AUDIT:VIEW'], yol: [ORNEKLEM.INCELENIYOR, ORNEKLEM.TAMAMLANDI, ORNEKLEM.BULGUDA] });

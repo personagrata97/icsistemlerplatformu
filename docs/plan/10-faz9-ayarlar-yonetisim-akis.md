@@ -50,6 +50,9 @@
   4. Akış ekranda çizilerek gösterilir; sürümler karşılaştırılır.
 - **Kapsam:** denetim, bulgu, denetim planı, çalışma programı, çalışma kâğıdı, mutabakat, ek süre, izin, kontrol eksikliği, kontrol öz değerlendirmesi, risk uyarısı, yaptırım eşleşmesi, MASAK vakası, etik bildirim.
 - **Kabul ölçütü:** Teftiş müdürü bulguya ikinci bir gözetim onayı ekler; yeni bulgu iki onayla, eski bulgu tek onayla ilerler. Kod değişmez.
+- **Yapılan (26.12.2026):** Ayarlar > İş Akışları. 15 akışta ek onay, zorunlu not ve hatırlatma ekrandan eklenir; sürüm, yürürlük tarihi ve ikinci kişi onayı vardır. Ayrıntısı `uygulama-notlari.md` içindedir.
+- **Ekranda bilerek değiştirilmeyenler:** Adımı yapabilen rol, Roller ekranından değişir. Aşama ve düğme adları D-01 ile birlikte ele alınır. Dört göz kuralı ve silme onayı kapatılamaz.
+- **Kalan:** Mutabakat, ek süre, izin ve etik bildirim ortak akış tablosunu kullanmıyor; bu akışlar kendi maddelerinde (T-16, E-02 devamı) ortak yapıya taşınınca ekranda görünür.
 
 ## Y-05 — Listeler ve metinler
 - **Öncelik:** YÜKSEK

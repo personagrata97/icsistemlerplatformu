@@ -11,7 +11,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { parametreApi, parametreleriOku, type ParametreDegisikligi, type ParametreFarki } from '@/lib/parametre-api';
 
-export const farkTablosu = (farklar: ParametreFarki[]) => <ChangeTable changes={farklar.map(f => ({ alan: f.ad, once: f.eski, sonra: f.yeni }))} />;
+export const farkTablosu = (farklar: Pick<ParametreFarki, 'ad' | 'eski' | 'yeni'>[]) => <ChangeTable changes={farklar.map(f => ({ alan: f.ad, once: f.eski, sonra: f.yeni }))} />;
 
 /** Kaydedilecek değişikliklerin listesi ve gerekçesi */
 export function ParametreKaydiPenceresi({ degisiklik, onizleme, kaynak, onKapat, onKaydedildi }: {

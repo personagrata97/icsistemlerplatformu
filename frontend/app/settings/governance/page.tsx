@@ -114,7 +114,7 @@ function DenetimKurallari() {
             <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedTabs
                 activeTab={sekme} onChange={id => setSekme(id as typeof sekme)}
-                tabs={[{ id: 'akis', label: 'İş Akışı', icon: ShieldCheck }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'siklik', label: 'Sıklık ve Kalite', icon: Layers }, { id: 'sablonlar', label: 'Şablonlar', icon: FileText }, { id: 'surumler', label: 'Sürümler', icon: History }]}
+                tabs={[{ id: 'akis', label: 'Genel Kurallar', icon: ShieldCheck }, { id: 'sureler', label: 'Bulgu Süreleri', icon: Clock }, { id: 'siklik', label: 'Sıklık ve Kalite', icon: Layers }, { id: 'sablonlar', label: 'Şablonlar', icon: FileText }, { id: 'surumler', label: 'Sürümler', icon: History }]}
             />
             <Button variant="secondary" yetki="DOCUMENT:VIEW" leftIcon={<BookOpen size={16} />} onClick={() => router.push('/audit/regulations')}>İç Mevzuat Takibi</Button>
             </div>

@@ -1,7 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Finding, Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { ekDurumu, ekOnayIster } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
 import { AuditRiskService } from './audit-risk.service';
@@ -19,12 +21,20 @@ const KENDI_UCU_OLAN: BulguIslemi[] = ['TEBLIG_ET', 'RISK_KABUL', 'SURE_UZAT'];
 
 /** Bulgunun durumunu değiştiren tek yer. Kurallar finding-workflow.ts içindedir. */
 @Injectable()
-export class FindingWorkflowService {
+export class FindingWorkflowService implements OnModuleInit {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
         private auditRiskService: AuditRiskService,
     ) { }
+
+    onModuleInit() {
+        akisBagla('BULGU', {
+            targetType: 'Finding',
+            oku: async (id, user) => { const { bulgu, baglam } = await this.yukle(id, user); return { baglam, ayar: getActiveGovernanceConfig().workflow, ad: bulgu.code || bulgu.title, link: `/audit/findings/${id}` }; },
+            bekleyenler: durumlar => this.prisma.finding.findMany({ where: { isDeleted: false, status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...b }) => ({ ...b, durum }))),
+        });
+    }
 
     /** Kullanıcının bu bulguda yapabileceği işlemler */
     async sunulanlar(id: string, user: any) {
@@ -67,6 +77,7 @@ export class FindingWorkflowService {
         });
         await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
         await this.ilgililereBildir(bulgu, islem, hedef, metin, user);
+        await akisIlerledi('BULGU', id);
         return { success: true, durum: hedef };
     }
 
@@ -90,6 +101,7 @@ export class FindingWorkflowService {
         const bulgu = await this.prisma.finding.findUniqueOrThrow({ where: { id } });
         await this.auditLogService.createLog({ action: 'Durum Güncellendi', details: neden, targetType: 'Finding', targetId: id });
         await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
+        await akisIlerledi('BULGU', id);
         return true;
     }
 
@@ -117,7 +129,7 @@ export class FindingWorkflowService {
         return {
             bulgu,
             baglam: {
-                durum: bulgu.status,
+                durum: bulgu.status, ek: await ekDurumu(this.prisma, 'BULGU', bulgu),
                 denetimTamam: bulgu.audit?.status === DENETIM.TAMAMLANDI,
                 gonderenId: bulgu.submittedById,
                 risk: bulgu.risk,
@@ -262,9 +274,9 @@ export class FindingWorkflowService {
         let tur = 'info';
         if (hedef === BULGU.GOZETIMDE) {
             const ekip = await this.prisma.auditTeamMember.findMany({ where: { auditId: bulgu.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } });
-            [alicilar, baslik, tur] = [[bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim onayı bekleyen bulgu', 'warning'];
+            [alicilar, baslik, tur] = [ekOnayIster('BULGU', 'GOZETIM_ONAY', bulgu.created_at) ? [] : [bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim onayı bekleyen bulgu', 'warning'];
         } else if (hedef === BULGU.MUDURDE) {
-            [alicilar, baslik, tur] = [await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür onayı bekleyen bulgu', 'warning'];
+            [alicilar, baslik, tur] = [ekOnayIster('BULGU', 'MUDUR_ONAY', bulgu.created_at) ? [] : await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür onayı bekleyen bulgu', 'warning'];
         } else if (islem === 'TEBLIGI_GERI_AL' || islem === 'YENIDEN_AC') {
             [alicilar, baslik, tur] = [hazirlayanlar, islem === 'YENIDEN_AC' ? 'Bulgu yeniden açıldı' : 'Bulgunun tebliği geri alındı', 'warning'];
         } else if (hedef === BULGU.REVIZYON && islem !== 'YANITI_IADE_ET') {

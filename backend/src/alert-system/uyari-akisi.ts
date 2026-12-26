@@ -1,4 +1,5 @@
 import { AkisIslemi, akisKur } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 
 /** frontend/lib/risk-uyari.ts ile aynı tutulur. */
 export const UYARI = {
@@ -16,6 +17,7 @@ export const UYARI_BITTI: string[] = [UYARI.KAPANDI, UYARI.ARSIV];
 
 export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT' | 'BIRIMDEN_GERI_AL' | 'YENIDEN_AC';
 export interface UyariBaglami {
+    ek?: EkDurum;
     durum: string;
     bitmemisAksiyon: number;
     tamamlananAksiyon: number;
@@ -47,7 +49,9 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
     KAPAT: {
         ad: 'Kapat', kayit: 'Uyarı kapatıldı', kaynak: [UYARI.ACIK, UYARI.ATANDI, UYARI.YANITLANDI, UYARI.AKSIYONDA], yetki: ['RISK:ALERT_CLOSE'], gorunum: 'birincil',
         not: { etiket: 'Kapatma gerekçesi', zorunlu: true, enAz: 10 },
-        engel: b => {
+        // Uyarının durumundan doğan engeldir; kişiye bağlı değildir.
+        ekOnay: {},
+        bekle: b => {
             if (b.bitmemisAksiyon) return `Kapatmak için ${b.bitmemisAksiyon} aksiyonun daha tamamlanması gerekir.`;
             return b.tamamlananAksiyon || b.normaleDondu ? null : 'Uyarı, birimin aksiyonu tamamlanınca ya da gösterge limitin içine dönünce kapatılabilir.';
         },
@@ -60,4 +64,6 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
     },
 };
 
-export const uyariAkisi = akisKur(UYARI_ISLEMLERI, UYARI_ADI);
+export const uyariAkisi = akisKur(UYARI_ISLEMLERI, {
+    kod: 'RISK_UYARISI', ad: 'Risk uyarısı', modul: 'risk', gorur: ['RISK:VIEW'], yol: [UYARI.ACIK, UYARI.ATANDI, UYARI.YANITLANDI, UYARI.AKSIYONDA, UYARI.KAPANDI],
+}, UYARI_ADI);

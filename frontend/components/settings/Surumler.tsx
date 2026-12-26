@@ -61,7 +61,7 @@ function SurumPenceresi({ surum, onKapat, onDegisti }: { surum: Surum; onKapat: 
     ) : (
         <ModalFooter
             onCancel={onKapat} cancelText="Kapat" loading={isleniyor}
-            submitText={ayrinti?.onaylayabilir ? 'Onayla' : undefined} onSubmit={() => yap(() => parametreApi.onayla(surum.id), 'Değişiklik yürürlüğe girdi.')}
+            submitText={ayrinti?.onaylayabilir ? 'Onayla' : undefined} onSubmit={ayrinti?.onaylayabilir ? () => yap(() => parametreApi.onayla(surum.id), 'Değişiklik yürürlüğe girdi.') : undefined}
             extraRight={ayrinti && (
                 <>
                     {(ayrinti.onaylayabilir || ayrinti.geriCekebilir) && <Button variant="secondary" disabled={isleniyor} onClick={() => setKarar('geriCevir')}>{kapatAdi}</Button>}

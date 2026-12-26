@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { yetkiliMi } from '../../auth/permission.util';
 import { AkisIslemi, akisKur } from '../../common/akis';
+import type { EkDurum } from '../../common/akis-ayari/tanim';
 import { calisabilir } from '../program/program-akisi';
 
 export const KAGIT = { TASLAK: 'Taslak', INCELENDI: 'Gözden Geçirildi', ONAYLANDI: 'Onaylandı', REVIZYON: 'Revizyon Bekliyor' } as const;
@@ -12,6 +13,7 @@ export const kagitKosulu: Prisma.AuditWorkpaperWhereInput = { isDeleted: false, 
 export type KagitIslemi = 'YENI_SURUM' | 'DUZENLEMEYE_AL' | 'DUZENLEMEYI_BIRAK' | 'GOZDEN_GECIR' | 'ONAYLA' | 'REVIZYON_ISTE' | 'YENIDEN_AC' | 'SIL';
 
 export interface KagitBaglami {
+    ek?: EkDurum;
     durum: string;
     raporEki: boolean;
     /** Denetim sonuçlanmamış */
@@ -60,6 +62,10 @@ export const KAGIT_ISLEMLERI: Record<KagitIslemi, AkisIslemi<KagitBaglami, null,
     ONAYLA: {
         ad: 'Onayla', kayit: 'Çalışma kâğıdına gözetim onayı verildi', kaynak: [KAGIT.TASLAK, KAGIT.INCELENDI], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: gozetimde, gorunum: 'birincil',
         kosul: (b, k) => kagitta(b, k) && !hazirladi(b, k) && (b.durum === KAGIT.INCELENDI || !ikiKademeli(b)),
+        ekOnay: {
+            iade: 'REVIZYON_ISTE', kosul: b => !b.raporEki && b.denetimAcik && (b.durum === KAGIT.INCELENDI || !ikiKademeli(b)),
+            engel: (b, k) => (hazirladi(b, k) ? 'Kendi hazırladığınız çalışma kâğıdına onay veremezsiniz.' : b.gozdenGecirenId === k?.id ? 'Gözden geçirdiğiniz çalışma kâğıdına bu onayı başka bir yetkili verir.' : null),
+        },
         bekle: duzenleniyor, engel: (b, k) => (ikiKademeli(b) && b.gozdenGecirenId === k?.id ? 'Gözden geçirdiğiniz çalışma kâğıdını başka bir yetkili onaylar.' : null),
     },
     REVIZYON_ISTE: {
@@ -76,4 +82,6 @@ export const KAGIT_ISLEMLERI: Record<KagitIslemi, AkisIslemi<KagitBaglami, null,
         bekle: (b, k) => baskasinda(b, k) ?? orneklemEngeli(b) ?? (b.bulgu ? `${b.bulgu} bulgusu bu çalışma kâğıdına dayanıyor.` : null),
     },
 };
-export const kagitAkisi = akisKur(KAGIT_ISLEMLERI);
+export const kagitAkisi = akisKur(KAGIT_ISLEMLERI, {
+    kod: 'CALISMA_KAGIDI', ad: 'Çalışma kâğıdı', modul: 'audit', gorur: ['AUDIT:VIEW'], yol: [KAGIT.TASLAK, KAGIT.INCELENDI, KAGIT.ONAYLANDI],
+});

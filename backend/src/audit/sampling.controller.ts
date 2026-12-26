@@ -43,7 +43,8 @@ export class SamplingController {
     @Post(':id/sonuc') @RequirePermissions('AUDIT:EDIT')
     sonuc(@Param('id') id: string, @Body() dto: OrneklemSonucuDto, @CurrentUser() user: any) { return this.orneklemler.sonucKaydet(id, dto, user); }
 
-    @Post(':id/workflow') @RequirePermissions('AUDIT:EDIT')
+    /** Hangi işlemi kimin yapabileceği orneklem-akisi.ts içindedir. */
+    @Post(':id/workflow') @RequirePermissions('AUDIT:VIEW')
     islem(@Param('id') id: string, @Body() dto: OrneklemIslemDto, @CurrentUser() user: any) { return this.orneklemler.islem(id, dto, user); }
 
     @Post(':id/dogrula') @RequirePermissions('AUDIT:VIEW') @UseInterceptors(evrenDosyasi())

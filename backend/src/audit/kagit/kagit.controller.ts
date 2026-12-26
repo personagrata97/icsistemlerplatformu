@@ -80,6 +80,6 @@ export class KagitController {
 
     /** Kimin hangi işlemi yapabileceği akış tablosundadır. */
     @Post(':id/islem')
-    @RequirePermissions('AUDIT:EDIT', 'AUDIT:FINDING_SUPERVISE')
+    @RequirePermissions('AUDIT:VIEW')
     islem(@Param('id') id: string, @Body() dto: KagitIslemDto, @Request() req: any) { return this.kagitlar.islem(id, dto, req.user); }
 }

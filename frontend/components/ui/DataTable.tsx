@@ -35,6 +35,8 @@ export interface Column<T> {
 }
 
 const ISLEM_SUTUNU = 'actions';
+/** Değeri olmayan hücre bütün tablolarda aynı görünür. */
+const BOS_HUCRE = <span className="text-slate-300">-</span>;
 
 /** Hücrede yalnızca boş değer işareti var mı */
 const bosIcerik = (n: React.ReactNode): boolean => n === null || n === undefined || n === false || n === '' || n === '-'
@@ -364,13 +366,13 @@ export default function DataTable<T>({
 
         if (col.type === 'code') {
             if (val === null || val === undefined || String(val).trim() === '' || String(val).trim() === '-') {
-                return <span className="text-slate-300">-</span>;
+                return BOS_HUCRE;
             }
             const alignClass = col.align === 'left' ? 'mr-auto' : col.align === 'right' ? 'ml-auto' : 'mx-auto';
             return <CodeBadge code={String(val)} className={alignClass} />;
         }
 
-        if (val === null || val === undefined || val === '') return <span className="text-slate-300">-</span>;
+        if (val === null || val === undefined || val === '') return BOS_HUCRE;
 
         const alignClass = col.align === 'left' ? '!justify-start' : col.align === 'right' ? '!justify-end' : '!justify-center';
 
@@ -578,10 +580,11 @@ export default function DataTable<T>({
                                         </td>
                                     )}
                                     {columns.map((col) => {
-                                        const rendered = col.render
+                                        const icerik = col.render
                                             ? col.render(item, startIndex + index)
                                             : renderCellContent(item, col);
                                         const isActionCol = col.key === ISLEM_SUTUNU;
+                                        const rendered = !isActionCol && bosIcerik(icerik) ? BOS_HUCRE : icerik;
                                         // Telefonda satır karta dönüşür: kod ve ad üstte, boş alan gizli, kalanlar başlığıyla alt alta
                                         const bos = bosIcerik(rendered) || (!col.render && [null, undefined, ''].includes((item as any)[col.key]));
                                         const kart = isActionCol ? 'islem' : col.key === kartBasligi ? 'ad' : bos ? 'bos' : col === columns[0] && col.header ? 'kod' : 'alan';

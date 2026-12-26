@@ -136,6 +136,10 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     NumaraDuzeni: h('Numara düzeni', 'settings'),
     AuditParameter: h('Sistem parametresi', 'settings'),
     GovernanceConfigVersion: h('Kurum ve denetim ayarları', 'settings', 'audit'),
+    IsAkisiAudit: h('İş akışı', 'audit'),
+    IsAkisiControl: h('İş akışı', 'control'),
+    IsAkisiRisk: h('İş akışı', 'risk'),
+    IsAkisiSanction: h('İş akışı', 'sanction'),
     DataRetentionPolicy: h('Veri saklama politikası', 'settings'),
     DataSubjectRequest: h('Kişisel veri başvurusu', 'settings'),
     System: h('Sistem', 'settings'),
@@ -155,6 +159,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'KutlamaKaydi', 'NumaraSayaci', 'MusteriRiski',
     'ReviewNote', // not, revizyon isteyen işlemin kendi kaydında yazılıdır
     'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar
+    'IsAkisiSurumu', 'EkOnay', 'BekleyenIs', // kural değişikliğini IsAkisiService, verilen onayı EkOnayService yazar
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
     'Musteri', 'Sozlesme', 'SozlesmeDevri', 'OdemeHareketi', 'Teslimat',

@@ -1,3 +1,5 @@
+import { ekDurumu, ekOnayIster } from '../../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { MusteriIncelemesi, Prisma } from '@prisma/client';
 import { etkinYetkili, yetkiliMi } from '../../auth/permission.util';
@@ -51,6 +53,11 @@ export class IncelemeService implements OnModuleInit {
     ) { }
 
     onModuleInit() {
+        akisBagla('MUSTERI_INCELEMESI', {
+            targetType: 'MusteriIncelemesi', notYaz: (id, islem, not, userId) => notEkle(this.prisma, 'INCELEME', id, islem, not, userId),
+            oku: async id => { const i = await this.bul(id); return { baglam: await this.baglam(i), ad: `${i.no} numaralı inceleme`, link: `${LINK}/${id}` }; },
+            bekleyenler: durumlar => this.prisma.musteriIncelemesi.findMany({ where: { durum: { in: durumlar } }, select: { id: true, durum: true, created_at: true } }),
+        });
         this.kanitlar.kaynakTanimla(KANIT, {
             klasor: 'musteri-inceleme', kararYetkisi: 'SANCTION:MATCH_APPROVE', gorur: async (_id, user) => yetkiliMi(user, 'SANCTION:VIEW'),
             silinebilir: async id => (await this.prisma.musteriIncelemesi.findUnique({ where: { id }, select: { durum: true } }))?.durum === INCELEME.INCELEMEDE,
@@ -140,7 +147,7 @@ export class IncelemeService implements OnModuleInit {
         if (!i) throw new NotFoundException('İnceleme bulunamadı.');
         return i;
     }
-    private baglam = (i: MusteriIncelemesi): IncelemeBaglami => ({ durum: i.durum, onerenId: i.onerenId, eksikler: eksikler(i) });
+    private baglam = async (i: MusteriIncelemesi): Promise<IncelemeBaglami> => ({ durum: i.durum, ek: await ekDurumu(this.prisma, 'MUSTERI_INCELEMESI', i), onerenId: i.onerenId, eksikler: eksikler(i) });
 
     async getir(id: string, user: any) {
         const i = await this.bul(id);
@@ -156,7 +163,7 @@ export class IncelemeService implements OnModuleInit {
             sorumlu: kisi(i.sorumluId), baslatan: kisi(i.baslatanId), oneren: kisi(i.onerenId), kararVeren: kisi(i.kararVerenId),
             musteri, risk: risk && { puan: risk.puan, seviye: risk.seviye, nedenler: JSON.parse(risk.nedenler) },
             notlar, belgeler, history, digerleri, sorumlular: calisanlar, onayGerekir, enGecTarih: gunAnahtari(ayEkle(new Date(gunAnahtari(new Date())), ayar.sayi('incelemeAraligi'))),
-            duzenlenir: i.durum === INCELEME.INCELEMEDE && yetkiliMi(user, 'SANCTION:MATCH_DECIDE'), islemler: incelemeAkisi.sunulan(this.baglam(i), user, null),
+            duzenlenir: i.durum === INCELEME.INCELEMEDE && yetkiliMi(user, 'SANCTION:MATCH_DECIDE'), islemler: incelemeAkisi.sunulan(await this.baglam(i), user, null),
         };
     }
 
@@ -183,7 +190,7 @@ export class IncelemeService implements OnModuleInit {
 
     private async denetle(id: string, islem: IncelemeIslemi, user: any, not?: string) {
         const i = await this.bul(id);
-        return { i, not: incelemeAkisi.denetle(islem, this.baglam(i), user, null, not, 'İnceleme') };
+        return { i, not: incelemeAkisi.denetle(islem, await this.baglam(i), user, null, not, 'İnceleme') };
     }
 
     async oner(id: string, dto: IncelemeSonucuDto, user: any) {
@@ -192,7 +199,7 @@ export class IncelemeService implements OnModuleInit {
         const sonuc = { sonuc: dto.sonuc, sonrakiTarih: dto.sonuc === 'TEDBIRLI' ? await this.yenidenIncelemeGunu(dto.sonrakiTarih) : null }, ad = SONUC[dto.sonuc as keyof typeof SONUC];
         if (await ikinciOnayGerekir(this.prisma, 'SANCTION:MATCH_APPROVE', user)) {
             await this.yaz(i, 'Müşteri incelemesi onaya gönderildi', user, { ...sonuc, durum: INCELEME.ONAYDA, onerenId: user.id, oneriTarihi: new Date(), sorumluId: i.sorumluId ?? user.id }, not, ad);
-            await this.bildirimler.notifyByPermission('SANCTION:MATCH_APPROVE', { title: 'Onay bekleyen müşteri incelemesi', description: `${i.no} numaralı incelemenin sonucu onayınızı bekliyor.`, type: 'warning', module: 'sanction', link: `${LINK}/${id}` });
+            if (!ekOnayIster('MUSTERI_INCELEMESI', 'ONAYLA', i.created_at)) await this.bildirimler.notifyByPermission('SANCTION:MATCH_APPROVE', { title: 'Onay bekleyen müşteri incelemesi', description: `${i.no} numaralı incelemenin sonucu onayınızı bekliyor.`, type: 'warning', module: 'sanction', link: `${LINK}/${id}` });
         } else {
             await this.yaz(i, INCELEME_ISLEMLERI.ONER.kayit, user, { ...sonuc, durum: INCELEME.SONUCLANDI, kararVerenId: user.id, kararTarihi: new Date(), sorumluId: i.sorumluId ?? user.id }, not, ad);
             await this.kesinlesti(i, dto.sonuc, user);
@@ -251,5 +258,6 @@ export class IncelemeService implements OnModuleInit {
         if (!count) throw new ConflictException('İnceleme bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         if (not) await notEkle(this.prisma, 'INCELEME', i.id, sonuc ? `${kayit}: ${sonuc}` : kayit, not, user.id);
         await this.kayitlar.createLog({ action: kayit, details: [`${i.no}.`, sonuc && `Sonuç: ${sonuc}.`, not && `Gerekçe: ${not}`].filter(Boolean).join(' '), targetType: 'MusteriIncelemesi', targetId: i.id });
+        await akisIlerledi('MUSTERI_INCELEMESI', i.id);
     }
 }

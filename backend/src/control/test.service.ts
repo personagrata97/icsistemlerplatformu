@@ -1,3 +1,5 @@
+import { ekDurumu, ekOnayIster } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
@@ -30,6 +32,11 @@ export class KontrolTestiService implements OnModuleInit {
     ) { }
 
     onModuleInit() {
+        akisBagla('KONTROL_TESTI', {
+            targetType: 'ControlTest',
+            oku: async id => { const t = await this.bul(id); return { baglam: await this.baglam(t), ad: `${t.control.code} ${t.control.title}`, link: `/control/testing?id=${id}` }; },
+            bekleyenler: durumlar => this.prisma.controlTest.findMany({ where: { status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...t }) => ({ ...t, durum }))),
+        });
         const test = (id: string) => this.prisma.controlTest.findUnique({ where: { id }, include: { control: kontrolOzeti } });
         this.kanitlar.kaynakTanimla(TEST_KANITI, {
             klasor: 'control-evidence', kararYetkisi: 'CONTROL:TEST_APPROVE',
@@ -72,7 +79,7 @@ export class KontrolTestiService implements OnModuleInit {
         ]);
         const isleyis = t.testType === TEST_TURU.ISLEYIS;
         return {
-            durum: t.status, testiYapanId: t.testerId, kontrolSahibiId: t.control.ownerId, sonuc: t.result, baskaOnayci: onayci > 0, eksiklikVar: t.deficiencies.some(d => d.status !== EKSIKLIK.IPTAL),
+            durum: t.status, ek: await ekDurumu(this.prisma, 'KONTROL_TESTI', t), testiYapanId: t.testerId, kontrolSahibiId: t.control.ownerId, sonuc: t.result, baskaOnayci: onayci > 0, eksiklikVar: t.deficiencies.some(d => d.status !== EKSIKLIK.IPTAL),
             eksikler: [!t.result && 'sonuç', isleyis && !t.sampleSize && 'incelenen örnek sayısı', !t.description && 'yapılan çalışma', !kanit && 'en az bir kanıt'].filter((x): x is string => !!x),
         };
     }
@@ -127,7 +134,7 @@ export class KontrolTestiService implements OnModuleInit {
         const kontrol = `${t.control.code} ${t.control.title}`, link = `/control/testing?id=${id}`;
         if (ad === 'ONAYA_GONDER') {
             await this.yaz(t, ad, { status: TEST.ONAYDA, submittedAt: new Date(), returnReason: null });
-            await this.bildir({ AND: [etkinYetkili('CONTROL:TEST_APPROVE'), { id: { not: user.id } }] }, { title: 'Kontrol testi onayınızı bekliyor', description: `${t.tester.displayName}: ${kontrol}`, type: 'info', module: 'control', link });
+            if (!ekOnayIster('KONTROL_TESTI', 'ONAYLA', t.created_at)) await this.bildir({ AND: [etkinYetkili('CONTROL:TEST_APPROVE'), { id: { not: user.id } }] }, { title: 'Kontrol testi onayınızı bekliyor', description: `${t.tester.displayName}: ${kontrol}`, type: 'info', module: 'control', link });
         } else if (ad === 'GERI_AL') {
             await this.yaz(t, ad, { status: TEST.TASLAK, submittedAt: null });
         } else if (ad === 'YENIDEN_AC') {
@@ -149,6 +156,7 @@ export class KontrolTestiService implements OnModuleInit {
             if (!count) throw new ConflictException('Test bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
             await this.kanitlar.kaynagiSil(TEST_KANITI, id);
             await this.kayitlar.createLog({ action: TEST_ISLEMLERI.SIL.kayit, details: `${kontrol}. Gerekçe: ${metin}`, targetType: 'ControlTest', targetId: id });
+            await akisIlerledi('KONTROL_TESTI', id);
         } else {
             throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         }
@@ -159,6 +167,7 @@ export class KontrolTestiService implements OnModuleInit {
         const { count } = await this.prisma.controlTest.updateMany({ where: { id: t.id, status: t.status }, data });
         if (!count) throw new ConflictException('Test bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.kayitlar.createLog({ action: TEST_ISLEMLERI[islem].kayit, details: [`${t.control.code} ${t.control.title}.`, ayrinti].filter(Boolean).join(' '), targetType: 'ControlTest', targetId: t.id });
+        await akisIlerledi('KONTROL_TESTI', t.id);
     }
 
     private async bildir(kime: Prisma.UserWhereInput, veri: NotificationPayload) {

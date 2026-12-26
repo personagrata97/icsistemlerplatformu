@@ -1,5 +1,8 @@
 import { Module, Global } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AkisController } from './akis-ayari/akis.controller';
+import { EkOnayService } from './akis-ayari/ek-onay.service';
+import { IsAkisiService } from './akis-ayari/is-akisi.service';
 import { PrismaService } from './prisma.service';
 import { SecureFileController } from './secure-file.controller';
 import { AccessLogInterceptor } from './interceptors/access-log.interceptor';
@@ -20,7 +23,7 @@ import { TakvimService } from './takvim/takvim.service';
 
 @Global()
 @Module({
-    controllers: [LogsController, SecureFileController, GovernanceController, KurumController, JobProgressController, KanitController, TakvimController, NumaraController],
+    controllers: [LogsController, SecureFileController, GovernanceController, KurumController, JobProgressController, KanitController, TakvimController, NumaraController, AkisController],
     providers: [
         PrismaService,
         AuditLogService,
@@ -30,6 +33,8 @@ import { TakvimService } from './takvim/takvim.service';
         KanitService,
         TakvimService,
         NumaraService,
+        EkOnayService,
+        IsAkisiService,
         {
             provide: APP_INTERCEPTOR,
             useClass: AccessLogInterceptor,

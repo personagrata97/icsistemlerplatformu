@@ -1,4 +1,5 @@
 import { AkisIslemi, akisKur } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 
 export const EKSIKLIK = {
     TASLAK: 'TASLAK', BIRIMDE: 'BIRIMDE', YANITLANDI: 'YANITLANDI', UST_YONETIMDE: 'UST_YONETIMDE', AKSIYONDA: 'AKSIYONDA', KAPANDI: 'KAPANDI', IPTAL: 'IPTAL',
@@ -13,6 +14,7 @@ export const EKSIKLIK_ACIK: string[] = Object.values(EKSIKLIK).filter(d => !EKSI
 export type EksiklikIslemi = 'DUZENLE' | 'SIL' | 'BIRIME_GONDER' | 'YANITI_IADE_ET' | 'PLANI_KABUL_ET' | 'UST_YONETIME_SUN' | 'KARAR_GIR' | 'AKSIYON_EKLE' | 'GERI_CEK' | 'KAPAT'
     | 'DUZELTMEYE_AL' | 'SURE_DEGISTIR' | 'KARARI_DUZELT' | 'YENIDEN_AC';
 export interface EksiklikBaglami {
+    ek?: EkDurum;
     durum: string;
     acanId: string;
     /** Açan dışında birime gönderebilecek biri var mı? */
@@ -62,7 +64,7 @@ export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBagla
     KARARI_DUZELT: { ad: 'Kararı Düzelt', kayit: 'Üst yönetim kararı düzeltildi', kaynak: [AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', pencere: 'KARAR', kosul: b => b.kararVar },
     AKSIYON_EKLE: { ad: 'Aksiyon Ekle', kayit: 'Eksikliğe aksiyon eklendi', kaynak: [AKSIYONDA], yetki: ['CONTROL:EDIT'], gorunum: 'ikincil', pencere: 'AKSIYON' },
     KAPAT: {
-        ad: 'Kapat', kayit: 'Eksiklik kapatıldı', kaynak: [AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', not: { etiket: 'Kapanış değerlendirmesi', zorunlu: true, enAz: 10 },
+        ad: 'Kapat', kayit: 'Eksiklik kapatıldı', kaynak: [AKSIYONDA], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', not: { etiket: 'Kapanış değerlendirmesi', zorunlu: true, enAz: 10 }, ekOnay: {},
         bekle: b => {
             if (b.bitmemisAksiyon) return `Kapatmak için ${b.bitmemisAksiyon} aksiyonun daha tamamlanması gerekir.`;
             return b.tamamlananAksiyon ? null : 'Tamamlanmış aksiyonu olmayan eksiklik kapatılamaz.';
@@ -70,4 +72,6 @@ export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBagla
     },
     YENIDEN_AC: { ad: 'Yeniden Aç', kayit: 'Eksiklik yeniden açıldı', kaynak: [KAPANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', not: { etiket: 'Yeniden açma gerekçesi', zorunlu: true, enAz: 10 } },
 };
-export const eksiklikAkisi = akisKur(EKSIKLIK_ISLEMLERI, EKSIKLIK_ADI);
+export const eksiklikAkisi = akisKur(EKSIKLIK_ISLEMLERI, {
+    kod: 'KONTROL_EKSIKLIGI', ad: 'Kontrol eksikliği', modul: 'control', gorur: ['CONTROL:VIEW'], yol: [TASLAK, BIRIMDE, YANITLANDI, AKSIYONDA, KAPANDI],
+}, EKSIKLIK_ADI);

@@ -306,8 +306,10 @@ export default function CustomSelect({
                     <div
                         ref={modalRef}
                         onKeyDown={handleKeyDown}
+                        // Fareyle seçince odak listede kalır; Escape yalnızca listeyi kapatır.
+                        onMouseDown={e => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault(); }}
                         data-ignore-outside-clicks="true"
-                        className="fixed z-[999999] bg-white/95 backdrop-blur-md border border-slate-200/60 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col"
+                        className="fixed z-[999999] bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col"
                         style={{
                             ...konum.stil,
                             minWidth: konum.en,
@@ -401,7 +403,7 @@ export default function CustomSelect({
                                         >
                                             <div className="flex items-center gap-3">
                                                 <div className={`
-                                                    w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0 transition-all
+                                                    w-4 h-4 ${isMulti ? 'rounded' : 'rounded-full'} border flex items-center justify-center flex-shrink-0 transition-all
                                                     ${selected ? 'bg-primary border-primary' : 'border-slate-300 bg-white'}
                                                     ${option.disabled ? 'bg-slate-100' : ''}
                                                 `}>

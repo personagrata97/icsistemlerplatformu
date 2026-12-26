@@ -1,11 +1,13 @@
 import { yetkiliMi } from '../auth/permission.util';
 import { AkisIslemi, akisKur } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 
 export const TEST = { TASLAK: 'TASLAK', ONAYDA: 'ONAYDA', IADE: 'IADE', ONAYLANDI: 'ONAYLANDI' } as const;
 export const TEST_ADI: Record<string, string> = { TASLAK: 'Taslak', ONAYDA: 'Onay Bekliyor', IADE: 'İade Edildi', ONAYLANDI: 'Onaylandı' };
 
 export type TestIslemi = 'DUZENLE' | 'SIL' | 'ONAYA_GONDER' | 'IADE_ET' | 'ONAYLA' | 'EKSIKLIK_AC' | 'GERI_AL' | 'YENIDEN_AC';
 export interface TestBaglami {
+    ek?: EkDurum;
     durum: string;
     testiYapanId: string;
     kontrolSahibiId: string | null;
@@ -38,6 +40,7 @@ export const TEST_ISLEMLERI: Record<TestIslemi, AkisIslemi<TestBaglami, null, 'F
     },
     ONAYLA: {
         ad: 'Onayla', kayit: 'Kontrol testi onaylandı', kaynak: [TEST.ONAYDA], yetki: ['CONTROL:TEST_APPROVE'], gorunum: 'birincil',
+        ekOnay: { iade: 'IADE_ET', engel: (b, u) => (yapan(b, u) ? 'Kendi yaptığınız teste onay veremezsiniz.' : b.kontrolSahibiId && b.kontrolSahibiId === u?.id ? 'Sorumlusu olduğunuz kontrolün testine onay veremezsiniz.' : null) },
         engel: (b, u) => {
             if (b.kontrolSahibiId && b.kontrolSahibiId === u?.id) return 'Sorumlusu olduğunuz kontrolün testini onaylayamazsınız.';
             return yapan(b, u) && b.baskaOnayci ? 'Kendi yaptığınız testi başka bir yetkili onaylar.' : null;
@@ -52,4 +55,6 @@ export const TEST_ISLEMLERI: Record<TestIslemi, AkisIslemi<TestBaglami, null, 'F
         bekle: b => (b.eksiklikVar ? 'Bu testten eksiklik açılmış. Test değişecekse önce eksikliği geri çekin.' : null),
     },
 };
-export const testAkisi = akisKur(TEST_ISLEMLERI, TEST_ADI);
+export const testAkisi = akisKur(TEST_ISLEMLERI, {
+    kod: 'KONTROL_TESTI', ad: 'Kontrol testi', modul: 'control', gorur: ['CONTROL:VIEW'], yol: [TEST.TASLAK, TEST.ONAYDA, TEST.ONAYLANDI],
+}, TEST_ADI);

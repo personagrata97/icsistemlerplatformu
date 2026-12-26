@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ekDurumlari, ekOnayIster } from '../../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { AuditWorkpaper, Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -32,13 +34,21 @@ type Denetim = Awaited<ReturnType<KagitService['denetim']>>;
 
 /** Denetimin çalışma kâğıtları ve rapor ekleri */
 @Injectable()
-export class KagitService {
+export class KagitService implements OnModuleInit {
     constructor(
         private prisma: PrismaService,
         private kayitlar: AuditLogService,
         private bildirimler: NotificationService,
         private sablonlar: SablonService,
     ) { }
+
+    onModuleInit() {
+        akisBagla('CALISMA_KAGIDI', {
+            targetType: 'AuditWorkpaper',
+            oku: async (id, user) => { const { kagit, baglam } = await this.bul(id, user); return { baglam, ad: kagit.title, link: `/audit/audits/${kagit.auditId}?tab=workpapers`, auditId: kagit.auditId }; },
+            bekleyenler: durumlar => this.prisma.auditWorkpaper.findMany({ where: { ...kagitKosulu, status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...k }) => ({ ...k, durum }))),
+        });
+    }
 
     async liste(denetimId: string, ek: boolean, user: any) {
         const denetim = await this.denetim(denetimId, user);
@@ -93,6 +103,7 @@ export class KagitService {
             throw hata;
         }
         await this.kayitlar.createLog({ action: KAGIT_ISLEMLERI.YENI_SURUM.kayit, details: `${kagit.title}, ${kagit.version + 1}. sürüm. ${not}`, targetType: 'AuditWorkpaper', targetId: id, auditId: kagit.auditId });
+        await akisIlerledi('CALISMA_KAGIDI', id);
         if (kagit.status === KAGIT.REVIZYON) await this.bildir([kagit.reviewerId], kagit, 'Revize çalışma kâğıdı yüklendi', not, 'info', user);
         return { success: true };
     }
@@ -120,7 +131,8 @@ export class KagitService {
             await this.prisma.reviewNote.create({ data: { text: not!, authorId: user.id, authorName: user.displayName || user.username, type: 'CALISMA_KAGIDI', workpaperId: id } });
         }
 
-        if (dto.islem === 'GOZDEN_GECIR') await this.bildir(baglam.gozetimSorumlulari, kagit, 'Gözetim onayı bekleyen çalışma kâğıdı', null, 'info', user);
+        await akisIlerledi('CALISMA_KAGIDI', id);
+        if (dto.islem === 'GOZDEN_GECIR' && !ekOnayIster('CALISMA_KAGIDI', 'ONAYLA', kagit.created_at)) await this.bildir(baglam.gozetimSorumlulari, kagit, 'Gözetim onayı bekleyen çalışma kâğıdı', null, 'info', user);
         if (dto.islem === 'ONAYLA') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız onaylandı', null, 'success', user);
         if (dto.islem === 'REVIZYON_ISTE') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız için revizyon istendi', not, 'warning', user);
         if (dto.islem === 'YENIDEN_AC') await this.bildir([kagit.preparerId], kagit, 'Çalışma kâğıdınız yeniden açıldı', not, 'warning', user);
@@ -160,10 +172,11 @@ export class KagitService {
             this.prisma.auditSample.findMany({ where: { populationWorkpaperId: { in: idler } }, select: { populationWorkpaperId: true, title: true } }),
             this.prisma.finding.findMany({ where: { workpaperId: { in: idler }, isDeleted: false }, select: { workpaperId: true, code: true, title: true } }),
         ]) : [[], []];
+        const ek = await ekDurumlari(this.prisma, 'CALISMA_KAGIDI', kagitlar);
         return k => {
             const bulgu = bulgular.find(b => b.workpaperId === k.id);
             return {
-                durum: k.status, raporEki: RAPOR_EKI_TURLERI.includes(k.category ?? ''), denetimAcik: !denetimKapali(denetim.status),
+                durum: k.status, ek: ek(k.id), raporEki: RAPOR_EKI_TURLERI.includes(k.category ?? ''), denetimAcik: !denetimKapali(denetim.status),
                 gorevliler: denetim.gorevliler, gozetimSorumlulari: denetim.gozetimSorumlulari,
                 hazirlayanlar: [k.preparerId, ...k.history.map(h => h.createdBy)].filter((x): x is string => !!x), gozdenGecirenId: k.status === KAGIT.INCELENDI ? k.reviewerId : null,
                 kilitleyen: k.lockedBy && { id: k.lockedBy.id, ad: k.lockedBy.displayName },

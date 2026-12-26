@@ -31,7 +31,7 @@ export class AlertController {
 
     /** Hangi işlemi kimin yapabileceği uyari-akisi.ts içindedir. */
     @Post(':id/workflow')
-    @RequirePermissions('RISK:EDIT', 'RISK:ALERT_CLOSE')
+    @RequirePermissions('RISK:VIEW')
     islem(@Param('id') id: string, @Body() dto: UyariIslemDto, @Request() req: any) { return this.alertService.islem(id, dto, req.user); }
 
     @Post(':id/assign')

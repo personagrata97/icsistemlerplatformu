@@ -18,6 +18,7 @@ export class EslesmeController {
     @Post(':id/decision') @RequirePermissions('SANCTION:MATCH_DECIDE')
     karar(@Param('id') id: string, @Body() dto: EslesmeKarariDto, @CurrentUser() user: any) { return this.eslesmeler.karar(id, dto, user); }
 
-    @Post(':id/workflow') @RequirePermissions('SANCTION:MATCH_DECIDE', 'SANCTION:MATCH_APPROVE')
+    /** Hangi işlemi kimin yapabileceği eslesme-akisi.ts içindedir. */
+    @Post(':id/workflow') @RequirePermissions('SANCTION:VIEW')
     islem(@Param('id') id: string, @Body() dto: EslesmeIslemDto, @CurrentUser() user: any) { return this.eslesmeler.islem(id, dto, user); }
 }

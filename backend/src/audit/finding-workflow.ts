@@ -1,6 +1,7 @@
 import { yetkiliMi } from '../auth/permission.util';
 import type { YetkiKodu } from '../auth/permission-catalog';
 import { AkisIslemi, akisKur, SunulanAkisIslemi } from '../common/akis';
+import type { EkDurum } from '../common/akis-ayari/tanim';
 import { ayniKisiMi } from '../common/four-eyes.util';
 
 /** Bulgu durumları. Durum adı kullanan her yer buradan okur. */
@@ -40,6 +41,7 @@ export type BulguIslemi =
     | 'GERI_CEK' | 'YANITI_IADE_ET' | 'TEBLIGI_GERI_AL' | 'YENIDEN_AC' | 'SILME_GERI_CEK';
 
 export interface BulguBaglami {
+    ek?: EkDurum;
     durum: string;
     /** Denetim tamamlandıysa raporu da onaylanmıştır */
     denetimTamam: boolean;
@@ -111,6 +113,11 @@ const itirazEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazı 
 const ONAY_ICIN_HAZIR = [BULGU.TASLAK, BULGU.REVIZYON];
 const raporEngeli = (b: BulguBaglami) => (b.denetimTamam ? 'Denetim tamamlandı, bulgu onaylı raporda yer alıyor. Önce denetimi yeniden açın.' : null);
 
+const ekOnayEngeli = (b: BulguBaglami, k: any) => {
+    if (ayniKisiMi(b.hazirlayanlar, k.id)) return 'Kendi hazırladığınız bulguya onay veremezsiniz.';
+    return b.durum === BULGU.MUDURDE && ayniKisiMi([b.gozetimiOnaylayanId], k.id) ? 'Gözetim onayını siz verdiniz; bu onayı başka bir yetkili verir.' : null;
+};
+
 export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, BulguAyarlari, BulguPenceresi>> = {
     GOZETIME_GONDER: {
         ad: 'Gözetim Onayına Gönder', kayit: 'Bulgu gözetim onayına gönderildi', kaynak: ONAY_ICIN_HAZIR, yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
@@ -131,7 +138,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     },
     GOZETIM_ONAY: {
         ad: 'Gözetim Onayı Ver', kayit: 'Gözetim onayı verildi', kaynak: [BULGU.GOZETIMDE], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: gozetimSorumlusu, gorunum: 'birincil',
-        not: { etiket: 'Değerlendirme notu', zorunlu: false },
+        not: { etiket: 'Değerlendirme notu', zorunlu: false }, ekOnay: { iade: 'GOZETIM_IADE', engel: ekOnayEngeli },
         engel: (b, k, ayar) => {
             if (ayniKisiMi(b.hazirlayanlar, k.id)) return 'Kendi hazırladığınız bulguya gözetim onayı veremezsiniz.';
             const sonrakiVar = b.onaylayanlar.some(id => id !== k.id && !ayniKisiMi(b.hazirlayanlar, id));
@@ -146,7 +153,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     },
     MUDUR_ONAY: {
         ad: 'Müdür Onayı Ver', kayit: 'Müdür onayı verildi', kaynak: [BULGU.MUDURDE], yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'birincil',
-        not: { etiket: 'Değerlendirme notu', zorunlu: false },
+        not: { etiket: 'Değerlendirme notu', zorunlu: false }, ekOnay: { iade: 'MUDUR_IADE', engel: ekOnayEngeli },
         engel: (b, k) => {
             if (!ayniKisiMi([...b.hazirlayanlar, b.gozetimiOnaylayanId], k.id)) return null;
             return onaylayabilenVar(b) ? 'Hazırladığınız veya gözetim onayı verdiğiniz bulguyu yönetici olarak onaylayamazsınız.' : BASKA_ONAYLAYAN_YOK;
@@ -222,7 +229,10 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     },
 };
 
-export const BULGU_AKISI = akisKur(BULGU_ISLEMLERI);
+export const BULGU_AKISI = akisKur(BULGU_ISLEMLERI, {
+    kod: 'BULGU', ad: 'Bulgu', modul: 'audit', gorur: ['AUDIT:VIEW'],
+    yol: [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.TEBLIGE_HAZIR, BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.DOGRULAMADA, BULGU.TAMAMLANDI],
+});
 export type SunulanIslem = SunulanAkisIslemi<BulguIslemi, BulguPenceresi>;
 export const sunulanIslemler = BULGU_AKISI.sunulan;
 

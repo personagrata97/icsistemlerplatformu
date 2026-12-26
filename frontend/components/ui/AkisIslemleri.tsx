@@ -11,6 +11,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import DeleteRequestModal from '@/components/audit/DeleteRequestModal';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { ekOnayVer, type EkOnayHedefi } from '@/lib/is-akisi-api';
 
 /** Sunucunun kullanıcıya sunduğu akış işlemi */
 export interface AkisIslemi<I extends string = string, P extends string = string> {
@@ -22,6 +23,8 @@ export interface AkisIslemi<I extends string = string, P extends string = string
     not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
     /** İşlem şu anda yapılamıyorsa nedeni */
     engel: string | null;
+    /** İş akışına ekrandan eklenmiş onay; kendi ucuna gönderilir */
+    ekOnay?: EkOnayHedefi;
 }
 
 export interface AkisPenceresi<I extends string, A> {
@@ -84,11 +87,11 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
 
     const kapat = () => { setSecilen(null); setMetin(''); };
 
-    const calistir = async (islem: I, is: () => Promise<unknown>) => {
+    const calistir = async (islem: I, is: () => Promise<unknown>, ileti = basarili[islem]) => {
         setBekliyor(true);
         try {
             await is();
-            showToast(basarili[islem], 'success');
+            showToast(ileti, 'success');
             kapat();
             onDegisti();
         } catch (e) {
@@ -98,11 +101,14 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
             await yukle();
         }
     };
-    const yap = (islem: I, not?: string) => calistir(islem, () => uygula(islem, not?.trim() || undefined));
+    const yap = ({ islem, ekOnay }: AkisIslemi<I>, metni?: string) => {
+        const not = metni?.trim() || undefined;
+        return ekOnay ? calistir(islem, () => ekOnayVer(ekOnay, not), 'Onay verildi.') : calistir(islem, () => uygula(islem, not));
+    };
 
     const sec = (i: AkisIslemi<I>) => {
         if (i.pencere || i.not || yikici(i)) setSecilen(i);
-        else yap(i.islem);
+        else yap(i);
     };
 
     if (!akis) return null;
@@ -142,7 +148,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
                     footer={
                         <ModalFooter
                             onCancel={kapat} submitText={secilen.ad} submitVariant={yikici(secilen) ? 'danger' : 'primary'}
-                            loading={bekliyor} disabled={metin.trim().length < enAz} onSubmit={() => yap(secilen.islem, metin)}
+                            loading={bekliyor} disabled={metin.trim().length < enAz} onSubmit={() => yap(secilen, metin)}
                         />
                     }
                 >
@@ -164,7 +170,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
             <DeleteRequestModal
                 isOpen={secilen?.pencere === 'SIL'}
                 onClose={kapat}
-                onConfirm={(neden, not) => secilen && yap(secilen.islem, not.trim() ? `${neden}: ${not.trim()}` : neden)}
+                onConfirm={(neden, not) => secilen && yap(secilen, not.trim() ? `${neden}: ${not.trim()}` : neden)}
                 title="Silme Talebi"
                 altBaslik={kayit}
                 description={silmeAciklamasi}

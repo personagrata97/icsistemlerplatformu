@@ -1,4 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ekDurumu, ekOnayIster } from '../../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
+import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma, SanctionMatch } from '@prisma/client';
 import { aramaKosulu } from '../../common/arama';
 import { AuditLogService } from '../../common/logs/audit-log.service';
@@ -18,11 +20,25 @@ const dizi = (json: string | null) => (json ? JSON.parse(json) : []);
 
 /** Müşterilerin yaptırım listeleriyle eşleşmeleri */
 @Injectable()
-export class EslesmeService {
+export class EslesmeService implements OnModuleInit {
     constructor(
         private readonly prisma: PrismaService, private readonly bildirimler: NotificationService, private readonly kayitlar: AuditLogService, private readonly vakalar: VakaService,
         private readonly incelemeler: IncelemeService,
     ) { }
+
+    onModuleInit() {
+        akisBagla('YAPTIRIM_ESLESMESI', {
+            targetType: 'SanctionMatch', gizli: true, notYaz: (id, islem, not, userId) => notEkle(this.prisma, 'ESLESME', id, islem, not, userId),
+            oku: async id => ({ baglam: await this.bul(id), ad: 'Yaptırım eşleşmesi', link: `/sanction/results?kayit=${id}` }),
+            bekleyenler: durumlar => this.prisma.sanctionMatch.findMany({ where: { durum: { in: durumlar } }, select: { id: true, durum: true, created_at: true } }),
+        });
+    }
+
+    private async bul(id: string) {
+        const m = await this.prisma.sanctionMatch.findUnique({ where: { id }, include: ICERIK });
+        if (!m) throw new NotFoundException('Eşleşme bulunamadı.');
+        return { ...m, ek: await ekDurumu(this.prisma, 'YAPTIRIM_ESLESMESI', m) };
+    }
 
     async listele(f: EslesmeListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams(f);
@@ -51,8 +67,7 @@ export class EslesmeService {
     }
 
     async getir(id: string, user: any) {
-        const m = await this.prisma.sanctionMatch.findUnique({ where: { id }, include: ICERIK });
-        if (!m) throw new NotFoundException('Eşleşme bulunamadı.');
+        const m = await this.bul(id);
         return {
             ...this.gorunum(m),
             notlar: await notlariOku(this.prisma, 'ESLESME', id),
@@ -68,8 +83,7 @@ export class EslesmeService {
     }
 
     private async denetle(id: string, islem: EslesmeIslemi, user: any, not?: string) {
-        const m = await this.prisma.sanctionMatch.findUnique({ where: { id }, include: ICERIK });
-        if (!m) throw new NotFoundException('Eşleşme bulunamadı.');
+        const m = await this.bul(id);
         return { m, not: eslesmeAkisi.denetle(islem, m, user, null, not, 'Eşleşme') };
     }
 
@@ -78,7 +92,7 @@ export class EslesmeService {
         const sonucAdi = ESLESME_ADI[dto.sonuc];
         if (await this.onayGerekir(m, dto.sonuc, user)) {
             await this.yaz(m, 'Eşleşme sonucu onaya gönderildi', user, { durum: ESLESME.ONAYDA, oneri: dto.sonuc, onerenId: user.id, oneriTarihi: new Date() }, not, sonucAdi);
-            await this.bildirimler.notifyByPermission('SANCTION:MATCH_APPROVE', {
+            if (!ekOnayIster('YAPTIRIM_ESLESMESI', 'ONAYLA', m.created_at)) await this.bildirimler.notifyByPermission('SANCTION:MATCH_APPROVE', {
                 title: 'Onay bekleyen yaptırım eşleşmesi', description: 'İncelenen bir eşleşmenin sonucu onayınızı bekliyor.', type: 'warning', module: 'sanction', link: '/sanction/results?durum=ONAYDA',
             });
         } else {
@@ -123,5 +137,6 @@ export class EslesmeService {
         const islem = sonuc ? `${kayit}: ${sonuc}` : kayit;
         if (not) await notEkle(this.prisma, 'ESLESME', m.id, islem, not, user.id);
         await this.kayitlar.createLog({ action: kayit, details: [sonuc && `Sonuç: ${sonuc}.`, not && `Gerekçe: ${not}`].filter(Boolean).join(' ') || undefined, targetType: 'SanctionMatch', targetId: m.id });
+        await akisIlerledi('YAPTIRIM_ESLESMESI', m.id);
     }
 }

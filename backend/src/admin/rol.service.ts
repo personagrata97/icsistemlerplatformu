@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { HAZIR_ROLLER, KAPSAMLI_YETKILER, YetkiKodu, YETKILER } from '../auth/permission-catalog';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { rolunAkislari } from '../common/akis-ayari/ek-durum';
 import { PrismaService } from '../common/prisma.service';
 import { RolDto, RolYetkileriDto, YeniRolDto } from './admin.dto';
 import { gorevCakismasi, yetkiKumesi } from './yetki-farki';
@@ -65,6 +66,11 @@ export class RolService {
         return r;
     }
 
+    private async akistaKullanilmiyor(kod: string) {
+        const akislar = await rolunAkislari(this.prisma, kod);
+        if (akislar.length) throw new ConflictException(`Bu rol iş akışında onay veriyor: ${akislar.join(', ')}. Önce Ayarlar > İş Akışları ekranından onayı başka bir role verin.`);
+    }
+
     async guncelle(id: string, { name, description }: RolDto) {
         await this.kurumRolu(id);
         await this.adBos(name, id);
@@ -79,6 +85,7 @@ export class RolService {
         const r = await this.kurumRolu(id);
         if (r.isDeleted === !aktif) return { id };
         if (!aktif && r._count.users) throw new ConflictException(`Bu rol ${r._count.users} kişide var. Önce kişilerin rolünü değiştirin.`);
+        if (!aktif) await this.akistaKullanilmiyor(r.code);
         // Rol pasifken kimseye yetki vermez; yeniden etkinleşince eskiden kalan atamalar kendiliğinden geri gelmez.
         await this.prisma.role.update({ where: { id }, data: aktif ? { isDeleted: false, deletedAt: null, deletedBy: null, deleteReason: null, users: { deleteMany: {} } } : { isDeleted: true, deletedAt: new Date(), deletedBy: user.displayName, deleteReason: gerekce } });
         if (!aktif) await this.talepler.kapat({ hedefRolId: id }, 'Rol pasife alındı.', user.id);
@@ -89,6 +96,7 @@ export class RolService {
     async sil(id: string, gerekce: string, user: any) {
         const r = await this.kurumRolu(id);
         if (r._count.users) throw new ConflictException(`Bu rol ${r._count.users} kişide var. Önce kişilerin rolünü değiştirin.`);
+        await this.akistaKullanilmiyor(r.code);
         await this.talepler.kapat({ hedefRolId: id }, 'Rol silindi.', user.id);
         await this.prisma.role.delete({ where: { id } });
         await this.gunluk('Rol silindi', `${r.name}. Gerekçe: ${gerekce}`, id);

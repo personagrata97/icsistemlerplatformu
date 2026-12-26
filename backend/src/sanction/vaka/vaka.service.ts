@@ -1,3 +1,5 @@
+import { ekDurumu, ekOnayIster } from '../../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { MasakUyari, MasakVaka, Prisma } from '@prisma/client';
 import { etkinYetkili, yetkiliMi } from '../../auth/permission.util';
@@ -44,6 +46,11 @@ export class VakaService implements OnModuleInit {
     ) { }
 
     onModuleInit() {
+        akisBagla('SUPHELI_ISLEM', {
+            targetType: 'MasakVaka', gizli: true, notYaz: (vakaId, islem, not, yazanId) => this.prisma.masakNot.create({ data: { vakaId, islem, metin: sifrele(not)!, yazanId } }),
+            oku: async id => { const v = await this.bul(id); return { baglam: await this.baglam(v, 0), ad: v.no, link: `/sanction/cases/${id}` }; },
+            bekleyenler: durumlar => this.prisma.masakVaka.findMany({ where: { durum: { in: durumlar } }, select: { id: true, durum: true, created_at: true } }),
+        });
         const acikMi = async (id: string) => VAKA_ACIK.includes((await this.prisma.masakVaka.findUnique({ where: { id }, select: { durum: true } }))?.durum ?? '');
         this.kanitlar.kaynakTanimla(VAKA_KANITI, {
             klasor: KLASOR, kararYetkisi: 'SANCTION:CASE_DECIDE', gorur: async (_id, user) => vakaGorur(user), silinebilir: acikMi,
@@ -207,7 +214,7 @@ export class VakaService implements OnModuleInit {
 
     private async baglam(v: MasakVaka, eksik: number): Promise<VakaBaglami> {
         return {
-            durum: v.durum, onerenId: v.onerenId, eksik,
+            durum: v.durum, ek: await ekDurumu(this.prisma, 'SUPHELI_ISLEM', v), onerenId: v.onerenId, eksik,
             baskaYetkili: (await this.prisma.user.count({ where: { AND: [etkinYetkili('SANCTION:CASE_DECIDE'), { id: { not: v.onerenId ?? '' } }] } })) > 0,
         };
     }
@@ -301,7 +308,7 @@ export class VakaService implements OnModuleInit {
     async oner(id: string, dto: OneriDto, user: any) {
         const { v } = await this.denetle(id, 'ONER', user);
         await this.yaz(v, 'ONER', user, { durum: VAKA.KARARDA, oneri: dto.oneri, onerenId: user.id, oneriTarihi: new Date(), supheTarihi: this.supheGunu(dto.supheTarihi), tipler: JSON.stringify(gecerliTipler(dto.tipler)), sorumluId: v.sorumluId ?? user.id }, `${KARAR_ADI[dto.oneri]}.\n${dto.gerekce}`);
-        await this.isBildir(id, user.id, ['SANCTION:CASE_DECIDE']);
+        if (!ekOnayIster('SUPHELI_ISLEM', 'KARAR_VER', v.created_at)) await this.isBildir(id, user.id, ['SANCTION:CASE_DECIDE']);
         return this.getir(id, user);
     }
 
@@ -365,6 +372,7 @@ export class VakaService implements OnModuleInit {
         if (!count) throw new ConflictException('Vaka bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         if (gerekce) await this.prisma.masakNot.create({ data: { vakaId: v.id, islem, metin: sifrele(gerekce)!, yazanId: user.id } });
         await this.kayitlar.createLog({ action: VAKA_ISLEMLERI[islem].kayit, details: `${v.no}${data.durum && data.durum !== v.durum ? `: ${VAKA_ADI[v.durum]} → ${VAKA_ADI[data.durum as string]}` : ''}`, targetType: 'MasakVaka', targetId: v.id });
+        await akisIlerledi('SUPHELI_ISLEM', v.id);
     }
 
     async notEkle(id: string, metin: string, user: any) {

@@ -1,6 +1,8 @@
+import { ekDurumu, ekOnayIster } from '../../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../../common/akis-ayari/ilerleme';
 import { AKTIF, SONUC } from '../../control/kontrol';
 import { UYARI_BITTI } from '../../alert-system/uyari-akisi';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { AuditPlan, AuditPlanItem, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../common/prisma.service';
@@ -26,8 +28,16 @@ const bekleyenBelge = (dosya: string | null, ad: string | null) => (dosya ? { ad
 
 /** Yıllık ve çok yıllık denetim planı: sürüm, satır, onay ve gerçekleşme. Denetimin kendisi AuditService'te açılır. */
 @Injectable()
-export class PlanService {
+export class PlanService implements OnModuleInit {
     constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
+
+    onModuleInit() {
+        akisBagla('DENETIM_PLANI', {
+            targetType: 'AuditPlan',
+            oku: async (id, user) => { const p = await this.bul(id, user); return { baglam: await this.baglam(p), ad: p.title, link: `/audit/plan/${id}` }; },
+            bekleyenler: durumlar => this.prisma.auditPlan.findMany({ where: { status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...p }) => ({ ...p, durum }))),
+        });
+    }
 
     async listele(user: any) {
         const planlar = await this.prisma.auditPlan.findMany({
@@ -266,6 +276,7 @@ export class PlanService {
         const ek = dto.islem === 'ONAYLA' ? `Karar no: ${dto.kararNo!.trim()}` : metin ? `Not: ${metin}` : '';
         await this.kaydet(plan, PLAN_ISLEMLERI[dto.islem].kayit, ek);
         await this.bildir(plan, dto.islem, metin, user);
+        await akisIlerledi('DENETIM_PLANI', id);
         return { success: true, planId };
     }
 
@@ -397,7 +408,7 @@ export class PlanService {
             this.prisma.auditPlan.count({ where: { ...donemi(plan), id: { not: plan.id }, status: { in: ACIK_SURUMLER } } }),
         ]);
         return {
-            durum: plan.status, satirSayisi: satirlar.length, eksikSatir: satirlar.filter(s => !s.plannedDays || (yillik && (!s.startDate || !s.endDate))).length,
+            durum: plan.status, ek: await ekDurumu(this.prisma, 'DENETIM_PLANI', plan), satirSayisi: satirlar.length, eksikSatir: satirlar.filter(s => !s.plannedDays || (yillik && (!s.startDate || !s.endDate))).length,
             gonderenId: plan.submittedById, onaylayanlar: onaylayanlar.map(o => o.id), belgeVar: Boolean(plan.signedDocumentPath), acikSurumVar: acikSurum > 0,
         };
     }
@@ -465,9 +476,9 @@ export class PlanService {
 
     private async bildir(plan: AuditPlan, islem: PlanIslemDto['islem'], metin: string | null, user: any) {
         const kisiler = async (kod: Parameters<typeof etkinYetkili>[0]) => (await this.prisma.user.findMany({ where: etkinYetkili(kod), select: { id: true } })).map(k => k.id);
-        const [alicilar, baslik, tur]: [Array<string | null>, string, string] = islem === 'ONAYA_GONDER' ? [await kisiler('AUDIT:PLAN_APPROVE'), 'Onay bekleyen denetim planı', 'warning']
-            : islem === 'IADE_ET' ? [[plan.submittedById, plan.createdById], 'Denetim Planı İade Edildi', 'warning']
-                : islem === 'ONAYLA' ? [await kisiler('AUDIT:EDIT'), 'Denetim Planı Onaylandı', 'success'] : [[], '', ''];
+        const [alicilar, baslik, tur]: [Array<string | null>, string, string] = islem === 'ONAYA_GONDER' ? [ekOnayIster('DENETIM_PLANI', 'ONAYLA', plan.created_at) ? [] : await kisiler('AUDIT:PLAN_APPROVE'), 'Onay bekleyen denetim planı', 'warning']
+            : islem === 'IADE_ET' ? [[plan.submittedById, plan.createdById], 'Denetim planı iade edildi', 'warning']
+                : islem === 'ONAYLA' ? [await kisiler('AUDIT:EDIT'), 'Denetim planı onaylandı', 'success'] : [[], '', ''];
         const kimlikler = [...new Set(alicilar)].filter((x): x is string => !!x && x !== user.id);
         if (!kimlikler.length) return;
         await this.prisma.notification.createMany({

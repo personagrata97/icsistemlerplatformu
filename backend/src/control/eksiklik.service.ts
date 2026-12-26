@@ -1,3 +1,5 @@
+import { ekDurumu } from '../common/akis-ayari/ek-durum';
+import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
@@ -44,6 +46,11 @@ export class EksiklikService implements OnModuleInit {
     ) { }
 
     onModuleInit() {
+        akisBagla('KONTROL_EKSIKLIGI', {
+            targetType: 'ControlDeficiency',
+            oku: async id => { const e = await this.bul(id); return { baglam: await this.baglam(e), ad: `${e.code} ${e.title}`, link: `/control/deficiencies/${id}` }; },
+            bekleyenler: durumlar => this.prisma.controlDeficiency.findMany({ where: { status: { in: durumlar } }, select: { id: true, status: true, created_at: true } }).then(l => l.map(({ status: durum, ...e }) => ({ ...e, durum }))),
+        });
         const aksiyon = (id: string) => this.prisma.controlAction.findUnique({ where: { id }, include: { eksiklik: { select: { code: true, status: true, responsibleUnit: true } } } });
         this.kanitlar.kaynakTanimla(AKSIYON_KANITI, {
             klasor: 'control-evidence', kararYetkisi: 'CONTROL:DEFICIENCY_DECIDE',
@@ -96,7 +103,7 @@ export class EksiklikService implements OnModuleInit {
 
     private async baglam(e: Eksiklik): Promise<EksiklikBaglami> {
         return {
-            durum: e.status, acanId: e.createdById, gorus: e.unitResponse,
+            durum: e.status, ek: await ekDurumu(this.prisma, 'KONTROL_EKSIKLIGI', e), acanId: e.createdById, gorus: e.unitResponse,
             baskaYetkili: (await this.prisma.user.count({ where: { AND: [etkinYetkili('CONTROL:DEFICIENCY_DECIDE'), { id: { not: e.createdById } }] } })) > 0,
             bitmemisAksiyon: e.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).length, tamamlananAksiyon: e.aksiyonlar.filter(a => a.durum === AKSIYON.TAMAMLANDI).length, kararVar: !!e.kararTarihi,
         };
@@ -156,6 +163,7 @@ export class EksiklikService implements OnModuleInit {
             const { count } = await this.prisma.controlDeficiency.deleteMany({ where: { id, status: e.status } });
             if (!count) throw new ConflictException('Eksiklik bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
             await this.kayitlar.createLog({ action: EKSIKLIK_ISLEMLERI.SIL.kayit, details: `${konu}. Gerekçe: ${metin}`, targetType: 'ControlDeficiency', targetId: id });
+            await akisIlerledi('KONTROL_EKSIKLIGI', id);
         } else if (ad === 'YANITI_IADE_ET') {
             await this.yaz(e, ad, { status: EKSIKLIK.BIRIMDE, returnReason: metin }, `Gerekçe: ${metin}`);
             await this.birime(e, { title: 'Yanıtınız iade edildi', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
@@ -224,6 +232,7 @@ export class EksiklikService implements OnModuleInit {
         const { count } = await this.prisma.controlDeficiency.updateMany({ where: { id: e.id, status: e.status }, data });
         if (!count) throw new ConflictException('Eksiklik bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
         await this.kayitlar.createLog({ action: kayit ?? EKSIKLIK_ISLEMLERI[islem!].kayit, details: [`${e.code} ${e.title}.`, ayrinti].filter(Boolean).join(' '), targetType: 'ControlDeficiency', targetId: e.id });
+        await akisIlerledi('KONTROL_EKSIKLIGI', e.id);
     }
 
     private birime(e: Pick<Eksiklik, 'id' | 'responsibleUnit' | 'responsibleUserId'>, veri: Omit<NotificationPayload, 'module' | 'link'>) {
@@ -293,6 +302,7 @@ export class EksiklikService implements OnModuleInit {
         const terminTarihi = gelecekTermin(dto.termin);
         await this.prisma.controlAction.create({ data: { deficiencyId: e.id, aksiyonTanimi: dto.tanim, terminTarihi, sorumlu: dto.sorumlu?.trim() || null, olusturanId } });
         await this.kayitlar.createLog({ action: EKSIKLIK_ISLEMLERI.AKSIYON_EKLE.kayit, details: `${e.code}: "${dto.tanim}", termin: ${tarihYaz(terminTarihi)}.`, targetType: 'ControlDeficiency', targetId: e.id });
+        await akisIlerledi('KONTROL_EKSIKLIGI', e.id);
     }
 
     private async acikAksiyon(id: string) {
