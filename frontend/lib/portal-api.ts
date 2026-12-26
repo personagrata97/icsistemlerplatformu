@@ -38,14 +38,16 @@ export interface PortalDetayi extends PortalKaydi {
     yanit: { gorus: string; gorusKodu: Gorus; aciklama: string; noktalar: KatilmamaNoktasi[]; degerlendirme: string | null; tarih: string | null } | null;
     /** Kısmen katılan birimin seçebileceği noktalar */
     katilmamaNoktalari: { kod: string; ad: string }[];
-    /** Bu tebliğe yapılan itiraz reddedildi, birim yeniden itiraz edemez */
-    itirazEdemez?: boolean;
+    /** Birim tespite itiraz edemiyorsa nedeni */
+    itirazEngeli?: string | null;
     aksiyonlar: { id: string | null; tanim: string; termin: string | null; sorumlu: string | null; durum: string | null }[];
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: string; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
     sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; ustOnaylayan: string | null; tarih: string; isteyenId: string }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: string }[];
     islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean; riskKabulu?: boolean };
-    kabulSonucu?: { id: string; durum: string } | null;
+    kabulSonucu?: { id: string; durum: string; sonucNotu: string | null; /** Birim bu sonuçtan sonra yanıt vermedi */ yeni: boolean } | null;
+    /** Kayıt, risk kabulü sona erdiği için yeniden açıldı */
+    kabulSonaErdi?: boolean;
 }
 
 export const KAYNAK_ADI: Record<Kaynak, string> = { TEFTIS: 'Denetim Bulgusu', KONTROL: 'Kontrol Eksikliği', RISK: 'Risk Uyarısı' };

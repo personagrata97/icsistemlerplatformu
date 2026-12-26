@@ -36,7 +36,7 @@ const EN_AZ = 20;
 export default function PortalResponseForm({ kayit, onSaved }: Props) {
     const { showToast } = useToast();
     const olcum = kayit.kaynak === 'RISK';
-    const [gorus, setGorus] = useState<Gorus | ''>(kayit.itirazEdemez && kayit.yanit?.gorusKodu === 'KATILMIYOR' ? '' : kayit.yanit?.gorusKodu ?? '');
+    const [gorus, setGorus] = useState<Gorus | ''>(kayit.itirazEngeli && kayit.yanit?.gorusKodu === 'KATILMIYOR' ? '' : kayit.yanit?.gorusKodu ?? '');
     const [aciklama, setAciklama] = useState(kayit.yanit?.gorusKodu === 'KISMEN_KATILIYOR' ? '' : kayit.yanit?.aciklama ?? '');
     const [noktalar, setNoktalar] = useState<KatilmamaNoktasi[]>(kayit.yanit?.noktalar ?? []);
     const [aksiyonlar, setAksiyonlar] = useState<AksiyonGirdisi[]>(() => oncekiPlan(kayit));
@@ -66,7 +66,7 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
 
     return (
         <SectionCard title={kayit.yanit ? 'Yanıtınızı Düzeltin' : 'Yanıt Ver'} subtitle={kayit.yanit?.tarih ? `Önceki yanıt: ${formatDateTime(kayit.yanit.tarih)}` : undefined} icon={<MessageSquare />} bodyClassName="space-y-5">
-            {kayit.iadeGerekcesi && <Alert variant="warning" title={kayit.itirazEdemez ? 'İtirazınız reddedildi' : 'Yanıtınız iade edildi'} description={kayit.iadeGerekcesi} />}
+            {kayit.iadeGerekcesi && <Alert variant="warning" title={kayit.kabulSonaErdi ? 'Risk kabulü sona erdi' : kayit.itirazEngeli && kayit.yanit?.gorusKodu === 'KATILMIYOR' ? 'İtirazınız reddedildi' : 'Yanıtınız iade edildi'} description={kayit.iadeGerekcesi} />}
             <RadioGroup
                 name="gorus"
                 label={olcum ? 'Ölçülen değer doğru mu?' : 'Tespite katılıyor musunuz?'}
@@ -78,8 +78,8 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
                     { value: 'KATILMIYOR', label: 'Hatalı', description: 'Hesaplamada ya da veride neyin yanlış olduğunu yazın.' },
                 ] : [
                     { value: 'KATILIYOR', label: 'Katılıyoruz', description: 'Yapacağınız işi, tarihini ve sorumlusunu yazın.' },
-                    { value: 'KATILMIYOR', label: 'Katılmıyoruz', disabled: kayit.itirazEdemez,
-                        description: kayit.itirazEdemez ? 'İtirazınız reddedildi, yeniden itiraz edemezsiniz.' : `Nedenini yazın. ${kayit.kaynak === 'TEFTIS' ? 'Teftiş Kurulu' : 'İç Kontrol'} inceleyip sonucu size bildirir.` },
+                    { value: 'KATILMIYOR', label: 'Katılmıyoruz', disabled: !!kayit.itirazEngeli,
+                        description: kayit.itirazEngeli ?? `Nedenini yazın. ${kayit.kaynak === 'TEFTIS' ? 'Teftiş Kurulu' : 'İç Kontrol'} inceleyip sonucu size bildirir.` },
                     { value: 'KISMEN_KATILIYOR', label: 'Kısmen katılıyoruz', description: 'Katılmadığınız noktaları seçip nedenini yazın. Aksiyon planı yine gerekir.' },
                 ]}
             />

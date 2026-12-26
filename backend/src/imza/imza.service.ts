@@ -5,6 +5,7 @@ import type { YetkiKodu } from '../auth/permission-catalog';
 import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
 import type { Imzaci } from '../common/belge/belge';
 import { belgeCiz, icerikOzeti } from '../common/belge/belge-kaydi';
+import type { BelgeYazici } from '../common/belge/word';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
@@ -17,14 +18,18 @@ const KAYNAKLAR = {
     Audit: { yonetim: 'AUDIT:AUDIT_APPROVE', modul: 'audit', yol: (id: string) => `/audit/audits/${id}?tab=report` },
     GeneratedReport: { yonetim: 'AUDIT:AUDIT_APPROVE', modul: 'audit', yol: () => '/audit/reports' },
     AiDocument: { yonetim: 'CONTROL:STAFF_MANAGE', modul: 'control', yol: () => '/control/reports' },
-} as const satisfies Record<string, { yonetim: YetkiKodu; modul: string; yol: (id: string) => string }>;
+    // İmzalayacak yöneticiyi talebin akışı belirler, listeden kişi çıkarılmaz.
+    RiskKabulu: { yonetim: null, modul: 'risk', yol: (id: string) => `/risk/acceptances/${id}` },
+} as const satisfies Record<string, { yonetim: YetkiKodu | null; modul: string; yol: (id: string) => string }>;
 export type ImzaKaynagi = keyof typeof KAYNAKLAR;
 
 /** Ya belirli bir kişi ya da belirli bir yetkiyi taşıyan herhangi bir kişi imzalar. Sırası küçük olan önce imzalar. */
 export interface ImzaciTanimi { userId?: string; yetki?: YetkiKodu; ad?: string; unvan: string; sira?: number }
+/** Onayı kendi akışında verilen belgenin imzası. Sıradaki makam varsa belge onun imzasını bekler. */
+export interface AkisImzasi { userId: string; ad: string; unvan: string | null; makam: string; aciklama: string; tarih: Date; sonrakiMakam: string | null }
 
 const IMZALARIYLE = { imzalar: { orderBy: [{ sira: 'asc' }, { no: 'asc' }] } } satisfies Prisma.SignedDocumentInclude;
-type ImzaliBelge = Prisma.SignedDocumentGetPayload<{ include: typeof IMZALARIYLE }>;
+export type ImzaliBelge = Prisma.SignedDocumentGetPayload<{ include: typeof IMZALARIYLE }>;
 
 /**
  * Belgelerin sistemde imzalanması. İmzaya açılan belgenin içeriği dondurulur; herkes aynı metni imzalar ve belge
@@ -34,13 +39,13 @@ type ImzaliBelge = Prisma.SignedDocumentGetPayload<{ include: typeof IMZALARIYLE
 export class ImzaService {
     constructor(private readonly prisma: PrismaService, private readonly giris: AuthService, private readonly kayitlar: AuditLogService, private readonly bildirimler: NotificationService) { }
 
-    async imzayaAc(kaynak: ImzaKaynagi, kaynakId: string, ad: string, icerik: string, imzacilar: ImzaciTanimi[]): Promise<void> {
+    async imzayaAc(kaynak: ImzaKaynagi, kaynakId: string, ad: string, icerik: string, imzacilar: ImzaciTanimi[], yontem: string = getActiveGovernanceConfig().workflow.signatureMethod): Promise<void> {
         if (!imzacilar.length) throw new BadRequestException('Belgeyi imzalayacak kişi yok.');
         const belge = await this.prisma.$transaction(async tx => {
             await tx.signedDocument.updateMany({ where: { kaynak, kaynakId, durum: { not: IMZA.GECERSIZ } }, data: { durum: IMZA.GECERSIZ } });
             return tx.signedDocument.create({
                 data: {
-                    kaynak, kaynakId, ad, icerik, ozet: icerikOzeti(icerik), yontem: getActiveGovernanceConfig().workflow.signatureMethod, durum: IMZA.BEKLIYOR,
+                    kaynak, kaynakId, ad, icerik, ozet: icerikOzeti(icerik), yontem, durum: IMZA.BEKLIYOR,
                     imzalar: { create: imzacilar.map((i, no) => ({ no, sira: i.sira ?? 1, userId: i.userId, yetki: i.yetki, ad: i.ad, unvan: i.unvan })) },
                 }, include: IMZALARIYLE,
             });
@@ -49,24 +54,55 @@ export class ImzaService {
         if (belge.yontem === 'SISTEM') await this.siradakilereBildir(belge);
     }
 
+    /** Yöneticinin onayı, belgeyi imzalamasıdır: şifre ve içerik denetimi öteki imzalarla aynıdır, kimin onaylayacağına akış karar verir. */
+    async akisImzasiniDenetle(kaynak: ImzaKaynagi, kaynakId: string, sifre: string, userId: string): Promise<ImzaliBelge> {
+        const belge = await this.aktif(kaynak, kaynakId);
+        if (belge?.durum !== IMZA.BEKLIYOR) throw new ConflictException('Belge imza beklemiyor.');
+        this.icerigiDenetle(belge);
+        await this.giris.sifreyiDogrula(userId, sifre);
+        return belge;
+    }
+
+    /** Akış, durum değişikliğini ve imzayı aynı işlemde yazar. İmzanın kaydı, akışın kendi kaydından sonra yazılsın diye döndürülür. */
+    async akistaImzala(tx: Prisma.TransactionClient, belge: ImzaliBelge, i: AkisImzasi): Promise<() => Promise<unknown>> {
+        const [bekleyen] = this.siradakiler(belge);
+        const { count } = await tx.documentSignature.updateMany({
+            where: { id: bekleyen.id, imzaTarihi: null, belge: { durum: IMZA.BEKLIYOR } },
+            data: { userId: i.userId, ad: i.ad, unvan: i.unvan || i.makam, makam: i.unvan ? i.makam : null, aciklama: i.aciklama, imzaTarihi: i.tarih },
+        });
+        if (!count) throw new ConflictException('Belge bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+        if (i.sonrakiMakam) await tx.documentSignature.create({ data: { belgeId: belge.id, no: bekleyen.no + 1, sira: bekleyen.sira + 1, unvan: i.sonrakiMakam } });
+        else await tx.signedDocument.update({ where: { id: belge.id }, data: { durum: IMZA.TAMAM } });
+        return () => this.kaydet(belge, 'BELGE_İMZALANDI', `${i.ad} şifresini doğrulayarak imzaladı. İçerik özeti: ${belge.ozet}`);
+    }
+
+    /** Onaylayacak yönetici ayrılınca imza yeni makamdan beklenir. */
+    async bekleyenMakamiDegistir(kaynak: ImzaKaynagi, kaynakId: string, makam: string): Promise<void> {
+        await this.prisma.documentSignature.updateMany({ where: { imzaTarihi: null, belge: { kaynak, kaynakId, durum: IMZA.BEKLIYOR } }, data: { unvan: makam } });
+    }
+
     /** Kayıt yeniden açıldığında eski metnin imzaları geçerliliğini yitirir. */
-    async gecersizKil(kaynak: ImzaKaynagi, kaynakId: string): Promise<void> {
+    async gecersizKil(kaynak: ImzaKaynagi, kaynakId: string, neden = 'Kayıt yeniden açıldığı için'): Promise<void> {
         const belge = await this.aktif(kaynak, kaynakId);
         if (!belge) return;
         await this.prisma.signedDocument.update({ where: { id: belge.id }, data: { durum: IMZA.GECERSIZ } });
-        await this.kaydet(belge, 'İMZALAR_GEÇERSİZ', 'Kayıt yeniden açıldığı için belgenin imzaları geçersiz sayıldı.');
+        await this.kaydet(belge, 'İMZALAR_GEÇERSİZ', `${neden} belgenin imzaları geçersiz sayıldı.`);
     }
 
     aktif(kaynak: ImzaKaynagi, kaynakId: string): Promise<ImzaliBelge | null> {
         return this.prisma.signedDocument.findFirst({ where: { kaynak, kaynakId, durum: { not: IMZA.GECERSIZ } }, orderBy: { created_at: 'desc' }, include: IMZALARIYLE });
     }
 
-    ciz(belge: ImzaliBelge, dosya: 'pdf' | 'docx' = 'pdf'): Promise<Buffer> {
+    private icerigiDenetle(belge: ImzaliBelge) {
         if (icerikOzeti(belge.icerik) !== belge.ozet) throw new ConflictException('Belgenin içeriği imzaya açıldıktan sonra değişmiş. Sistem yöneticisine bildirin.');
+    }
+
+    ciz(belge: ImzaliBelge, dosya: 'pdf' | 'docx' = 'pdf', sonrasi?: (b: BelgeYazici) => void): Promise<Buffer> {
+        this.icerigiDenetle(belge);
         const disarida = belge.yontem === 'DISARIDA';
         // Word dosyası değiştirilebildiği için elektronik imza bilgisi taşımaz.
-        const imzacilar: Imzaci[] = !disarida && dosya === 'docx' ? [] : belge.imzalar.filter(i => !i.cikarmaGerekcesi).map(i => ({ ad: i.ad, unvan: i.unvan, ...(!disarida && { imza: i.imzaTarihi }) }));
-        return belgeCiz(belge.icerik, dosya, imzacilar);
+        const imzacilar: Imzaci[] = !disarida && dosya === 'docx' ? [] : belge.imzalar.filter(i => !i.cikarmaGerekcesi).map(i => ({ ad: i.ad, unvan: i.unvan, makam: i.makam, aciklama: i.aciklama, ...(!disarida && { imza: i.imzaTarihi }) }));
+        return belgeCiz(belge.icerik, dosya, imzacilar, sonrasi);
     }
 
     /** Ekranda gösterilen imza durumu */
@@ -75,8 +111,8 @@ export class ImzaService {
         const benim = this.imzasi(belge, user);
         return {
             id: belge.id, ad: belge.ad, durum: belge.durum, yontem: belge.yontem, acilis: belge.created_at,
-            imzalayabilir: !!benim, yonetebilir: belge.durum === IMZA.BEKLIYOR && belge.yontem === 'SISTEM' && yetkiliMi(user, KAYNAKLAR[belge.kaynak as ImzaKaynagi].yonetim),
-            imzalar: belge.imzalar.map(i => ({ id: i.id, ad: i.ad, unvan: i.unvan, imzaTarihi: i.imzaTarihi, cikarmaGerekcesi: i.cikarmaGerekcesi })),
+            imzalayabilir: !!benim, yonetebilir: belge.durum === IMZA.BEKLIYOR && belge.yontem === 'SISTEM' && this.yonetir(belge, user),
+            imzalar: belge.imzalar.map(i => ({ id: i.id, ad: i.ad, unvan: i.unvan, makam: i.makam, aciklama: i.aciklama, imzaTarihi: i.imzaTarihi, cikarmaGerekcesi: i.cikarmaGerekcesi })),
         };
     }
 
@@ -100,7 +136,7 @@ export class ImzaService {
         if (belge.durum !== IMZA.BEKLIYOR) throw new ConflictException('Belge imza beklemiyor.');
         const imza = this.imzasi(belge, user);
         if (!imza) throw new ForbiddenException('Bu belgede sizden beklenen imza yok.');
-        if (icerikOzeti(belge.icerik) !== belge.ozet) throw new ConflictException('Belgenin içeriği imzaya açıldıktan sonra değişmiş. Sistem yöneticisine bildirin.');
+        this.icerigiDenetle(belge);
         await this.giris.sifreyiDogrula(user.id, sifre);
 
         const kisi = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { displayName: true, title: true } });
@@ -119,7 +155,7 @@ export class ImzaService {
     /** İşten ayrılan ya da imzalayamayacak durumdaki kişi gerekçeyle listeden çıkarılır. */
     async cikar(id: string, imzaId: string, gerekce: string, user: any) {
         const belge = await this.bul(id);
-        if (!yetkiliMi(user, KAYNAKLAR[belge.kaynak as ImzaKaynagi].yonetim)) throw new ForbiddenException('İmza listesini değiştirme yetkiniz yok.');
+        if (!this.yonetir(belge, user)) throw new ForbiddenException('İmza listesini değiştirme yetkiniz yok.');
         const imza = belge.imzalar.find(i => i.id === imzaId);
         if (!imza) throw new NotFoundException('İmza kaydı bulunamadı.');
         if (belge.durum !== IMZA.BEKLIYOR || imza.imzaTarihi || imza.cikarmaGerekcesi) throw new ConflictException('Yalnızca imzası beklenen kişi çıkarılabilir.');
@@ -129,6 +165,11 @@ export class ImzaService {
         await this.kaydet(belge, 'İMZACI_ÇIKARILDI', `${imza.ad ?? imza.unvan} imza listesinden çıkarıldı. Gerekçe: ${gerekce.trim()}`);
         await this.ilerlet(id, belge);
         return { success: true };
+    }
+
+    private yonetir(belge: ImzaliBelge, user: any): boolean {
+        const { yonetim } = KAYNAKLAR[belge.kaynak as ImzaKaynagi];
+        return !!yonetim && yetkiliMi(user, yonetim);
     }
 
     private async bul(id: string) {
@@ -177,12 +218,13 @@ export class ImzaService {
 
     private async silinenler(belgeler: ImzaliBelge[]): Promise<string[]> {
         const kimlik = (k: ImzaKaynagi) => belgeler.filter(b => b.kaynak === k).map(b => b.kaynakId);
-        const [d, r, a] = await Promise.all([
+        const [d, r, a, k] = await Promise.all([
             this.prisma.audit.findMany({ where: { id: { in: kimlik('Audit') }, isDeleted: false }, select: { id: true } }),
             this.prisma.generatedReport.findMany({ where: { id: { in: kimlik('GeneratedReport') }, isDeleted: false }, select: { id: true } }),
             this.prisma.aiDocument.findMany({ where: { id: { in: kimlik('AiDocument') } }, select: { id: true } }),
+            this.prisma.riskKabulu.findMany({ where: { id: { in: kimlik('RiskKabulu') } }, select: { id: true } }),
         ]);
-        const duran = new Set([...d, ...r, ...a].map(x => x.id));
+        const duran = new Set([...d, ...r, ...a, ...k].map(x => x.id));
         return belgeler.filter(b => !duran.has(b.kaynakId)).map(b => b.id);
     }
 

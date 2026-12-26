@@ -7,6 +7,8 @@ export interface PersonCellProps {
     avatarUrl?: string;
     sicilNo?: string;
     size?: 'sm' | 'md';
+    /** Tablo dışında, ad ve ünvan bulunduğu yer kadar uzar */
+    genis?: boolean;
     className?: string;
 }
 
@@ -26,12 +28,14 @@ export const PersonCell: React.FC<PersonCellProps> = ({
     avatarUrl,
     sicilNo,
     size = 'md',
+    genis = false,
     className = ''
 }) => {
     if (!name || name === '-' || name.trim() === '') {
         return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
     }
 
+    const enFazla = genis ? 'max-w-full' : 'max-w-[220px]';
     const titleTextSizeClass = size === 'sm' ? 'text-2xs' : 'text-xs';
 
     const subtitleText = [title, sicilNo ? `Sicil: ${sicilNo}` : null].filter(Boolean).join(' • ');
@@ -40,11 +44,11 @@ export const PersonCell: React.FC<PersonCellProps> = ({
         <div className={`flex items-center gap-2.5 py-0.5 ${className}`}>
             <Avatar ad={name} foto={avatarUrl} size={size} />
             <div className="flex flex-col items-start min-w-0">
-                <OverflowTooltip content={name} className="font-semibold text-slate-900 truncate max-w-[220px]">
+                <OverflowTooltip content={name} className={`font-semibold text-slate-900 truncate ${enFazla}`}>
                     {name}
                 </OverflowTooltip>
                 {subtitleText && (
-                    <OverflowTooltip content={subtitleText} className={`${titleTextSizeClass} text-slate-500 mt-0.5 truncate max-w-[220px]`}>
+                    <OverflowTooltip content={subtitleText} className={`${titleTextSizeClass} text-slate-500 mt-0.5 truncate ${enFazla}`}>
                         {subtitleText}
                     </OverflowTooltip>
                 )}

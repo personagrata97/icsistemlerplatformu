@@ -1963,7 +1963,7 @@ model EthicsIpLog {
 /// İmzaya açılan belgenin dondurulmuş içeriği
 model SignedDocument {
   id         String              @id @default(cuid())
-  kaynak     String // Belgenin çıktığı kayıt türü: Audit, GeneratedReport, AiDocument
+  kaynak     String // Belgenin çıktığı kayıt türü: Audit, GeneratedReport, AiDocument, RiskKabulu
   kaynakId   String
   ad         String
   icerik     String // Belgenin bölümleri (JSON): src/common/belge/belge-kaydi.ts
@@ -1989,6 +1989,8 @@ model DocumentSignature {
   yetki            String?
   ad               String?
   unvan            String
+  makam            String? // Onayı akışta verilen belgede imzanın adına atıldığı birim
+  aciklama         String? // İmzalayanın onay gerekçesi
   imzaTarihi       DateTime?
   cikarmaGerekcesi String?
 

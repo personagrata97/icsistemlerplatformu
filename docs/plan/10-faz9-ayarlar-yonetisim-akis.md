@@ -103,7 +103,13 @@
 - Teftiş Kurulu ve İç Kontrol riski kabul etmez. Mevzuata aykırılık ya da suistimal varsa talebi durdurur.
 - Reddedilen ya da durdurulan talep aynı tebliğde yinelenmez, birimin yanıt süresi baştan işler. Geri çekilen talep süreyi uzatmaz.
 - Süre bitince kayıt yeniden açılır. Bitişe 30 ve 7 gün kala birime haber verilir. Bekleyen talep yanıt süresi kadar iş gününde bir hatırlatılır.
+- Yöneticinin onayı, Risk Kabul Formu'nu imzalamasıdır. Denetim raporunun imzasıyla aynı yapı kullanılır (`src/imza/imza.service.ts`): form onaya gelince metni donar, yönetici şifresiyle imzalar, imzalar PDF'te aynı bölümde çıkar. Talep onaylanmadan biterse atılan imza geçersiz olur.
+- Risk kabulü isteyip reddedilen birim aynı tespite itiraz edemez, aksiyon planı girer.
 - Risk Kabul Formu (PDF) talep sayfasından, bulgudan ve eksiklikten indirilir. Kabul bilgisi denetim raporunda, mutabakat formunda ve İç Kontrol raporunda yazar.
+
+## Y-15 — Birim ekranının adı ve iç sistemler modüllerinde "Birimimiz"
+- **Durum: SIRADA.** Birim çalışanı girince menüde kendi biriminin organizasyon yapısındaki adını görür. Birden fazla birimden sorumlu kişi birimini üstten seçer.
+- İç Kontrol, Risk Yönetimi ve MASAK Uyum çalışanları kendi birimlerine iletilen kayıtları kendi modüllerinin yan menüsünde görür.
 
 ## Kabul denemesi
 Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örneği kurulur. İkisinde de plan, denetim, açılış toplantısı, bulgu tebliği, birim yanıtı, aksiyon, kontrol eksikliği, risk uyarısı ve etik bildirim uçtan uca denenir. Birim adı değişikliği, sorumlunun ayrılması, birimlerin birleşmesi ve akış değişikliği açık dosyalar varken yapılır.

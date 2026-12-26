@@ -117,8 +117,11 @@ export class UnitPortalService {
         const [talep] = await this.kabuller.surenTalep(kaynak, [id]);
         // Talep sonuçlanana kadar sıra birimde değildir.
         if (talep) return { ...this.taleple(detay, talep), islemler: { yanitla: false, aksiyonEkle: false, kanitYukle: false, tamamla: false, sureUzat: false, riskKabulu: false } };
-        const kabulSonucu = await this.kabuller.talepSonucu(kaynak, id, detay.tebligTarihi);
-        return { ...detay, kabulSonucu, islemler: { ...detay.islemler, riskKabulu: !kabulSonucu && (detay.asama === 'YANIT_BEKLIYOR' || detay.asama === 'AKSIYONDA') } };
+        const { sonuc: kabulSonucu, sonaErdi, istendi } = await this.kabuller.kaydinSonuclari(kaynak, id, detay.tebligTarihi);
+        const sonra = (t?: Date | null) => !!t && !(detay.yanit?.tarih && t < detay.yanit.tarih);
+        // Riskin kabulünü isteyen birim tespiti kabul etmiştir. Talep reddedilince itiraza dönülmez.
+        const itirazEngeli = detay.itirazEngeli ?? (istendi ? 'Risk kabulü istediğiniz için tespite itiraz edemezsiniz.' : null);
+        return { ...detay, itirazEngeli, kabulSonucu: kabulSonucu && { ...kabulSonucu, yeni: sonra(kabulSonucu.sonucTarihi) }, kabulSonaErdi: !!detay.iadeGerekcesi && sonra(sonaErdi?.sonucTarihi), islemler: { ...detay.islemler, riskKabulu: !kabulSonucu && (detay.asama === 'YANIT_BEKLIYOR' || detay.asama === 'AKSIYONDA') } };
     }
 
     /** Risk kabulü istenen kayıt, talep sonuçlanana kadar incelemede görünür. İade edilen talep yeniden birimi bekler. */
@@ -147,6 +150,7 @@ export class UnitPortalService {
         const detay = await this.detail(kaynak, id, b);
         if (!detay.islemler.yanitla) throw new ConflictException('Bu kayıt şu anda yanıt beklemiyor. Sayfayı yenileyin.');
 
+        if (dto.gorus === GORUS.KATILMIYOR && detay.itirazEngeli) throw new BadRequestException(`${detay.itirazEngeli} Aksiyon planınızı girin.`);
         if (kaynak !== 'TEFTIS' && kaynak !== 'KONTROL' && dto.gorus === GORUS.KISMEN) throw new BadRequestException('Ölçülen değerin doğru olup olmadığını seçin.');
         if (kaynak === 'TEFTIS') {
             await this.bulguyuYanitla(await this.bulgu(id, b), dto, b);
@@ -301,7 +305,7 @@ export class UnitPortalService {
             ]),
             yanit: gorus && x.responseDate ? { gorus: GORUS_ADI[gorus], gorusKodu: gorus, aciklama: x.departmentResponse ?? '', noktalar: noktalariOku(x.katilmadigiNoktalar), degerlendirme: x.yanitDegerlendirmesi, tarih: x.responseDate } : null,
             katilmamaNoktalari: noktaListesi(bulguNoktalari(x)),
-            itirazEdemez: itirazBitti,
+            itirazEngeli: itirazBitti ? 'İtirazınız reddedildi, aynı tespite yeniden itiraz edemezsiniz.' : null,
             aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
             kanitlar: belgeler.map(k => this.belge(k, aksiyonlar)),
             sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, ustOnaylayan: u.ustOnaylayan, tarih: u.createdAt, isteyenId: u.requestorId })),
@@ -325,7 +329,6 @@ export class UnitPortalService {
         }
         const terminler = aksiyonlar.map(a => new Date(a.termin).getTime());
         const planMetni = aksiyonlar.map((a, i) => `${i + 1}. ${a.tanim}`).join('\n') || null;
-        if (dto.gorus === GORUS.KATILMIYOR && await this.itirazReddedildi(bulgu)) throw new BadRequestException('İtirazınız reddedildi, aynı bulguya yeniden itiraz edemezsiniz. Aksiyon planınızı girin.');
         const { metin, noktalar } = yanitMetni(dto.gorus, dto.aciklama, dto.noktalar, bulguNoktalari(bulgu));
         const gerekce = dto.gorus === 'KATILIYOR' ? null : metin;
         const mutabakat = {

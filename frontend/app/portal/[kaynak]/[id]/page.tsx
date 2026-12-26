@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { useKayitBasligi } from '@/context/PageTitleContext';
 import { PortalActionModal, PortalCompleteModal, PortalEvidenceModal, PortalExtensionModal, PortalRiskKabuluModal } from '@/components/portal/PortalModals';
 import PortalResponseForm from '@/components/portal/PortalResponseForm';
+import Alert from '@/components/ui/Alert';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -106,6 +107,9 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                 </div>
                 <h2 className="text-lg font-bold text-slate-900">{kayit.baslik}</h2>
                 <p className="text-sm text-slate-600">{siradakiAdim(kayit)}</p>
+                {kayit.kabulSonucu?.yeni && kayit.kabulSonucu.durum !== 'KABUL' && (
+                    <Alert variant="warning" title={kayit.kabulSonucu.durum === 'DURDURULDU' ? 'Risk kabulü talebiniz durduruldu' : 'Risk kabulü talebiniz reddedildi'} description={`${kayit.kabulSonucu.sonucNotu ?? ''} Riski gidermek için aksiyon alın.`} />
+                )}
                 <DetailMetaGrid
                     columns={3}
                     items={[

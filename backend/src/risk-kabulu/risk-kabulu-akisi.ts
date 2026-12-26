@@ -61,7 +61,7 @@ export const RISK_KABULU_ISLEMLERI: Record<RiskKabuluIslemi, AkisIslemi<RiskKabu
         bekle: b => (b.onaylayanlar.length ? null : 'Talebi onaylayacak yönetici tanımlı değil. Sistem yöneticisi birimin sorumlusunu Organizasyon Yapısı ekranından tanımlasın.'),
     },
     ONAY_RED: { ad: 'Reddet', kayit: 'Risk kabulü reddedildi', kaynak: [ONAYDA], yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'], gorunum: 'tehlike', kosul: onaylayan, not: GEREKCE, engel: onayEngeli },
-    ONAYLA: { ad: 'Riski Kabul Et', kayit: 'Risk kabulü onaylandı', kaynak: [ONAYDA], yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'], gorunum: 'birincil', kosul: onaylayan, not: GEREKCE, engel: onayEngeli },
+    ONAYLA: { ad: 'Kabul Et ve İmzala', kayit: 'Risk kabulü onaylandı', kaynak: [ONAYDA], yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'], gorunum: 'birincil', kosul: onaylayan, not: GEREKCE, sifre: true, engel: onayEngeli },
     DURDUR: {
         ad: 'Talebi Durdur', kayit: 'Risk kabulü talebi durduruldu', kaynak: TALEP_SURUYOR, yetki: ['AUDIT:FINDING_APPROVE', 'CONTROL:DEFICIENCY_DECIDE'], gorunum: 'kaldirma',
         kosul: (b, u) => yetkiliMi(u, SAHIP[b.kaynak]), not: { etiket: 'Mevzuata aykırılık ya da suistimalin açıklaması', zorunlu: true, enAz: 20 },

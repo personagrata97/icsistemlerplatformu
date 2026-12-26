@@ -9,4 +9,6 @@ export class RiskKabuluTalebiDto {
 export class RiskKabuluIslemDto {
     @Secenek('İşlem', Object.keys(RISK_KABULU_ISLEMLERI), { zorunlu: true }) islem: RiskKabuluIslemi;
     @Metin('Gerekçe', { enFazla: 4000 }) not?: string;
+    /** Yalnızca yönetici onayında */
+    @Metin('Şifre', { enFazla: 200 }) sifre?: string;
 }

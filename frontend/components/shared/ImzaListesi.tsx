@@ -40,11 +40,12 @@ export default function ImzaListesi({ belge, onDegisti }: { belge: BelgeImzasi; 
                 {belge.imzalar.map(i => (
                     <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                         <div className="min-w-0">
-                            <PersonCell name={i.ad ?? i.unvan} title={i.ad ? i.unvan : undefined} size="sm" />
+                            <PersonCell name={i.ad ?? i.unvan} title={i.ad ? [i.unvan, i.makam].filter(Boolean).join(', ') : undefined} size="sm" genis />
+                            {i.aciklama && <p className="mt-1.5 text-sm text-slate-700">{i.aciklama}</p>}
                             {i.cikarmaGerekcesi && <p className="mt-1 text-xs text-slate-500">{i.cikarmaGerekcesi}</p>}
                         </div>
                         <div className="flex shrink-0 items-center gap-3">
-                            {i.imzaTarihi && <DateDisplay value={i.imzaTarihi} format="datetime" />}
+                            {i.imzaTarihi && <DateDisplay value={i.imzaTarihi} format="datetime" className="text-xs text-slate-600" />}
                             {!i.imzaTarihi && !i.cikarmaGerekcesi && belge.yonetebilir && kalan > 1 && <Button variant="ghost" size="sm" onClick={() => { setGerekce(''); setCikan(i); }}>Çıkar</Button>}
                             <StatusBadge size="sm" value={i.cikarmaGerekcesi ? 'Listeden Çıkarıldı' : i.imzaTarihi ? IMZA.TAMAM : IMZA.BEKLIYOR} />
                         </div>

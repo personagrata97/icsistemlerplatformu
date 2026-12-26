@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, Edit2, Trash2, Undo2 } from 'lucide-react';
+import SifreAlani from '@/components/shared/SifreAlani';
 import Button from '@/components/ui/Button';
 import IslemMenusu from '@/components/ui/IslemMenusu';
 import Tooltip from '@/components/ui/Tooltip';
@@ -21,6 +22,8 @@ export interface AkisIslemi<I extends string = string, P extends string = string
     gorunum: 'birincil' | 'ikincil' | 'tehlike' | 'kaldirma';
     pencere: P | null;
     not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
+    /** Kişi, belge imzalar gibi şifresini yeniden yazar */
+    sifre?: true;
     /** İşlem şu anda yapılamıyorsa nedeni */
     engel: string | null;
     /** İş akışına ekrandan eklenmiş onay; kendi ucuna gönderilir */
@@ -39,10 +42,12 @@ interface AkisIslemleriProps<I extends string, A extends { islemler: AkisIslemi<
     /** Pencerelerde görünen kayıt adı */
     kayit: string;
     oku: () => Promise<A>;
-    uygula: (islem: I, not?: string) => Promise<unknown>;
+    uygula: (islem: I, not?: string, sifre?: string) => Promise<unknown>;
     /** Değişince işlemler yeniden okunur */
     surum: string;
     basarili: Record<I, string>;
+    /** İmza penceresinde, kişinin imzalayacağı belgeyi indirdiği düğme */
+    belge?: React.ReactNode;
     onDegisti: () => void;
     onOkundu?: (akis: A) => void;
     /** Düzenle gibi akış dışı düğmeler */
@@ -63,12 +68,13 @@ const simgesi = (islem: string) => (islem.startsWith('SIL') ? Trash2 : /IPTAL|KA
  * akışı olan her ekran bu bileşeni kullanır.
  */
 export default function AkisIslemleri<I extends string, A extends { islemler: AkisIslemi<I>[] }>({
-    kayit, oku, uygula, surum, basarili, onDegisti, onOkundu, onceki, aciklama, pencere, silmeAciklamasi,
+    kayit, oku, uygula, surum, basarili, onDegisti, onOkundu, onceki, aciklama, pencere, silmeAciklamasi, belge,
 }: AkisIslemleriProps<I, A>) {
     const { showToast } = useToast();
     const [akis, setAkis] = useState<A | null>(null);
     const [secilen, setSecilen] = useState<AkisIslemi<I> | null>(null);
     const [metin, setMetin] = useState('');
+    const [sifre, setSifre] = useState('');
     const [bekliyor, setBekliyor] = useState(false);
     const guncel = useRef({ oku, onOkundu });
     guncel.current = { oku, onOkundu };
@@ -85,7 +91,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
     }, [showToast]);
     useEffect(() => { yukle(); }, [yukle, surum]);
 
-    const kapat = () => { setSecilen(null); setMetin(''); };
+    const kapat = () => { setSecilen(null); setMetin(''); setSifre(''); };
 
     const calistir = async (islem: I, is: () => Promise<unknown>, ileti = basarili[islem]) => {
         setBekliyor(true);
@@ -96,6 +102,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
             onDegisti();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'İşlem yapılamadı.'), 'error');
+            setSifre('');
         } finally {
             setBekliyor(false);
             await yukle();
@@ -103,11 +110,11 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
     };
     const yap = ({ islem, ekOnay }: AkisIslemi<I>, metni?: string) => {
         const not = metni?.trim() || undefined;
-        return ekOnay ? calistir(islem, () => ekOnayVer(ekOnay, not), 'Onay verildi.') : calistir(islem, () => uygula(islem, not));
+        return ekOnay ? calistir(islem, () => ekOnayVer(ekOnay, not), 'Onay verildi.') : calistir(islem, () => uygula(islem, not, sifre || undefined));
     };
 
     const sec = (i: AkisIslemi<I>) => {
-        if (i.pencere || i.not || yikici(i)) setSecilen(i);
+        if (i.pencere || i.not || i.sifre || yikici(i)) setSecilen(i);
         else yap(i);
     };
 
@@ -144,11 +151,11 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
 
             {secilen && !secilen.pencere && (
                 <Modal
-                    isOpen onClose={kapat} title={secilen.ad} altBaslik={kayit} size="md" isBusy={bekliyor}
+                    isOpen onClose={kapat} title={secilen.ad} altBaslik={kayit} size={secilen.sifre ? 'lg' : 'md'} isBusy={bekliyor}
                     footer={
                         <ModalFooter
                             onCancel={kapat} submitText={secilen.ad} submitVariant={yikici(secilen) ? 'danger' : 'primary'}
-                            loading={bekliyor} disabled={metin.trim().length < enAz} onSubmit={() => yap(secilen, metin)}
+                            loading={bekliyor} disabled={metin.trim().length < enAz || (!!secilen.sifre && !sifre)} extraLeft={secilen.sifre && belge} onSubmit={() => yap(secilen, metin)}
                         />
                     }
                 >
@@ -161,6 +168,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
                                 value={metin} onChange={e => setMetin(e.target.value)}
                             />
                         )}
+                        {secilen.sifre && <SifreAlani value={sifre} onChange={setSifre} />}
                     </div>
                 </Modal>
             )}

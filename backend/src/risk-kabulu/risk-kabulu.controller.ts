@@ -26,7 +26,7 @@ export class RiskKabuluController {
     async form(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) { belgeyiGonder(res, await this.kabuller.form(id, user)); }
 
     @Post(':id/workflow') @RequirePermissions('RISK:VIEW', 'AUDIT:FINDING_APPROVE', 'CONTROL:DEFICIENCY_DECIDE')
-    islem(@Param('id') id: string, @Body() dto: RiskKabuluIslemDto, @CurrentUser() user: any) { return this.kabuller.islem(id, dto.islem, dto.not, user); }
+    islem(@Param('id') id: string, @Body() dto: RiskKabuluIslemDto, @CurrentUser() user: any) { return this.kabuller.islem(id, dto.islem, dto.not, user, dto.sifre); }
 }
 
 /** Birimin talepleri ve yöneticinin onayları. Talep, bulgunun ya da eksikliğin portal sayfasından açılır. */
@@ -42,6 +42,6 @@ export class PortalRiskKabuluController {
     @Put(':id') duzelt(@Param('id') id: string, @Body() dto: RiskKabuluTalebiDto, @CurrentUser() user: any) { return this.kabuller.duzelt(id, dto, user); }
     @Post(':id/workflow') async islem(@Param('id') id: string, @Body() dto: RiskKabuluIslemDto, @CurrentUser() user: any) {
         await this.kabuller.portaldaGetir(id, user);
-        return this.kabuller.islem(id, dto.islem, dto.not, user);
+        return this.kabuller.islem(id, dto.islem, dto.not, user, dto.sifre);
     }
 }

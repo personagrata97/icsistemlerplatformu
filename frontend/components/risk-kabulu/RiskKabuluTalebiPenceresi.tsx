@@ -43,14 +43,14 @@ export default function RiskKabuluTalebiPenceresi({ baslik, altBaslik, kayit, il
     const eksik = talep.gerekce.trim().length < 50 || talep.onlem.trim().length < 20 || !talep.bitisTarihi || gec;
     return (
         <Modal
-            isOpen onClose={onClose} title={baslik} altBaslik={altBaslik} size="lg" isBusy={bekliyor} kaydedilmemis={!!(talep.gerekce || talep.onlem) && !ilk}
+            key={engel ? 'engel' : 'talep'} isOpen onClose={onClose} title={baslik} altBaslik={altBaslik} size="lg" isBusy={bekliyor} kaydedilmemis={!!(talep.gerekce || talep.onlem) && !ilk}
             footer={<ModalFooter onCancel={onClose} cancelText={engel ? 'Kapat' : undefined} submitText={engel ? undefined : 'Gönder'} loading={bekliyor} disabled={eksik || okunuyor || !!engel} onSubmit={engel ? undefined : () => onGonder(talep)} />}
         >
             {okunuyor ? <LoadingState message="Yükleniyor..." /> : engel ? <Alert variant="warning" title="Risk kabulü istenemiyor" description={engel} /> : (
                 <div className="space-y-4">
                     <Alert
                         title={hazirlik ? kararYolu(hazirlik) : 'Düzelttiğiniz talep Risk Yönetiminin görüşüne gider.'}
-                        description="Mevzuata aykırılık ve suistimal için risk kabulü istenemez. Talep reddedilirse riski gidermek için aksiyon alırsınız."
+                        description="Mevzuata aykırılık ve suistimal için risk kabulü istenemez. Talep reddedilirse tespite itiraz edemezsiniz, riski gidermek için aksiyon alırsınız."
                     />
                     <FormTextarea
                         label="Riski neden kabul etmek istiyorsunuz?" required rows={4} maxLength={4000} helperText="Riskin neden giderilemediğini ve doğurabileceği zararı yazın. En az 50 karakter."

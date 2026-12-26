@@ -15,11 +15,12 @@ import { PrismaService } from '../common/prisma.service';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { tarihYaz } from '../common/tarih';
 import { EksiklikService } from '../control/eksiklik.service';
+import { type ImzaliBelge, ImzaService } from '../imza/imza.service';
 import { makaminKisileri, orgBirimleri, type OnayMakami, onaySirasi, type OrgBirimi, riskBirimiMi } from './onay-makami';
 import {
     kaynakSahibi, RISK_KABULU, RISK_KABULU_ADI, RISK_KABULU_ISLEMLERI, riskKabuluAkisi, type RiskKabuluBaglami, type RiskKabuluIslemi, type RiskKabuluKaynagi, TALEP_REDDEDILDI, TALEP_SURUYOR,
 } from './risk-kabulu-akisi';
-import { FORM_ADI, riskKabulFormu } from './risk-kabul-formu';
+import { FORM_ADI, imzalanacakForm, imzasizForm, sonucuYaz } from './risk-kabul-formu';
 import { belgedekiBirim } from '../common/modul-birimi';
 import type { RiskKabuluTalebiDto } from './risk-kabulu.dto';
 
@@ -48,7 +49,7 @@ export class RiskKabuluService implements OnModuleInit {
     private readonly logger = new Logger(RiskKabuluService.name);
 
     constructor(
-        private prisma: PrismaService, private kayitlar: AuditLogService, private bildirimler: NotificationService, private bulgular: FindingWorkflowService, private eksiklikler: EksiklikService,
+        private prisma: PrismaService, private kayitlar: AuditLogService, private bildirimler: NotificationService, private bulgular: FindingWorkflowService, private eksiklikler: EksiklikService, private imzalar: ImzaService,
     ) { }
 
     onModuleInit() {
@@ -97,11 +98,15 @@ export class RiskKabuluService implements OnModuleInit {
         return this.prisma.riskKabulu.findMany({ where: { kaynak, kayitId: { in: kayitIdleri }, durum: { in: TALEP_SURUYOR } }, select: { id: true, kayitId: true, durum: true } });
     }
 
-    /** Kaydın son tebliğinden sonra reddedilen ya da kabul edilen talebi */
-    talepSonucu(kaynak: RiskKabuluKaynagi, kayitId: string, tebligTarihi: Date | null) {
-        return this.prisma.riskKabulu.findFirst({
-            where: { kaynak, kayitId, durum: { in: [...TALEP_REDDEDILDI, RISK_KABULU.KABUL] }, ...(tebligTarihi && { created_at: { gte: tebligTarihi } }) }, orderBy: { created_at: 'desc' }, select: { id: true, durum: true },
+    /** Kaydın son tebliğinden sonra sonuçlanan talepleri. Geri çekilen talep sayılmaz. */
+    async kaydinSonuclari(kaynak: RiskKabuluKaynagi, kayitId: string, tebligTarihi: Date | null) {
+        const bitenler = await this.prisma.riskKabulu.findMany({
+            where: { kaynak, kayitId, durum: { in: [...TALEP_REDDEDILDI, RISK_KABULU.KABUL, RISK_KABULU.SONA_ERDI] }, ...(tebligTarihi && { created_at: { gte: tebligTarihi } }) },
+            orderBy: { created_at: 'desc' }, select: { id: true, durum: true, sonucNotu: true, sonucTarihi: true },
         });
+        const sonaErdi = bitenler.find(x => x.durum === RISK_KABULU.SONA_ERDI);
+        // Kabul sona erince yeniden talep açılabilir, ret ve kabul yeni talebi kapatır.
+        return { sonuc: bitenler.find(x => x.durum !== RISK_KABULU.SONA_ERDI) ?? null, sonaErdi, istendi: bitenler.length > 0 };
     }
 
     private portalKosulu(user: any): Prisma.RiskKabuluWhereInput {
@@ -118,10 +123,10 @@ export class RiskKabuluService implements OnModuleInit {
     private satir({ sonHatirlatma: _, asamaTarihi: __, ...k }: Kabul) { return { ...k, onaylar: onaylari(k) }; }
 
     private async detay(k: Kabul, user: any) {
-        const [baglam, bolumler, history, makam] = await Promise.all([
-            this.baglam(k), this.kaydinMetni(k), this.kayitlar.getHistory({ targetType: 'RiskKabulu', targetId: k.id }), k.onayBirimi ? this.makam(k) : null,
+        const [baglam, bolumler, history, makam, belge] = await Promise.all([
+            this.baglam(k), this.kaydinMetni(k), this.kayitlar.getHistory({ targetType: 'RiskKabulu', targetId: k.id }), k.onayBirimi ? this.makam(k) : null, this.imzalar.aktif('RiskKabulu', k.id),
         ]);
-        return { ...this.satir(k), bolumler, history, onaylayacaklar: makam?.kisiler.map(x => x.ad) ?? [], islemler: riskKabuluAkisi.sunulan(baglam, user, null) };
+        return { ...this.satir(k), bolumler, history, onaylayacaklar: makam?.kisiler.map(x => x.ad) ?? [], imza: this.imzalar.gorunum(belge, user), islemler: riskKabuluAkisi.sunulan(baglam, user, null) };
     }
 
     /** Risk Kabul Formu. Talebi görebilen herkes indirir. */
@@ -131,10 +136,19 @@ export class RiskKabuluService implements OnModuleInit {
             : await this.bul(id);
         if (!k) throw new NotFoundException('Risk kabulü talebi bulunamadı.');
         if (!portal && !yetkiliMi(user, 'RISK:VIEW')) await this.kaydiGorur(k.kaynak as RiskKabuluKaynagi, k.kayitId, user);
-        const tespit = (await this.kaydinMetni(k)).find(x => x.baslik === 'Tespit')?.metin;
-        const icerik = await riskKabulFormu({ ...k, onaylar: onaylari(k) }, tespit, await belgedekiBirim(this.prisma, 'risk')), ad = `${k.kayitNo || k.konu} - ${FORM_ADI}`;
+        const kayit = { ...k, onaylar: onaylari(k) }, belge = await this.imzalar.aktif('RiskKabulu', id), ad = this.formAdi(k);
+        const icerik = belge ? await this.imzalar.ciz(belge, 'pdf', b => sonucuYaz(b, kayit)) : await imzasizForm(kayit, await this.tespit(k), await belgedekiBirim(this.prisma, 'risk'));
         await this.kayitlar.createLog({ action: 'BELGE_İNDİRİLDİ', details: ad, targetType: 'RiskKabulu', targetId: id, user });
         return { icerik, ad, bicim: 'pdf' as const };
+    }
+
+    private formAdi = (k: Kabul) => `${k.kayitNo || k.konu} - ${FORM_ADI}`;
+    private tespit = async (k: Kabul) => (await this.kaydinMetni(k)).find(x => x.baslik === 'Tespit')?.metin;
+
+    /** Form yönetici onayına gelince imzaya açılır. Yönetici, onay verirken bu metni imzalar. */
+    private async imzayaAc(id: string) {
+        const k = await this.bul(id);
+        await this.imzalar.imzayaAc('RiskKabulu', id, this.formAdi(k), imzalanacakForm({ ...k, onaylar: onaylari(k) }, await this.tespit(k), await belgedekiBirim(this.prisma, 'risk')), [{ unvan: k.onayBirimi! }], 'SISTEM');
     }
 
     /** Görüş ve onay verecek kişinin okuyacağı tespit */
@@ -183,7 +197,7 @@ export class RiskKabuluService implements OnModuleInit {
 
     private async talepEngeli({ kaynak, id, tebligTarihi }: KabulKaydi): Promise<string | null> {
         if ((await this.surenTalep(kaynak, [id])).length) return 'Bu kayıt için sonucu beklenen bir risk kabulü talebiniz var.';
-        const sonuc = await this.talepSonucu(kaynak, id, tebligTarihi);
+        const { sonuc } = await this.kaydinSonuclari(kaynak, id, tebligTarihi);
         return sonuc && TALEP_REDDEDILDI.includes(sonuc.durum) ? 'Bu kayıt için risk kabulü talebiniz reddedildi, yeniden istenemez. Riski gidermek için aksiyon alın.' : null;
     }
 
@@ -206,6 +220,7 @@ export class RiskKabuluService implements OnModuleInit {
             }, include: ALANLAR,
         });
         await this.logla(k, 'Risk kabulü istendi', `Kabulün bitişi: ${tarihYaz(bitisTarihi)}.`);
+        if (!riskGorusu) await this.imzayaAc(k.id);
         await this.siradakineBildir(k);
         await this.kaynagaBildir(k, 'Birim risk kabulü istedi', `${k.birim}, ${adi(k)}.`);
         return k.id;
@@ -222,19 +237,25 @@ export class RiskKabuluService implements OnModuleInit {
 
     // ------------------------------------------------------------ İşlemler
 
-    async islem(id: string, islem: RiskKabuluIslemi, not: string | undefined, user: any) {
+    async islem(id: string, islem: RiskKabuluIslemi, not: string | undefined, user: any, sifre?: string) {
         const k = await this.bul(id), kaynak = k.kaynak as RiskKabuluKaynagi;
         if (kaynak === 'TEFTIS' && islem === 'DURDUR') await this.kaydinTalepleri(kaynak, k.kayitId, user);
         const metin = riskKabuluAkisi.denetle(islem, await this.baglam(k), user, null, not, 'Talebin');
+        let belge: ImzaliBelge | undefined;
+        if (islem === 'ONAYLA') {
+            if (!(await this.imzalar.aktif('RiskKabulu', id))) await this.imzayaAc(id);
+            belge = await this.imzalar.akisImzasiniDenetle('RiskKabulu', id, sifre ?? '', user.id);
+        }
         const kisi = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { displayName: true, title: true } });
         const simdi = new Date(), gorus = { gorusMetni: metin, gorusVerenId: user.id, gorusTarihi: simdi }, son = { sonucNotu: metin, sonucTarihi: simdi, sonucVeren: kisi.displayName, sonucVerenUnvan: kisi.title, onayBirimi: null };
         if (islem === 'OLUMLU_GORUS') {
             const { sira, eksik } = await this.sira(k), onayBirimi = sira[0]?.birim;
             if (!onayBirimi) throw new ConflictException(makamEksik(eksik));
             await this.yaz(k, islem, { ...gorus, gorus: 'OLUMLU', durum: RISK_KABULU.ONAYDA, onayBirimi }, metin!);
+            await this.imzayaAc(id);
             await this.siradakineBildir(await this.bul(id));
         } else if (islem === 'ONAYLA') {
-            await this.onayla(k, metin!, user, kisi.title);
+            await this.onayla(k, metin!, user, kisi.title, belge!);
         } else if (islem === 'IADE_ET') {
             await this.yaz(k, islem, { durum: RISK_KABULU.IADEDE, sonucNotu: metin }, metin!);
             await this.birime(k, 'Risk kabulü talebiniz iade edildi', metin!, 'warning');
@@ -253,23 +274,25 @@ export class RiskKabuluService implements OnModuleInit {
         } else {
             throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         }
+        if (k.durum === RISK_KABULU.ONAYDA && islem !== 'ONAYLA') await this.imzalar.gecersizKil('RiskKabulu', id, 'Talep onaylanmadan bittiği için');
         return { success: true };
     }
 
-    private async onayla(k: Kabul, metin: string, user: any, unvan: string | null) {
+    private async onayla(k: Kabul, metin: string, user: any, unvan: string | null, belge: ImzaliBelge) {
         const simdi = new Date(), birim = k.onayBirimi!, onay: KabulOnayi = { birim, kisiId: user.id, ad: user.displayName, unvan, tarih: simdi.toISOString(), not: metin };
         const { sira, eksik } = await this.sira(k), son = sira[sira.length - 1], onaylar = JSON.stringify([...onaylari(k), onay]);
         if (!son) throw new ConflictException(makamEksik(eksik));
         const sonraki = sira.length > 1 && son.birim !== birim && !son.kisiler.some(x => x.id === user.id) ? son.birim : null;
         if (gunAnahtari(k.bitisTarihi) <= gunAnahtari(simdi)) throw new ConflictException('Talep edilen bitiş tarihi geçti. Talebi reddedin, birim aksiyon alsın.');
+        const imzala = (tx: Prisma.TransactionClient) => this.imzalar.akistaImzala(tx, belge, { userId: user.id, ad: user.displayName, unvan, makam: birim, aciklama: metin, tarih: simdi, sonrakiMakam: sonraki });
         if (sonraki) {
-            await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: sonraki }, `${birim}: ${metin}`);
+            await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: sonraki }, `${birim}: ${metin}`, imzala);
             return this.siradakineBildir(await this.bul(k.id));
         }
         const karar = { kabulEden: `${user.displayName}, ${birim}`, gerekce: k.gerekce, tarih: simdi, bitis: k.bitisTarihi, kisiId: user.id };
         if (k.kaynak === 'TEFTIS') await this.bulgular.riskKabulEdildi(k.kayitId, karar);
         else await this.eksiklikler.riskKabulEdildi(k.kayitId, karar);
-        await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: null, durum: RISK_KABULU.KABUL, sonucTarihi: simdi }, `${birim}: ${metin}`);
+        await this.yaz(k, 'ONAYLA', { onaylar, onayBirimi: null, durum: RISK_KABULU.KABUL, sonucTarihi: simdi }, `${birim}: ${metin}`, imzala);
         const ileti = `${adi(k)}. Bitiş: ${tarihYaz(k.bitisTarihi)}. Onaylayan: ${user.displayName}.`;
         await this.birime(k, 'Risk kabul edildi', ileti, 'success');
         await this.kaynagaBildir(k, 'Birimin risk kabulü onaylandı', `${k.birim}, ${ileti}`);
@@ -277,10 +300,14 @@ export class RiskKabuluService implements OnModuleInit {
     }
 
     /** Durum bu sırada değiştiyse yazmaz. */
-    private async yaz(k: Kabul, islem: RiskKabuluIslemi, data: Prisma.RiskKabuluUncheckedUpdateManyInput, ayrinti: string) {
-        const { count } = await this.prisma.riskKabulu.updateMany({ where: { id: k.id, durum: k.durum, onayBirimi: k.onayBirimi }, data: { ...data, asamaTarihi: new Date() } });
-        if (!count) throw new ConflictException('Talep bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+    private async yaz(k: Kabul, islem: RiskKabuluIslemi, data: Prisma.RiskKabuluUncheckedUpdateManyInput, ayrinti: string, birlikte?: (tx: Prisma.TransactionClient) => Promise<() => Promise<unknown>>) {
+        const imzaKaydi = await this.prisma.$transaction(async tx => {
+            const { count } = await tx.riskKabulu.updateMany({ where: { id: k.id, durum: k.durum, onayBirimi: k.onayBirimi }, data: { ...data, asamaTarihi: new Date() } });
+            if (!count) throw new ConflictException('Talep bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+            return birlikte?.(tx);
+        });
         await this.logla(k, RISK_KABULU_ISLEMLERI[islem].kayit, ayrinti);
+        await imzaKaydi?.();
         await akisIlerledi('RISK_KABULU', k.id);
     }
 
@@ -308,7 +335,7 @@ export class RiskKabuluService implements OnModuleInit {
     private birime = (k: Kabul, title: string, description: string, type: NotificationPayload['type']) =>
         birimeBildir(this.prisma, YANIT[k.kaynak as RiskKabuluKaynagi], k.birim, null, { title, description, type, category: 'Risk Kabulü', link: `/portal/risk-kabulleri/${k.id}` });
     private kaynagaBildir = (k: Kabul, title: string, description: string) =>
-        this.bildirimler.notifyByPermission(kaynakSahibi(k.kaynak as RiskKabuluKaynagi), { title, description, type: 'info', category: 'Risk Kabulü', module: MODUL[k.kaynak as RiskKabuluKaynagi], link: `${KAYIT_YOLU[k.kaynak as RiskKabuluKaynagi]}${k.kayitId}` });
+        this.bildirimler.notifyByPermission(kaynakSahibi(k.kaynak as RiskKabuluKaynagi), { title, description, type: 'info', category: 'Risk Kabulü', module: MODUL[k.kaynak as RiskKabuluKaynagi], link: `${KAYIT_YOLU[k.kaynak as RiskKabuluKaynagi]}${k.kayitId}${k.kaynak === 'TEFTIS' ? '?tab=conciliation' : ''}` });
 
     // ------------------------------------------------------------ Süre
 
@@ -329,6 +356,7 @@ export class RiskKabuluService implements OnModuleInit {
                 const [yeni] = (await this.sira(k)).sira;
                 if (yeni && yeni.birim !== k.onayBirimi) {
                     await this.prisma.riskKabulu.update({ where: { id: k.id }, data: { onayBirimi: yeni.birim, asamaTarihi: bugun } });
+                    await this.imzalar.bekleyenMakamiDegistir('RiskKabulu', k.id, yeni.birim);
                     await this.siradakineBildir({ ...k, onayBirimi: yeni.birim });
                 }
                 return;

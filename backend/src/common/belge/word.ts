@@ -150,8 +150,9 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
                 const l = kisiler.slice(i, i + 3);
                 govde.push(tamEn([new TableRow({ cantSplit: true, children: l.map(k => hucre([
                     ...(k.imza === undefined ? [p([], { sonra: 700 })] : []),
-                    p(yazi(k.ad || k.unvan, { kalin: true })), ...(k.ad ? [p(yazi(k.unvan, { punto: 8.5, renk: '64748B' }))] : []),
+                    p(yazi(k.ad || k.unvan, { kalin: true })), ...[k.ad && k.unvan, k.makam].filter((x): x is string => !!x).map(x => p(yazi(x, { punto: 8.5, renk: '64748B' }))),
                     ...(k.imza === undefined ? [] : [p(yazi(imzaMetni(k.imza), { punto: 8, renk: '64748B' }))]),
+                    ...(k.aciklama ? [p(yazi(k.aciklama, { punto: 8.5 }))] : []),
                 ])) })], l.map(() => 1)));
             }
         },

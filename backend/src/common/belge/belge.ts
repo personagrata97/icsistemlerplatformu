@@ -115,7 +115,7 @@ export function sutunHizasi(degerler: string[]): Hiza {
  * Belgenin altındaki imza. `imza` boş bırakılırsa belge sistem dışında imzalanır ve yer ayrılır;
  * tarih verilirse elektronik ortamda imzalanmıştır, null ise imzası bekleniyordur.
  */
-export interface Imzaci { ad?: string | null; unvan: string; imza?: Date | null }
+export interface Imzaci { ad?: string | null; unvan: string; /** İmzanın adına atıldığı birim */ makam?: string | null; aciklama?: string | null; imza?: Date | null }
 export const imzaMetni = (i: Date | null) => (i ? `Elektronik ortamda imzalandı\n${tarihSaatYaz(i)}` : 'İmza bekleniyor');
 
 export interface BulguYazimi { anahtar?: string; baslik: string; etiketler: [string, Renk][]; kunye: [string, string | null | undefined][]; alanlar: [string, Hucre][] }
@@ -515,20 +515,26 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         /** İmza yerleri yan yana durur, sayfa sonunda bölünmez. */
         imza(kisiler: Imzaci[]) {
             if (!kisiler.length) return;
-            const sistemde = kisiler.some(k => k.imza !== undefined), boy = sistemde ? 58 : 80;
-            yer(boy + 30);
-            belge.altBaslik(kisiler.length > 1 ? 'İmzalar' : 'İmza', boy + 18);
             const n = Math.min(3, Math.max(kisiler.length, 2)), g = (alan - 24 * (n - 1)) / n;
-            for (let i = 0; i < kisiler.length; i += n) {
-                yer(boy);
-                kisiler.slice(i, i + n).forEach((k, j) => {
-                    const x = KENAR + j * (g + 24), ust = y + (sistemde ? 0 : 44);
+            const satirlari = (k: Imzaci): [string, Yazi, number, string][] => [
+                [temizle(k.ad || k.unvan), 'O', 9.5, R.metin],
+                ...[k.ad && k.unvan, k.makam].filter((x): x is string => !!x).map(x => [temizle(x), 'N', 8.5, R.soluk] as [string, Yazi, number, string]),
+                ...(k.imza !== undefined ? [[imzaMetni(k.imza), 'N', 8, k.imza ? ETIKET.yesil.yazi : ETIKET.turuncu.yazi] as [string, Yazi, number, string]] : []),
+                ...(k.aciklama ? [[temizle(k.aciklama), 'N', 8.5, R.ikincil] as [string, Yazi, number, string]] : []),
+            ];
+            const sistemde = kisiler.some(k => k.imza !== undefined), siralar = kisiler.flatMap((_, i) => (i % n ? [] : [kisiler.slice(i, i + n)]));
+            const boyu = (l: Imzaci[]) => (sistemde ? 14 : 52) + Math.max(...l.map(k => satirlari(k).reduce((t, [s, yazi, punto]) => t + boy(s, g, yazi, punto) + 1, 0)));
+            yer(boyu(siralar[0]) + 30);
+            belge.altBaslik(kisiler.length > 1 ? 'İmzalar' : 'İmza', boyu(siralar[0]) + 18);
+            for (const l of siralar) {
+                yer(boyu(l));
+                l.forEach((k, j) => {
+                    const x = KENAR + j * (g + 24);
+                    let ust = y + (sistemde ? 0 : 44);
                     if (!sistemde) cizgi(x, ust - 6, x + Math.min(g, 170), '#94a3b8');
-                    yaz(temizle(k.ad || k.unvan), x, ust, g, { yazi: 'O', punto: 9.5 });
-                    if (k.ad) yaz(temizle(k.unvan), x, ust + 14, g, { punto: 8.5, renk: R.soluk });
-                    if (k.imza !== undefined) yaz(imzaMetni(k.imza), x, ust + 28, g, { punto: 8, renk: k.imza ? ETIKET.yesil.yazi : ETIKET.turuncu.yazi });
+                    for (const [s, yazi, punto, renk] of satirlari(k)) { yaz(s, x, ust, g, { yazi, punto, renk }); ust += boy(s, g, yazi, punto) + 1; }
                 });
-                y += boy;
+                y += boyu(l);
             }
         },
         bosluk(n: number) { y += n; },

@@ -10,7 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { auditApi, type BulguAkisi, type BulguIslemi } from '@/lib/audit-api';
 
 interface BulguIslemleriProps {
-    bulgu: { id: string | number; code?: string | null; title: string; status: string; dueDate?: string | null; extensionRequests?: Array<{ status: string }> };
+    bulgu: { id: string | number; code?: string | null; title: string; status: string; dueDate?: string | null; /** Sayfa her okuduğunda değişir, düğmeler de yeniden okunur */ okundu?: number; extensionRequests?: Array<{ status: string }> };
     /** İşlem yapıldıktan sonra kayıt yeniden okunmalıdır */
     onDegisti: () => void;
     onDuzenle?: () => void;
@@ -49,7 +49,7 @@ export default function BulguIslemleri({ bulgu, onDegisti, onDuzenle }: BulguIsl
     return (
         <AkisIslemleri<BulguIslemi, BulguAkisi>
             kayit={ad}
-            surum={`${id}|${bulgu.status}|${bulgu.extensionRequests?.length ?? 0}`}
+            surum={`${id}|${bulgu.status}|${bulgu.extensionRequests?.length ?? 0}|${bulgu.okundu ?? ''}`}
             oku={() => auditApi.getFindingWorkflow(id)}
             uygula={(islem, not) => auditApi.applyFindingWorkflow(id, islem, not)}
             basarili={BASARILI}

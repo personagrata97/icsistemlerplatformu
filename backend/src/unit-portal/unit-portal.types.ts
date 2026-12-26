@@ -33,13 +33,15 @@ export interface PortalDetayi extends PortalKaydi {
     yanit: { gorus: string; gorusKodu: string; aciklama: string; noktalar: KatilmamaNoktasi[]; degerlendirme: string | null; tarih: Date | null } | null;
     /** Kısmen katılan birimin seçebileceği noktalar */
     katilmamaNoktalari: { kod: Nokta; ad: string }[];
-    /** Bu tebliğe yapılan itiraz reddedildi, birim yeniden itiraz edemez */
-    itirazEdemez?: boolean;
+    /** Birim tespite itiraz edemiyorsa nedeni */
+    itirazEngeli?: string | null;
     aksiyonlar: { id: string | null; tanim: string; termin: Date | null; sorumlu: string | null; durum: string | null }[];
     kanitlar: { id: string; ad: string; aciklama: string | null; tarih: Date; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
     sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; ustOnaylayan: string | null; tarih: Date }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: Date }[];
     islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean; riskKabulu?: boolean };
     /** Son tebliğden sonra reddedilen ya da kabul edilen risk kabulü talebi */
-    kabulSonucu?: { id: string; durum: string } | null;
+    kabulSonucu?: { id: string; durum: string; sonucNotu: string | null; /** Birim bu sonuçtan sonra yanıt vermedi */ yeni: boolean } | null;
+    /** Kayıt, yanıtı iade edildiği için değil risk kabulü sona erdiği için yeniden açıldı */
+    kabulSonaErdi?: boolean;
 }

@@ -50,7 +50,7 @@ describe('Birimi kim yanıtlar', () => {
         akis.onModuleInit();
         bulgular = new FindingService(db, kayit, akis, {} as any, {} as any);
         takip = new BulguTakibiService(db, akis, kayit, bildirim);
-        portal = new UnitPortalService(db, bulgular, {} as any, {} as any, kayit, bildirim, {} as any, new RiskKabuluService(db, kayit, bildirim, akis, {} as any));
+        portal = new UnitPortalService(db, bulgular, {} as any, {} as any, kayit, bildirim, {} as any, new RiskKabuluService(db, kayit, bildirim, akis, {} as any, {} as any));
     }, 60000);
     afterAll(() => { jest.useRealTimers(); return kapat(); });
     beforeEach(async () => {
@@ -190,7 +190,7 @@ describe('Birimi kim yanıtlar', () => {
         const ret = await bulgu(), kabul = await bulgu();
         await portal.respond('TEFTIS', ret.id, itiraz, c);
         await karar(ret.id, 'REDDEDILDI');
-        expect(await portal.detail('TEFTIS', ret.id, c)).toMatchObject({ itirazEdemez: true, iadeGerekcesi: 'Tutanaklar yeniden incelendi.' });
+        expect(await portal.detail('TEFTIS', ret.id, c)).toMatchObject({ itirazEngeli: expect.stringContaining('yeniden itiraz'), iadeGerekcesi: 'Tutanaklar yeniden incelendi.' });
         await expect(portal.respond('TEFTIS', ret.id, itiraz, c)).rejects.toThrow('yeniden itiraz edemezsiniz');
         await portal.respond('TEFTIS', kabul.id, itiraz, c);
         await karar(kabul.id, 'KABUL_EDILDI');

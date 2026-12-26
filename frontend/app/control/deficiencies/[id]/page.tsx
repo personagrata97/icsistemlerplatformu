@@ -55,7 +55,7 @@ export default function EksiklikDetaySayfasi() {
     if (!e) return <EmptyState icon={AlertOctagon} title="Eksiklik bulunamadı" description="Kayıt silinmiş olabilir." />;
 
     // Üst yönetim kararı yalnızca uzlaşılamayan eksikliğin adımıdır.
-    const adimlar = ['TASLAK', 'BIRIMDE', 'YANITLANDI', ...(e.status === 'UST_YONETIMDE' || e.kararTarihi ? ['UST_YONETIMDE'] : []), ...(e.riskKabul ? [] : ['AKSIYONDA']), 'KAPANDI'];
+    const adimlar = ['TASLAK', 'BIRIMDE', ...(e.riskKabul ? [] : ['YANITLANDI', ...(e.status === 'UST_YONETIMDE' || e.kararTarihi ? ['UST_YONETIMDE'] : []), 'AKSIYONDA']), 'KAPANDI'];
     const secili = e.aksiyonlar.find(a => a.id === aksiyonId);
     const planOnerisi = e.status === 'YANITLANDI' && e.aksiyonlar.length > 0;
 
@@ -107,8 +107,8 @@ export default function EksiklikDetaySayfasi() {
                             </MetinBolumu>
                         )}
                         <MetinBolumu baslik="İç Kontrolün Görüşü">{e.yanitDegerlendirmesi}</MetinBolumu>
-                        {e.kararTarihi && (
-                            <MetinBolumu baslik={e.riskKabul ? 'Risk Kabulü' : 'Üst Yönetim Kararı'} alt={[!e.riskKabul && 'Aksiyon alınacak', e.kararMakami, formatDate(e.kararTarihi)].filter(Boolean).join(' · ')}>{e.kararGerekcesi}</MetinBolumu>
+                        {e.kararTarihi && !e.riskKabul && (
+                            <MetinBolumu baslik="Üst Yönetim Kararı" alt={['Aksiyon alınacak', e.kararMakami, formatDate(e.kararTarihi)].filter(Boolean).join(' · ')}>{e.kararGerekcesi}</MetinBolumu>
                         )}
                         <MetinBolumu baslik={e.status === 'IPTAL' ? 'Geri Çekme Gerekçesi' : 'Kapanış Değerlendirmesi'} alt={kimNeZaman(e.closedBy?.displayName, e.closedAt)}>{e.closingRemarks}</MetinBolumu>
                         <KaydinRiskKabulleri kaynak="KONTROL" kayitId={e.id} surum={e.status} onDegisti={yukle} />

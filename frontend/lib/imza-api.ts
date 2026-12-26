@@ -5,7 +5,7 @@ import { istek } from './http';
 /** backend/src/imza/imza.service.ts ile aynı tutulur */
 export const IMZA = { BEKLIYOR: 'İmza Bekliyor', TAMAM: 'İmzalandı' } as const;
 
-export interface Imza { id: string; ad: string | null; unvan: string; imzaTarihi: string | null; cikarmaGerekcesi: string | null }
+export interface Imza { id: string; ad: string | null; unvan: string; /** İmzanın adına atıldığı birim */ makam: string | null; aciklama: string | null; imzaTarihi: string | null; cikarmaGerekcesi: string | null }
 export interface BelgeImzasi {
     id: string; ad: string; durum: string; yontem: 'SISTEM' | 'DISARIDA'; acilis: string;
     /** Sıra oturum sahibinde */ imzalayabilir: boolean; yonetebilir: boolean; imzalar: Imza[];

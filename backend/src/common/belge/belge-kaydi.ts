@@ -24,11 +24,13 @@ export function belgeKaydet(ayar: BelgeAyari): { yazici: BelgeYazici; metin: () 
     return { yazici: { ...yazici, imza: () => undefined, bitir: async () => Buffer.alloc(0) } as unknown as BelgeYazici, metin: () => JSON.stringify(kayit) };
 }
 
-export function belgeCiz(metin: string, dosya: 'pdf' | 'docx', imzacilar: Imzaci[]): Promise<Buffer> {
+/** İmzalardan sonra olanlar (kabulün sona ermesi gibi) imzalanan metne karışmasın diye imzaların altına yazılır. */
+export function belgeCiz(metin: string, dosya: 'pdf' | 'docx', imzacilar: Imzaci[], sonrasi?: (b: BelgeYazici) => void): Promise<Buffer> {
     const { ayar, bolumler } = JSON.parse(metin) as BelgeKaydi;
     const b: BelgeYazici = dosya === 'docx' ? wordKur(ayar) : belgeKur(ayar);
     for (const [ad, girdi] of bolumler) if ((BOLUMLER as readonly string[]).includes(ad)) (b as any)[ad](...(ad === 'tablo' ? [tabloyuOku(girdi[0] as never)] : girdi));
     b.imza(imzacilar);
+    sonrasi?.(b);
     return b.bitir();
 }
 

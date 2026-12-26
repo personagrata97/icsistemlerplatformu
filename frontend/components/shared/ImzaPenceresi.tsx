@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { FileText } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
-import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { imzaApi, type BelgeImzasi } from '@/lib/imza-api';
 import ImzaListesi from './ImzaListesi';
+import SifreAlani from './SifreAlani';
 
 /** Belgenin imza durumu; sıra oturum sahibindeyse şifresiyle imzaladığı pencere */
 export default function ImzaPenceresi({ belge, onAc, onKapat, onDegisti }: { belge: BelgeImzasi; /** Belgeyi okumak için indirir */ onAc: () => Promise<unknown>; onKapat: () => void; onDegisti: () => void }) {
@@ -49,7 +49,7 @@ export default function ImzaPenceresi({ belge, onAc, onKapat, onDegisti }: { bel
                 <ImzaListesi belge={belge} onDegisti={() => { onDegisti(); onKapat(); }} />
                 {belge.imzalayabilir && (
                     <form onSubmit={e => { e.preventDefault(); imzala(); }}>
-                        <FormInput label="Şifreniz" type="password" autoComplete="current-password" required value={sifre} onChange={e => setSifre(e.target.value)} helperText="Sisteme girerken kullandığınız şifre" />
+                        <SifreAlani value={sifre} onChange={setSifre} />
                     </form>
                 )}
             </div>

@@ -1,4 +1,6 @@
 import { belgeKur, durumRengi, riskRengi } from '../common/belge/belge';
+import { belgeKaydet } from '../common/belge/belge-kaydi';
+import type { BelgeYazici } from '../common/belge/word';
 import { tarihSaatYaz, tarihYaz } from '../common/tarih';
 import { RISK_KABULU_ADI, TALEP_SURUYOR } from './risk-kabulu-akisi';
 
@@ -11,32 +13,44 @@ export interface FormKaydi {
 
 export const FORM_ADI = 'Risk Kabul Formu';
 
-/** Talebi, Risk Yönetiminin görüşünü ve yönetici onaylarını tek sayfada toplar. Sonucu beklenen talebin formunda "Taslak" yazar. */
-export function riskKabulFormu(k: FormKaydi, tespit: string | undefined, birim: string): Promise<Buffer> {
-    const b = belgeKur({ ad: FORM_ADI, kayit: [k.kayitNo, k.birim].filter(Boolean).join(' · '), birim, filigran: TALEP_SURUYOR.includes(k.durum) && 'TASLAK' });
-    const durum = RISK_KABULU_ADI[k.durum];
+const ayar = (k: FormKaydi, birim: string) => ({ ad: FORM_ADI, kayit: [k.kayitNo, k.birim].filter(Boolean).join(' · '), birim });
+
+function talebiYaz(b: BelgeYazici, k: FormKaydi, tespit: string | undefined, durum?: string) {
     b.belgeBasligi(k.konu, FORM_ADI);
     b.bilgi([
-        [k.kaynak === 'TEFTIS' ? 'Bulgu No' : 'Eksiklik No', k.kayitNo], ['Birim', k.birim], ['Kabulün Bitiş Tarihi', tarihYaz(k.bitisTarihi)],
-        ['Risk Seviyesi', k.seviye, riskRengi(k.seviye)], ['Durum', durum, durumRengi(durum)], ['Talep Tarihi', tarihSaatYaz(k.created_at)],
+        [k.kaynak === 'TEFTIS' ? 'Bulgu No' : 'Eksiklik No', k.kayitNo], ['Birim', k.birim], ['Risk Seviyesi', k.seviye, riskRengi(k.seviye)],
+        ['Talep Eden', [k.isteyen.displayName, k.isteyen.title].filter(Boolean).join(', ')], ['Talep Tarihi', tarihSaatYaz(k.created_at)], ['Kabulün Bitiş Tarihi', tarihYaz(k.bitisTarihi)],
+        ...(durum ? [['Durum', durum, durumRengi(durum)] as [string, string, ReturnType<typeof durumRengi>]] : []),
     ], { sutun: 3 });
     b.baslik('Birimin Talebi');
     b.alanlar([['Tespit', tespit], ['Kabul Gerekçesi', k.gerekce], ['Alınacak Önlem', k.onlem]]);
-    if (k.gorus) { b.baslik('Risk Yönetiminin Görüşü'); b.alanlar([['Görüş', k.gorus === 'OLUMLU' ? 'Olumlu' : 'Olumsuz'], ['Gerekçe', k.gorusMetni]]); }
-    if (k.onaylar.length) { b.baslik('Yönetici Onayı'); for (const o of k.onaylar) b.alanlar([['Makam', o.birim], ['Gerekçe', o.not]]); }
-    // Olumsuz görüş talebi de bitirir, aynı gerekçe iki kez yazılmaz.
-    const sonuc = k.sonucNotu && k.sonucTarihi && k.gorus !== 'OLUMSUZ' ? k.sonucTarihi : null;
-    if (sonuc) { b.baslik('Sonuç'); b.alanlar([['Durum', durum], ['Gerekçe', k.sonucNotu]]); }
-    b.baslik('İşlemi Yapanlar');
-    b.tablo({
-        kolonlar: [{ ad: 'İşlem', hiza: 'left' }, { ad: 'Ad Soyad', hiza: 'left' }, { ad: 'Ünvan', hiza: 'left' }, 'Tarih'],
-        satirlar: [
-            ['Talep', k.isteyen.displayName, k.isteyen.title, tarihSaatYaz(k.created_at)],
-            ...(k.gorusVeren ? [[k.gorus === 'OLUMLU' ? 'Olumlu görüş' : 'Olumsuz görüş', k.gorusVeren.displayName, k.gorusVeren.title, tarihSaatYaz(k.gorusTarihi!)]] : []),
-            ...k.onaylar.map(o => ['Onay', o.ad, o.unvan, tarihSaatYaz(new Date(o.tarih))]),
-            ...(sonuc && k.sonucVeren ? [[durum, k.sonucVeren, k.sonucVerenUnvan, tarihSaatYaz(sonuc)]] : []),
-        ],
-    });
-    b.paragraf('Bu işlemler sistemde, kişilerin kendi hesaplarıyla yapıldı.');
+    if (!k.gorus) return;
+    b.baslik('Risk Yönetiminin Görüşü');
+    b.alanlar([
+        ['Görüş', k.gorus === 'OLUMLU' ? 'Olumlu' : 'Olumsuz'], ['Gerekçe', k.gorusMetni],
+        ['Görüşü Veren', [k.gorusVeren?.displayName, k.gorusVeren?.title].filter(Boolean).join(', ')], ['Tarih', k.gorusTarihi && tarihSaatYaz(k.gorusTarihi)],
+    ]);
+}
+
+/** Talebin ret, durdurma ya da sona erme sonucu. Olumsuz görüş talebi de bitirir, aynı gerekçe iki kez yazılmaz. */
+export function sonucuYaz(b: BelgeYazici, k: FormKaydi) {
+    if (!k.sonucNotu || !k.sonucTarihi || k.gorus === 'OLUMSUZ') return;
+    b.baslik('Sonuç');
+    b.alanlar([['Durum', RISK_KABULU_ADI[k.durum]], ['Gerekçe', k.sonucNotu], ['İşlemi Yapan', [k.sonucVeren, k.sonucVerenUnvan].filter(Boolean).join(', ')], ['Tarih', tarihSaatYaz(k.sonucTarihi)]]);
+}
+
+/** Yöneticinin imzalayacağı metin. İmzaya açılınca değişmez. */
+export function imzalanacakForm(k: FormKaydi, tespit: string | undefined, birim: string): string {
+    const { yazici, metin } = belgeKaydet(ayar(k, birim));
+    talebiYaz(yazici, k, tespit);
+    return metin();
+}
+
+/** İmzaya açılmamış ya da imzalanmadan biten talebin formu */
+export function imzasizForm(k: FormKaydi, tespit: string | undefined, birim: string): Promise<Buffer> {
+    const b = belgeKur({ ...ayar(k, birim), filigran: TALEP_SURUYOR.includes(k.durum) && 'TASLAK' });
+    talebiYaz(b, k, tespit, RISK_KABULU_ADI[k.durum]);
+    if (k.onaylar.length) { b.baslik('Yönetici Onayı'); b.alanlar(k.onaylar.flatMap(o => [['Onaylayan', `${[o.ad, o.unvan].filter(Boolean).join(', ')}, ${o.birim}`], ['Tarih', tarihSaatYaz(new Date(o.tarih))], ['Gerekçe', o.not]] as [string, string][])); }
+    sonucuYaz(b, k);
     return b.bitir();
 }

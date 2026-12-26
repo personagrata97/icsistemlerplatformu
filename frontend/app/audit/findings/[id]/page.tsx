@@ -37,7 +37,7 @@ export default function FindingDetailPage() {
 
     const yukle = useCallback(async () => {
         try {
-            setBulgu(await auditApi.getFinding(id));
+            setBulgu({ ...await auditApi.getFinding(id), okundu: Date.now() });
         } catch (e) {
             setBulgu(null);
             showToast(getUserErrorMessage(e, 'Bulgu okunamadı.'), 'error');

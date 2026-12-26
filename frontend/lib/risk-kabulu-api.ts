@@ -1,5 +1,6 @@
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import { cagir } from './cagir';
+import type { BelgeImzasi } from './imza-api';
 import type { IslemKaydi } from './logs-api';
 
 export type RiskKabuluKaynagi = 'TEFTIS' | 'KONTROL';
@@ -26,6 +27,8 @@ export interface RiskKabuluDetayi extends RiskKabulu {
     bolumler: { baslik: string; metin: string }[];
     history: IslemKaydi[];
     onaylayacaklar: string[];
+    /** Yönetici onayındaki ya da onaylanmış formun imzaları */
+    imza: BelgeImzasi | null;
     islemler: AkisIslemi<RiskKabuluIslemi, 'TALEP'>[];
 }
 export interface RiskKabuluTalebi { gerekce: string; onlem: string; bitisTarihi: string }
@@ -37,7 +40,7 @@ export const riskKabuluApi = {
     liste: (portal: boolean) => cagir<RiskKabulu[]>(yol(portal), 'Risk kabulleri okunamadı.'),
     getir: (id: string, portal: boolean) => cagir<RiskKabuluDetayi>(`${yol(portal)}/${encodeURIComponent(id)}`, 'Risk kabulü okunamadı.'),
     kaydin: (kaynak: RiskKabuluKaynagi, kayitId: string) => cagir<RiskKabuluDetayi[]>(`risk-acceptances/record/${kaynak}/${encodeURIComponent(kayitId)}`, 'Risk kabulü talepleri okunamadı.'),
-    islem: (id: string, islem: RiskKabuluIslemi, not: string | undefined, portal: boolean) => cagir(`${yol(portal)}/${encodeURIComponent(id)}/workflow`, 'İşlem tamamlanamadı.', 'POST', { islem, not }),
+    islem: (id: string, islem: RiskKabuluIslemi, not: string | undefined, portal: boolean, sifre?: string) => cagir(`${yol(portal)}/${encodeURIComponent(id)}/workflow`, 'İşlem tamamlanamadı.', 'POST', { islem, not, sifre }),
     duzelt: (id: string, talep: RiskKabuluTalebi) => cagir(`portal/risk-acceptances/${encodeURIComponent(id)}`, 'Talep gönderilemedi.', 'PUT', talep),
     hazirlik: (kaynak: RiskKabuluKaynagi, kayitId: string) => cagir<RiskKabuluHazirligi>(`portal/items/${kaynak}/${encodeURIComponent(kayitId)}/risk-acceptance`, 'Talep bilgileri okunamadı.'),
     iste: (kaynak: RiskKabuluKaynagi, kayitId: string, talep: RiskKabuluTalebi) => cagir<{ id: string }>(`portal/items/${kaynak}/${encodeURIComponent(kayitId)}/risk-acceptance`, 'Talep gönderilemedi.', 'POST', talep),

@@ -22,6 +22,8 @@ export interface AkisIslemi<B, A, P extends string = string> {
     not?: { etiket: string; zorunlu: boolean | ((ayar: A) => boolean); enAz?: number };
     /** Kaydın durumuna göre istenen not; varsa `not` yerine geçer */
     kosulluNot?: (b: B) => { etiket: string; zorunlu: boolean; enAz?: number } | null;
+    /** İşlemi yapan kişi, belge imzalar gibi şifresini yeniden yazar */
+    sifre?: true;
     /** Not dışında bilgi isteyen işlemler kendi penceresini ve ucunu kullanır */
     pencere?: P;
     /** Sağlanmıyorsa işlem hiç sunulmaz */
@@ -46,6 +48,7 @@ export interface SunulanAkisIslemi<I extends string, P extends string = string> 
     gorunum: 'birincil' | 'ikincil' | 'tehlike' | 'kaldirma';
     pencere: P | null;
     not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
+    sifre?: true;
     engel: string | null;
     /** İşlem bir ek onaysa hangi kaydın hangi işlemi için verildiği */
     ekOnay?: { akis: string; kayitId: string; islem: string };
@@ -105,8 +108,8 @@ export function akisKur<I extends string, B extends { durum: string; ek?: EkDuru
         sunulan: (b: B, kullanici: any, ayar: A): SunulanAkisIslemi<I, P>[] => {
             const adlar = Object.keys(tablo) as I[];
             const islemler: SunulanAkisIslemi<I, P>[] = adlar.filter(islem => gecerli(islem, b, kullanici, ayar)).map(islem => {
-                const { ad, gorunum, pencere } = tablo[islem];
-                return { islem, ad, gorunum, pencere: pencere ?? null, not: notKurali(islem, ayar, b), engel: engel(islem, b, kullanici, ayar) };
+                const { ad, gorunum, pencere, sifre } = tablo[islem];
+                return { islem, ad, gorunum, pencere: pencere ?? null, not: notKurali(islem, ayar, b), ...(sifre && { sifre }), engel: engel(islem, b, kullanici, ayar) };
             });
             const ekler = b.ek ? adlar.flatMap(islem => ekOnayi(islem, b, kullanici, ayar) ?? []) : [];
             return [...islemler, ...ekler.map(({ adim, engel: neden }) => ({

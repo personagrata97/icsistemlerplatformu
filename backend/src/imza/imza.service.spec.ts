@@ -31,7 +31,7 @@ describe('Belge imzası', () => {
                 }),
             },
             user: { findUniqueOrThrow: async ({ where }: any) => ({ displayName: `Ad ${where.id}`, title: null }), findMany: async () => [{ id: 'mdr' }] },
-            audit: { findMany: async () => [{ id: 'd' }] }, generatedReport: { findMany: async () => [] }, aiDocument: { findMany: async () => [] },
+            audit: { findMany: async () => [{ id: 'd' }] }, generatedReport: { findMany: async () => [] }, aiDocument: { findMany: async () => [] }, riskKabulu: { findMany: async () => [] },
         };
         servis = new ImzaService(prisma, giris, kayit, { create: jest.fn() } as any);
     });
