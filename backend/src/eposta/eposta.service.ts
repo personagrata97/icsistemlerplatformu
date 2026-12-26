@@ -5,13 +5,12 @@ import { aramaKosulu } from '../common/arama';
 import { ayariDuzenler } from '../common/ayar-sahibi';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { kurumIciAdres } from '../common/kurum/kurum-kimligi';
-import { MODUL_ADI } from '../common/modul-birimi';
 import { parsePaginationParams } from '../common/pagination.util';
 import { PrismaService } from '../common/prisma.service';
 import { GIDEN_DURUMLARI, GidenListesiDto, MetinDto } from './eposta.dto';
 import { DURUM, GondericiService } from './gonderici.service';
-import { metniOku, platformAdresi } from './kuyruk';
-import { bloklar, doldur, duzMetin, METIN_KODLARI, MetinKodu, metinTanimi, METINLER, metniDenetle } from './sablonlar';
+import { gonderenSatirlari, metniOku, platformAdresi } from './kuyruk';
+import { bloklar, doldur, duzMetin, METIN_KODLARI, MetinKodu, metinTanimi, METINLER, metniDenetle, yaziBloklari } from './sablonlar';
 import { epostaHtml } from './tasarim';
 
 const bol = (x?: string) => (x ?? '').split(',').filter(Boolean);
@@ -39,13 +38,12 @@ export class EpostaService {
     }
 
     /** Kaydedilmemiş metnin örnek değerlerle görünüşü */
-    onizle(kod: string, { konu, metin }: Pick<MetinDto, 'konu' | 'metin'>, user: any) {
+    async onizle(kod: string, { konu, metin }: Pick<MetinDto, 'konu' | 'metin'>, user: any) {
         const t = this.bul(kod, user), hata = metniDenetle(kod as MetinKodu, konu, metin);
         if (hata) return { hata, konu: '', html: '' };
         const baslik = doldur(konu, t.alanlar);
-        if (t.tur === 'YAZI') return { hata: null, konu: baslik, yazi: duzMetin(metin, t.alanlar), html: '' };
-        const gonderen = t.modul === 'ethics' ? 'Etik Hat' : `${MODUL_ADI[t.modul as keyof typeof MODUL_ADI] ?? 'İç Sistemler Platformu'}. Bu ileti otomatik gönderildi.`;
-        return { hata: null, konu: baslik, html: epostaHtml(baslik, { bloklar: bloklar(metin, t.alanlar), dugme: t.dugme, baglanti: t.dugme && platformAdresi(), gonderen }, '/api/v1/kurum/logo') };
+        const govde = t.tur === 'YAZI' ? yaziBloklari(duzMetin(metin, t.alanlar)) : bloklar(metin, t.alanlar), gonderen = await gonderenSatirlari(this.prisma, kod as MetinKodu);
+        return { hata: null, konu: baslik, html: epostaHtml(baslik, { bloklar: govde, dugme: t.dugme, baglanti: t.dugme && platformAdresi(), gonderen }, '/api/v1/kurum/logo') };
     }
 
     async metniKaydet(kod: string, { konu, metin, acik }: MetinDto, user: any) {

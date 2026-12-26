@@ -54,7 +54,7 @@ export default function EpostaBaglantisi() {
                         <div className="w-full max-w-md"><FormInput label="Gönderilecek Adres" type="email" value={kime} onChange={e => setKime(e.target.value)} /></div>
                         <div className="flex h-[42px] items-center"><Button isLoading={bekliyor} disabled={!/^\S+@\S+\.\S+$/.test(kime.trim())} onClick={dene}>Gönder</Button></div>
                     </div>
-                    {sonuc && <Alert variant={sonuc.hata ? 'error' : 'success'} size="sm" title={sonuc.hata ? 'E-posta gönderilemedi' : 'E-posta gönderildi'} description={sonuc.hata ?? 'Gelen kutunuzda görünmüyorsa istenmeyen e-posta klasörüne bakın.'} />}
+                    {sonuc && <Alert variant={sonuc.hata ? 'error' : 'success'} size="sm" title={sonuc.hata ? 'E-posta gönderilemedi' : 'E-posta gönderildi'} description={sonuc.hata ?? 'Birkaç dakika içinde gelmezse Outlook\'ta Önemsiz E-posta klasörüne bakın. Orada da yoksa kurumun e-posta güvenlik filtresi tutmuş olabilir.'} />}
                 </div>
             </SectionCard>
         </div>

@@ -27,7 +27,7 @@ export function epostaHtml(konu: string, e: EpostaIcerigi, logo: string): string
         + `<table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width:100%;max-width:600px;border:1px solid ${CIZGI};border-radius:12px">`
         + `<tr><td style="padding:22px 28px 18px;border-bottom:3px solid ${renk}"><img src="${logo}" alt="${kacir(companyFullName)}" height="34" style="display:block;height:34px;width:auto;border:0"></td></tr>`
         + `<tr><td style="padding:26px 28px 8px"><h1 style="margin:0 0 18px;${YAZI}font-size:18px;line-height:25px;color:${KOYU}">${kacir(konu)}</h1>${e.bloklar.map(blokHtml).join('')}${dugme}</td></tr>`
-        + `<tr><td style="padding:16px 28px 20px;border-top:1px solid ${CIZGI};${YAZI}font-size:12px;line-height:18px;color:${SOLUK}">${kacir(companyFullName)}<br>${kacir(e.gonderen)}</td></tr>`
+        + `<tr><td style="padding:16px 28px 20px;border-top:1px solid ${CIZGI};${YAZI}font-size:12px;line-height:18px;color:${SOLUK}">${kacir(companyFullName)}<br>${kacir(e.gonderen).replace(/\n/g, '<br>')}</td></tr>`
         + `</table></td></tr></table></body></html>`;
 }
 

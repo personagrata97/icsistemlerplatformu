@@ -96,12 +96,10 @@ export default function MetinSayfasi() {
                     </div>
                 </SectionCard>
                 <SectionCard title="Önizleme" subtitle="Alanlar örnek bilgilerle doldurulur" icon={<Eye size={16} />} compact>
-                    {!onizleme || (!onizleme.html && !onizleme.yazi) ? <LoadingState message="Önizleme hazırlanıyor..." /> : (
+                    {!onizleme || !onizleme.html ? <LoadingState message="Önizleme hazırlanıyor..." /> : (
                         <div className="space-y-3">
                             <p className="text-sm text-slate-700"><span className="text-slate-500">Konu:</span> <span className="font-semibold">{onizleme.konu}</span></p>
-                            {onizleme.html
-                                ? <iframe title="E-postanın görünüşü" sandbox="allow-same-origin" srcDoc={onizleme.html} className="h-[560px] w-full rounded-xl border border-slate-200 bg-parlak" />
-                                : <div className="max-h-[560px] overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-800">{onizleme.yazi}</div>}
+                            <iframe title="E-postanın görünüşü" sandbox="allow-same-origin" srcDoc={onizleme.html} className="h-[560px] w-full rounded-xl border border-slate-200 bg-parlak" />
                         </div>
                     )}
                 </SectionCard>

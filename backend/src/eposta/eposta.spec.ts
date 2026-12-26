@@ -17,7 +17,7 @@ import { EpostaService } from './eposta.service';
 import { cozumle } from './gelen.service';
 import { DURUM, GondericiService } from './gonderici.service';
 import { birimAlicilari, epostaEkle } from './kuyruk';
-import { bloklar, duzMetin, METIN_KODLARI, metinTanimi, metniDenetle } from './sablonlar';
+import { bloklar, duzMetin, METIN_KODLARI, metinTanimi, metniDenetle, yaziBloklari } from './sablonlar';
 
 const U = 'emlakkatilimtfs.com.tr', a = (ad: string) => `${ad}@${U}`, gun = (n: number, t = Date.now()) => new Date(t + n * 86400000);
 
@@ -191,6 +191,14 @@ describe('Gönderim', () => {
         await gonderici.isle();
         expect(smtp.gelen[0].posta.subject).toBe('Konu {x}');
         expect(smtp.gelen[0].posta.text).toContain('{y}');
+        // Altında birimin resmî adı yazar; kişinin yazdığı yazıya otomatik denmez.
+        expect(smtp.gelen[0].posta.text.trim()).toMatch(/Teftiş Kurulu Müdürlüğü$/);
+    });
+
+    it('yazıdaki art arda bilgi satırları tablo olur, cümle içindeki iki nokta bozulmaz', () => {
+        expect(yaziBloklari('Sayın A,\n\nBirim: X\nTarih: 01.01.2026\n\nNot: tek satır')).toEqual([
+            { tur: 'metin', satirlar: ['Sayın A,'] }, { tur: 'bilgi', satirlar: [['Birim', 'X'], ['Tarih', '01.01.2026']] }, { tur: 'metin', satirlar: ['Not: tek satır'] },
+        ]);
     });
 
     it('toplantı: davet, değişiklik ve iptal aynı takvim kaydını günceller; tutanak yazmak e-posta göndermez', async () => {
@@ -236,7 +244,7 @@ describe('Gönderim', () => {
         expect(await epostaEkle(db, 'BULGU_HATIRLATMA', { kime: [a('x')] })).toBe(false);
         await ayarlar.metniKaydet('BULGU_HATIRLATMA', { konu: t.konu, metin: t.metin, acik: true }, mudur);
         expect(await db.metinSablonu.count()).toBe(0);
-        expect(ayarlar.onizle('BULGU_TEBLIG', { konu: '<b>', metin: '<script>' }, mudur).html).not.toMatch(/<script|<b>/);
+        expect((await ayarlar.onizle('BULGU_TEBLIG', { konu: '<b>', metin: '<script>' }, mudur)).html).not.toMatch(/<script|<b>/);
     });
 });
 

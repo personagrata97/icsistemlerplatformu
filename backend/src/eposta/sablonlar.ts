@@ -35,17 +35,17 @@ export const METINLER = tanimla({
     BULGU_TEBLIG: {
         ad: 'Bulgu Tebliği', modul: 'audit', aciklama: 'Bulgu tebliğ edilince birimin adresine ve sorumlusuna gider.', alanlar: { ...bulgu, 'Yanıt Son Tarihi': '23.03.2026' }, dugme: 'Bulguyu Aç', kapanmaz: true,
         konu: 'Biriminize bulgu tebliğ edildi: {Bulgu Başlığı}',
-        metin: 'Denetim sonucunda biriminizle ilgili bir bulgu tebliğ edildi. Yanıtınızı ve aksiyon planınızı {Yanıt Son Tarihi} tarihine kadar sisteme girmenizi rica ederiz.\n\nBulgu No: {Bulgu No}\nBulgu: {Bulgu Başlığı}\nRisk Seviyesi: {Risk Seviyesi}\nDenetim: {Denetim}\nBirim: {Birim}',
+        metin: 'Aşağıdaki denetim bulgusu biriminize tebliğ edildi. Yanıtınızı ve aksiyon planınızı {Yanıt Son Tarihi} tarihine kadar sisteme girmenizi rica ederiz.\n\nBulgu No: {Bulgu No}\nBulgu: {Bulgu Başlığı}\nRisk Seviyesi: {Risk Seviyesi}\nDenetim: {Denetim}\nBirim: {Birim}',
     },
     BULGU_HATIRLATMA: {
         ad: 'Bulgu Termini Hatırlatması', modul: 'audit', aciklama: 'Termini yaklaşan ya da geçen bulgular için birime gider; aynı günün bulguları tek e-postada toplanır.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo }, dugme: 'Bulguları Aç',
         konu: 'Bulgu termini hatırlatması: {Birim}',
-        metin: 'Biriminizin termini yaklaşan ya da geçen bulguları aşağıdadır. Tamamlanan aksiyonları sisteme girmenizi, gecikenler için süre uzatma gerekiyorsa talep açmanızı rica ederiz.\n\n{Kayıtlar}',
+        metin: 'Biriminizin termini yaklaşan ya da geçen bulguları aşağıdadır. Tamamladığınız aksiyonları sisteme girmenizi, ek süreye ihtiyacınız varsa süre uzatma talebinde bulunmanızı rica ederiz.\n\n{Kayıtlar}',
     },
     BULGU_GECIKME: {
         ad: 'Geciken Bulguların Üst Kademeye Bildirilmesi', modul: 'audit', aciklama: 'Denetim Kuralları ekranındaki gün dolunca orada seçilen birime gider.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo },
         konu: 'Geciken denetim bulguları: {Birim}',
-        metin: '{Birim} biriminin termini geçen ve henüz sonuçlanmayan bulguları bilginize sunulur.\n\n{Kayıtlar}',
+        metin: '{Birim} için termini geçen ve henüz sonuçlanmayan bulgular aşağıdadır.\n\n{Kayıtlar}\n\nBilginize sunarız.',
     },
     TOPLANTI_DAVETI: {
         ad: 'Toplantı Daveti', modul: 'audit', aciklama: 'Açılış, ara ve kapanış toplantılarında katılımcılara takvim davetiyle gider. Tarih ya da yer değişince yeniden gönderilir.', alanlar: toplanti, kapanmaz: true,
@@ -57,32 +57,32 @@ export const METINLER = tanimla({
         konu: 'İptal edildi: {Toplantı}, {Denetim}', metin: '{Denetim} kapsamında {Tarih} için planlanan toplantı iptal edildi.\n\nToplantı: {Toplantı}\nYer: {Yer}\nDüzenleyen: {Düzenleyen}',
     },
     YAZI_GOREVLENDIRME: {
-        ad: 'Denetim Görevlendirme Yazısı', modul: 'audit', aciklama: 'Denetimde görevlendirilen müfettişlere yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Sistemde Aç',
+        ad: 'Denetim Görevlendirme Yazısı', modul: 'audit', aciklama: 'Denetimde görevlendirilen müfettişlere yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Denetim Görevlendirme Yazısı: {Denetim Adı}',
-        metin: `{Müfettişlere Hitap}\n\nAşağıda bilgileri yazılı denetimi yürütmek üzere görevlendirildiniz.\n\nDenetim No: {Denetim No}\n${yaziBilgileri}\n\nDENETİMİN YÜRÜTÜLMESİ\nDenetimi Teftiş Kurulunun politika ve prosedürlerine göre yürütün:\n• Çalışma programını hazırlayıp onaya gönderin.\n• Denetim Başlangıç Yazısını birime iletin.\n• Yaptığınız çalışmaları çalışma kâğıtlarıyla belgeleyin.\n• Tespitlerinizi birimle paylaşın, mutabakat ve kapanış toplantısını yapın.\n• Sonuçları {Rapor Adı} ile raporlayın.\n\nGereğini rica ederiz.\n{Teftiş Birimi}`,
+        metin: `{Müfettişlere Hitap},\n\nAşağıda bilgileri yer alan denetimi yapmak üzere görevlendirildiniz.\n\nDenetim No: {Denetim No}\n${yaziBilgileri}\n\nDenetimi yürürlükteki denetim prosedürlerine uygun olarak yapmanızı ve sonuçlarını {Rapor Adı} ile sunmanızı rica ederiz.\n\n{Teftiş Birimi}`,
     },
     YAZI_BASLANGIC: {
-        ad: 'Denetim Başlangıç Yazısı', modul: 'audit', aciklama: 'Denetlenen birime denetimin başladığını, kapsamını ve ekibini bildirir.', alanlar: yazi, tur: 'YAZI', dugme: 'Sistemde Aç',
+        ad: 'Denetim Başlangıç Yazısı', modul: 'audit', aciklama: 'Denetlenen birime denetimin başladığını, kapsamını ve ekibini bildirir.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Denetim Başlangıç Yazısı: {Denetim Adı}',
-        metin: `{Birime Hitap}\n\n{Teftiş Birimi} tarafından yürütülecek denetimin bilgileri aşağıdadır.\n\n${yaziBilgileri}\n\nGörevli müfettişler denetim süresince sizden bilgi ve belge isteyecek. Tespitler, mutabakat için {Biriminiz} ile paylaşılacak. Kapsam ve süre denetim sırasında değişirse ayrıca bilgi verilir.\n\nBilginize sunarız.\n{Teftiş Birimi}`,
+        metin: `{Birime Hitap}\n\n{Biriminiz}, {Teftiş Birimi} tarafından denetlenecektir. Denetime ilişkin bilgiler aşağıdadır.\n\n${yaziBilgileri}\n\nDenetim süresince müfettişlerimizin isteyeceği bilgi ve belgelerin zamanında iletilmesini, gerekli sistem erişimlerinin sağlanmasını rica ederiz. Denetimde tespit edilen hususlar, rapor kesinleşmeden önce mutabakat için sizinle paylaşılacaktır.\n\n{Teftiş Birimi}`,
     },
     YAZI_TASLAK_RAPOR: {
-        ad: 'Taslak Rapor Yazısı', modul: 'audit', aciklama: 'Taslak denetim raporuyla birlikte denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Sistemde Aç',
+        ad: 'Taslak Rapor Yazısı', modul: 'audit', aciklama: 'Taslak denetim raporuyla birlikte denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Taslak Rapor: {Denetim Adı}',
-        metin: '{Birime Hitap}\n\n"{Denetim Adı}" için hazırlanan taslak rapor değerlendirmenize sunulur.\n\nBulgulara ilişkin görüşlerinizi, mutabakat durumunuzu ve aksiyon planlarınızı sisteme girmenizi rica ederiz.\n\n{Teftiş Birimi}',
+        metin: '{Birime Hitap}\n\n"{Denetim Adı}" sonucunda hazırlanan taslak rapor görüşünüze sunulur.\n\nBulgulara ilişkin görüşlerinizi, mutabakat durumunuzu ve aksiyon planlarınızı sisteme girmenizi rica ederiz.\n\n{Teftiş Birimi}',
     },
     YAZI_KESIN_RAPOR: {
-        ad: 'Kesin Rapor Yazısı', modul: 'audit', aciklama: 'Kesinleşen denetim raporuyla birlikte denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Sistemde Aç',
+        ad: 'Kesin Rapor Yazısı', modul: 'audit', aciklama: 'Kesinleşen denetim raporuyla birlikte denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Kesin Rapor: {Denetim Adı}',
-        metin: '{Birime Hitap}\n\n"{Denetim Adı}" için hazırlanan denetim raporu kesinleşti.\n\nAksiyonları termin tarihlerine kadar tamamlamanızı rica ederiz.\n\n{Teftiş Birimi}',
+        metin: '{Birime Hitap}\n\n"{Denetim Adı}" raporu kesinleşti ve bilginize sunulur.\n\nRaporda yer alan aksiyonların termin tarihlerine kadar tamamlanmasını rica ederiz.\n\n{Teftiş Birimi}',
     },
     YAZI_DIGER: {
-        ad: 'Diğer Yazı', modul: 'audit', aciklama: 'Türü belli olmayan yazılar için boş taslak; denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Sistemde Aç',
+        ad: 'Diğer Yazı', modul: 'audit', aciklama: 'Türü belli olmayan yazılar için boş taslak; denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: '{Denetim Adı}', metin: '{Birime Hitap}\n\n\n\nBilginize sunarız.\n{Teftiş Birimi}',
     },
     EKSIKLIK_BIRIME: {
         ad: 'Kontrol Eksikliği Bildirimi', modul: 'control', aciklama: 'Kontrol eksikliği birime gönderilince ve yanıtı iade edilince birimin adresine ve sorumlusuna gider.', alanlar: { Konu: 'Yanıtınız bekleniyor: kontrol eksikliği', Açıklama: 'EKS-2026-003 Mutabakat onayı eksik', Birim: 'Operasyon Müdürlüğü' }, dugme: 'Kaydı Aç', kapanmaz: true,
-        konu: '{Konu}', metin: 'İç Kontrol ve Uyum, biriminizle ilgili bir kontrol eksikliği için sizden işlem bekliyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
+        konu: '{Konu}', metin: 'Aşağıdaki kontrol eksikliği için biriminizin yanıtı ya da aksiyonu bekleniyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
     },
     DEGERLENDIRME_BIRIME: {
         ad: 'Öz Değerlendirme İsteği', modul: 'control', aciklama: 'Öz değerlendirme birime gönderilince ve iade edilince birimin adresine ve sorumlusuna gider.', alanlar: { Konu: 'Öz değerlendirme bekleniyor', Açıklama: '2026 1. çeyrek, son tarih 30.04.2026', Birim: 'Operasyon Müdürlüğü' }, dugme: 'Değerlendirmeyi Aç', kapanmaz: true,
@@ -90,11 +90,11 @@ export const METINLER = tanimla({
     },
     KONTROL_HATIRLATMA: {
         ad: 'İç Kontrol Süre Hatırlatması', modul: 'control', aciklama: 'Yanıt, aksiyon ya da öz değerlendirme süresi yaklaşınca ve geçince birime gider.', alanlar: { Konu: 'Aksiyon süresi geçti', Açıklama: 'EKS-2026-003: Mutabakat listesi hazırlanacak. 1 gün geçti.', Birim: 'Operasyon Müdürlüğü' }, dugme: 'Kaydı Aç',
-        konu: '{Konu}: {Birim}', metin: 'Biriminizden beklenen iş için hatırlatmadır.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
+        konu: '{Konu}: {Birim}', metin: 'Aşağıdaki kayıt için biriminizden işlem bekleniyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
     },
     UYARI_BIRIME: {
         ad: 'Risk Uyarısı Bildirimi', modul: 'risk', aciklama: 'Limit aşımı ya da erken uyarı için birimden açıklama istenince birimin adresine ve sorumlusuna gider.', alanlar: { Konu: 'Risk uyarısı için açıklamanız bekleniyor', Açıklama: 'Likidite yeterlilik oranı %104 oldu; alt sınır %110.', Birim: 'Hazine Müdürlüğü' }, dugme: 'Uyarıyı Aç', kapanmaz: true,
-        konu: '{Konu}', metin: 'Risk Yönetimi, aşağıdaki gösterge için biriminizden işlem bekliyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
+        konu: '{Konu}', metin: 'Aşağıdaki risk uyarısı için biriminizin açıklaması bekleniyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
     },
     ETIK_ALINDI: {
         ad: 'Etik Bildirim Alındı Yazısı', modul: 'ethics', aciklama: 'Adresini yazan ya da e-postayla bildirimde bulunan kişiye gider. İçinde bildirimin konusu yazmaz.', alanlar: { 'Takip Kodu': 'K7P2-9XQM-4TRA' }, dugme: 'Bildirimi İzle', kapanmaz: true,
@@ -145,6 +145,17 @@ export function bloklar(metin: string, alanlar: Alanlar): Blok[] {
         }
     }
     return sonuc.filter(b => b.satirlar.length);
+}
+
+/** Hazırlanmış yazı: art arda gelen "Ad: değer" satırları bilgi tablosu olur. Metin şablon değildir, içindeki ayraçlar olduğu gibi kalır. */
+export function yaziBloklari(metin: string): Blok[] {
+    const sonuc: Blok[] = [];
+    for (const paragraf of metin.replace(/\r/g, '').split(/\n{2,}/).filter(p => p.trim())) {
+        const satirlar = paragraf.split('\n').filter(s => s.trim()), ciftler = satirlar.map(s => /^([^:•]{2,40}): (.+)$/.exec(s.trim()));
+        if (satirlar.length > 1 && ciftler.every(Boolean)) sonuc.push({ tur: 'bilgi', satirlar: ciftler.map(c => [c![1], c![2]]) });
+        else sonuc.push({ tur: 'metin', satirlar });
+    }
+    return sonuc;
 }
 
 /** Yazı metni: boş kalan bilgi satırları çıkarılır. */

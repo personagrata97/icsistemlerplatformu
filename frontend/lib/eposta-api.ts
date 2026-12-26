@@ -10,7 +10,7 @@ export type GonderimDurumu = keyof typeof GONDERIM_DURUMU;
 export interface MetinSatiri { kod: string; ad: string; modul: Modul; aciklama: string; tur: 'EPOSTA' | 'YAZI'; acik: boolean; degisti: boolean }
 export interface MetinIcerigi { konu: string; metin: string; acik: boolean }
 export interface MetinDetayi extends MetinSatiri, MetinIcerigi { kapanmaz: boolean; alanlar: string[]; varsayilan: { konu: string; metin: string }; gecmis: any[] }
-export interface Onizleme { hata: string | null; konu: string; html: string; yazi?: string }
+export interface Onizleme { hata: string | null; konu: string; html: string }
 export interface GidenEposta {
     id: string; tarih: string; gonderim: string | null; modul: Modul; tur: string; durum: GonderimDurumu; deneme: number; hata: string | null;
     /** Etik Hat e-postasında konu ve alıcı gelmez */

@@ -3,8 +3,9 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../common/prisma.service';
 import { sifrele } from '../common/field-crypto';
 import { kurumIciAdres } from '../common/kurum/kurum-kimligi';
-import { MODUL_ADI } from '../common/modul-birimi';
-import { Alanlar, bloklar, doldur, MetinKodu, metinTanimi } from './sablonlar';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
+import { belgedekiBirim, type ModulKodu } from '../common/modul-birimi';
+import { Alanlar, bloklar, doldur, MetinKodu, metinTanimi, yaziBloklari } from './sablonlar';
 import type { TakvimDaveti } from './takvim-daveti';
 import type { EpostaIcerigi } from './tasarim';
 
@@ -26,6 +27,14 @@ export interface EpostaIstegi {
     gonderenId?: string; hedef?: { tur: string; id: string }; takvim?: TakvimDaveti; yanitlanan?: string | null;
 }
 
+/** E-postanın altında yazan birim: modülün ekrandaki adı değil, organizasyondaki birimin adı. Elle yazılan yazıya "otomatik" denmez. */
+export async function gonderenSatirlari(db: Baglanti, kod: MetinKodu): Promise<string> {
+    const { modul, tur } = metinTanimi(kod);
+    if (modul === 'ethics') return 'Etik Hat';
+    const birim = modul === 'audit' ? getActiveGovernanceConfig().identity.departmentName : modul === 'settings' ? 'İç Sistemler Platformu' : await belgedekiBirim(db as PrismaService, modul as ModulKodu);
+    return tur === 'YAZI' ? birim : `${birim}\nBu e-posta otomatik gönderildi.`;
+}
+
 export const platformAdresi = (yol = '') => `${(process.env.FRONTEND_URL || 'http://localhost:3010').replace(/\/+$/, '')}${yol}`;
 export const tekilAdresler = (adresler: (string | null | undefined)[]) => [...new Map(adresler.map(a => (a ?? '').trim()).filter(Boolean).map(a => [a.toLowerCase(), a])).values()];
 
@@ -44,10 +53,9 @@ export async function epostaEkle(db: Baglanti, kod: MetinKodu, e: EpostaIstegi):
     }
     const alanlar = e.alanlar ?? {}, konu = (e.yazi?.konu ?? doldur(sablon.konu, alanlar)).replace(/\s+/g, ' ').trim().slice(0, 250);
     const icerik: EpostaIcerigi = {
-        // Yazının metni şablon değildir; içindeki ayraçlar olduğu gibi kalır.
-        bloklar: e.yazi ? bloklar('{Metin}', { Metin: e.yazi.metin }) : bloklar(sablon.metin, alanlar),
+        bloklar: e.yazi ? yaziBloklari(e.yazi.metin) : bloklar(sablon.metin, alanlar),
         dugme: tanim.dugme, baglanti: e.yol && platformAdresi(e.yol),
-        gonderen: gizli ? 'Etik Hat' : `${MODUL_ADI[tanim.modul as keyof typeof MODUL_ADI] ?? 'İç Sistemler Platformu'}. Bu ileti otomatik gönderildi.`,
+        gonderen: await gonderenSatirlari(db, kod),
     };
     await db.gidenEposta.create({
         data: {
