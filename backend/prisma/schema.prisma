@@ -2253,6 +2253,9 @@ model UserLeave {
     proxyUserId   String?   // Vekaleten bakacak kişi
     description   String?
     managerNote   String?   // Yönetici notu / Ret gerekçesi
+    modul         String?   // Talebin açıldığı modül: AUDIT, CONTROL, RISK, SANCTION
+    kararVeren    String?   // Kararı veren kişinin adı
+    kararTarihi   DateTime?
     isDeleted     Boolean   @default(false)
     deletedAt     DateTime?
     deletedById   String?

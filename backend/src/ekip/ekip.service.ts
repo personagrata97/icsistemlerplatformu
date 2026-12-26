@@ -29,7 +29,7 @@ const EKIPLER: Record<EkipModulu, { ad: string; roller: string[]; alanlar: strin
 /** Takvimin bir seferde gösterdiği ay sayısı */
 const TAKVIM_AYI = 3;
 const TAKVIM_DENETIMLERI: string[] = [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
-interface TakvimOlayi { kisiId: string; tur: 'IZIN' | 'EGITIM' | 'GOREV'; ad: string; ilk: string; son: string; kayitId: string | null }
+export interface TakvimOlayi { kisiId: string; tur: 'IZIN' | 'EGITIM' | 'GOREV'; ad: string; ilk: string; son: string; kayitId: string | null }
 
 /** Birim portalından yanıt verebilmek kişiyi modülün ekibinden yapmaz. */
 const BIRIM_YANITI = 'UNIT_RESPOND';
@@ -130,6 +130,18 @@ export class EkipService {
                 };
             }),
         };
+    }
+
+    /** Kişinin iki tarih arasındaki görev ve eğitimleri; izin kararından önce gösterilir. */
+    async donemdekiIsleri(modul: EkipModulu, kisiId: string, ilk: Date, son: Date, user: any): Promise<Omit<TakvimOlayi, 'kisiId'>[]> {
+        const [egitimler, gorevler]: [{ name: string; startDate: Date; endDate: Date }[], TakvimOlayi[]] = await Promise.all([
+            this.prisma.userTraining.findMany({ where: { userId: kisiId, isDeleted: false, status: { not: 'İptal Edildi' }, startDate: { lte: son }, endDate: { gte: ilk } }, select: { name: true, startDate: true, endDate: true } }),
+            modul === 'AUDIT' ? this.denetimGorevleri([kisiId], ilk, son, user) : modul === 'CONTROL' ? this.testGorevleri([kisiId], ilk, son) : Promise.resolve<TakvimOlayi[]>([]),
+        ]);
+        return [
+            ...gorevler.map(({ kisiId: _, ...g }) => g),
+            ...egitimler.map(e => ({ tur: 'EGITIM' as const, ad: e.name, ilk: gunAnahtari(e.startDate), son: gunAnahtari(e.endDate), kayitId: null })),
+        ].sort((a, b) => a.ilk.localeCompare(b.ilk));
     }
 
     /** Görmeye yetkili olunmayan denetimin adı yazılmaz, günü dolu görünür. */
