@@ -80,7 +80,7 @@ export default function MusteriIncelemesiSayfasi() {
             <div className="flex flex-wrap items-start justify-between gap-4 border-t border-slate-100 pt-5">
                 <div className="min-w-0 flex-1 basis-80 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <CodeBadge code={i.no} />
+                        <CodeBadge code={i.no} kopyala="İnceleme No" />
                         <StatusBadge value={INCELEME_ADI[i.durum]} />
                     </div>
                     <p className="text-xl font-bold text-slate-900">{i.musteri.ad_soyad}</p>

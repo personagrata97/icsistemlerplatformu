@@ -82,7 +82,7 @@ export default function KontrolDetaySayfasi() {
                 <div className="flex flex-wrap justify-between items-start gap-4">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <CodeBadge code={k.code} />
+                            <CodeBadge code={k.code} kopyala="Kontrol Kodu" />
                             <StatusBadge value={KONTROL_DURUMU[k.status]} />
                             {k.keyControl && <Badge variant="info">Anahtar Kontrol</Badge>}
                         </div>

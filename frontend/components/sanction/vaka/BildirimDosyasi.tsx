@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertCircle, Check, Copy, Info, ListPlus, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Info, ListPlus, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
+import KopyalaDugmesi from '@/components/ui/KopyalaDugmesi';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
@@ -12,7 +13,6 @@ import { MoneyInput } from '@/components/ui/MoneyInput';
 import SectionCard from '@/components/ui/SectionCard';
 import Switch from '@/components/ui/Switch';
 import Tooltip from '@/components/ui/Tooltip';
-import { panoyaKopyala } from '@/lib/pano';
 import { formatDate, formatMoney } from '@/lib/format-utils';
 import type { BildirimDosyasi as Dosya, FormAlani, FormBolumu, FormSorunu, FormTanimi, Satir, SatirliBolum } from '@/lib/vaka-api';
 
@@ -122,22 +122,13 @@ function Girdi({ alan: a, satir, yaz }: { alan: FormAlani; satir: Satir; yaz: (v
 
 /** Değer ve kopyalama düğmesi; MASAK.Online’a elle girişte kullanılır. */
 function Deger({ ad, deger, genis = false }: { ad: string; deger: string; genis?: boolean }) {
-    const { showToast } = useToast();
-    const [kopyalandi, setKopyalandi] = useState(false);
-    const kopyala = async () => {
-        if (!(await panoyaKopyala(deger))) return showToast('Kopyalanamadı. Metni seçip kopyalayın.', 'error');
-        setKopyalandi(true);
-        setTimeout(() => setKopyalandi(false), 1500);
-    };
     return (
         <div className={`group flex items-start gap-2 ${genis ? 'sm:col-span-2 lg:col-span-3' : ''}`}>
             <div className="min-w-0 flex-1">
                 <p className="text-xs text-slate-500">{ad}</p>
                 <p className="whitespace-pre-line break-words text-sm font-medium text-slate-800">{deger || '-'}</p>
             </div>
-            {deger && (
-                <Button size="sm" variant="ghost" onClick={kopyala} aria-label={`${ad} kopyala`} className="shrink-0">{kopyalandi ? <Check size={16} className="text-emerald-600" /> : <Copy size={16} />}</Button>
-            )}
+            {deger && <KopyalaDugmesi deger={deger} ad={ad} />}
         </div>
     );
 }

@@ -20,6 +20,8 @@ const SINIRLAR: Record<string, [RegExp, number]> = {
     'tarayıcı uyarısı': [/\b(?:window\.)?(?:confirm|alert)\(["'`]/g, 0],
     'punto': [/text-\[\d+px\]/g, 0],
     'eş aralıklı yazı': [/font-mono/g, 0],
+    // Panoya kopyalama yalnızca KopyalaDugmesi ile yapılır.
+    'kopyalama': [/panoyaKopyala|navigator\.clipboard/g, 0],
 };
 
 const KOK = join(__dirname, '../../../frontend');

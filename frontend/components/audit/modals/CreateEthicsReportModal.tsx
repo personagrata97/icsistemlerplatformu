@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import KopyalaDugmesi from '@/components/ui/KopyalaDugmesi';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
 import { Check, AlertCircle } from 'lucide-react';
@@ -92,10 +93,11 @@ export default function CreateEthicsReportModal({
                     <div className="p-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl w-full max-w-xs transition-all hover:border-primary/30">
                         <span className="text-xs text-slate-400 font-bold uppercase tracking-widest block mb-1">Takip Kodu</span>
                         <span className="text-2xl tabular-nums font-black text-primary tracking-wider">{successData.trackingCode}</span>
+                        <div className="mt-2">{successData.trackingCode && <KopyalaDugmesi yazili deger={successData.trackingCode} ad="Takip kodu" />}</div>
                     </div>
                     <p className="text-xs text-amber-600 font-medium bg-amber-50 p-3 rounded-xl border border-amber-100 flex gap-2 items-center">
                         <AlertCircle size={14} />
-                        Kodu şimdi bildirim sahibine iletin; güvenlik nedeniyle bir daha gösterilmez.
+                        Kodu şimdi bildirim sahibine iletin. Bu pencere kapanınca bir daha gösterilmez.
                     </p>
                 </div>
             ) : (

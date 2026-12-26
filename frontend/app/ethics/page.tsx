@@ -6,7 +6,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
 import { listeApi } from '@/lib/listeler-api';
 import { getRiskDotColor, normalizeRiskLevel } from '@/lib/risk-colors';
-import { Send, AlertTriangle, Shield, CheckCircle, Search, MessageSquare, History, Lock, UserCheck, Copy, Check, Info, X, Paperclip } from 'lucide-react';
+import { Send, AlertTriangle, Shield, CheckCircle, Search, MessageSquare, History, Lock, UserCheck, Info, X, Paperclip } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
 import { auditApi } from '@/lib/audit-api';
@@ -24,7 +24,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { EvidenceList } from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu, formatDateTime } from '@/lib/format-utils';
-import { panoyaKopyala } from '@/lib/pano';
+import KopyalaDugmesi from '@/components/ui/KopyalaDugmesi';
 
 type PortalMode = 'landing' | 'submit' | 'query' | 'result';
 
@@ -59,7 +59,6 @@ export default function PublicEthicsPortalPage() {
     const [sorgulananKod, setSorgulananKod] = useState('');
     const [chatFile, setChatFile] = useState<FileList | null>(null);
     const [formFiles, setFormFiles] = useState<FileList | null>(null);
-    const [copied, setCopied] = useState(false);
     const [message, setMessage] = useState('');
     const [isAnonModalOpen, setIsAnonModalOpen] = useState(false);
     const [isChatUploadModalOpen, setIsChatUploadModalOpen] = useState(false);
@@ -110,13 +109,6 @@ export default function PublicEthicsPortalPage() {
     const confirmAnonymous = () => {
         reset({ ...watch(), anonymous: true });
         setIsAnonModalOpen(false);
-    };
-
-    const handleCopyCode = (code: string) => {
-        panoyaKopyala(code);
-        setCopied(true);
-        showToast('Takip kodu kopyalandı', 'success');
-        setTimeout(() => setCopied(false), 2000);
     };
 
     const onSubmit = async (data: any) => {
@@ -273,18 +265,7 @@ export default function PublicEthicsPortalPage() {
                                 <div className="text-xl sm:text-2xl tabular-nums font-bold text-primary tracking-wider select-all break-all">
                                     {trackingResult}
                                 </div>
-                                <Tooltip content="Kodu Kopyala">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => handleCopyCode(trackingResult)}
-                                        aria-label="Takip Kodunu Kopyala"
-                                        className="!p-2 border-slate-200 text-slate-500 hover:text-primary shrink-0"
-                                    >
-                                        {copied ? <Check size={16} className="text-primary" /> : <Copy size={16} />}
-                                    </Button>
-                                </Tooltip>
+                                <KopyalaDugmesi deger={trackingResult} ad="Takip kodu" />
                             </div>
                             <div className="mt-4 flex flex-col gap-1.5 text-red-700 bg-red-50/80 p-3.5 rounded-lg border border-red-100 text-left">
                                 <div className="flex items-center gap-1.5 text-xs font-semibold">

@@ -49,7 +49,7 @@ export default function RiskKabuluSayfasi({ id, portal }: { id: string; portal: 
             <div className={`flex flex-wrap justify-between items-start gap-4 ${sira >= 0 ? 'pt-5 border-t border-slate-100' : ''}`}>
                 <div className="min-w-0 flex-1 basis-80 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        {k.kayitNo && <CodeBadge code={k.kayitNo} />}
+                        {k.kayitNo && <CodeBadge code={k.kayitNo} kopyala="Kayıt No" />}
                         <StatusBadge value={k.seviye} type="risk" />
                         <StatusBadge value={RISK_KABULU_ADI[k.durum]} />
                     </div>

@@ -101,7 +101,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                    {kayit.kod && <CodeBadge code={kayit.kod} />}
+                    {kayit.kod && <CodeBadge code={kayit.kod} kopyala="Kayıt No" />}
                     <StatusBadge type="risk" value={kayit.seviye} />
                     <Badge variant={ASAMA[kayit.asama].renk}>{ASAMA[kayit.asama].ad}</Badge>
                 </div>

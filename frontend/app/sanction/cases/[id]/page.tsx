@@ -94,7 +94,7 @@ export default function VakaSayfasi() {
                 <div className="flex flex-wrap items-start justify-between gap-4 border-t border-slate-100 pt-5">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <CodeBadge code={v.no} />
+                            <CodeBadge code={v.no} kopyala="Vaka No" />
                             <StatusBadge value={VAKA_ADI[v.durum]} />
                         </div>
                         <p className="text-xl font-bold text-slate-900">{v.konu}</p>

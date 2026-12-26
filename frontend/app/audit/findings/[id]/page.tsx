@@ -70,7 +70,7 @@ export default function FindingDetailPage() {
                 <div className="flex flex-wrap justify-between items-start gap-4 pt-5 border-t border-slate-100">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            {bulgu.code && <CodeBadge code={bulgu.code} />}
+                            {bulgu.code && <CodeBadge code={bulgu.code} kopyala="Bulgu No" />}
                             <StatusBadge value={bulgu.risk} type="risk" />
                             <StatusBadge value={bulgu.status} />
                         </div>
