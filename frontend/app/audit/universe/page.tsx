@@ -392,12 +392,12 @@ function AuditUniversePageContent() {
             uploadedAt: formatDate(new Date())
         }));
         setUploadedFiles(prev => [...prev, ...newFiles]);
-        showToast('Dokümanlar yüklendi.', 'success');
+        showToast('Belgeler yüklendi.', 'success');
     };
 
     const handleDeleteFile = (id: string) => {
         setUploadedFiles(prev => prev.filter(f => f.id !== id));
-        showToast('Doküman silindi', 'info');
+        showToast('Belge silindi', 'info');
     };
 
     const handleAddNewControl = () => {
@@ -761,7 +761,7 @@ function AuditUniversePageContent() {
         { name: 'Risk Değerlendirmesi', icon: AlertTriangle },
         { name: 'Mevzuat ve Strateji', icon: Scale },
         { name: 'Denetim Geçmişi', icon: Calendar },
-        { name: 'Doküman ve Notlar', icon: FileText },
+        { name: 'Belge ve Notlar', icon: FileText },
         { name: 'Kontrol Matrisi', icon: Shield }
     ];
 
@@ -1397,7 +1397,7 @@ function AuditUniversePageContent() {
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div>
                                                 <CustomSelect
-                                                    label="Dinamik Etki Skoru (1-5)"
+                                                    label="Etki (1-5)"
                                                     value={newUnit.impactScore?.toString() || ''}
                                                     onChange={(val) => setNewUnit({ ...newUnit, impactScore: Number(val) })}
                                                     options={[
@@ -1412,7 +1412,7 @@ function AuditUniversePageContent() {
                                             </div>
                                             <div>
                                                 <CustomSelect
-                                                    label="Dinamik Olasılık Skoru (1-5)"
+                                                    label="Olasılık (1-5)"
                                                     value={newUnit.likelihoodScore?.toString() || ''}
                                                     onChange={(val) => setNewUnit({ ...newUnit, likelihoodScore: Number(val) })}
                                                     options={[
@@ -1636,7 +1636,7 @@ function AuditUniversePageContent() {
                                     </div>
                                 )}
 
-                                {/* Tab 4: Doküman & Notlar */}
+                                {/* Tab 4: Belge & Notlar */}
                                 {activeTab === 4 && (
                                     <div className="space-y-6">
                                         {/* Detaylı Notlar Alanı */}
@@ -1658,10 +1658,10 @@ function AuditUniversePageContent() {
                                             </div>
                                         </div>
 
-                                        {/* Ek Dokümanlar ve Dosya Yönetimi */}
+                                        {/* Ek Belgeler ve Dosya Yönetimi */}
                                         <div className="p-5 rounded-xl border border-slate-200 bg-white shadow-sm space-y-4">
                                             <div className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                                                <Upload size={16} className="text-primary" /> Ek Dokümanlar ve Referans Dosyalar
+                                                <Upload size={16} className="text-primary" /> Ek Belgeler ve Referans Dosyalar
                                             </div>
                                             <FileUpload
                                                 onFileSelect={handleFileUpload}
@@ -1713,7 +1713,7 @@ function AuditUniversePageContent() {
                                 {activeTab === 5 && (
                                     <div className="space-y-4">
                                         <DataTable
-                                            title="Süreç, Risk & Kontrol Matrisi (RCM)"
+                                            title="Süreç, Risk ve Kontrol Matrisi (RCM)"
                                             description="Denetim evrenine bağlı süreç, risk ve kontrol eşleştirmeleri"
                                             icon={Shield}
                                             rightElement={

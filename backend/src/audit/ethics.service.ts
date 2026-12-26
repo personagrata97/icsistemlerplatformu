@@ -3,10 +3,16 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, InternalServerErrorException, OnModuleInit } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { CronExpression } from '@nestjs/schedule';
+import * as fs from 'fs';
+import * as path from 'path';
+import { randomUUID } from 'crypto';
 import { OnEvent } from '@nestjs/event-emitter';
 import { varsayilani } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
-import { EmailService } from '../email/email.service';
+import { epostaEkle } from '../eposta/kuyruk';
+import { ETIK_EPOSTA, GelenEposta } from '../eposta/gelen.service';
+import { kalanGun } from '../common/is-gunu';
+import { validateUploadedFileSecurity } from '../common/file-security.validator';
 import { NotificationService } from '../common/notification/notification.service';
 import { Prisma } from '@prisma/client';
 import { sifrele, sifreCoz, sifreliMi, SIFRE_COZULEMEDI } from '../common/field-crypto';
@@ -16,6 +22,7 @@ import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from 
 import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
 import { aramaKosulu } from '../common/arama';
 import { tarihYaz } from '../common/tarih';
+import { bildir } from '../common/notification/bildir';
 
 /** Veritabanında şifreli duran bildirim alanları. */
 const SIFRELI_ALANLAR = ['name', 'email', 'phone', 'description', 'closingSummary', 'disciplinaryActionDetails', 'internalNotes'] as const;
@@ -27,7 +34,6 @@ export class EthicsService implements OnModuleInit {
 
     constructor(
         private prisma: PrismaService,
-        private emailService: EmailService,
         private notificationService: NotificationService,
         private auditLogService: AuditLogService,
         private numaralar: NumaraService,
@@ -145,10 +151,10 @@ export class EthicsService implements OnModuleInit {
             data: { action: 'ETHICS_SUBMITTED', details: `Etik bildirim kaydedildi. Geliş yolu: ${source}.`, user: kaydeden, targetType: 'ETHICS', targetId: bildirim.id },
         });
         try {
-            await this.emailService.notifyEthicsCommittee();
-            if (!anonymous && data.email) await this.emailService.sendReceiptConfirmation(data.email, bildirim.trackingCode);
+            await this.yeniBildirimiDuyur(bildirim.recordNo);
+            if (!anonymous && data.email) await this.alindiYaz(data.email, bildirim);
         } catch (hata) {
-            this.logger.error('Etik bildirim e-postası gönderilemedi', hata);
+            this.logger.error('Etik bildirimin haberi verilemedi', hata);
         }
         return bildirim;
     }
@@ -454,9 +460,7 @@ export class EthicsService implements OnModuleInit {
         await this.addInvestigationNote(id, [`Bildirim yeniden açıldı. Gerekçe: ${gerekce}`, ...onceki].filter(Boolean).join('\n'), user.id);
         await this.auditLogService.createLog({ action: 'Etik bildirim yeniden açıldı', details: `Gerekçe: ${gerekce}`, targetType: 'ETHICS', targetId: id });
         if (b.assigneeId && b.assigneeId !== user.id) {
-            await this.prisma.notification.create({
-                data: { userId: b.assigneeId, title: 'Etik bildirim yeniden açıldı', description: `${b.recordNo ?? 'Size atanan bildirim'} yeniden incelemenizde.`, type: 'warning', category: 'Etik', module: 'audit', link: '/audit/ethics' },
-            });
+            await bildir(this.prisma, [b.assigneeId], { title: 'Etik bildirim yeniden açıldı', description: `${b.recordNo ?? 'Size atanan bildirim'} yeniden incelemenizde.`, type: 'warning', category: 'Etik', link: '/audit/ethics' });
         }
         return { success: true };
     }
@@ -507,7 +511,7 @@ export class EthicsService implements OnModuleInit {
         const eposta = isFromReporter ? null : sifreCoz(report.email);
         if (eposta && eposta !== SIFRE_COZULEMEDI) {
             try {
-                await this.emailService.sendReplyEmail(eposta, 'Bildiriminiz hakkında', content, report.emailMessageId || undefined, report.recordNo || undefined);
+                await epostaEkle(this.prisma, 'ETIK_YANIT', { kime: [eposta], alanlar: { Yanıt: content }, yol: '/ethics', yanitlanan: report.emailMessageId, gonderenId: senderId, hedef: { tur: 'ETHICS', id: reportId } });
             } catch (emailError) {
                 this.logger.error('Bildirim sahibine e-posta gönderilemedi', emailError);
             }
@@ -691,169 +695,73 @@ export class EthicsService implements OnModuleInit {
         return evidence;
     }
 
-    // ==========================================
-    // EMAIL INTEGRATION METHODS
-    // ==========================================
+    // ---- E-posta ----
 
-    /**
-     * Handle incoming email event from IMAP service
-     */
-    @OnEvent('ethics.email.received')
-    async handleEmailReceived(emailData: {
-        messageId: string;
-        from: string;
-        fromName?: string;
-        subject: string;
-        textContent: string;
-        htmlContent?: string;
-        date: Date;
-        attachments: Array<{ filename: string; contentType: string; size: number; content: Buffer }>;
-    }) {
-        this.logger.log('Etik hat adresine e-posta geldi.');
+    private yeniBildirimiDuyur = (kayitNo: string | null) =>
+        this.notificationService.notifyByPermission('ETHICS:ASSIGN', { title: 'Yeni etik bildirim', description: `${kayitNo ?? 'Kayıt'} atama bekliyor.`, type: 'warning', category: 'Etik', link: '/audit/ethics' });
 
+    private alindiYaz = (adres: string, b: { id: string; trackingCode: string }, yanitlanan?: string) =>
+        epostaEkle(this.prisma, 'ETIK_ALINDI', { kime: [adres], alanlar: { 'Takip Kodu': b.trackingCode }, yol: '/ethics', yanitlanan, hedef: { tur: 'ETHICS', id: b.id } });
+
+    /** Etik Hat adresine gelen e-posta: yazışmanın devamıysa bildirime mesaj olarak eklenir, değilse yeni bildirim açılır. */
+    @OnEvent(ETIK_EPOSTA)
+    async epostaGeldi(e: GelenEposta) {
         try {
-            const fs = require('fs');
-            const path = require('path');
-
-            // Save attachments and get paths
-            const uploadDir = path.resolve(process.cwd(), 'private_uploads', 'ethics');
-            if (!fs.existsSync(uploadDir)) {
-                fs.mkdirSync(uploadDir, { recursive: true });
+            const devami = await this.yazismaninBildirimi(e);
+            if (devami) {
+                await this.addMessage(devami, e.metin.split(/^\s*(?:>|-{3,}|_{5,}|(?:Kimden|From|Gönderen):)/m)[0].trim() || e.metin, undefined, true);
+                return await this.ekleriSakla(devami, e.ekler);
             }
-
-            const savedAttachments = emailData.attachments?.map((att, idx) => {
-                const safeAttName = path.basename(att.filename || `attachment_${idx}.bin`).replace(/[\\/:*?"<>|]/g, '_');
-                const uniqueFilename = `${Date.now()}_${idx}_${safeAttName}`;
-                const filePath = path.resolve(uploadDir, uniqueFilename);
-                if (!filePath.startsWith(uploadDir + path.sep)) {
-                    throw new BadRequestException('Geçersiz ek dosya yolu.');
-                }
-                try {
-                    fs.writeFileSync(filePath, att.content);
-                } catch (writeErr) {
-                    this.logger.error(`Failed to save email attachment ${safeAttName}:`, writeErr);
-                }
-                return {
-                    filename: safeAttName,
-                    path: filePath,
-                    contentType: att.contentType,
-                    size: att.size
-                };
-            }) || [];
-
-            const report = await this.createReportFromEmail({
-                from: emailData.from,
-                fromName: emailData.fromName,
-                subject: emailData.subject,
-                textContent: emailData.textContent,
-                htmlContent: emailData.htmlContent,
-                messageId: emailData.messageId,
-                attachments: savedAttachments
+            const b = await this.bildirimYaz({
+                type: varsayilani('ETIK_KONU', 'E_POSTA'), anonymous: false, name: e.ad || e.kimden.split('@')[0], email: e.kimden, description: e.metin || e.konu, priority: 'Orta', source: 'E-posta', emailMessageId: e.kimlik,
             });
-
-            // Send confirmation email to reporter
-            await this.emailService.sendReceiptConfirmation(emailData.from, report.trackingCode);
-
-            // Notify ethics committee
-            await this.emailService.notifyEthicsCommittee();
-
-            this.logger.log('E-postadan etik bildirim oluşturuldu.');
-        } catch (error) {
-            this.logger.error('Failed to process incoming email:', error);
+            await this.prisma.auditLog.create({ data: { action: 'ETHICS_EMAIL_RECEIVED', details: 'E-postayla etik bildirim alındı.', user: 'SYSTEM_EMAIL', targetType: 'ETHICS', targetId: b.id } });
+            await this.ekleriSakla(b.id, e.ekler);
+            await this.alindiYaz(e.kimden, b, e.kimlik);
+            await this.yeniBildirimiDuyur(b.recordNo);
+        } catch (hata: any) {
+            // İletinin içeriği sunucu günlüğüne yazılmaz.
+            this.logger.error('Etik Hat adresine gelen e-posta işlenemedi.', hata?.code || hata?.name);
         }
     }
 
-    /**
-     * Create ethics report from incoming email
-     */
-    async createReportFromEmail(emailData: {
-        from: string;
-        fromName?: string;
-        subject: string;
-        textContent: string;
-        htmlContent?: string;
-        messageId: string;
-        attachments?: Array<{ filename: string; path: string; contentType: string; size: number }>;
-    }) {
-        try {
-            const report = await this.bildirimYaz({
-                type: varsayilani('ETIK_KONU', 'E_POSTA'),
-                anonymous: false,
-                name: emailData.fromName || emailData.from.split('@')[0],
-                email: emailData.from,
-                description: emailData.textContent || emailData.subject,
-                priority: 'Orta',
-                source: 'E-posta',
-                emailMessageId: emailData.messageId,
-            });
+    /** Yalnızca bildirim sahibinin kendi adresinden gelen yanıt bildirimine bağlanır. */
+    private async yazismaninBildirimi(e: GelenEposta): Promise<string | null> {
+        const kimlikler = e.yanitladigi.map(k => /^<etik\.([a-z0-9]+)\./.exec(k)?.[1]).filter((x): x is string => !!x);
+        if (!e.yanitladigi.length) return null;
+        const b = await this.prisma.ethicsReport.findFirst({ where: { status: { not: 'Kapatıldı' }, OR: [{ id: { in: kimlikler } }, { emailMessageId: { in: e.yanitladigi } }] }, select: { id: true, email: true } });
+        return b && sifreCoz(b.email)?.toLowerCase() === e.kimden ? b.id : null;
+    }
 
-            // Create evidences from attachments
-            if (emailData.attachments && emailData.attachments.length > 0) {
-                for (const attachment of emailData.attachments) {
-                    await this.prisma.ethicsEvidence.create({
-                        data: {
-                            reportId: report.id,
-                            fileName: attachment.filename,
-                            fileUrl: attachment.path,
-                            fileType: attachment.contentType,
-                            fileSize: attachment.size,
-                            created_at: new Date()
-                        }
-                    });
-                }
+    private async ekleriSakla(reportId: string, ekler: GelenEposta['ekler']) {
+        const klasor = path.resolve('private_uploads', 'ethics');
+        for (const [i, ek] of ekler.entries()) {
+            const originalname = path.basename(ek.ad.replace(/\\/g, '/')).slice(0, 200);
+            try {
+                if (i >= 10 || ek.icerik.length > 25 * 1024 * 1024) throw new BadRequestException('Ek sınırı aşıldı.');
+                validateUploadedFileSecurity({ originalname, buffer: ek.icerik, mimetype: ek.tur }, ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx', '.xls', '.xlsx', '.txt']);
+            } catch (hata: any) {
+                await this.prisma.auditLog.create({ data: { action: 'ETHICS_EMAIL_RECEIVED', details: `E-postanın "${originalname}" eki alınmadı. ${hata.message}`, user: 'SYSTEM_EMAIL', targetType: 'ETHICS', targetId: reportId } });
+                continue;
             }
-
-            // Audit Log
-            await this.prisma.auditLog.create({
-                data: {
-                    action: 'ETHICS_EMAIL_RECEIVED',
-                    details: 'E-posta ile etik bildirim alındı.',
-                    user: 'SYSTEM_EMAIL',
-                    targetType: 'ETHICS',
-                    targetId: report.id
-                }
-            });
-
-            return report;
-        } catch (error) {
-            this.logger.error('Failed to create ethics report from email', error);
-            throw error;
+            await fs.promises.mkdir(klasor, { recursive: true });
+            const yol = path.join(klasor, `${randomUUID()}${path.extname(originalname).toLowerCase()}`);
+            await fs.promises.writeFile(yol, ek.icerik);
+            await this.prisma.ethicsEvidence.create({ data: { reportId, fileName: originalname, fileUrl: yol, fileType: ek.tur, fileSize: ek.icerik.length } });
         }
     }
 
-    /**
-     * Check SLA Deadlines and Warn Assignees
-     */
+    /** Süresi dolan bildirim: üç gün ve bir gün kala, son gün ve sonra haftada bir. Atanmamış bildirimi atama yapacak kişi öğrenir. */
     @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_9AM, 'Etik bildirim süre takibi')
-    async checkSlaWarnings() {
-        const warningThreshold = new Date();
-        warningThreshold.setDate(warningThreshold.getDate() + 3); // 3 days from now
-
-        const reports = await this.prisma.ethicsReport.findMany({
-            where: {
-                status: { not: 'Kapatıldı' },
-                slaDeadline: { lte: warningThreshold }
-            },
-            include: { assignee: true }
-        });
-
-        for (const report of reports) {
-            const daysLeft = Math.ceil((report.slaDeadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-
-            // Log Warning
-            this.logger.warn(`Etik bildirim süresi doluyor (${report.id}): ${daysLeft} gün`);
-
-            // Send Email to Assignee
-            if (report.assignee?.email) {
-                await this.emailService.sendGeneralEmail(
-                    report.assignee.email,
-                    'Etik bildirimin süresi doluyor',
-                    daysLeft >= 0
-                        ? `Size atanan bir etik bildirimin sonuçlandırılması için ${daysLeft} gün kaldı. Bildirimi sistem üzerinden görebilirsiniz.`
-                        : `Size atanan bir etik bildirimin süresi ${-daysLeft} gün önce doldu. Bildirimi sistem üzerinden görebilirsiniz.`,
-                );
-            }
+    async sureleriIzle(bugun = new Date()) {
+        const bildirimler = await this.prisma.ethicsReport.findMany({ where: { status: { not: 'Kapatıldı' }, slaDeadline: { not: null } }, select: { id: true, recordNo: true, slaDeadline: true, assigneeId: true } });
+        for (const b of bildirimler) {
+            const kalan = kalanGun(b.slaDeadline!, bugun);
+            if (![3, 1, 0].includes(kalan) && !(kalan < 0 && -kalan % 7 === 0)) continue;
+            const sure = kalan > 0 ? `sonuçlandırmak için ${kalan} gün kaldı` : kalan === 0 ? 'süresi bugün doluyor' : `süresi ${-kalan} gün önce doldu`;
+            const veri = { title: kalan < 0 ? 'Etik bildirimin süresi geçti' : 'Etik bildirimin süresi doluyor', description: `${b.recordNo ?? 'Bildirim'}: ${sure}.`, type: 'warning' as const, category: 'Etik', link: `/audit/ethics?id=${b.id}` };
+            if (b.assigneeId) await bildir(this.prisma, [b.assigneeId], veri);
+            else await this.notificationService.notifyByPermission('ETHICS:ASSIGN', veri);
         }
     }
 }
-

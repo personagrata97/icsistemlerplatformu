@@ -255,17 +255,17 @@ function QualityAssurancePageContent() {
         try {
             if (editingMetric) {
                 await auditApi.updateQualityMetric(editingMetric.id, metricForm);
-                showToast('Metrik güncellendi', 'success');
+                showToast('Gösterge güncellendi', 'success');
             } else {
                 await auditApi.createQualityMetric(metricForm);
-                showToast('Metrik oluşturuldu', 'success');
+                showToast('Gösterge oluşturuldu', 'success');
             }
             setShowMetricModal(false); setEditingMetric(null); resetMetricForm(); loadData(false);
         } catch (error: any) { showToast(error.message || 'İşlem tamamlanamadı.', 'error'); }
     };
 
     const handleDeleteMetric = async (id: string) => {
-        try { await auditApi.deleteQualityMetric(id); showToast('Metrik silindi', 'success'); loadData(false); }
+        try { await auditApi.deleteQualityMetric(id); showToast('Gösterge silindi', 'success'); loadData(false); }
         catch (error: any) { showToast(error.message || 'Silinemedi.', 'error'); }
     };
 
@@ -389,7 +389,7 @@ function QualityAssurancePageContent() {
     // Toolbar add button logic based on tab
     const getAddAction = () => {
         switch (activeTab) {
-            case 'metrics': return { text: 'Yeni Metrik', onClick: () => { resetMetricForm(); setEditingMetric(null); setShowMetricModal(true); } };
+            case 'metrics': return { text: 'Yeni Gösterge', onClick: () => { resetMetricForm(); setEditingMetric(null); setShowMetricModal(true); } };
             case 'assessments': return { text: 'Yeni Değerlendirme', onClick: () => { resetAssessmentForm(); setEditingAssessment(null); setShowAssessmentModal(true); } };
             case 'actions': return { text: 'Yeni Aksiyon', onClick: () => { resetActionForm(); setEditingAction(null); setShowActionModal(true); } };
             default: return null;
@@ -408,8 +408,8 @@ function QualityAssurancePageContent() {
                     'Gerçekleşen': formatMetricValue(m.actual, m.unit),
                     'Durum': m.status || '-',
                 }));
-                auditApi.exportToExcel(rows, 'Kalite Metrikleri');
-                showToast('Metrikler dışa aktarıldı', 'success');
+                auditApi.exportToExcel(rows, 'Kalite Göstergeleri');
+                showToast('Göstergeler dışa aktarıldı', 'success');
                 break;
             }
             case 'assessments': {
@@ -517,7 +517,7 @@ function QualityAssurancePageContent() {
             {activeTab !== 'overview' && activeTab !== 'file_reviews' && (
                 <PageToolbar
                     searchPlaceholder={
-                        activeTab === 'metrics' ? "Metrik adı veya kategorisinde ara..." :
+                        activeTab === 'metrics' ? "Gösterge adı veya kategorisinde ara..." :
                         activeTab === 'assessments' ? "Değerlendirici veya sonuçta ara..." :
                         "Aksiyon başlığı, sorumlu veya durumda ara..."
                     }
@@ -682,7 +682,7 @@ function QualityAssurancePageContent() {
                                         tone="success"
                                     />
                                     <StatCard olcu
-                                        title="Tekerrür Eden Bulgu"
+                                        title="Tekrar Eden Bulgu"
                                         value={annualAssurance.metrics?.recurringFindings ?? 0}
                                         icon={AlertTriangle}
                                         tone="warning"
@@ -811,19 +811,19 @@ function QualityAssurancePageContent() {
             {activeTab === 'metrics' && (
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                     <SectionHeader
-                        title="Performans Metrikleri (KPI)"
+                        title="Göstergeler"
                         subtitle="Otomatik hesaplanan ve manuel izlenen kalite güvence performans göstergeleri"
                         icon={BarChart3}
                         className="!mb-0 px-6 py-4 border-b border-slate-100 bg-white"
                     />
                     <div className="p-6">
 
-                    {/* IIA: Otomatik Hesaplanan Metrikler */}
+                    {/* IIA: Otomatik Hesaplanan Göstergeler */}
                     {filteredMetrics.some(m => m.isAutoCalculated) && (
                         <>
                             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-emerald-200">
                                 <Activity size={16} className="text-emerald-600" />
-                                <h4 className="text-sm font-bold text-emerald-700">Otomatik Hesaplanan Metrikler</h4>
+                                <h4 className="text-sm font-bold text-emerald-700">Otomatik Hesaplanan Göstergeler</h4>
                                 <span className="text-2xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">Sistem tarafından</span>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
@@ -852,12 +852,12 @@ function QualityAssurancePageContent() {
                         </>
                     )}
 
-                    {/* Manuel Metrikler */}
+                    {/* Manuel Göstergeler */}
                     {filteredMetrics.some(m => !m.isAutoCalculated) && (
                         <>
                             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-200">
                                 <Target size={16} className="text-slate-600" />
-                                <h4 className="text-sm font-bold text-slate-600">Manuel Metrikler</h4>
+                                <h4 className="text-sm font-bold text-slate-600">Manuel Göstergeler</h4>
                                 <span className="text-2xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">Kullanıcı girişi</span>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1045,11 +1045,11 @@ function QualityAssurancePageContent() {
 
             {/* ==================== MODALS ==================== */}
 
-            {/* Metrik Modal */}
-            <Modal isOpen={showMetricModal} onClose={() => setShowMetricModal(false)} title={editingMetric ? 'Metriği Düzenle' : 'Yeni Metrik'}
+            {/* Gösterge Modal */}
+            <Modal isOpen={showMetricModal} onClose={() => setShowMetricModal(false)} title={editingMetric ? 'Göstergeyi Düzenle' : 'Yeni Gösterge'}
                 footer={<ModalFooter onCancel={() => setShowMetricModal(false)} onSubmit={handleSaveMetric} submitText="Kaydet" />}>
                 <div className="space-y-4">
-                    <FormInput label="Metrik Adı" type="text" value={metricForm.name} onChange={e => setMetricForm({ ...metricForm, name: e.target.value })} placeholder="Örn: Denetim Planına Uyum" />
+                    <FormInput label="Gösterge Adı" type="text" value={metricForm.name} onChange={e => setMetricForm({ ...metricForm, name: e.target.value })} placeholder="Örn: Denetim Planına Uyum" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect label="Kategori" value={metricForm.category} onChange={(val) => setMetricForm({ ...metricForm, category: val as string })} options={[{ value: 'Performans', label: 'Performans' }, { value: 'Kalite', label: 'Kalite' }, { value: 'Uyum', label: 'Uyum' }, { value: 'Verimlilik', label: 'Verimlilik' }, { value: 'Etkinlik', label: 'Etkinlik' }, { value: 'Risk', label: 'Risk' }]} />
                         <FormInput label="Birim" type="text" value={metricForm.unit} onChange={e => setMetricForm({ ...metricForm, unit: e.target.value })} placeholder="%, Gün, Adet" />
@@ -1109,8 +1109,8 @@ function QualityAssurancePageContent() {
                         <CustomSelect label="Öncelik" value={actionForm.priority} onChange={(val) => setActionForm({ ...actionForm, priority: val as string })} options={[{ value: 'Düşük', label: 'Düşük' }, { value: 'Orta', label: 'Orta' }, { value: 'Yüksek', label: 'Yüksek' }]} />
                     </div>
                     {assessments.length > 0 && (
-                        <CustomSelect label="İlişkili Değerlendirme (isteğe bağlı)" value={actionForm.assessmentId} onChange={(val) => setActionForm({ ...actionForm, assessmentId: val as string })}
-                            options={[{ value: '', label: 'Seçin (opsiyonel)' }, ...assessments.map(a => ({ value: a.id, label: `${a.type} - ${formatDate(a.date)} (${a.assessor})` }))]}
+                        <CustomSelect label="İlişkili Değerlendirme" value={actionForm.assessmentId} onChange={(val) => setActionForm({ ...actionForm, assessmentId: val as string })}
+                            options={[{ value: '', label: 'Seçilmedi' }, ...assessments.map(a => ({ value: a.id, label: `${a.type} - ${formatDate(a.date)} (${a.assessor})` }))]}
                         />
                     )}
                 </div>
@@ -1119,7 +1119,7 @@ function QualityAssurancePageContent() {
             {/* Silme Onay Modalı */}
             <ConfirmModal
                 isOpen={!!deleteConfirm}
-                title={deleteConfirm?.type === 'metric' ? 'Metrik Sil' : deleteConfirm?.type === 'assessment' ? 'Değerlendirme Sil' : 'Aksiyon Sil'}
+                title={deleteConfirm?.type === 'metric' ? 'Gösterge Sil' : deleteConfirm?.type === 'assessment' ? 'Değerlendirme Sil' : 'Aksiyon Sil'}
                 message={deleteConfirm?.type === 'metric' ? 'Bu metriği silmek istediğinizden emin misiniz?' : deleteConfirm?.type === 'assessment' ? 'Bu değerlendirmeyi silmek istediğinizden emin misiniz?' : 'Bu aksiyonu silmek istediğinizden emin misiniz?'}
                 onConfirm={handleConfirmDelete}
                 onClose={() => setDeleteConfirm(null)}

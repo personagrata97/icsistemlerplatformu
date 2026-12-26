@@ -13,21 +13,21 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { useToast } from '@/components/Toast';
 import { auditApi, type DenetimToplantisi, type DenetimYazisi } from '@/lib/audit-api';
-import { yaziTuruAdi } from '@/lib/audit-official-letters';
+import { yaziTuruAdi } from '@/lib/yazi-turleri';
 import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 type Satir = { id: string; date: string | null; ad: string; alt: string; tur: string; status: string } & ({ yazi: DenetimYazisi; toplanti?: undefined } | { toplanti: DenetimToplantisi; yazi?: undefined });
 type Pencere = { ne: 'yazi'; yazi?: DenetimYazisi; tur: string } | { ne: 'toplanti'; toplanti?: DenetimToplantisi };
 
-/** Denetimin resmî yazıları ve toplantıları */
-export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcildi, onDegisti }: {
-    audit: any; personel: any[];
+/** Denetimin yazıları ve toplantıları */
+export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegisti }: {
+    audit: any;
     /** Başka sekmeden istenen yazı türü; sekme açılınca penceresi gelir */
     acilacakYazi: string | null; onAcildi: () => void; onDegisti: () => void;
 }) {
     const { showToast } = useToast();
-    const [veri, setVeri] = useState<{ satirlar: Satir[]; yaziEklenir: boolean; toplantiEklenir: boolean } | null>(null);
+    const [veri, setVeri] = useState<{ satirlar: Satir[]; yaziEklenir: boolean; toplantiEklenir: boolean; onerilen: string[]; eksik: string | null } | null>(null);
     const [hata, setHata] = useState('');
     const [pencere, setPencere] = useState<Pencere | null>(null);
     const [silinecek, setSilinecek] = useState<Satir | null>(null);
@@ -39,10 +39,10 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
         try {
             const [yazilar, toplantilar] = await Promise.all([auditApi.getAuditCommunications(audit.id), auditApi.getAuditMeetings(audit.id)]);
             const satirlar: Satir[] = [
-                ...yazilar.items.map(y => ({ id: y.id, date: y.sentAt ?? y.created_at, ad: y.subject, alt: y.sentBy ? `Gönderen: ${y.sentBy.displayName}` : '', tur: yaziTuruAdi(y.type), status: y.status, yazi: y })),
-                ...toplantilar.items.map(t => ({ id: t.id, date: t.meetingDate, ad: t.title || TOPLANTI_TURLERI[t.type] || 'Toplantı', alt: t.location ?? '', tur: 'Toplantı', status: t.status, toplanti: t })),
+                ...yazilar.items.map(y => ({ id: y.id, date: y.sentAt ?? y.created_at, ad: y.subject, alt: [y.sentBy && `Gönderen: ${y.sentBy.displayName}`, y.alicilar && `Kime: ${JSON.parse(y.alicilar).kime.join(', ')}`].filter(Boolean).join(' · '), tur: yaziTuruAdi(y.type), status: y.status, yazi: y })),
+                ...toplantilar.items.map(t => ({ id: t.id, date: t.meetingDate, ad: t.title || TOPLANTI_TURLERI[t.type] || 'Toplantı', alt: [t.location, t.davetTarihi && `Davet gönderildi (${t.davetliler.length} kişi)`].filter(Boolean).join(' · '), tur: 'Toplantı', status: t.status, toplanti: t })),
             ];
-            setVeri({ satirlar: satirlar.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')), yaziEklenir: yazilar.duzenlenebilir, toplantiEklenir: toplantilar.duzenlenebilir });
+            setVeri({ satirlar: satirlar.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')), yaziEklenir: yazilar.duzenlenebilir, toplantiEklenir: toplantilar.duzenlenebilir, onerilen: toplantilar.onerilenDavetliler, eksik: toplantilar.eksik });
             setHata('');
         } catch (e) {
             setHata(getUserErrorMessage(e, 'Yazışmalar ve toplantılar okunamadı.'));
@@ -62,7 +62,7 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
         try {
             if (silinecek.yazi) await auditApi.deleteAuditCommunication(audit.id, silinecek.id);
             else await auditApi.deleteAuditMeeting(audit.id, silinecek.id);
-            showToast(silinecek.yazi ? 'Resmî yazı silindi.' : 'Toplantı silindi.', 'success');
+            showToast(silinecek.yazi ? 'Yazı silindi.' : 'Toplantı silindi.', 'success');
             setSilinecek(null);
             degisti();
         } catch (e) {
@@ -76,11 +76,11 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
         setBekliyor(true);
         try {
             await auditApi.withdrawAuditCommunication(audit.id, geriAlinacak.id, gerekce.trim());
-            showToast('Resmî yazı taslağa alındı.', 'success');
+            showToast('Yazı taslağa alındı.', 'success');
             setGeriAlinacak(null);
             degisti();
         } catch (e) {
-            showToast(getUserErrorMessage(e, 'Resmî yazı geri çekilemedi.'), 'error');
+            showToast(getUserErrorMessage(e, 'Yazı geri çekilemedi.'), 'error');
         } finally {
             setBekliyor(false);
         }
@@ -111,26 +111,26 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
     return (
         <>
             <DataTable
-                title="Yazışmalar ve Toplantılar" description="Denetimin resmî yazıları, açılış, ara ve kapanış toplantıları" icon={Mail}
+                title="Yazışmalar ve Toplantılar" description="Denetimin yazıları, açılış, ara ve kapanış toplantıları" icon={Mail}
                 rightElement={
                     <div className="flex flex-wrap gap-2">
                         {veri?.toplantiEklenir && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<CalendarPlus size={14} />} onClick={() => setPencere({ ne: 'toplanti' })}>Yeni Toplantı</Button>}
-                        {veri?.yaziEklenir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ ne: 'yazi', tur: 'ASSIGNMENT_LETTER' })}>Yeni Resmî Yazı</Button>}
+                        {veri?.yaziEklenir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ ne: 'yazi', tur: 'ASSIGNMENT_LETTER' })}>Yeni Yazı</Button>}
                     </div>
                 }
                 data={veri?.satirlar ?? []} loading={!veri} columns={sutunlar} rowKey="id" paginated itemsPerPage={10}
-                emptyIcon={Mail} emptyTitle="Yazışma ya da toplantı yok" emptyDescription="Görevlendirme yazısı, başlangıç mektubu ve toplantı kayıtları burada listelenir."
+                emptyIcon={Mail} emptyTitle="Yazışma ya da toplantı yok" emptyDescription="Görevlendirme yazısı, başlangıç yazısı ve toplantı kayıtları burada listelenir."
             />
-            {pencere?.ne === 'yazi' && <YaziModal audit={audit} personel={personel} yazi={pencere.yazi} tur={pencere.tur} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
-            {pencere?.ne === 'toplanti' && <ToplantiModal audit={audit} toplanti={pencere.toplanti} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
+            {pencere?.ne === 'yazi' && <YaziModal audit={audit} yazi={pencere.yazi} tur={pencere.tur} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
+            {pencere?.ne === 'toplanti' && <ToplantiModal audit={audit} toplanti={pencere.toplanti} onerilen={veri?.onerilen ?? []} eksik={veri?.eksik ?? null} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
             <ConfirmModal
                 isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={sil} isLoading={bekliyor} type="danger" confirmText="Sil"
-                title={silinecek?.yazi ? 'Resmî Yazıyı Sil' : 'Toplantıyı Sil'} message={`"${silinecek?.ad ?? ''}" silinecek.`}
+                title={silinecek?.yazi ? 'Yazıyı Sil' : 'Toplantıyı Sil'} message={`"${silinecek?.ad ?? ''}" silinecek.${silinecek?.toplanti?.davetliler.length ? ' Davetlilere iptal e-postası gönderilir ve toplantı takvimlerinden kalkar.' : ''}`}
             />
             <ConfirmModal
                 isOpen={!!geriAlinacak} onClose={() => setGeriAlinacak(null)} onConfirm={geriAl} isLoading={bekliyor} type="warning" confirmText="Geri Çek"
                 requireReason reason={gerekce} onReasonChange={setGerekce} title="Gönderilen Yazıyı Geri Çek"
-                message={`"${geriAlinacak?.ad ?? ''}" taslağa alınır ve düzeltilebilir. Yazıyı birime sistem dışından ilettiyseniz düzeltmeyi de ayrıca iletin.`}
+                message={`"${geriAlinacak?.ad ?? ''}" taslağa alınır ve düzeltilebilir. ${geriAlinacak?.yazi?.alicilar ? 'Gönderilen e-posta geri alınamaz; düzelttikten sonra yeniden gönderin.' : 'Yazıyı sistem dışından ilettiyseniz düzeltmeyi de ayrıca iletin.'}`}
             />
         </>
     );

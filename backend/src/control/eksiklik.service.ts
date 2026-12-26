@@ -236,7 +236,7 @@ export class EksiklikService implements OnModuleInit {
     }
 
     private birime(e: Pick<Eksiklik, 'id' | 'responsibleUnit' | 'responsibleUserId'>, veri: Omit<NotificationPayload, 'module' | 'link'>) {
-        return birimeBildir(this.prisma, this.bildirimler, 'CONTROL:UNIT_RESPOND', e.responsibleUnit, e.responsibleUserId, { ...veri, module: 'control', link: `/portal/KONTROL/${e.id}` });
+        return birimeBildir(this.prisma, 'CONTROL:UNIT_RESPOND', e.responsibleUnit, e.responsibleUserId, { ...veri, module: 'control', link: `/portal/KONTROL/${e.id}` }, veri.type === 'warning' ? 'EKSIKLIK_BIRIME' : undefined);
     }
 
     private icKontrole(veri: Omit<NotificationPayload, 'module'>) {

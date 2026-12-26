@@ -93,6 +93,8 @@ export class GovernanceConfigService implements OnModuleInit {
             const eksik = f.solutionCategories.find(k => f.maxDaysMatrix[risk]?.[k] === undefined);
             if (eksik) throw new BadRequestException(`${risk} riskli bulgular için "${eksik}" süresini girin.`);
         }
+        if (f.escalations.some(k => k.alici === 'BIRIM' && !k.birimId)) throw new BadRequestException('Gecikmenin bildirileceği birimi seçin.');
+        if (new Set(f.escalations.map(k => `${k.alici}:${k.birimId ?? ''}`)).size !== f.escalations.length) throw new BadRequestException('Gecikmenin bildirileceği yer iki kez yazılmış.');
         for (const [gun, ay] of [[f.yearEndBlackoutStartDay, f.yearEndBlackoutStartMonth], [f.yearEndBlackoutEndDay, f.yearEndBlackoutEndMonth]]) {
             if (gun > AYIN_SON_GUNU(ay)) throw new BadRequestException('Yıl sonu döneminin tarihini düzeltin; seçilen ayda bu gün yok.');
         }

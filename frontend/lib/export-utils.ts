@@ -141,7 +141,7 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
     actualValue: 'Gerçekleşen Değer',
     hours: 'Saat / Efor',
     totalHours: 'Toplam Efor (Saat)',
-    cpeHours: 'CPE Saati',
+    cpeHours: 'Eğitim Saati',
     certificates: 'Sertifikalar',
     skills: 'Yetkinlikler',
     roles: 'Roller',

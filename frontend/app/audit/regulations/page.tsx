@@ -90,7 +90,7 @@ function CompanyDocumentManagementPage() {
             setExpiringDocs(Array.isArray(expiring) ? expiring : []);
         } catch (error: any) {
             console.error('Failed to load company documents:', error);
-            showToast(getUserErrorMessage(error, 'Dokümanlar yüklenemedi.'), 'error');
+            showToast(getUserErrorMessage(error, 'Belgeler yüklenemedi.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -141,7 +141,7 @@ function CompanyDocumentManagementPage() {
 
     const handleCreateDocument = async () => {
         if (!ad.trim() || !kod.trim()) {
-            showToast('Doküman adı ve kodunu girin.', 'warning');
+            showToast('Belge adı ve kodunu girin.', 'warning');
             return;
         }
 
@@ -158,7 +158,7 @@ function CompanyDocumentManagementPage() {
                 fd.append('gozdenGecirmePeriyodu', String(Number(gozdenGecirmePeriyodu) || 12));
 
                 const res = await auditApi.uploadCompanyDocument(fd);
-                showToast('Doküman sunucuya yüklendi ve çevrimdışı kural analizi tamamlandı.', 'success');
+                showToast('Belge sunucuya yüklendi ve çevrimdışı kural analizi tamamlandı.', 'success');
                 setShowCreateModal(false);
                 resetCreateForm();
                 await loadData();
@@ -174,13 +174,13 @@ function CompanyDocumentManagementPage() {
                     yururlukTarihi,
                     gozdenGecirmePeriyodu: Number(gozdenGecirmePeriyodu)
                 });
-                showToast('Doküman kaydı oluşturuldu.', 'success');
+                showToast('Belge kaydı oluşturuldu.', 'success');
                 setShowCreateModal(false);
                 resetCreateForm();
                 loadData();
             }
         } catch (error: any) {
-            showToast(error.message || 'Doküman oluşturulamadı.', 'error');
+            showToast(error.message || 'Belge oluşturulamadı.', 'error');
         } finally {
             setIsSubmitting(false);
         }
@@ -201,7 +201,7 @@ function CompanyDocumentManagementPage() {
                 fd.append('durum', newDurum);
 
                 const res = await auditApi.uploadCompanyDocumentVersion(selectedDoc.id, fd);
-                showToast('Yeni doküman dosyası yüklendi, değişen kurallar aşağıda listelendi.', 'success');
+                showToast('Yeni belge dosyası yüklendi, değişen kurallar aşağıda listelendi.', 'success');
                 setShowVersionModal(false);
                 setSelectedDoc(null);
                 setNewVersion('');
@@ -217,7 +217,7 @@ function CompanyDocumentManagementPage() {
                     sonGozdenGecirmeTarihi: new Date().toISOString()
                 });
 
-                showToast('Dokümanın sürümü ve gözden geçirme tarihi güncellendi.', 'success');
+                showToast('Belgenin sürümü ve gözden geçirme tarihi güncellendi.', 'success');
                 setShowVersionModal(false);
                 setSelectedDoc(null);
                 setNewVersion('');
@@ -249,7 +249,7 @@ function CompanyDocumentManagementPage() {
     const columns = [
         {
             key: 'kod',
-            header: 'Doküman Kodu ve Adı',
+            header: 'Belge Kodu ve Adı',
             sortable: true,
             render: (row: any) => {
                 const diffs = parseDocDiffs(row);
@@ -305,7 +305,7 @@ function CompanyDocumentManagementPage() {
         },
         {
             key: 'versiyon',
-            header: 'Versiyon',
+            header: 'Sürüm',
             sortable: true,
             render: (row: any) => (
                 <div className="flex items-center gap-1.5 tabular-nums text-xs font-bold text-slate-700">
@@ -352,7 +352,7 @@ function CompanyDocumentManagementPage() {
             {expiringDocs.length > 0 && (
                 <Alert
                     variant="warning"
-                    title={`Gözden Geçirme Tarihi Yaklaşan / Dolan Şirket Dokümanları (${expiringDocs.length})`}
+                    title={`Gözden Geçirme Tarihi Yaklaşan / Dolan Kurum İçi Düzenlemeler (${expiringDocs.length})`}
                     description={
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-2">
                             {expiringDocs.map((doc: any) => (
@@ -390,7 +390,7 @@ function CompanyDocumentManagementPage() {
             <PageToolbar
                 cubuk={liste.cubuk}
                 showAddButton
-                addButtonText="Yeni Doküman"
+                addButtonText="Yeni Belge"
                 addYetki="DOCUMENT:MANAGE"
                 onAddClick={() => setShowCreateModal(true)}
             />
@@ -399,9 +399,9 @@ function CompanyDocumentManagementPage() {
             {documents.length === 0 && !loading ? (
                 <EmptyState
                     icon={FileText}
-                    title="Doküman yok"
+                    title="Belge yok"
                     action={!yetkili('DOCUMENT:MANAGE') ? undefined : {
-                        label: 'Yeni Doküman',
+                        label: 'Yeni Belge',
                         onClick: () => setShowCreateModal(true)
                     }}
                 />
@@ -421,14 +421,14 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={showCreateModal}
                 onClose={() => setShowCreateModal(false)}
-                title="Yeni Doküman"
+                title="Yeni Belge"
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowCreateModal(false)} onSubmit={handleCreateDocument} submitText="Kaydet" loading={isSubmitting} />}
             >
                 <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <FormInput label="Doküman Kod / Referans" required
+                            <FormInput label="Belge Kod / Referans" required
                                 type="text"
                                 value={kod}
                                 onChange={e => setKod(e.target.value)}
@@ -436,7 +436,7 @@ function CompanyDocumentManagementPage() {
                             />
                         </div>
                         <div>
-                            <CustomSelect label="Doküman Türü"
+                            <CustomSelect label="Belge Türü"
                                 value={tur}
                                 onChange={val => setTur(val as string)}
                                 options={[
@@ -451,7 +451,7 @@ function CompanyDocumentManagementPage() {
                     </div>
 
                     <div>
-                        <FormInput label="Doküman Adı" required
+                        <FormInput label="Belge Adı" required
                             type="text"
                             value={ad}
                             onChange={e => setAd(e.target.value)}
@@ -461,7 +461,7 @@ function CompanyDocumentManagementPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <FormInput label="Başlangıç Versiyonu"
+                            <FormInput label="Sürüm"
                                 type="text"
                                 value={versiyon}
                                 onChange={e => setVersiyon(e.target.value)}
@@ -503,7 +503,7 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={Boolean(showVersionModal && selectedDoc)}
                 onClose={() => setShowVersionModal(false)}
-                title="Versiyon ve Durum"
+                title="Sürüm ve Durum"
                 altBaslik={selectedDoc && `${selectedDoc.kod} · ${selectedDoc.ad}`}
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowVersionModal(false)} onSubmit={handleUpdateVersion} submitText="Kaydet" loading={isSubmitting} />}
@@ -511,7 +511,7 @@ function CompanyDocumentManagementPage() {
                 {selectedDoc && (
                     <div className="space-y-4">
                         <div>
-                            <FormInput label="Yeni Versiyon Numarası" required
+                            <FormInput label="Yeni Sürüm No" required
                                 type="text"
                                 value={newVersion}
                                 onChange={e => setNewVersion(e.target.value)}
@@ -520,7 +520,7 @@ function CompanyDocumentManagementPage() {
                         </div>
 
                         <div>
-                            <CustomSelect label="Doküman Durumu"
+                            <CustomSelect label="Belge Durumu"
                                 value={newDurum}
                                 onChange={val => setNewDurum(val as string)}
                                 options={[
@@ -536,8 +536,8 @@ function CompanyDocumentManagementPage() {
                                 multiple={false}
                                 accept=".docx,.pdf,.txt,.md"
                                 maxSizeMB={50}
-                                label="Güncel Prosedür Dosyası (Opsiyonel)"
-                                description="Yeni versiyon dosyasını buraya bırakın veya tıklayarak seçin"
+                                label="Güncel Prosedür Dosyası"
+                                description="Yeni sürümün dosyasını buraya bırakın veya tıklayarak seçin"
                                 onFileSelect={(files) => setVersionFile(files?.[0] || null)}
                             />
                             <p className="text-2xs text-slate-500">
@@ -558,7 +558,7 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={Boolean(showDetailModal && selectedDoc)}
                 onClose={() => setShowDetailModal(false)}
-                title="Doküman Detayı"
+                title="Belge Detayı"
                 altBaslik={selectedDoc && `${selectedDoc.kod} · ${selectedDoc.ad}`}
                 size="xl"
                 footer={<ModalFooter onCancel={() => setShowDetailModal(false)} />}
@@ -567,7 +567,7 @@ function CompanyDocumentManagementPage() {
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
                             <div><strong>Tür:</strong> <StatusBadge value={selectedDoc.tur} type="status" /></div>
-                            <div><strong>Versiyon:</strong> v{selectedDoc.versiyon}</div>
+                            <div><strong>Sürüm:</strong> v{selectedDoc.versiyon}</div>
                             <div><strong>Durum:</strong> <StatusBadge value={selectedDoc.durum} type="status" /></div>
                             <div><strong>Yürürlük Tarihi:</strong> <DateDisplay date={selectedDoc.yururlukTarihi} /></div>
                             <div><strong>Son Gözden Geçirme:</strong> {selectedDoc.sonGozdenGecirmeTarihi ? <DateDisplay date={selectedDoc.sonGozdenGecirmeTarihi} /> : 'Yapılmadı'}</div>
@@ -631,7 +631,7 @@ function CompanyDocumentManagementPage() {
 
                         {diffPreviewData.diffs.length === 0 ? (
                             <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
-                                Doküman içerisinde mevcut sistem kurallarından farklılaşan kural önerisi bulunamadı.
+                                Belgede mevcut sistem kurallarından farklılaşan kural önerisi bulunamadı.
                             </div>
                         ) : (
                             <div className="space-y-2.5 max-h-96 overflow-y-auto px-1.5 py-1 -mx-1.5">
@@ -666,7 +666,7 @@ function CompanyDocumentManagementPage() {
                                                 </div>
                                                 {diff.evidenceSnippet && (
                                                     <p className="text-2xs text-slate-500 italic bg-slate-50 px-2.5 py-1.5 rounded border border-slate-100">
-                                                        Dokümandan Alıntı: &ldquo;{diff.evidenceSnippet}&rdquo;
+                                                        Belgeden Alıntı: &ldquo;{diff.evidenceSnippet}&rdquo;
                                                     </p>
                                                 )}
                                             </div>

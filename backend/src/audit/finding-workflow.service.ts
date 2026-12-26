@@ -10,6 +10,10 @@ import { AuditRiskService } from './audit-risk.service';
 import { gorulebilirBulgu } from './audit-access.util';
 import { AKSIYON, bitmemis } from '../common/aksiyon';
 import { DENETIM } from './denetim-durumu';
+import { isGunuEkle } from '../common/is-gunu';
+import { bildir, NotificationPayload } from '../common/notification/bildir';
+import { tarihYaz } from '../common/tarih';
+import { birimAlicilari, epostaEkle } from '../eposta/kuyruk';
 import {
     BULGU, BULGU_AKISI, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir,
 } from './finding-workflow';
@@ -198,7 +202,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 hedef: BULGU.REVIZYON,
                 veri: {
                     ...mudur('IADE'), notificationDate: null, responseDate: null, departmentResponse: null, isAgreed: null, disagreementReason: null, actionPlan: null,
-                    yanitIadeGerekcesi: null, escalationLevel: 0,
+                    yanitIadeGerekcesi: null,
                 },
             };
             case 'YENIDEN_AC': {
@@ -254,7 +258,6 @@ export class FindingWorkflowService implements OnModuleInit {
             data: { durum: 'KABUL_EDILDI', kararVerenId: user.id, kararTarihi: simdi, kararGerekce: `Bulgunun tebliği geri alındı. ${gerekce}` },
         });
         await this.prisma.extensionRequest.updateMany({ where: { findingId, status: 'Beklemede' }, data: { status: 'Geçersiz', notes: 'Bulgunun tebliği geri alındı.' } });
-        await this.prisma.auditConciliation.updateMany({ where: { findingId }, data: { magicToken: null } });
     }
 
     /** Yanıt verebilecek birim kullanıcıları */
@@ -270,8 +273,8 @@ export class FindingWorkflowService implements OnModuleInit {
         const hazirlayanlar = [bulgu.createdById, bulgu.submittedById, bulgu.assignedUserId];
 
         let alicilar: Array<string | null | undefined> = [];
-        let baslik = '';
-        let tur = 'info';
+        let baslik = '', epostasiz = false;
+        let tur: NotificationPayload['type'] = 'info';
         if (hedef === BULGU.GOZETIMDE) {
             const ekip = await this.prisma.auditTeamMember.findMany({ where: { auditId: bulgu.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } });
             [alicilar, baslik, tur] = [ekOnayIster('BULGU', 'GOZETIM_ONAY', bulgu.created_at) ? [] : [bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim onayı bekleyen bulgu', 'warning'];
@@ -284,7 +287,7 @@ export class FindingWorkflowService implements OnModuleInit {
         } else if (islem === 'MUDUR_ONAY' || islem === 'GOZETIM_ONAY') {
             [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu onaylandı', 'success'];
         } else if (islem === 'TEBLIG_ET') {
-            [alicilar, baslik, tur] = [await this.birim(bulgu), 'Biriminize bulgu tebliğ edildi', 'warning'];
+            [alicilar, baslik, tur, epostasiz] = [await this.birim(bulgu), 'Biriminize bulgu tebliğ edildi', 'warning', await this.tebligEpostasi(bulgu, user)];
         } else if (islem === 'SILME_TALEBI') {
             [alicilar, baslik, tur] = [await yetkililer('AUDIT:DELETE_APPROVE'), 'Onay bekleyen silme talebi', 'warning'];
         } else if (islem === 'SILME_ONAY' || islem === 'SILME_RED') {
@@ -296,20 +299,23 @@ export class FindingWorkflowService implements OnModuleInit {
         const birimeBaslik = bulgu.notificationDate && { YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı' }[islem as string];
         if (birimeBaslik) {
             const birim = await this.birim(bulgu);
-            await this.prisma.notification.createMany({
-                data: birim.map(userId => ({
-                    userId, title: birimeBaslik, description: `${ad}: ${metin}`, type: 'warning', category: 'Bulgu', module: 'audit',
-                    link: islem === 'TEBLIGI_GERI_AL' ? '/portal' : `/portal/TEFTIS/${bulgu.id}`,
-                })),
-            });
+            await bildir(this.prisma, birim, { title: birimeBaslik, description: `${ad}: ${metin}`, type: 'warning', category: 'Bulgu', link: islem === 'TEBLIGI_GERI_AL' ? '/portal' : `/portal/TEFTIS/${bulgu.id}` });
         }
-        const kimlikler = [...new Set(alicilar)].filter((x): x is string => Boolean(x) && x !== user.id);
-        if (!kimlikler.length) return;
-        await this.prisma.notification.createMany({
-            data: kimlikler.map(userId => ({
-                userId, title: baslik, description: `${ad}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Bulgu', module: 'audit',
-                link: islem === 'TEBLIG_ET' ? `/portal/TEFTIS/${bulgu.id}` : islem === 'SILME_ONAY' ? '/audit/findings' : `/audit/findings/${bulgu.id}`,
-            })),
+        await bildir(this.prisma, alicilar.filter(k => k !== user.id), {
+            title: baslik, description: `${ad}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Bulgu', epostasiz,
+            link: islem === 'TEBLIG_ET' ? `/portal/TEFTIS/${bulgu.id}` : islem === 'SILME_ONAY' ? '/audit/findings' : `/audit/findings/${bulgu.id}`,
+        });
+    }
+
+    /** Tebliğ, birimin organizasyon kartındaki adreslere gider. */
+    private async tebligEpostasi(bulgu: BulguKaydi, user: any): Promise<boolean> {
+        const [alicilar, denetim] = await Promise.all([birimAlicilari(this.prisma, bulgu.department), this.prisma.audit.findUnique({ where: { id: bulgu.auditId }, select: { title: true } })]);
+        return epostaEkle(this.prisma, 'BULGU_TEBLIG', {
+            ...alicilar, yol: `/portal/TEFTIS/${bulgu.id}`, gonderenId: user.id, hedef: { tur: 'Finding', id: bulgu.id },
+            alanlar: {
+                'Bulgu No': bulgu.code, 'Bulgu Başlığı': bulgu.title, 'Risk Seviyesi': bulgu.risk, Birim: bulgu.department, Denetim: denetim?.title,
+                'Yanıt Son Tarihi': tarihYaz(new Date(isGunuEkle(new Date(), getActiveGovernanceConfig().findingPolicy.unitResponseDeadlineDays))),
+            },
         });
     }
 }

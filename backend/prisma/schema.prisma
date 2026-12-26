@@ -542,7 +542,6 @@ model Finding {
   riskAcceptanceJustification String?
   riskAcceptedBy              String?
   riskAcceptedAt              DateTime?
-  escalationLevel             Int                   @default(0)
   supervisorId                String?
   processId                   String?
   riskId                      String?
@@ -863,11 +862,13 @@ model Notification {
   module      String   @default("audit")
   isRead      Boolean  @default(false)
   link        String?
+  epostaBekliyor Boolean @default(false) // okunmazsa kişiye e-postayla da gider (src/eposta)
   createdAt   DateTime @default(now())
   user        User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([isRead])
+  @@index([epostaBekliyor, createdAt])
   @@map("notification")
 }
 
@@ -1146,7 +1147,6 @@ model AuditConciliation {
   signedBy           String?
   signedAt           DateTime?
   signedIp           String?
-  magicToken         String?
   created_at         DateTime @default(now())
   updated_at         DateTime @updatedAt
   finding            Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
@@ -1335,6 +1335,7 @@ model User {
   languages           String? // Yabancı diller (JSON dizi)
   birthDay            String? // Kişinin kendisi yazar, yalnızca ay ve gün: "12-24"
   celebrationsHidden  Boolean   @default(false) // Kutlamalarını ekip arkadaşlarına göstermek istemiyor
+  epostaBildirimi     Boolean   @default(true) // İş bekleyen bildirimler e-postayla da gelsin
 
   yetkiTalepleri        YetkiTalebi[]    @relation("YetkiTalebiIsteyen")
   yetkiKararlari        YetkiTalebi[]    @relation("YetkiTalebiKarar")
@@ -2192,6 +2193,7 @@ model AuditCommunication {
   status      String   @default("Taslak") // Taslak, Gönderildi, Onaylandı vs.
   sentAt      DateTime?
   sentById    String?
+  alicilar    String?  // e-postanın gittiği adresler (JSON: kime, bilgi)
   readAt      DateTime?
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
@@ -2212,7 +2214,11 @@ model AuditMeeting {
   location    String?
   agenda      String?
   minutes     String?  // Tutanak özeti
-  attendees   String?  // JSON listesi [{"id": "xyz", "role": "Auditor"}]
+  attendees   String?
+  dakika      Int      @default(60)
+  davetliler  String?  // davet gönderilen adresler (JSON dizi)
+  davetSira   Int      @default(0) // takvim davetinin sürümü
+  davetTarihi DateTime?
   status      String   @default("Planlandı") // Planlandı, Gerçekleşti, İptal
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
@@ -2376,8 +2382,6 @@ model FindingAction {
   tamamlanmaTarihi DateTime?
   olusturanId      String
   notlar           String?
-  escalationLevel  Int       @default(0)
-  lastEscalatedAt  DateTime?
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
@@ -2643,6 +2647,56 @@ model OrgUnit {
   @@index([sorumluId])
   @@index([vekilId])
   @@map("org_unit")
+}
+
+/// Gönderilecek ve gönderilmiş e-postalar (src/eposta). İçerik şifreli tutulur; işlemle aynı anda yazılır, zamanlanmış görev gönderir.
+model GidenEposta {
+  id             String    @id @default(cuid())
+  metin          String    // metin kodu (src/eposta/sablonlar.ts)
+  modul          String
+  konu           String
+  kime           String    // JSON dizi; gizli kayıtta şifreli
+  bilgi          String?   // JSON dizi
+  icerik         String
+  takvim         String?   // toplantı daveti (JSON)
+  yanitlanan     String?   // yanıtlanan e-postanın kimliği
+  gizli          Boolean   @default(false)
+  durum          String    @default("BEKLIYOR") // BEKLIYOR, GONDERILIYOR, GONDERILDI, GONDERILEMEDI
+  deneme         Int       @default(0)
+  sonrakiDeneme  DateTime  @default(now())
+  hata           String?
+  gonderenId     String?   // e-postayı doğuran işlemi yapan kişi; gönderilemezse haber verilir
+  hedefTur       String?
+  hedefId        String?
+  created_at     DateTime  @default(now())
+  gonderim       DateTime?
+
+  @@index([durum, sonrakiDeneme])
+  @@index([created_at])
+  @@index([hedefTur, hedefId])
+  @@map("giden_eposta")
+}
+
+/// E-posta ve resmî yazı metinlerinin kurumun değiştirdiği hali; satır yoksa varsayılan metin kullanılır
+model MetinSablonu {
+  kod        String   @id
+  konu       String
+  metin      String
+  acik       Boolean  @default(true)
+  updated_at DateTime @updatedAt
+
+  @@map("metin_sablonu")
+}
+
+/// Bulgunun hangi termin için hangi hatırlatmasının yapıldığı; aynı hatırlatma ikinci kez gitmez, sunucu kapalıyken kaçan gün ertesi gün tamamlanır
+model BulguHatirlatmasi {
+  bulguId    String
+  termin     DateTime
+  adim       String   // ONCE:3, SONRA:7, TEFTIS, UST
+  created_at DateTime @default(now())
+
+  @@id([bulguId, termin, adim])
+  @@map("bulgu_hatirlatmasi")
 }
 
 /// Formlardaki seçim listelerinin seçenekleri (src/common/listeler)

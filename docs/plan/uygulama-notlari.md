@@ -389,6 +389,17 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - **Şube bulgusu:** Şube süreleri birimin adına değil, organizasyon yapısındaki türüne ve denetim türüne göre uygulanır.
 - **Uç yetkisi:** Uca konan `@OturumYeterli` ya da `@RequirePermissions`, sınıfa konan kuralın önüne geçer.
 
+## E-postalar (26.12.2026)
+
+- **Ekran:** `/settings/emails` (Metinler, Gönderilenler, Bağlantı). Her modülün yöneticisi kendi metinlerini düzenler. Sunucu tarafı `backend/src/eposta`.
+- **Göndermek:** `epostaEkle(db, metinKodu, {...})` e-postayı kuyruğa yazar; işi yapan veritabanı işleminin içinde çağrılır, iş geri alınırsa e-posta da çıkmaz. Dakikada bir çalışan görev gönderir, geçici hatada aralıkları artırarak yeniden dener.
+- **Yeni metin eklemek:** `sablonlar.ts` içindeki `METINLER` tablosuna adı, modülü, alanları ve varsayılan metni yazılır. Ekran ve denetimler bu tablodan çalışır.
+- **Alıcılar:** Birimin adresi, sorumlusu (izindeyse vekili de) ve bilgi adresleri organizasyon kartından gelir. Kurum dışı adrese yalnızca etik bildirim sahibine yanıt gider.
+- **Kişisel bildirimler:** `warning` ve `error` türündeki bildirim iş bekler; iki dakika içinde okunmazsa e-postayla da gider. Kişi bunu Bilgilerim'den kapatabilir. Etik ve MASAK bildirimlerinde yalnızca başlık ve bağlantı yazılır.
+- **Bulgu takibi:** `audit/bulgu-takibi.service.ts`, her sabah 08.00. Hatırlatma günleri ve gecikme kademeleri Denetim Kuralları'ndan okunur. Tatilde e-posta çıkmaz, kaçan gün sonraki iş günü tamamlanır; aynı adım iki kez gönderilmez.
+- **Toplantı:** Davet takvim kaydıyla gider. Tarih, yer ya da davetli değişince aynı kayıt güncellenir, iptalde takvimden kalkar.
+- **Etik Hat:** Gelen e-posta bildirim açar; bildirim sahibinin yanıtı aynı bildirime bağlanır, otomatik yanıtlar alınmaz.
+
 ## Telefon görünümü
 
 - Tablolar 640 pikselin altında karta dönüşür (`data-kart`). Kartın başlığı ilk iki sütundaki addır; ad daha sağdaysa sütuna `baslik: true` verilir. Boş alan gizlenir, tek düğme kodun yanında durur.

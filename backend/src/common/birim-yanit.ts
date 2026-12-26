@@ -1,7 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import type { YetkiKodu } from '../auth/permission-catalog';
 import { etkinYetkili } from '../auth/permission.util';
-import { NotificationPayload, NotificationService } from './notification/notification.service';
+import { birimAlicilari, epostaEkle } from '../eposta/kuyruk';
+import type { MetinKodu } from '../eposta/sablonlar';
+import { bildir, NotificationPayload } from './notification/bildir';
 import { PrismaService } from './prisma.service';
 
 export interface YanitBirimi { birim: string; kisiler: { id: string; ad: string; unvan: string | null }[] }
@@ -25,11 +27,15 @@ export async function yanitBirimiDenetle(prisma: PrismaService, yetki: YetkiKodu
     if (kisiId && !kisiler.some(k => k.id === kisiId)) throw new BadRequestException('Seçilen kişi bu birimde değil ya da yanıt verme yetkisi yok.');
 }
 
-/** Seçilen kişiye, kişi seçilmemişse birimin yanıt verebilecek bütün kullanıcılarına bildirim gönderir. */
-export async function birimeBildir(prisma: PrismaService, bildirim: NotificationService, yetki: YetkiKodu, birim: string, kisiId: string | null, veri: NotificationPayload) {
+/**
+ * Seçilen kişiye, kişi seçilmemişse birimin yanıt verebilecek bütün kullanıcılarına bildirim gönderir.
+ * `eposta` verilirse birimin organizasyon kartındaki adreslere de o metinle e-posta gider.
+ */
+export async function birimeBildir(prisma: PrismaService, yetki: YetkiKodu, birim: string, kisiId: string | null, veri: NotificationPayload, eposta?: MetinKodu) {
     const yanitlayanlar = await prisma.user.findMany({ where: { ...etkinYetkili(yetki), isDeleted: false, department: birim }, select: { id: true } });
     // Seçilen kişi görevden ayrıldıysa bildirim boşa gitmez, birimin yanıt verebilecek herkesine gider.
-    const secilen = yanitlayanlar.filter(k => k.id === kisiId);
-    const kisiler = secilen.length ? secilen : yanitlayanlar;
-    await Promise.allSettled(kisiler.map(k => bildirim.create({ ...veri, userId: k.id })));
+    const secilen = yanitlayanlar.filter(k => k.id === kisiId), kisiler = secilen.length ? secilen : yanitlayanlar;
+    const alicilar = eposta && await birimAlicilari(prisma, birim, kisiId);
+    const gitti = eposta && alicilar && await epostaEkle(prisma, eposta, { ...alicilar, yol: veri.link, alanlar: { Konu: veri.title, Açıklama: veri.description, Birim: birim } });
+    await bildir(prisma, kisiler.map(k => k.id), { ...veri, epostasiz: !!gitti || veri.epostasiz });
 }

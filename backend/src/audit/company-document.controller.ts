@@ -35,7 +35,7 @@ export class CompanyDocumentController {
             limits: { fileSize: 25 * 1024 * 1024 },
             fileFilter: (_req: any, file: any, cb: any) => {
                 if (!file.originalname.match(/\.(docx|pdf|txt|md)$/i)) {
-                    return cb(new BadRequestException('Yalnızca .docx, .pdf, .txt veya .md formatında prosedür dokümanları yüklenebilir.'), false);
+                    return cb(new BadRequestException('Yalnızca .docx, .pdf, .txt veya .md formatında prosedür belgeleri yüklenebilir.'), false);
                 }
                 cb(null, true);
             },
@@ -57,7 +57,7 @@ export class CompanyDocumentController {
             limits: { fileSize: 25 * 1024 * 1024 },
             fileFilter: (_req: any, file: any, cb: any) => {
                 if (!file.originalname.match(/\.(docx|pdf|txt|md)$/i)) {
-                    return cb(new BadRequestException('Yalnızca .docx, .pdf, .txt veya .md formatında doküman yüklenebilir.'), false);
+                    return cb(new BadRequestException('Yalnızca .docx, .pdf, .txt veya .md formatında belge yüklenebilir.'), false);
                 }
                 cb(null, true);
             },
@@ -69,7 +69,7 @@ export class CompanyDocumentController {
         @Body() body: any,
         @Request() req: any,
     ) {
-        if (!file) throw new BadRequestException('Yeni versiyon dosyası seçilmedi.');
+        if (!file) throw new BadRequestException('Yeni sürümün dosyası seçilmedi.');
         return this.documentService.uploadNewVersion(id, file, body, req.user);
     }
 

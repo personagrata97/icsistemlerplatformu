@@ -290,6 +290,8 @@ Faz sonunda sağlanmış olması gerekenler:
 
 ## G-11 — Hızlı onay (fast-track) bağlantısı
 
+> **Kaldırıldı (26.12.2026).** Oturum açmadan bulgu onaylama yolu tamamen kalktı; e-postadaki düğme portalda bulgunun sayfasını açar, giriş yapmamış kişi önce giriş ekranını görür.
+
 - **Öncelik:** YÜKSEK
 - **Yer:** `backend/src/audit/audit.controller.ts` 1026-1061. satırlar (`fast-track-details`, `fast-track-authenticate`, `fast-track-approve`, `fast-track-download`), `backend/src/audit/finding.service.ts` (`getFastTrackDetails`, `fastTrackAuthenticate`, `fastTrackApprove`), `frontend/app/audit/fast-track/page.tsx`
 - **Sorun:** Bağlantıdaki belirteç adres satırında (`?token=`) taşınıyor; sunucu, vekil sunucu ve tarayıcı geçmişine düşüyor. Sayfa uygulama kabuğu (yan menü, "Genel Bakış" başlığı) içinde açılıyor.

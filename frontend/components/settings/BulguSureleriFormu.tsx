@@ -1,13 +1,15 @@
 'use client';
 
-import { CalendarOff, Clock, Plus, TimerReset } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BellRing, CalendarOff, Clock, Plus, TimerReset } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
 import FormInput from '@/components/ui/FormInput';
 import SectionCard from '@/components/ui/SectionCard';
 import TableActions from '@/components/ui/TableActions';
-import type { BulguSureleri } from '@/lib/parametre-api';
+import { organizationApi } from '@/lib/organization-api';
+import type { BulguSureleri, GecikmeKademesi } from '@/lib/parametre-api';
 import AyarSatiri from './AyarSatiri';
 import SayiAlani from './SayiAlani';
 
@@ -70,13 +72,18 @@ export default function BulguSureleriFormu({ deger: f, onDegis }: { deger: Bulgu
                         </li>
                     ))}
                 </ul>
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <SayiAlani ad="Şubelerde En Uzun Süre" birim="gün" enAz={1} enCok={1095} deger={f.branchMaxDays} onDegis={branchMaxDays => onDegis({ branchMaxDays })} />
                     <SayiAlani ad="Kabul Edilen Pay" birim="gün" enAz={0} enCok={30} deger={f.toleranceDays} onDegis={toleranceDays => onDegis({ toleranceDays })} aciklama="Süre bu kadar aşılırsa sistem uyarmaz" />
                     <SayiAlani ad="Birimin Yanıt Süresi" birim="iş günü" enAz={1} enCok={60} deger={f.unitResponseDeadlineDays} onDegis={unitResponseDeadlineDays => onDegis({ unitResponseDeadlineDays })} />
-                    <HatirlatmaGunleri deger={f.overdueReminderDays} onDegis={overdueReminderDays => onDegis({ overdueReminderDays })} />
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <GunSecimi ad="Termine Kala Hatırlatma" azalan birim=" gün kala" bos="Hatırlatılmasın" gunler={[30, 15, 10, 7, 5, 3, 2, 1]} deger={f.reminderDaysBefore} onDegis={reminderDaysBefore => onDegis({ reminderDaysBefore })} />
+                    <GunSecimi ad="Termin Geçince Hatırlatma" birim=". gün" bos="Hatırlatılmasın" gunler={[1, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90]} deger={f.overdueReminderDays} onDegis={overdueReminderDays => onDegis({ overdueReminderDays })} />
                 </div>
             </SectionCard>
+
+            <Kademeler deger={f.escalations} onDegis={escalations => onDegis({ escalations })} />
 
             <SectionCard title="Süre Uzatma" icon={<TimerReset size={16} />} compact>
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
@@ -107,13 +114,44 @@ export default function BulguSureleriFormu({ deger: f, onDegis }: { deger: Bulgu
     );
 }
 
-const GUNLER = [1, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90];
-function HatirlatmaGunleri({ deger, onDegis }: { deger: number[]; onDegis: (gunler: number[]) => void }) {
+function GunSecimi({ ad, gunler, birim, bos, deger, azalan, onDegis }: { ad: string; gunler: number[]; birim: string; bos: string; deger: number[]; azalan?: boolean; onDegis: (gunler: number[]) => void }) {
+    const sirala = (g: number[]) => g.sort((a, b) => (azalan ? b - a : a - b));
     return (
         <CustomSelect
-            label="Termin Geçince Hatırlatma" isMulti placeholder="Hatırlatılmasın" value={deger.map(String)}
-            onChange={v => onDegis((v as string[]).map(Number).sort((a, b) => a - b))}
-            options={[...new Set([...GUNLER, ...deger])].sort((a, b) => a - b).map(g => ({ value: String(g), label: `${g}. gün` }))}
+            label={ad} isMulti placeholder={bos} value={deger.map(String)} onChange={v => onDegis(sirala((v as string[]).map(Number)))}
+            options={sirala([...new Set([...gunler, ...deger])]).map(g => ({ value: String(g), label: `${g}${birim}` }))}
         />
+    );
+}
+
+const TEFTIS = { value: 'TEFTIS', label: 'Teftiş Kurulu yönetimi', subtitle: 'Sistem içi bildirim' }, UST_BIRIM = { value: 'UST_BIRIM', label: 'Birimin bağlı olduğu birim', subtitle: 'E-posta' };
+/** Gecikme uzadıkça haberin kime gideceği */
+function Kademeler({ deger, onDegis }: { deger: GecikmeKademesi[]; onDegis: (k: GecikmeKademesi[]) => void }) {
+    const [birimler, setBirimler] = useState<{ id: string; name: string }[]>([]);
+    useEffect(() => { organizationApi.birimler().then(l => setBirimler(l.filter(b => b.isActive))).catch(() => undefined); }, []);
+    const yaz = (sira: number, alan: Partial<GecikmeKademesi>) => onDegis(deger.map((k, i) => (i === sira ? { ...k, ...alan } : k)));
+    const kayitli = deger.filter(k => k.birimId && !birimler.some(b => b.id === k.birimId)).map(k => ({ id: k.birimId!, name: k.birimAdi ?? 'Kaldırılmış birim' }));
+    return (
+        <SectionCard
+            title="Gecikmenin Bildirilmesi" subtitle="Bulgu hâlâ sonuçlanmadıysa birimin dışında kime haber verileceği" icon={<BellRing size={16} />} compact
+            actions={<Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} disabled={deger.length >= 5} onClick={() => onDegis([...deger, { gun: Math.min(365, Math.max(0, ...deger.map(k => k.gun)) + 30), alici: 'UST_BIRIM' }])}>Kademe Ekle</Button>}
+        >
+            {!deger.length && <p className="text-sm text-slate-500">Gecikme yalnızca bulgunun birimine hatırlatılır.</p>}
+            <ul className="space-y-3">
+                {deger.map((k, sira) => (
+                    <li key={sira} className="flex flex-wrap items-end gap-3">
+                        <SayiAlani className="w-40" ad="Terminden Sonra" birim="gün" enAz={1} enCok={365} deger={k.gun} onDegis={gun => yaz(sira, { gun })} />
+                        <div className="min-w-[220px] flex-1">
+                            <CustomSelect
+                                label="Bildirilecek Yer" showSearch value={k.alici === 'BIRIM' ? k.birimId ?? '' : k.alici}
+                                options={[TEFTIS, UST_BIRIM, ...[...kayitli, ...birimler].map(b => ({ value: b.id, label: b.name, subtitle: 'E-posta' }))]}
+                                onChange={v => { const birim = birimler.find(b => b.id === v); yaz(sira, birim ? { alici: 'BIRIM', birimId: birim.id, birimAdi: birim.name } : { alici: v as GecikmeKademesi['alici'], birimId: null, birimAdi: null }); }}
+                            />
+                        </div>
+                        <div className="flex h-[42px] items-center"><TableActions items={[{ islem: 'cikar', onClick: () => onDegis(deger.filter((_, i) => i !== sira)) }]} /></div>
+                    </li>
+                ))}
+            </ul>
+        </SectionCard>
     );
 }

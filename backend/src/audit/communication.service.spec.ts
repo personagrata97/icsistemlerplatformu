@@ -23,6 +23,7 @@ describe('Denetim yazışmaları ve toplantıları', () => {
                 findFirst: jest.fn().mockResolvedValue({ id: 't1', title: 'Açılış', meetingDate: new Date('2026-01-05'), status: 'Planlandı', minutes: null }), delete: jest.fn(),
             },
         };
+        Object.assign(prisma, { $transaction: (is: any) => is(prisma), auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) }, orgUnit: { findFirst: jest.fn().mockResolvedValue(null), findUnique: jest.fn().mockResolvedValue(null) } });
         servis = new CommunicationService(prisma, { createLog: jest.fn() } as any);
     });
 

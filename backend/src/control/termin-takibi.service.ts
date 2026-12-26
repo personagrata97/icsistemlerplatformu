@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { bitmemis } from '../common/aksiyon';
 import { birimeBildir } from '../common/birim-yanit';
-import { gunAnahtari } from '../common/is-gunu';
+import { kalanGun } from '../common/is-gunu';
 import { NotificationPayload, NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { ZamanlanmisGorev } from '../common/request-context';
@@ -9,8 +9,6 @@ import { DEGERLENDIRME } from './degerlendirme-akisi';
 import { EKSIKLIK } from './eksiklik-akisi';
 import { TEST_DURUMU } from './kontrol.service';
 
-const GUN = 86400000;
-export const kalanGun = (termin: Date, bugun = new Date()) => (Date.parse(gunAnahtari(termin)) - Date.parse(gunAnahtari(bugun))) / GUN;
 /** Her gün yinelenmez: terminden yedi gün önce, geçtiği ilk gün ve sonra haftada bir hatırlatılır. */
 export const hatirlatilir = (kalan: number) => kalan === 7 || (kalan < 0 && (-kalan - 1) % 7 === 0);
 const sure = (kalan: number) => (kalan > 0 ? `${kalan} gün kaldı` : `${-kalan} gün geçti`);
@@ -37,7 +35,7 @@ export class TerminTakibiService {
         const kalan = kalanGun(termin);
         if (!hatirlatilir(kalan)) return;
         const veri: NotificationPayload = { title: kalan > 0 ? `${tur} süresi yaklaşıyor` : `${tur} süresi geçti`, description: `${konu}. ${sure(kalan)}.`, type: kalan > 0 ? 'info' : 'warning', module: 'control' };
-        await birimeBildir(this.prisma, this.bildirimler, 'CONTROL:UNIT_RESPOND', birim, kisiId, { ...veri, link: portal });
+        await birimeBildir(this.prisma, 'CONTROL:UNIT_RESPOND', birim, kisiId, { ...veri, link: portal }, 'KONTROL_HATIRLATMA');
         if (kalan < 0) await this.bildirimler.notifyByPermission('CONTROL:DEFICIENCY_DECIDE', { ...veri, description: `${birim}: ${konu}. ${sure(kalan)}.`, link: ekran });
     }
 

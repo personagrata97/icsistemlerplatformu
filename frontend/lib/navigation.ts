@@ -2,7 +2,7 @@ import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2, Hash,
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
-    List, ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
+    List, Mail, ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Target,
     ShieldQuestion, Trash2, UserCircle, UserCog, Users, Workflow, LucideIcon,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
@@ -44,6 +44,8 @@ export interface ModulTanimi {
 const DENETIM_EKIBI: YetkiKodu[] = ['AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE'];
 /** Modülünün listelerini ve kayıt numaralarını düzenleyenler; backend/src/common/ayar-sahibi.ts ile aynı */
 const AYAR_SAHIPLERI: YetkiKodu[] = ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'SANCTION:PARAM_EDIT', 'ETHICS:ASSIGN'];
+/** E-posta ve yazı metinlerini düzenleyenler; backend/src/common/ayar-sahibi.ts ile aynı */
+const METIN_SAHIPLERI: YetkiKodu[] = [...AYAR_SAHIPLERI, 'RISK:STAFF_MANAGE'];
 const AKIS_YONETENLER: YetkiKodu[] = ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'RISK:STAFF_MANAGE', 'SANCTION:PARAM_EDIT'];
 const ETIK: YetkiKodu[] = ['ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED'];
 
@@ -59,7 +61,7 @@ const ortak = (modul: ModulKodu, anaPanel: string, calismaAlanim: string, ek: Me
 /** Birden çok modülde bulunan sayfalar */
 const bilgiBankasi = (aciklama: string): SayfaTanimi => ({ ad: 'Bilgi Bankası', simge: BookOpen, aciklama, yetki: ['DOCUMENT:VIEW'] });
 const islemKayitlari = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'İşlem Kayıtları', simge: History, aciklama: 'Kimin, ne zaman, hangi kayıtta ne yaptığı', yetki: [yetki] });
-const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Geri Dönüşüm Kutusu', simge: Trash2, aciklama: 'Silinen kayıtlar', yetki: [yetki] });
+const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Silinenler', simge: Trash2, aciklama: 'Geri yükleme ve kalıcı silme', yetki: [yetki] });
 const bildirimler = (yetki?: YetkiKodu[]): SayfaTanimi => ({ ad: 'Bildirimler', simge: Bell, aciklama: 'Size gelen bildirimler', yetki });
 /** Talebi açan sistem yöneticisi ve kendi modülünün yetkisini onaylayan yöneticiler */
 const YETKI_ONAYI: YetkiKodu[] = ['ADMIN:USER_MANAGE', 'ADMIN:ROLE_MANAGE', 'ADMIN:ROLE_APPROVE', 'AUDIT:ROLE_APPROVE', 'CONTROL:ROLE_APPROVE', 'RISK:ROLE_APPROVE', 'SANCTION:ROLE_APPROVE', 'ETHICS:ROLE_APPROVE'];
@@ -96,7 +98,6 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/audit/findings/[id]': { ad: 'Bulgu Detayı', simge: AlertCircle, aciklama: 'Bulgunun içeriği, birimin yanıtı ve kanıtlar' },
             '/audit/conciliation': { ad: 'Tebliğ ve Mutabakat', simge: FileSignature, aciklama: 'Birimlerin yanıtları, itirazları ve verilen kararlar' },
             '/audit/follow-up': { ad: 'Aksiyon Takibi', simge: Clock, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
-            '/audit/fast-track': { ad: 'Hızlı Denetim', simge: FileSignature, aciklama: 'Şube denetimi bulgularının yerinde onaylanması' },
         },
         menu: [
             ortak('audit', 'Denetimler, bulgular ve bekleyen işler', 'Görevleriniz, bulgularınız, izinleriniz ve özgeçmişiniz', [
@@ -129,7 +130,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Etik',
                 ogeler: [
-                    { href: '/audit/ethics', ad: 'Etik Bildirimler', simge: Inbox, aciklama: 'Gelen ihbarlar ve inceleme durumları', yetki: ETIK },
+                    { href: '/audit/ethics', ad: 'Etik Bildirimler', simge: Inbox, aciklama: 'Gelen bildirimler ve inceleme durumları', yetki: ETIK },
                 ],
             },
         ],
@@ -255,6 +256,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/settings/users/[id]': { ad: 'Kullanıcı', simge: UserCog, aciklama: 'Hesap bilgileri, rolleri ve yetkileri', yetki: ['ADMIN:USER_MANAGE'] },
             '/settings/roles/[id]': { ad: 'Rol', simge: Shield, aciklama: 'Rolün yetkileri ve kişileri', yetki: ['ADMIN:ROLE_MANAGE'] },
             '/settings/lists/[kod]': { ad: 'Liste', simge: List, aciklama: 'Listenin seçenekleri ve sırası', yetki: AYAR_SAHIPLERI },
+            '/settings/emails/[kod]': { ad: 'Metin', simge: Mail, aciklama: 'E-posta ya da yazının metni ve görünüşü', yetki: METIN_SAHIPLERI },
             '/settings/workflows/[kod]': { ad: 'İş Akışı', simge: Workflow, aciklama: 'Aşamalar, onaylar, notlar ve hatırlatmalar', yetki: AKIS_YONETENLER },
             '/settings/access-requests/[id]': { ad: 'Yetki Talebi', simge: ShieldQuestion, aciklama: 'İstenen değişiklik ve onayları', yetki: YETKI_ONAYI },
         },
@@ -274,6 +276,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/settings/workflows', ad: 'İş Akışları', simge: Workflow, aciklama: 'Kayıtların aşamaları, ek onayları ve hatırlatmaları', yetki: AKIS_YONETENLER },
                     { href: '/settings/governance', ad: 'Denetim Kuralları', simge: ClipboardCheck, aciklama: 'Bağımsızlık, onaylar, bulgu süreleri ve denetim sıklığı', yetki: ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
                     { href: '/settings/lists', ad: 'Listeler', simge: List, aciklama: 'Formlardaki seçim listeleri ve seçenekleri', yetki: AYAR_SAHIPLERI },
+                    { href: '/settings/emails', ad: 'E-postalar', simge: Mail, aciklama: 'E-posta ve yazı metinleri, gönderilen e-postalar', yetki: METIN_SAHIPLERI },
                     { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: AYAR_SAHIPLERI },
                 ],
             },

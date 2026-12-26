@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { GerekceDto } from '../common/gerekce.dto';
 import { CommunicationService } from './communication.service';
-import { ToplantiDto, ToplantiGuncelleDto, YaziDto, YaziGuncelleDto } from './dto/iletisim.dto';
+import { ToplantiDto, ToplantiGuncelleDto, YaziDto, YaziGuncelleDto, YaziTaslagiDto } from './dto/iletisim.dto';
 
 @Controller('audit/:auditId')
 @UseGuards(IndependenceGuard)
@@ -14,6 +14,13 @@ export class CommunicationController {
     @RequirePermissions('AUDIT:VIEW')
     yazilar(@Param('auditId') auditId: string, @Request() req: any) {
         return this.servis.yazilar(auditId, req.user);
+    }
+
+    /** Seçilen türün denetimin bilgileriyle doldurulmuş metni ve gideceği adresler */
+    @Get('yazi-taslagi')
+    @RequirePermissions('AUDIT:EDIT')
+    yaziTaslagi(@Param('auditId') auditId: string, @Query() { tur }: YaziTaslagiDto, @Request() req: any) {
+        return this.servis.yaziTaslagi(auditId, tur, req.user);
     }
 
     @Post('communications')

@@ -8,17 +8,17 @@ import { join, relative } from 'path';
 const SINIRLAR: Record<string, [RegExp, number]> = {
     'arama metni': [/searchPlaceholder=|<SearchInput\b/g, 1],
     'filtre alanı': [/\bid: '[^']+', label: '[^']+', accessor|^\s*accessor:/gm, 6],
-    'renk kodu': [/#[0-9a-fA-F]{6}\b/g, 32],
-    'başlık etiketi': [/<h[1-3]\b/g, 31],
-    'renkli etiket': [/rounded-full[^"`']*\b(?:bg|text)-(?:red|amber|emerald|blue|green|indigo|purple|orange|rose|sky|teal|violet|yellow)-\d+/g, 12],
+    'renk kodu': [/#[0-9a-fA-F]{6}\b/g, 2],
+    'başlık etiketi': [/<h[1-3]\b/g, 28],
+    'renkli etiket': [/rounded-full[^"`']*\b(?:bg|text)-(?:red|amber|emerald|blue|green|indigo|purple|orange|rose|sky|teal|violet|yellow)-\d+/g, 10],
     'tarih biçimi': [/toLocaleDateString\(|toLocaleString\('tr-TR', *\{/g, 8],
-    'renk geçişi': [/bg-gradient-to/g, 7],
+    'renk geçişi': [/bg-gradient-to/g, 3],
     'ham düğme': [/<button\b/g, 13],
     'ham giriş, seçim ve metin kutusu': [/<(?:input|select|textarea)\b/g, 1],
     'ham tablo': [/<table\b/g, 1],
     'elle pencere': [/fixed inset-0/g, 0],
     'tarayıcı uyarısı': [/\b(?:window\.)?(?:confirm|alert)\(["'`]/g, 0],
-    'punto': [/text-\[\d+px\]/g, 1],
+    'punto': [/text-\[\d+px\]/g, 0],
     'eş aralıklı yazı': [/font-mono/g, 0],
 };
 

@@ -137,7 +137,7 @@ export class DegerlendirmeService implements OnModuleInit {
     }
 
     private birime(d: Pick<Degerlendirme, 'id' | 'department'>, veri: Omit<NotificationPayload, 'module' | 'link'>) {
-        return birimeBildir(this.prisma, this.bildirimler, 'CONTROL:UNIT_RESPOND', d.department, null, { ...veri, module: 'control', link: `/portal/degerlendirme/${d.id}` });
+        return birimeBildir(this.prisma, 'CONTROL:UNIT_RESPOND', d.department, null, { ...veri, module: 'control', link: `/portal/degerlendirme/${d.id}` }, veri.type === 'warning' ? 'DEGERLENDIRME_BIRIME' : undefined);
     }
 
     // ------------------------------------------------------------ Birim (portaldan)

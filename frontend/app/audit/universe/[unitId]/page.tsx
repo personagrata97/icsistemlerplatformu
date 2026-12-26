@@ -660,9 +660,9 @@ function UnitRcmPageContent() {
                                                                                     </div>
                                                                                     <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-500">
                                                                                         <span><strong className="text-slate-700">Sahibi:</strong> {control.owner || '-'}</span>
-                                                                                        <span><strong className="text-slate-700">Frekans:</strong> {control.frequency || '-'}</span>
+                                                                                        <span><strong className="text-slate-700">Sıklık:</strong> {control.frequency || '-'}</span>
                                                                                         <span><strong className="text-slate-700">Tip:</strong> {control.type || '-'}</span>
-                                                                                        <span><strong className="text-slate-700">Metod:</strong> {control.method || '-'}</span>
+                                                                                        <span><strong className="text-slate-700">Yöntem:</strong> {control.method || '-'}</span>
                                                                                     </div>
                                                                                     {control.description && (
                                                                                         <p className="mt-2 text-xs text-slate-600">{control.description}</p>
@@ -864,7 +864,7 @@ function UnitRcmPageContent() {
                         </div>
                         <div>
                             <FormInput
-                                label="Kontrol Sahibi (1. Hat)"
+                                label="Kontrol Sorumlusu"
                                 type="text"
                                 value={formData.owner || ''}
                                 onChange={e => setFormData({ ...formData, owner: e.target.value })}
@@ -885,7 +885,7 @@ function UnitRcmPageContent() {
                         </div>
                         <div>
                             <CustomSelect
-                                label="Frekans"
+                                label="Sıklık"
                                 value={formData.frequency || ''}
                                 onChange={(val) => setFormData({ ...formData, frequency: val as string })}
                                 options={[
@@ -948,7 +948,7 @@ function UnitRcmPageContent() {
                     <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-lg flex items-start gap-3">
                         <Database className="w-5 h-5 text-blue-600 mt-0.5" />
                         <div>
-                            <strong className="block text-sm font-semibold">Risk & Kontrol Matrisi Kütüphanesi</strong>
+                            <strong className="block text-sm font-semibold">Risk ve Kontrol Matrisi Kütüphanesi</strong>
                             <p className="text-xs mt-1 text-blue-700">
                                 Aşağıdaki standart şablonlardan birini seçerek bu birime ait süreç, risk ve kontrol kartlarını otomatik olarak oluşturabilirsiniz.
                             </p>

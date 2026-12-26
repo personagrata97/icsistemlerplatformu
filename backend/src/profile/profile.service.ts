@@ -24,7 +24,7 @@ export class ProfileService {
         const kisi = await this.prisma.user.findUnique({
             where: { id: user.id },
             select: {
-                id: true, displayName: true, email: true, department: true, title: true, registerNumber: true, phoneNumber: true, jobStartDate: true, departureDate: true, experiences: { where: { isDeleted: false }, select: { startDate: true, endDate: true } }, photoUrl: true, summary: true, skills: true, languages: true, birthDay: true, celebrationsHidden: true,
+                id: true, displayName: true, email: true, department: true, title: true, registerNumber: true, phoneNumber: true, jobStartDate: true, departureDate: true, experiences: { where: { isDeleted: false }, select: { startDate: true, endDate: true } }, photoUrl: true, summary: true, skills: true, languages: true, birthDay: true, celebrationsHidden: true, epostaBildirimi: true,
                 roles: { where: { role: { isDeleted: false } }, select: { role: { select: { name: true } } } },
             },
         });

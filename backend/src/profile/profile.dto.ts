@@ -9,6 +9,7 @@ export class ProfilimDto {
     /** Yalnızca ay ve gün ("12-24"); boş gelirse silinir */
     @Metin('Doğum günü', { enFazla: 5 }) birthDay?: string;
     @EvetHayir('Kutlama görünürlüğü') celebrationsHidden?: boolean;
+    @EvetHayir('E-posta bildirimi') epostaBildirimi?: boolean;
 }
 export class KutlamaDto {
     @Metin('Kutlama', { zorunlu: true, enFazla: 100 }) anahtar: string;

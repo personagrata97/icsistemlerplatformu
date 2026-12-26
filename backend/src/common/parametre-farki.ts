@@ -1,8 +1,10 @@
-import type { GovernanceConfig } from './governance-config.types';
+import type { GecikmeKademesi, GovernanceConfig } from './governance-config.types';
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const gun = (v: any) => `${v} gün`, yil = (v: any) => `${v} yıl`, ay = (v: any) => AYLAR[v - 1] ?? String(v);
 const secim = (s: Record<string, string>) => (v: any) => s[v] ?? String(v);
+
+const GECIKME_ALICISI: Record<string, string> = { TEFTIS: 'Teftiş Kurulu', UST_BIRIM: 'bağlı olduğu birim' };
 
 /** Parametrelerin ekranda ve değişiklik listesinde yazan adları. `*` kendi yerine geçen adı alır. */
 const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
@@ -40,7 +42,9 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'findingPolicy.yearEndBlackoutEndMonth': ['Yıl sonu döneminin bittiği ay', ay],
     'findingPolicy.yearEndBlackoutEndDay': ['Yıl sonu döneminin bittiği gün'],
     'findingPolicy.unitResponseDeadlineDays': ['Birimin yanıt süresi', v => `${v} iş günü`],
+    'findingPolicy.reminderDaysBefore': ['Termine kala hatırlatma günleri'],
     'findingPolicy.overdueReminderDays': ['Termin geçtikten sonra hatırlatma günleri'],
+    'findingPolicy.escalations': ['Gecikmenin üst kademelere bildirilmesi', (v: GecikmeKademesi[]) => v.map(k => `${k.gun}. gün ${GECIKME_ALICISI[k.alici] ?? k.birimAdi}`).join(', ') || 'Bildirilmez'],
     'findingPolicy.maxExtensions': ['Bir bulguda en fazla süre uzatma'],
     'findingPolicy.extensionDays.*': ['* riskli bulguda ilk uzatma süresi', gun],
     'findingPolicy.secondExtensionNeedsApproval': ['Sonraki uzatmalarda Genel Müdür Yardımcısı onayı'],
@@ -63,7 +67,7 @@ const degerYaz = (yol: string, v: any): string => {
     const yaz = DESENLER.find(([d]) => d.test(yol))?.[1][1];
     if (v === undefined || v === null || (v === '' && !yaz)) return '-';
     if (typeof v === 'boolean') return v ? 'Açık' : 'Kapalı';
-    if (Array.isArray(v)) return v.join(', ') || '-';
+    if (Array.isArray(v) && !yaz) return v.join(', ') || '-';
     return yaz?.(v) ?? String(v);
 };
 

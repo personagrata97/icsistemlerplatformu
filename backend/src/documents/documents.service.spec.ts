@@ -47,7 +47,7 @@ describe('Bilgi bankası', () => {
         const { servis } = kur(), mudur = kisi(ROL.TEFTIS_MUDURU), risk = kisi(ROL.RISK_UZMANI);
         const { id } = await servis.ekle(pdf, { bolum: 'TEFTIS_KURULU' }, mudur);
         await expect(servis.liste('TEFTIS_KURULU', risk)).rejects.toThrow('görme yetkiniz yok');
-        for (const is of [servis.dosya(id, undefined, false, risk), servis.surumler(id, risk), servis.sil(id, 'Gerekçe yeterli', risk)]) await expect(is).rejects.toThrow('Doküman bulunamadı.');
+        for (const is of [servis.dosya(id, undefined, false, risk), servis.surumler(id, risk), servis.sil(id, 'Gerekçe yeterli', risk)]) await expect(is).rejects.toThrow('Belge bulunamadı.');
         await expect(servis.ekle(pdf, { bolum: 'TEFTIS_KURULU' }, risk)).rejects.toThrow('ilgili birim yönetir');
     });
 

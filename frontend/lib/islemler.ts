@@ -65,6 +65,7 @@ export const ISLEMLER = {
     wordIndir: i('Word İndir', FileDown),
     // Geri alma ve kaldırma; menüde bir çizgiyle ayrılır
     geriYukle: i('Geri Yükle', RotateCcw),
+    yenidenGonder: i('Yeniden Gönder', Send),
     yenidenIncele: i('Yeniden İncele', RotateCcw, 'warning'),
     oturumKapat: i('Oturumları Kapat', LogOut, 'warning'),
     etkinlestir: i('Etkinleştir', PlayCircle, 'success'),

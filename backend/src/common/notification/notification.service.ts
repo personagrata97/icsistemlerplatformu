@@ -5,19 +5,11 @@ import { etkinYetkili } from '../../auth/permission.util';
 import { aramaKosulu } from '../arama';
 import { parsePaginationParams } from '../pagination.util';
 import { PrismaService } from '../prisma.service';
+import { bildir, NotificationPayload } from './bildir';
 import { BildirimListesiDto } from './bildirim.dto';
 
-export interface NotificationPayload {
-    title: string;
-    description: string;
-    type?: 'success' | 'warning' | 'info' | 'error';
-    category?: string;
-    link?: string;
-    module?: string;
-}
+export type { NotificationPayload };
 
-/** Konusu verilmeyen bildirim modülünün adıyla gruplanır. */
-const KONU: Record<string, string> = { control: 'İç Kontrol', risk: 'Risk', sanction: 'MASAK Uyum', settings: 'Ayarlar' };
 /** Henüz okunmamış ve kişiden iş bekleyen, iade edilen ya da süresi geçen kayıtlar */
 const DIKKAT: Prisma.NotificationWhereInput = { isRead: false, type: { in: ['warning', 'error'] } };
 const DURUMLAR: Record<string, Prisma.NotificationWhereInput> = { OKUNMADI: { isRead: false }, OKUNDU: { isRead: true }, DIKKAT };
@@ -32,9 +24,7 @@ export class NotificationService {
 
     constructor(private prisma: PrismaService) { }
 
-    create({ userId, title, description, type = 'info', category, link, module = 'audit' }: NotificationPayload & { userId: string }) {
-        return this.prisma.notification.create({ data: { userId, title, description, type, category: category || KONU[module] || 'Genel', link, module } });
-    }
+    create({ userId, ...b }: NotificationPayload & { userId: string }) { return bildir(this.prisma, [userId], b); }
 
     /** Verilen yetkiyi taşıyan etkin kullanıcılara bildirim gönderir. */
     async notifyByPermission(yetki: YetkiKodu, data: NotificationPayload) {
@@ -43,7 +33,7 @@ export class NotificationService {
             this.logger.warn(`"${yetkiAdi(yetki)}" yetkisine sahip etkin kullanıcı yok; bildirim gönderilmedi: ${data.title}`);
             return;
         }
-        await Promise.allSettled(kisiler.map(k => this.create({ ...data, userId: k.id })));
+        await bildir(this.prisma, kisiler.map(k => k.id), data);
     }
 
     async listele(userId: string, f: BildirimListesiDto) {

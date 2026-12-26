@@ -52,26 +52,6 @@ export class AuditService {
         return [...new Set([audit.supervisorId, audit.creatorId, ...audit.teamMembers.map(m => m.userId)])].filter((x): x is string => Boolean(x));
     }
 
-    private async notifyUsersInApp(userIds: string[], payload: { title: string; description: string; type?: string; category?: string; link?: string }) {
-        const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
-        if (uniqueIds.length === 0) return;
-        await Promise.all(
-            uniqueIds.map((uid) =>
-                this.prisma.notification.create({
-                    data: {
-                        userId: uid,
-                        title: payload.title,
-                        description: payload.description,
-                        type: payload.type || 'info',
-                        category: payload.category || 'Denetim',
-                        module: 'audit',
-                        link: payload.link || '/audit/audits',
-                    },
-                }).catch(() => null),
-            ),
-        );
-    }
-
     // Risk hesaplama: Sistem, Açık Bulgular/Risk Skoruna (RCM) göre Denetim Evrenini otomatik günceller
     // Risk hesaplama mantığı AuditRiskService'e taşındı.
     /** Süzme, sıralama ve sayım sunucudadır; ekrandaki kartlar bütün kayıtları sayar, yalnızca açık sayfayı değil. */
@@ -381,7 +361,7 @@ export class AuditService {
     }
 
     // CRON JOB: Clean up trash items older than 30 days
-    @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_MIDNIGHT, 'Çöp kutusu temizliği')
+    @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_MIDNIGHT, 'Silinen kayıtların temizlenmesi')
     async handleTrashCleanup() {
         this.logger.log('Delegating trash cleanup to AuditTrashService...');
         // We can either call a new method in trashService or keep the logic here if it's very simple,

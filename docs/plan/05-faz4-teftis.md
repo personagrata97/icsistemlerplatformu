@@ -275,6 +275,8 @@ Teftiş modülü platformun en olgun bölümüdür; denetim evreni, risk esaslı
 
 ## T-16 — Eskalasyon kademeleri
 
+> **Yapıldı (26.12.2026).** Kapsam genişletildi: bütün e-posta altyapısı yeniden yazıldı. Bkz. uygulama-notlari.md, "E-postalar".
+
 - **Öncelik:** ORTA
 - **Yer:** `backend/src/audit/escalation.service.ts`
 - **Sorun:** Kademeler (1 gün → birim yöneticisi, 7 gün → Teftiş Kurulu, 30 gün → Yönetim Kurulu / Denetim Komitesi) ve alıcılar koda gömülü.

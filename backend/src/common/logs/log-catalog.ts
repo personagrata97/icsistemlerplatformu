@@ -35,7 +35,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     AuditTest: h('Test adımı', 'audit'),
     AuditSample: h('Örneklem', 'audit'),
     AuditMeeting: h('Denetim toplantısı', 'audit'),
-    AuditCommunication: h('Resmî yazışma', 'audit'),
+    AuditCommunication: h('Yazı', 'audit'),
     AuditExtensionRequest: h('Denetim süre uzatma talebi', 'audit'),
     AuditWorkpaper: h('Çalışma kâğıdı', 'audit'),
     WorkpaperTemplate: h('Çalışma kâğıdı şablonu', 'audit'),
@@ -81,7 +81,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     ControlActionEvidence: h('Kontrol kanıtı', 'control'),
     ControlSelfAssessment: h('Birim öz değerlendirmesi', 'control'),
     ControlStaff: h('İç kontrol personeli', 'control'),
-    ControlTrash: h('İç kontrol çöp kutusu', 'control'),
+    ControlTrash: h('İç kontrol silinen kayıtları', 'control'),
     // Risk yönetimi
     RiskKpi: h('Risk göstergesi', 'risk'),
     RiskLimit: h('Risk limiti', 'risk'),
@@ -95,7 +95,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     BalanceSheet: h('Bilanço', 'risk'), // eski kayıtlar için
     Senaryo: h('Risk senaryosu', 'risk'),
     RiskStaff: h('Risk personeli', 'risk'),
-    RiskTrash: h('Risk çöp kutusu', 'risk'), // eski kayıtlar için
+    RiskTrash: h('Risk silinen kayıtları', 'risk'), // eski kayıtlar için
     DataImport: h('Veri yükleme', 'risk'),
     // MASAK uyum
     SanctionList: h('Yaptırım listesi', 'sanction'),
@@ -133,6 +133,8 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     OrgUnit: h('Organizasyon birimi', 'settings'),
     JobTitle: h('Ünvan', 'settings'),
     ListeSecenegi: h('Liste seçeneği', 'settings'),
+    MetinSablonu: h('E-posta ve yazı metni', 'settings'),
+    GidenEposta: h('E-posta gönderimi', 'settings'),
     Holiday: h('Resmî tatil', 'settings'),
     NumaraDuzeni: h('Numara düzeni', 'settings'),
     AuditParameter: h('Sistem parametresi', 'settings'),
@@ -160,6 +162,8 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'KutlamaKaydi', 'NumaraSayaci', 'MusteriRiski',
     'ReviewNote', // not, revizyon isteyen işlemin kendi kaydında yazılıdır
     'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar
+    'MetinSablonu', // değişen metni EpostaService yazar
+    'GidenEposta', 'BulguHatirlatmasi', // gönderilenler ekranında ve ilgili kaydın geçmişinde görünür
     'IsAkisiSurumu', 'EkOnay', 'BekleyenIs', // kural değişikliğini IsAkisiService, verilen onayı EkOnayService yazar
     'SutunSecimi', // elle yapılan sütun seçimi yüklemenin kaydına yazılır (VeriYuklemeService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
@@ -278,7 +282,7 @@ export const ISLEM_ADLARI: Record<string, string> = {
     KONTROL_EGITIM_EKLENDI: 'Eğitim eklendi',
     KONTROL_KAYIT_GERI_YUKLENDI: 'Kayıt geri yüklendi',
     KONTROL_KAYIT_KALICI_SILINDI: 'Kayıt kalıcı olarak silindi',
-    KONTROL_COP_KUTUSU_BOSALTILDI: 'Çöp kutusu boşaltıldı',
+    KONTROL_COP_KUTUSU_BOSALTILDI: 'Silinen kayıtlar temizlendi',
     // Risk yönetimi
     RISK_ERKEN_UYARI: 'Erken uyarı üretildi',
     RISK_ALERT_ASSIGNED: 'Uyarı birime atandı',
@@ -296,7 +300,7 @@ export const ISLEM_ADLARI: Record<string, string> = {
     RISK_PERSONELI_GUNCELLENDI: 'Risk personeli güncellendi',
     RISK_KAYIT_GERI_YUKLENDI: 'Kayıt geri yüklendi',
     RISK_KAYIT_KALICI_SILINDI: 'Kayıt kalıcı olarak silindi',
-    RISK_COP_KUTUSU_BOSALTILDI: 'Çöp kutusu boşaltıldı',
+    RISK_COP_KUTUSU_BOSALTILDI: 'Silinen kayıtlar temizlendi',
     // MASAK uyum
     MASAK_SIB_DURUM_GUNCELLENDI: 'Şüpheli işlem durumu güncellendi',
     EDD_KARAR_OLUSTURULDU: 'Müşteri incelemesi kararı kaydedildi',

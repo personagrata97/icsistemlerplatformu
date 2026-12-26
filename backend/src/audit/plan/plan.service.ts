@@ -17,6 +17,7 @@ import { ACIK_SAYILMAYAN } from '../finding-workflow';
 import { PlanGuncelleDto, PlanIslemDto, PlanOlusturDto, PlanSatiriDto, PlanSatiriGuncelleDto } from '../dto/plan.dto';
 import { PLAN, PLAN_AKISI, PLAN_ISLEMLERI, PLAN_TURU, PlanBaglami, taslakPlaniGorebilir } from './plan-akisi';
 import { planFarki, planGerceklesmesi, planaAlmaNedenleri } from './plan-hesap';
+import { bildir, NotificationPayload } from '../../common/notification/bildir';
 
 const BELGE_KLASORU = 'plans';
 const ACIK_SURUMLER: string[] = [PLAN.TASLAK, PLAN.ONAYDA];
@@ -477,15 +478,9 @@ export class PlanService implements OnModuleInit {
 
     private async bildir(plan: AuditPlan, islem: PlanIslemDto['islem'], metin: string | null, user: any) {
         const kisiler = async (kod: Parameters<typeof etkinYetkili>[0]) => (await this.prisma.user.findMany({ where: etkinYetkili(kod), select: { id: true } })).map(k => k.id);
-        const [alicilar, baslik, tur]: [Array<string | null>, string, string] = islem === 'ONAYA_GONDER' ? [ekOnayIster('DENETIM_PLANI', 'ONAYLA', plan.created_at) ? [] : await kisiler('AUDIT:PLAN_APPROVE'), 'Onay bekleyen denetim planı', 'warning']
+        const [alicilar, baslik, tur]: [Array<string | null>, string, NotificationPayload['type']] = islem === 'ONAYA_GONDER' ? [ekOnayIster('DENETIM_PLANI', 'ONAYLA', plan.created_at) ? [] : await kisiler('AUDIT:PLAN_APPROVE'), 'Onay bekleyen denetim planı', 'warning']
             : islem === 'IADE_ET' ? [[plan.submittedById, plan.createdById], 'Denetim planı iade edildi', 'warning']
-                : islem === 'ONAYLA' ? [await kisiler('AUDIT:EDIT'), 'Denetim planı onaylandı', 'success'] : [[], '', ''];
-        const kimlikler = [...new Set(alicilar)].filter((x): x is string => !!x && x !== user.id);
-        if (!kimlikler.length) return;
-        await this.prisma.notification.createMany({
-            data: kimlikler.map(userId => ({
-                userId, title: baslik, description: `${plan.title}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Denetim', module: 'audit', link: `/audit/plan/${plan.id}`,
-            })),
-        });
+                : islem === 'ONAYLA' ? [await kisiler('AUDIT:EDIT'), 'Denetim planı onaylandı', 'success'] : [[], '', 'info'];
+        await bildir(this.prisma, alicilar.filter(k => k !== user.id), { title: baslik, description: `${plan.title}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Denetim', link: `/audit/plan/${plan.id}` });
     }
 }

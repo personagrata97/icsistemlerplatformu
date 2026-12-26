@@ -41,7 +41,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                 <div>
                     <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Shield className="text-primary w-6 h-6" />
-                        Kurumsal Risk Isı Haritası (Heat Matrix)
+                        Risk Haritası
                     </h3>
                     <p className="text-sm text-slate-500 mt-1">Birimlerin risk seviyesi ve kategori bazlı dağılımı.</p>
                 </div>

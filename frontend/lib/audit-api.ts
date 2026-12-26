@@ -72,14 +72,22 @@ export interface DenetimYazisi {
     content: string;
     status: string;
     sentAt: string | null;
+    /** Gönderildiği adresler */
+    alicilar: string | null;
     sentBy?: { id: string; displayName: string; title: string | null } | null;
     created_at: string;
 }
+export interface YaziTaslagi { konu: string; metin: string; kime: string[]; bilgi: string[]; eksik: string | null }
+export interface TebligBilgisi { birim: string; kime: string[]; bilgi: string[]; eksik: string | null; yanitlayanlar: { id: string; ad: string; unvan: string | null }[]; yanitSonu: string }
+export interface ToplantiListesi { duzenlenebilir: boolean; items: DenetimToplantisi[]; /** Ekibin ve birimin adresleri */ onerilenDavetliler: string[]; /** Birimin adresi yoksa nedeni */ eksik: string | null }
 export interface DenetimToplantisi {
     id: string;
     type: string;
     title: string | null;
     meetingDate: string | null;
+    dakika: number;
+    davetliler: string[];
+    davetTarihi: string | null;
     location: string | null;
     agenda: string | null;
     minutes: string | null;
@@ -390,15 +398,17 @@ export const auditApi = {
     // COMMUNICATIONS & MEETINGS
     getAuditCommunications: async (auditId: string): Promise<{ duzenlenebilir: boolean; items: DenetimYazisi[] }> =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications`)),
-    createAuditCommunication: async (auditId: string, data: Partial<DenetimYazisi>): Promise<DenetimYazisi> =>
+    /** Türün denetim bilgileriyle doldurulmuş metni ve gideceği adresler */
+    yaziTaslagi: async (auditId: string, tur: string): Promise<YaziTaslagi> => handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/yazi-taslagi?tur=${tur}`)),
+    createAuditCommunication: async (auditId: string, data: Partial<DenetimYazisi> & { epostayla?: boolean }): Promise<DenetimYazisi> =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications`, { method: 'POST', body: JSON.stringify(data) })),
-    updateAuditCommunication: async (auditId: string, id: string, data: Partial<DenetimYazisi>): Promise<DenetimYazisi> =>
+    updateAuditCommunication: async (auditId: string, id: string, data: Partial<DenetimYazisi> & { epostayla?: boolean }): Promise<DenetimYazisi> =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { method: 'PUT', body: JSON.stringify(data) })),
     deleteAuditCommunication: async (auditId: string, id: string) =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { method: 'DELETE' })),
     withdrawAuditCommunication: async (auditId: string, id: string, gerekce: string) =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}/geri-cek`, { method: 'POST', body: JSON.stringify({ gerekce }) })),
-    getAuditMeetings: async (auditId: string): Promise<{ duzenlenebilir: boolean; items: DenetimToplantisi[] }> =>
+    getAuditMeetings: async (auditId: string): Promise<ToplantiListesi> =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings`)),
     createAuditMeeting: async (auditId: string, data: Partial<DenetimToplantisi>): Promise<DenetimToplantisi> =>
         handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings`, { method: 'POST', body: JSON.stringify(data) })),
@@ -475,13 +485,9 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    notifyFinding: async (id: string, email: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/findings/${id}/notify`, {
-            method: 'POST',
-            body: JSON.stringify({ email }),
-        });
-        return handleResponse(res);
-    },
+    /** Bulgunun tebliğ edileceği birim, adresleri ve yanıtlayabilecek kişiler */
+    tebligAlicilari: async (id: string): Promise<TebligBilgisi> => handleResponse(await istek(`${API_BASE_URL}/audit/findings/${id}/teblig-alicilari`)),
+    notifyFinding: async (id: string) => handleResponse(await istek(`${API_BASE_URL}/audit/findings/${id}/notify`, { method: 'POST' })),
 
     // Team Management
     getAuditTeam: async (auditId: string) => {
@@ -1174,9 +1180,9 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    downloadCompanyDocument: async (id: string, fallbackName = 'Mevzuat Dokümanı') => {
+    downloadCompanyDocument: async (id: string, fallbackName = 'Kurum İçi Düzenleme') => {
         const res = await istek(`${API_BASE_URL}/audit/company-documents/${id}/download`);
-        if (!res.ok) throw await parseApiError(res, 'Doküman indirilemedi.');
+        if (!res.ok) throw await parseApiError(res, 'Belge indirilemedi.');
         await yanitiIndir(res, fallbackName);
     },
 

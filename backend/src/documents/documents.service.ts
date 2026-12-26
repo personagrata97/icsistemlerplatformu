@@ -8,7 +8,7 @@ import { BELGE_TURU, BELGE_UZANTILARI, bolumuGorur, bolumuYonetir, type Bolum } 
 import { DayanakService } from './dayanak.service';
 
 const KLASOR = 'documents';
-const YOK = 'Doküman bulunamadı.';
+const YOK = 'Belge bulunamadı.';
 
 /** Bilgi bankası: birimlerin prosedür, mevzuat ve şablon belgeleri. Eski sürümler saklanır, dosyaları indirilebilir. */
 @Injectable()
@@ -31,7 +31,7 @@ export class DocumentsService implements OnApplicationBootstrap {
     }
 
     async liste(bolum: Bolum, user: any) {
-        if (!bolumuGorur(bolum, user)) throw new ForbiddenException('Bu bölümün dokümanlarını görme yetkiniz yok.');
+        if (!bolumuGorur(bolum, user)) throw new ForbiddenException('Bu bölümün belgelerini görme yetkiniz yok.');
         const belgeler = await this.prisma.aiDocument.findMany({ where: { category: bolum }, orderBy: { uploadedAt: 'desc' } });
         return { yonetir: bolumuYonetir(bolum, user), belgeler: belgeler.map(b => this.ozet(b)) };
     }
@@ -49,7 +49,7 @@ export class DocumentsService implements OnApplicationBootstrap {
         const b = await this.belge(id, user);
         const s = !surum || surum === b.version ? b : await this.prisma.documentHistory.findFirst({ where: { documentId: id, version: surum } });
         const yol = saklananDosya(KLASOR, s?.storedFileName);
-        if (!s || !yol) throw new NotFoundException('Dokümanın dosyası bulunamadı.');
+        if (!s || !yol) throw new NotFoundException('Belgenin dosyası bulunamadı.');
         const uzanti = path.extname(s.fileName).toLowerCase();
         await this.kayitlar.createLog({
             action: ac ? 'BELGE_GÖRÜNTÜLENDİ' : 'BELGE_İNDİRİLDİ', details: `${b.title}${s === b ? '' : `, sürüm ${s.version}`}`, targetType: 'AiDocument', targetId: id,
@@ -107,7 +107,7 @@ export class DocumentsService implements OnApplicationBootstrap {
     }
 
     private yonetebilir(bolum: string, user: any) {
-        if (!bolumuYonetir(bolum, user)) throw new ForbiddenException('Bu bölümün dokümanlarını ilgili birim yönetir.');
+        if (!bolumuYonetir(bolum, user)) throw new ForbiddenException('Bu bölümün belgelerini ilgili birim yönetir.');
     }
 
     private sakla(dosya: Express.Multer.File | undefined) {

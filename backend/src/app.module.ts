@@ -24,7 +24,7 @@ import { AuthModule } from './auth/auth.module';
 import { DocumentsModule } from './documents/documents.module';
 import { AdminModule } from './admin/admin.module';
 import { ScheduleModule } from '@nestjs/schedule';
-import { EmailModule } from './email/email.module';
+import { EpostaModule } from './eposta/eposta.module';
 import { OrganizationModule } from './organization/organization.module';
 import { ProfileModule } from './profile/profile.module';
 import { NotificationModule } from './common/notification/notification.module';
@@ -53,7 +53,7 @@ import { HealthController } from './health.controller';
         DocumentsModule,
         KontrolBelgeleriModule,
         AdminModule,
-        EmailModule,
+        EpostaModule,
         OrganizationModule,
         ProfileModule,
         UnitPortalModule,

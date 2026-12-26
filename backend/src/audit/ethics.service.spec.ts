@@ -7,8 +7,10 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EthicsService } from './ethics.service';
 import { PrismaService } from '../common/prisma.service';
-import { EmailService } from '../email/email.service';
 import { NotificationService } from '../common/notification/notification.service';
+import { epostaEkle } from '../eposta/kuyruk';
+
+jest.mock('../eposta/kuyruk', () => ({ epostaEkle: jest.fn() }));
 
 describe('EthicsService Security & Encryption', () => {
     let service: EthicsService;
@@ -29,18 +31,14 @@ describe('EthicsService Security & Encryption', () => {
             create: jest.fn(),
         },
         ethicsInvestigationNote: { create: jest.fn(async ({ data }: any) => data) },
-        notification: { create: jest.fn() },
+        notification: { createMany: jest.fn() },
         user: {
             findUnique: jest.fn(),
         },
     };
 
-    const mockEmail = {
-        notifyEthicsCommittee: jest.fn(),
-        sendReceiptConfirmation: jest.fn(),
-    };
-
     const mockNotification = {
+        notifyByPermission: jest.fn(),
         create: jest.fn(),
     };
 
@@ -51,7 +49,6 @@ describe('EthicsService Security & Encryption', () => {
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('ETK-2026-0008') } },
                 { provide: AuditLogService, useValue: { getHistory: jest.fn().mockResolvedValue([]), createLog: jest.fn() } },
-                { provide: EmailService, useValue: mockEmail },
                 { provide: NotificationService, useValue: mockNotification },
             ],
         }).compile();
@@ -84,13 +81,14 @@ describe('EthicsService Security & Encryption', () => {
         expect(yazilan.trackingCode).toBe(takipKoduOzeti(` ${sonuc.trackingCode.toLowerCase().replace(/-/g, '')} `));
         expect(sonuc.recordNo).toBe('ETK-2026-0008');
         expect(sifreCoz(yazilan.description)).toBe('İlişkili taraf işlemi');
-        expect(mockEmail.sendReceiptConfirmation).toHaveBeenCalledWith('ali@test.com', sonuc.trackingCode);
+        expect(epostaEkle).toHaveBeenCalledWith(mockPrisma, 'ETIK_ALINDI', expect.objectContaining({ kime: ['ali@test.com'], alanlar: { 'Takip Kodu': sonuc.trackingCode } }));
+        expect(mockNotification.notifyByPermission).toHaveBeenCalledWith('ETHICS:ASSIGN', expect.anything());
     });
 
     it('anonim bildirimde gönderilmiş kimlik bilgisini saklamaz, e-posta göndermez', async () => {
         await service.createReport({ ...bildirim, anonymous: true } as any);
         expect(mockPrisma.ethicsReport.create.mock.calls[0][0].data).toMatchObject({ name: null, email: null, phone: null });
-        expect(mockEmail.sendReceiptConfirmation).not.toHaveBeenCalled();
+        expect(epostaEkle).not.toHaveBeenCalled();
     });
 
     it('formdan gelen bildirim kaynağını seçemez; elle kayıtta geliş yolu ve kaydeden kişi tutulur', async () => {

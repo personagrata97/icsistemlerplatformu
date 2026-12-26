@@ -274,7 +274,6 @@ export class UnitPortalService {
         const mutabakat = {
             status: { KATILIYOR: 'Mutabık', KISMEN_KATILIYOR: 'Kısmen Mutabık', KATILMIYOR: 'Red' }[dto.gorus],
             response: dto.aciklama, responseDate: new Date().toISOString(), isAgreed: katiliyor, disagreementReason: gerekce, actionPlan: planMetni,
-            magicToken: null,
         };
 
         await this.prisma.$transaction(async tx => {

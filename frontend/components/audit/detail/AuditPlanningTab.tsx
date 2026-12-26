@@ -16,12 +16,12 @@ export default function AuditPlanningTab({ auditData, onYaziHazirla }: AuditPlan
         <div className="flex flex-col gap-5">
             <SectionCard
                 title="Görevlendirme ve Başlangıç Belgeleri"
-                subtitle="Görevlendirme yazısı denetim ekibi, başlangıç ve kapsam mektubu denetlenen birim için hazırlanır; kayıtları İletişim sekmesindedir."
+                subtitle="Görevlendirme yazısı denetim ekibi, başlangıç yazısı denetlenen birim için hazırlanır; kayıtları İletişim sekmesindedir."
                 icon={<FileText />}
                 actions={onYaziHazirla && (
                     <>
                         <Button variant="secondary" size="sm" yetki="AUDIT:EDIT" onClick={() => onYaziHazirla('ASSIGNMENT_LETTER')}>Görevlendirme Yazısı</Button>
-                        <Button variant="secondary" size="sm" yetki="AUDIT:EDIT" onClick={() => onYaziHazirla('OPENING_SCOPE_LETTER')}>Başlangıç ve Kapsam Mektubu</Button>
+                        <Button variant="secondary" size="sm" yetki="AUDIT:EDIT" onClick={() => onYaziHazirla('OPENING_SCOPE_LETTER')}>Başlangıç Yazısı</Button>
                     </>
                 )}
             />

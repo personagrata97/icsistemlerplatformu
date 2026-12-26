@@ -106,7 +106,7 @@ export class AuditTrashService {
         const audit = await this.prisma.audit.findUnique({ where: { id } });
         if (!audit) throw new NotFoundException('Denetim kaydı bulunamadı.');
         if (!audit.isDeleted) {
-            throw new BadRequestException('Yalnızca çöp kutusuna taşınmış (isDeleted=true) denetimler kalıcı olarak silinebilir.');
+            throw new BadRequestException('Yalnızca silinmiş denetimler kalıcı olarak silinebilir.');
         }
         const korunan = await this.prisma.audit.count({ where: { id, AND: [this.kaliciSilinebilir()] } }) === 0;
         if (korunan) throw new ForbiddenException('Tamamlanmış ya da sonuçlanmış bulgusu olan denetim kalıcı olarak silinemez.');
@@ -137,7 +137,7 @@ export class AuditTrashService {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu kaydı bulunamadı.');
         if (!finding.isDeleted) {
-            throw new BadRequestException('Yalnızca çöp kutusuna taşınmış (isDeleted=true) bulgular kalıcı olarak silinebilir.');
+            throw new BadRequestException('Yalnızca silinmiş bulgular kalıcı olarak silinebilir.');
         }
         if (SONUCLANMIS.includes(finding.previousStatus || finding.status)) {
             throw new ForbiddenException('Sonuçlanmış bulgu kalıcı olarak silinemez.');
@@ -184,8 +184,8 @@ export class AuditTrashService {
         if (findingIds.length > 0 || auditIds.length > 0) {
             await this.auditLogService.createLog({
                 user: userName,
-                action: 'Çöp Kutusu Boşaltıldı',
-                details: `Çöp kutusu boşaltıldı. Kalıcı olarak silinen: ${auditIds.length} denetim, ${findingIds.length} bulgu (mühürlü kayıtlar korundu).`,
+                action: 'Silinen Kayıtlar Temizlendi',
+                details: `Kalıcı olarak silinen: ${auditIds.length} denetim, ${findingIds.length} bulgu. İmzalı ve onaylı kayıtlar korundu.`,
                 targetType: 'Audit',
                 targetId: 'TRASH_EMPTY'
             });

@@ -27,7 +27,7 @@ export interface GovernanceWorkflowConfig {
     requireIndependenceDeclaration: boolean; // Saha başlangıcı öncesi beyan zorunluluğu
     requireApprovalForCleanDeclaration: boolean; // Çatışma bildirilmeyen beyan da yönetici onayından geçsin
     requireApprovedProgramForFieldwork: boolean; // Çalışma programı Başmüfettiş+Müdür onayı
-    requireWorkpaperSupervisorSignOff: boolean; // Çalışma kağıtlarında Süpervizör onay zorunluluğu
+    requireWorkpaperSupervisorSignOff: boolean; // Çalışma kağıtlarında gözetim onayı
     requireManagerApprovalForNotification: boolean; // Bulgu tebliği öncesi Müdür onayı
     requireJustificationOnStatusReturn: boolean; // İade/revizyonda zorunlu gerekçe
     closingRequiresAllFindingsApproved: boolean; // Raporlama/Kapanış öncesi tüm bulguların onaylı olması
@@ -35,6 +35,9 @@ export interface GovernanceWorkflowConfig {
     signatureMethod: 'SISTEM' | 'DISARIDA';   // Raporlar sistemde şifreyle ya da sistem dışında (ıslak, güvenli elektronik) imzalanır
     criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
+
+/** TEFTIS: bulgu onay yetkilileri, UST_BIRIM: birimin bağlı olduğu birim, BIRIM: seçilen birim ya da kurul */
+export interface GecikmeKademesi { gun: number; alici: 'TEFTIS' | 'UST_BIRIM' | 'BIRIM'; birimId?: string | null; birimAdi?: string | null }
 
 export interface GovernanceFindingPolicyConfig {
     solutionCategories: string[];
@@ -47,7 +50,9 @@ export interface GovernanceFindingPolicyConfig {
     yearEndBlackoutEndMonth: number;
     yearEndBlackoutEndDay: number;
     unitResponseDeadlineDays: number;  // Tebliğden sonra birimin yanıt süresi (iş günü)
+    reminderDaysBefore: number[];      // Termine kaç gün kala hatırlatılacağı
     overdueReminderDays: number[];     // Termin geçtikten kaç gün sonra hatırlatılacağı
+    escalations: GecikmeKademesi[];    // Gecikmenin birimin dışına ne zaman, kime bildirileceği
     maxExtensions: number;
     extensionDays: Record<string, number>; // risk -> ilk uzatmada eklenebilecek gün
     secondExtensionNeedsApproval: boolean; // İlkinden sonraki uzatmada bağlı Genel Müdür Yardımcısının onayı
@@ -151,7 +156,9 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         yearEndBlackoutEndMonth: 1,
         yearEndBlackoutEndDay: 15,
         unitResponseDeadlineDays: 7,
+        reminderDaysBefore: [3, 1],
         overdueReminderDays: [7, 15, 30],
+        escalations: [{ gun: 7, alici: 'TEFTIS' }, { gun: 30, alici: 'UST_BIRIM' }],
         maxExtensions: 2,
         extensionDays: { 'Kritik': 30, 'Yüksek': 90, 'Orta': 180, 'Düşük': 270 },
         secondExtensionNeedsApproval: true,

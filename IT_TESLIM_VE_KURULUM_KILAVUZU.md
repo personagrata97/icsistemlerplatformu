@@ -164,8 +164,11 @@ server {
 | Entegrasyon | Ortam Değişkenleri | Fallback Davranışı |
 | :--- | :--- | :--- |
 | **Active Directory / LDAP** | `LDAP_ENABLED`, `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | `LDAP_ENABLED=false` ise kullanıcılar platformdaki yerel hesaplarıyla girer. Geçici şifre 72 saat geçerlidir ve ilk girişte değiştirilir. LDAP açıkken yerel hesap yalnızca acil durum içindir; her girişi sistem yöneticilerine bildirilir. |
-| **Kurumsal SMTP E-Posta** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP ayarlı değilse bildirimler uygulama içi bildirim merkezine düşer ve uyarı loglanır. |
-| **Etik Hat IMAP Dinleyici** | `ETHICS_EMAIL_HOST`, `ETHICS_EMAIL_PORT`, `ETHICS_EMAIL_USER`, `ETHICS_EMAIL_PASSWORD` | Tanımlı değilse IMAP dinleyici güvenle devre dışı kalır; web Etik Hat portalı aktif kalır. |
+| **E-posta (SMTP)** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Ayarlı değilse bildirimler yalnızca sistem içinde görünür. |
+| **E-posta (Microsoft 365)** | `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, `SMTP_FROM` | Uygulama kaydına yalnızca `Mail.Send` uygulama izni verilir; izin Exchange'de gönderen posta kutularıyla sınırlanır. Sunucu `login.microsoftonline.com` ve `graph.microsoft.com` adreslerine çıkabilmelidir. |
+| **Etik Hat posta kutusu** | `ETHICS_EMAIL_HOST`, `ETHICS_EMAIL_PORT`, `ETHICS_EMAIL_USER`, `ETHICS_EMAIL_PASSWORD`, `ETHICS_IMAP_REJECT_UNAUTHORIZED` | Tanımlı değilse etik bildirimler yalnızca formdan alınır. Kutunun okuma hakkı yalnızca uygulama hesabında olur. |
+
+**E-postanın denenmesi:** Ayarlar > E-postalar > Bağlantı sekmesinde eksik ayarlar yazar ve deneme e-postası gönderilir. Gönderilemeyen e-postalar aynı ekranın Gönderilenler sekmesinde nedeniyle görünür ve yeniden gönderilir. E-posta metinlerini her modülün yöneticisi bu ekrandan değiştirir. Birimlerin adresleri Ayarlar > Organizasyon Yapısı'nda, birimin kartında tutulur; e-posta yalnızca Kurum Bilgileri'nde yazılı uzantılara gider.
 
 ---
 

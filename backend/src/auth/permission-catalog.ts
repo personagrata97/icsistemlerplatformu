@@ -60,7 +60,7 @@ export const YETKI_KATALOGU = {
             CALCULATE: 'Risk hesaplamasını çalıştırma',
             EDIT: 'Uyarı ve aksiyonları düzenleme',
             DELETE: 'Girilen risk verisini silme',
-            EXPORT: 'Resmî risk raporlarını dışa aktarma',
+            EXPORT: 'Risk raporlarını dışa aktarma',
             LIMIT_EDIT: 'Limit ve eşikleri değiştirme',
             ALERT_CLOSE: 'Kanıtı onaylama ve uyarıyı kapatma',
             STAFF_MANAGE: 'Risk yönetimi ekibini yönetme',

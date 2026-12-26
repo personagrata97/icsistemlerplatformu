@@ -80,7 +80,7 @@ function TrashPageContent() {
                 documents: []
             });
         } catch (error) {
-            console.error('Geri dönüşüm kutusu yükleme hatası:', error);
+            console.error('Silinen kayıtlar yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Silinen kayıtlar yüklenemedi.'), 'error');
         } finally {
             setLoading(false);
@@ -164,7 +164,7 @@ function TrashPageContent() {
             setShowEmptyConfirm(false);
             showToast('Tüm kayıtlar kalıcı olarak silindi', 'success');
         } catch (error) {
-            console.error('Geri dönüşüm kutusu boşaltma hatası:', error);
+            console.error('Silinen kayıtlar boşaltma hatası:', error);
             showToast(getUserErrorMessage(error, 'İşlem tamamlanamadı.'), 'error');
         }
     };
@@ -172,13 +172,13 @@ function TrashPageContent() {
     const silinenler = useMemo(() => [
         ...deletedItems.audits.map(i => ({ ...i, sourceType: 'audits', typeLabel: 'Denetim' })),
         ...deletedItems.findings.map(i => ({ ...i, sourceType: 'findings', typeLabel: 'Bulgu' })),
-        ...deletedItems.documents.map(i => ({ ...i, sourceType: 'documents', typeLabel: 'Doküman' })),
+        ...deletedItems.documents.map(i => ({ ...i, sourceType: 'documents', typeLabel: 'Belge' })),
         ...deletedItems.ethics.map(i => ({ ...i, sourceType: 'ethics', typeLabel: 'Etik' })),
         ...deletedItems.plans.map(i => ({ ...i, sourceType: 'plans', typeLabel: 'Plan' })),
     ], [deletedItems]);
     const liste = useListe(silinenler as any[], {
         ara: { kayitNo: k => k.code || k.auditCode, baslik: k => k.title, aciklama: k => k.description },
-        suzgec: { kayitTuru: { deger: k => k.sourceType, secenekler: secenekler({ audits: 'Denetim', findings: 'Bulgu', documents: 'Doküman', ethics: 'Etik Bildirimi', plans: 'Plan' }) }, durum: { deger: k => k.status } },
+        suzgec: { kayitTuru: { deger: k => k.sourceType, secenekler: secenekler({ audits: 'Denetim', findings: 'Bulgu', documents: 'Belge', ethics: 'Etik Bildirimi', plans: 'Plan' }) }, durum: { deger: k => k.status } },
         tarih: { alan: 'silinmeTarihi', deger: k => k.deletedAt },
         yenile: () => loadData(),
     });

@@ -194,7 +194,7 @@ export class AlertService implements OnModuleInit {
             await this.birime(uyari, { title: 'Yanıtınız iade edildi', description: `${uyari.kpi.aciklama} uyarısı. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'BIRIMDEN_GERI_AL') {
             await this.yaz(uyari, ad, { durum: UYARI.ACIK, birimId: null, atananId: null, atanmaTarihi: null, birimYaniti: null, yanitGerekcesi: null, yanitTarihi: null, iadeGerekcesi: null }, `Birim: ${uyari.birimId}. Gerekçe: ${metin}`);
-            await birimeBildir(this.prisma, this.notificationService, 'RISK:UNIT_RESPOND', uyari.birimId ?? '', uyari.atananId, {
+            await birimeBildir(this.prisma, 'RISK:UNIT_RESPOND', uyari.birimId ?? '', uyari.atananId, {
                 title: 'Risk uyarısı geri alındı', description: `${uyari.kpi.aciklama} uyarısı için yanıtınız beklenmiyor. Gerekçe: ${metin}`, type: 'info', module: 'risk', link: '/portal',
             });
         } else if (ad === 'YENIDEN_AC') {
@@ -235,7 +235,7 @@ export class AlertService implements OnModuleInit {
     }
 
     private birime(u: Pick<Uyari, 'uyari_id' | 'birimId' | 'atananId'>, veri: Omit<NotificationPayload, 'module' | 'link'>) {
-        return birimeBildir(this.prisma, this.notificationService, 'RISK:UNIT_RESPOND', u.birimId ?? '', u.atananId, { ...veri, module: 'risk', link: `/portal/RISK/${u.uyari_id}` });
+        return birimeBildir(this.prisma, 'RISK:UNIT_RESPOND', u.birimId ?? '', u.atananId, { ...veri, module: 'risk', link: `/portal/RISK/${u.uyari_id}` }, veri.type === 'warning' ? 'UYARI_BIRIME' : undefined);
     }
 
     // ------------------------------------------------------------ Birim (portaldan)

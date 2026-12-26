@@ -220,12 +220,14 @@ export class AuditController {
 
     @Post('findings/:id/notify')
     @RequirePermissions('AUDIT:EDIT')
-    async notifyFinding(
-        @Param('id') id: string,
-        @Body() body: { email: string },
-        @Request() req: any
-    ) {
-        return this.findingService.notifyFinding(id, body.email, req.user);
+    async notifyFinding(@Param('id') id: string, @Request() req: any) {
+        return this.findingService.notifyFinding(id, req.user);
+    }
+
+    @Get('findings/:id/teblig-alicilari')
+    @RequirePermissions('AUDIT:EDIT')
+    async tebligAlicilari(@Param('id') id: string, @Request() req: any) {
+        return this.findingService.tebligAlicilari(id, req.user);
     }
 
     @Post('findings/:id/accept-risk')
@@ -400,61 +402,5 @@ export class AuditController {
     @RequirePermissions('AUDIT:EDIT')
     async addConciliationMessage(@Param('findingId') findingId: string, @Body() data: BirimeMesajDto, @Req() req: any) {
         return this.findingService.addConciliationMessage(findingId, data.message, req.user);
-    }
-
-    // ==========================================
-    // FAST-TRACK PUBLIC COMPLIANCE PORTAL
-    // ==========================================
-
-    @Get('findings/:id/fast-track-details')
-    @Public()
-    @Throttle({ default: { limit: 20, ttl: 60000 } })
-    async getFastTrackDetails(
-        @Param('id') id: string,
-        @Query('token') token: string
-    ) {
-        return this.findingService.getFastTrackDetails(id, token);
-    }
-
-    @Post('findings/:id/fast-track-authenticate')
-    @Public()
-    @Throttle({ default: { limit: 5, ttl: 60000 } })
-    async fastTrackAuthenticate(
-        @Param('id') id: string,
-        @Body() body: { username: string; password?: string }
-    ) {
-        return this.findingService.fastTrackAuthenticate(body.username, body.password || '');
-    }
-
-    @Post('findings/:id/fast-track-approve')
-    @Public()
-    @Throttle({ default: { limit: 5, ttl: 60000 } })
-    async fastTrackApprove(
-        @Param('id') id: string,
-        @Body() body: any,
-        @Req() req: any
-    ) {
-        const clientIp = req.ip;
-        return this.findingService.fastTrackApprove(id, body, clientIp);
-    }
-
-    @Get('findings/:id/fast-track-download/:filename')
-    @Public()
-    @Throttle({ default: { limit: 15, ttl: 60000 } })
-    async getFastTrackEvidence(
-        @Param('id') id: string,
-        @Param('filename') filename: string,
-        @Query('token') token: string,
-        @Res() res: Response
-    ) {
-        // Validate magic token first to prevent unauthorized resource access
-        const details = await this.findingService.getFastTrackDetails(id, token);
-        if (!details) {
-            throw new NotFoundException('Geçersiz token veya yetkisiz erişim.');
-        }
-
-        const filePath = await this.auditService.getFindingEvidencePath(id, filename);
-        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
-        res.sendFile(filePath);
     }
 }

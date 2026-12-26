@@ -34,14 +34,14 @@ function YuklemePenceresi({ belge, bekliyor, onKapat, onKaydet }: { belge?: Doku
     const sec = (d: File | null) => { setDosya(d); if (!belge && d && !metin.trim()) setMetin(dosyaBasligi(d.name)); };
     return (
         <Modal
-            isOpen onClose={onKapat} title={belge ? 'Yeni Sürüm Yükle' : 'Yeni Doküman'} altBaslik={belge?.ad} size="md" isBusy={bekliyor}
+            isOpen onClose={onKapat} title={belge ? 'Yeni Sürüm Yükle' : 'Yeni Belge'} altBaslik={belge?.ad} size="md" isBusy={bekliyor}
             footer={<ModalFooter onCancel={onKapat} submitText="Yükle" loading={bekliyor} disabled={!dosya || !metin.trim()} onSubmit={() => dosya && onKaydet(dosya, metin.trim())} />}
         >
             <div className="space-y-5">
                 <FileUpload label="Dosya" multiple={false} maxSizeMB={50} accept={DOKUMAN_DOSYALARI} onFileSelect={d => sec(d?.[0] ?? null)} />
                 {belge
                     ? <FormTextarea label="Ne Değişti?" required rows={3} maxLength={500} value={metin} onChange={e => setMetin(e.target.value)} />
-                    : <FormInput label="Doküman Adı" required maxLength={250} value={metin} onChange={e => setMetin(e.target.value)} />}
+                    : <FormInput label="Belge Adı" required maxLength={250} value={metin} onChange={e => setMetin(e.target.value)} />}
             </div>
         </Modal>
     );
@@ -51,10 +51,10 @@ function AdPenceresi({ belge, bekliyor, onKapat, onKaydet }: { belge: Dokuman; b
     const [ad, setAd] = useState(belge.ad);
     return (
         <Modal
-            isOpen onClose={onKapat} title="Dokümanı Düzenle" altBaslik={belge.dosyaAdi} size="md" isBusy={bekliyor}
+            isOpen onClose={onKapat} title="Belgeyi Düzenle" altBaslik={belge.dosyaAdi} size="md" isBusy={bekliyor}
             footer={<ModalFooter onCancel={onKapat} submitText="Kaydet" loading={bekliyor} disabled={!ad.trim() || ad.trim() === belge.ad} onSubmit={() => onKaydet(ad.trim())} />}
         >
-            <FormInput label="Doküman Adı" required maxLength={250} value={ad} onChange={e => setAd(e.target.value)} />
+            <FormInput label="Belge Adı" required maxLength={250} value={ad} onChange={e => setAd(e.target.value)} />
         </Modal>
     );
 }
@@ -120,14 +120,14 @@ export default function ModuleKnowledgeBase({ tabs }: { tabs: KnowledgeBaseTab[]
     return (
         <div className="space-y-6">
             <SegmentedTabs tabs={tabs} activeTab={bolum} onChange={id => setBolum(id as BilgiBankasiBolumu)} />
-            <PageToolbar cubuk={liste.cubuk} showAddButton={yonetir} addYetki="DOCUMENT:MANAGE" addButtonText="Yeni Doküman" onAddClick={() => setPencere({ tur: 'yeni' })} />
+            <PageToolbar cubuk={liste.cubuk} showAddButton={yonetir} addYetki="DOCUMENT:MANAGE" addButtonText="Yeni Belge" onAddClick={() => setPencere({ tur: 'yeni' })} />
 
             <DataTable<Dokuman>
-                data={liste.satirlar} rowKey="id" loading={!guncel} paginated itemUnit="doküman" emptyIcon={FileText} emptyTitle="Doküman yok"
+                data={liste.satirlar} rowKey="id" loading={!guncel} paginated itemUnit="belge" emptyIcon={FileText} emptyTitle="Belge yok"
                 onRowClick={d => setAcik({ belge: d, surum: d })}
                 columns={[
                     {
-                        key: 'ad', header: 'Doküman', sortable: true, align: 'left',
+                        key: 'ad', header: 'Belge', sortable: true, align: 'left',
                         render: d => (
                             <div>
                                 <p className="cell-title">{d.ad}</p>
@@ -155,14 +155,14 @@ export default function ModuleKnowledgeBase({ tabs }: { tabs: KnowledgeBaseTab[]
                 {...liste.tablo}
             />
 
-            {pencere?.tur === 'yeni' && <YuklemePenceresi bekliyor={bekliyor} onKapat={kapat} onKaydet={(d, ad) => yap(bilgiBankasi.ekle(bolum, d, ad), 'Doküman yüklendi.')} />}
+            {pencere?.tur === 'yeni' && <YuklemePenceresi bekliyor={bekliyor} onKapat={kapat} onKaydet={(d, ad) => yap(bilgiBankasi.ekle(bolum, d, ad), 'Belge yüklendi.')} />}
             {pencere?.tur === 'surum' && <YuklemePenceresi belge={pencere.belge} bekliyor={bekliyor} onKapat={kapat} onKaydet={(d, not) => yap(bilgiBankasi.yeniSurum(pencere.belge.id, d, not), 'Yeni sürüm yüklendi.')} />}
-            {pencere?.tur === 'ad' && <AdPenceresi belge={pencere.belge} bekliyor={bekliyor} onKapat={kapat} onKaydet={ad => yap(bilgiBankasi.adiniDegistir(pencere.belge.id, ad), 'Doküman adı değiştirildi.')} />}
+            {pencere?.tur === 'ad' && <AdPenceresi belge={pencere.belge} bekliyor={bekliyor} onKapat={kapat} onKaydet={ad => yap(bilgiBankasi.adiniDegistir(pencere.belge.id, ad), 'Belge adı değiştirildi.')} />}
             {pencere?.tur === 'gecmis' && <GecmisPenceresi belge={pencere.belge} onKapat={kapat} onAc={s => setAcik({ belge: pencere.belge, surum: s })} onIndir={s => indir(pencere.belge, s.surum)} />}
             {pencere?.tur === 'sil' && (
                 <ConfirmModal
-                    isOpen onClose={kapat} title="Dokümanı Sil" message={`"${pencere.belge.ad}" bütün sürümleriyle silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger" isLoading={bekliyor}
-                    requireReason reason={gerekce} onReasonChange={setGerekce} onConfirm={() => yap(bilgiBankasi.sil(pencere.belge.id, gerekce), 'Doküman silindi.')}
+                    isOpen onClose={kapat} title="Belgeyi Sil" message={`"${pencere.belge.ad}" bütün sürümleriyle silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger" isLoading={bekliyor}
+                    requireReason reason={gerekce} onReasonChange={setGerekce} onConfirm={() => yap(bilgiBankasi.sil(pencere.belge.id, gerekce), 'Belge silindi.')}
                 />
             )}
             {acik && (

@@ -248,7 +248,7 @@ function EthicsPageContent() {
                                 'Durum': item.status || '-',
                                 'Sorumlu Müfettiş': item.assignee?.displayName || 'Atanmadı',
                                 'Tarih': item.date || (item.created_at ? new Date(item.created_at).toLocaleDateString('tr-TR') : '-'),
-                                'SLA Bitiş Tarihi': item.slaDeadline ? new Date(item.slaDeadline).toLocaleDateString('tr-TR') : '-',
+                                'Son Tarih': item.slaDeadline ? new Date(item.slaDeadline).toLocaleDateString('tr-TR') : '-',
                             }));
                             auditApi.exportToExcel(rows, 'Etik Hattı Bildirimleri');
                             showToast('Etik bildirimleri dışa aktarıldı', 'success');
@@ -366,7 +366,7 @@ import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
 export default function EthicsPage() {
   return (
-  <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
+  <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Yükleniyor..." /></div>}>
     <EthicsPageContent />
   </Suspense>
   );

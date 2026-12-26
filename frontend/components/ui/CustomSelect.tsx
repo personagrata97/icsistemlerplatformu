@@ -80,7 +80,7 @@ export default function CustomSelect({
         };
 
         const handleScroll = (event: Event) => {
-            // Sadece ana pencere veya doküman seviyesindeki gerçek kaydırmalarda kapat.
+            // Sadece ana pencere veya belge seviyesindeki gerçek kaydırmalarda kapat.
             // Modal içindeki kaydırmalar dropdown'ı kapatmamalı.
             if (event.target !== window && event.target !== document) {
                 return;
@@ -262,7 +262,7 @@ export default function CustomSelect({
                 <div
                     className={`
                         w-full flex items-center justify-between cursor-pointer transition-all gap-2 select-none outline-none focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20
-                        ${variantClass} ${sizeClass} ${variant === 'default' ? 'h-[42px] min-h-[42px]' : ''}
+                        ${variantClass} ${sizeClass} ${variant !== 'default' ? '' : isMulti ? 'min-h-[42px] py-2' : 'h-[42px] min-h-[42px]'}
                         ${isOpen && variant === 'default' ? 'border-primary ring-4 ring-primary/10' : ''}
                         ${isOpen && variant !== 'default' ? 'ring-2 ring-primary/20 border-primary' : ''}
                         ${error ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : ''}
@@ -287,7 +287,7 @@ export default function CustomSelect({
                             <span className="text-slate-400 font-normal truncate">{selectedOption?.label ?? placeholder}</span>
                         ) : isMulti ? (
                             <OverflowTooltip content={seciliAdlar}>
-                                <span className="truncate font-medium block text-slate-800">{seciliAdlar}</span>
+                                <span className="font-medium line-clamp-3 text-slate-800 [overflow-wrap:anywhere]">{seciliAdlar}</span>
                             </OverflowTooltip>
                         ) : (
                             <OverflowTooltip content={selectedOption?.label || value as string}>

@@ -84,7 +84,7 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
                             href={bulguListesi([BULGU.TAMAMLANDI], { birim: unitName })}
                         />
                         <StatCard
-                            title="Tekerrür"
+                            title="Tekrar Eden Bulgu"
                             value={scorecard.tekrarlayanBulgu}
                             icon={<TrendingUp size={20} />}
                             tone="warning" olcu
@@ -94,19 +94,19 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
 
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
                         <h3 className="font-semibold text-slate-800 mb-4 flex items-center gap-2">
-                            <Clock size={18} className="text-slate-500" /> Hizmet Seviyesi (SLA) Metrikleri
+                            <Clock size={18} className="text-slate-500" /> Yanıt ve Giderme Süreleri
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
-                                <p className="text-sm text-slate-500 mb-1">Ort. Cevaplanma Süresi</p>
+                                <p className="text-sm text-slate-500 mb-1">Ortalama Yanıt Süresi</p>
                                 <div className="text-2xl font-bold text-slate-800">{scorecard.ortalamaCevaplanmaSuresi} <span className="text-sm font-normal text-slate-500">gün</span></div>
                             </div>
                             <div>
-                                <p className="text-sm text-slate-500 mb-1">Ort. Giderilme Süresi</p>
+                                <p className="text-sm text-slate-500 mb-1">Ortalama Giderme Süresi</p>
                                 <div className="text-2xl font-bold text-slate-800">{scorecard.ortalamaGiderulmeSuresi} <span className="text-sm font-normal text-slate-500">gün</span></div>
                             </div>
                             <div>
-                                <p className="text-sm text-slate-500 mb-1">SLA Uyum Oranı</p>
+                                <p className="text-sm text-slate-500 mb-1">Süresinde Giderilen</p>
                                 <div className="text-2xl font-bold text-emerald-600">%{scorecard.slaUyumOrani}</div>
                             </div>
                         </div>

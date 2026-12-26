@@ -14,10 +14,12 @@ export interface DenetimAkisi {
     closingRequiresAllFindingsApproved: boolean; managerSignsAuditReport: boolean;
     signatureMethod: 'SISTEM' | 'DISARIDA'; criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
+/** TEFTIS: bulgu onay yetkilileri, UST_BIRIM: birimin bağlı olduğu birim, BIRIM: seçilen birim ya da kurul */
+export interface GecikmeKademesi { gun: number; alici: 'TEFTIS' | 'UST_BIRIM' | 'BIRIM'; birimId?: string | null; birimAdi?: string | null }
 export interface BulguSureleri {
     solutionCategories: string[]; maxDaysMatrix: Record<string, Record<string, number>>; branchMaxDays: number; toleranceDays: number;
     yearEndBlackoutEnabled: boolean; yearEndBlackoutStartMonth: number; yearEndBlackoutStartDay: number; yearEndBlackoutEndMonth: number; yearEndBlackoutEndDay: number;
-    unitResponseDeadlineDays: number; overdueReminderDays: number[]; maxExtensions: number; extensionDays: Record<string, number>; secondExtensionNeedsApproval: boolean;
+    unitResponseDeadlineDays: number; reminderDaysBefore: number[]; overdueReminderDays: number[]; escalations: GecikmeKademesi[]; maxExtensions: number; extensionDays: Record<string, number>; secondExtensionNeedsApproval: boolean;
 }
 export interface SiklikVeKalite {
     auditFrequencyYears: Record<string, { branch: number; hq: number }>; minSampleSizes: Record<string, number>;

@@ -1,12 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Edit2 } from 'lucide-react';
-import AkisIslemleri, { type AkisPenceresi } from '@/components/ui/AkisIslemleri';
+import AkisIslemleri from '@/components/ui/AkisIslemleri';
 import Button from '@/components/ui/Button';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import FormInput from '@/components/ui/FormInput';
+import TebligPenceresi from '@/components/audit/finding/TebligPenceresi';
 import ExtensionModal from '@/components/audit/modals/ExtensionModal';
 import RiskAcceptanceModal from '@/components/RiskAcceptanceModal';
 import { useAuth } from '@/context/AuthContext';
@@ -90,25 +88,5 @@ export default function BulguIslemleri({ bulgu, onDegisti, onDuzenle }: BulguIsl
                 );
             }}
         />
-    );
-}
-
-function TebligPenceresi({ id, ad, bekliyor, kapat, calistir }: { id: string; ad: string } & Pick<AkisPenceresi<BulguIslemi, BulguAkisi>, 'bekliyor' | 'kapat' | 'calistir'>) {
-    const [adres, setAdres] = useState('');
-    return (
-        <Modal
-            isOpen onClose={kapat} title="Bulguyu Tebliğ Et" altBaslik={ad} size="md" isBusy={bekliyor}
-            footer={
-                <ModalFooter
-                    onCancel={kapat} submitText="Tebliğ Et" loading={bekliyor} disabled={!/^\S+@\S+\.\S+$/.test(adres.trim())}
-                    onSubmit={() => calistir('TEBLIG_ET', () => auditApi.notifyFinding(id, adres.trim()))}
-                />
-            }
-        >
-            <div className="space-y-4">
-                <p className="text-sm text-slate-600">Bulgu birimin portalında açılır ve aşağıdaki adrese bildirim gider. Tebliğden sonra bulgu metni değiştirilemez.</p>
-                <FormInput label="Birim yetkilisinin e-posta adresi" type="email" required value={adres} onChange={e => setAdres(e.target.value)} />
-            </div>
-        </Modal>
     );
 }

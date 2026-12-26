@@ -12,7 +12,7 @@ const AKTARIM_TURLERI: Record<string, string> = { audit: 'AktarimAudit', control
 export class AktarimDto {
     @Metin('Liste adı', { zorunlu: true, enFazla: 200 }) liste: string;
     @Sayi('Kayıt sayısı', { zorunlu: true, enAz: 0, tam: true }) kayitSayisi: number;
-    @Secenek('Modül', [...KAYIT_MODULLERI, 'portal', 'fast-track']) modul?: string;
+    @Secenek('Modül', [...KAYIT_MODULLERI, 'portal']) modul?: string;
 }
 
 /** Bütün modüllerin işlem kayıtları tek uçtan verilir; her modül kendi yetkisini ister. */

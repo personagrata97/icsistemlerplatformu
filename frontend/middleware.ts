@@ -9,7 +9,7 @@ const etikUcu = (yol: string, yontem: string) =>
     || (yontem === 'GET' && /^\/api\/v1\/kurum\/(kimlik|tema\.css|logo|simge)$/.test(yol))
     || /^\/api\/v1\/secure-files\/ethics\/[^/]+$/.test(yol);
 
-const HERKESE_ACIK = ['/login', '/ethics', '/audit/ethics/submit', '/audit/fast-track', '/_next/', '/fonts/', '/api/'];
+const HERKESE_ACIK = ['/login', '/ethics', '/audit/ethics/submit', '/_next/', '/fonts/', '/api/'];
 const baslar = (yollar: string[], yol: string) => yollar.some(y => yol.startsWith(y));
 
 export function middleware(request: NextRequest) {

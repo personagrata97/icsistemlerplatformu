@@ -14,7 +14,7 @@ interface DeleteRequestModalProps {
 }
 
 const REASON_OPTIONS = [
-    { value: 'Sehven Oluşturuldu', label: 'Sehven Oluşturuldu' },
+    { value: 'Yanlışlıkla Oluşturuldu', label: 'Yanlışlıkla Oluşturuldu' },
     { value: 'Mükerrer Kayıt', label: 'Mükerrer Kayıt' },
     { value: 'Yanlış Veri Girişi', label: 'Yanlış Veri Girişi' },
     { value: 'Artık Geçerli Değil', label: 'Artık Geçerli Değil' },
@@ -56,7 +56,7 @@ export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, 
                 </div>
 
                 <div>
-                    <FormTextarea label="Açıklama (İsteğe Bağlı)" className="min-h-[100px]"
+                    <FormTextarea label="Açıklama" className="min-h-[100px]"
                         placeholder="Ek açıklama girin..."
                         value={comment}
                         onChange={(e) => setComment(e.target.value)}

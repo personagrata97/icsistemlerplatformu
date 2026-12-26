@@ -248,7 +248,7 @@ import { secenekler } from '@/lib/alanlar';
 
 export default function ConciliationPage() {
     return (
-        <Suspense fallback={<LoadingState message="Uzlaşma & Tebliğ Yükleniyor..." />}>
+        <Suspense fallback={<LoadingState message="Yükleniyor..." />}>
             <ConciliationPageContent />
         </Suspense>
     );

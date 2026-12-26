@@ -13,6 +13,7 @@ import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
 import { EKIP_ROLU, EKIP_ROLU_ADI, EkipRolu } from './denetim-ekibi';
 import { PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { tarihYaz } from '../common/tarih';
+import { bildir } from '../common/notification/bildir';
 
 const KISI = { id: true, displayName: true, title: true, department: true, email: true } as const;
 
@@ -171,13 +172,9 @@ export class AuditTeamService {
     }
 
     async gorevlendirmeBildir(denetim: { id: string; auditCode: string | null; title: string }, kisiler: string[], user: any) {
-        const alicilar = [...new Set(kisiler)].filter(id => id !== user.id);
-        if (!alicilar.length) return;
-        await this.prisma.notification.createMany({
-            data: alicilar.map(userId => ({
-                userId, title: 'Yeni denetim görevi', type: 'info', category: 'Denetim', module: 'audit', link: `/audit/audits/${denetim.id}`,
-                description: `${denetim.auditCode || denetim.title} denetiminde görevlendirildiniz. Çalışmaya başlamadan önce bu denetim için bağımsızlık beyanınızı verin.`,
-            })),
+        await bildir(this.prisma, kisiler.filter(id => id !== user.id), {
+            title: 'Yeni denetim görevi', type: 'warning', category: 'Denetim', link: `/audit/audits/${denetim.id}`,
+            description: `${denetim.auditCode || denetim.title} denetiminde görevlendirildiniz. Çalışmaya başlamadan önce bu denetim için bağımsızlık beyanınızı verin.`,
         });
     }
 

@@ -1,4 +1,4 @@
-import { Kismi, Metin, Secenek, Tarih } from '../../common/alanlar';
+import { EvetHayir, Kismi, Metin, Metinler, Sayi, Secenek, Tarih } from '../../common/alanlar';
 
 export const YAZI_TURU = ['ASSIGNMENT_LETTER', 'OPENING_SCOPE_LETTER', 'NOTIFICATION', 'DRAFT_REPORT', 'FINAL_REPORT', 'OTHER'];
 export const YAZI_DURUMU = { TASLAK: 'Taslak', GONDERILDI: 'Gönderildi' } as const;
@@ -16,6 +16,10 @@ export class YaziDto {
 
     @Secenek('Durum', Object.values(YAZI_DURUMU))
     status?: string | null;
+
+    /** Gönderilirken e-posta da çıkar; kapalıysa yazı sistem dışında iletilmiş sayılır. */
+    @EvetHayir('E-posta gönderimi')
+    epostayla?: boolean;
 }
 export class YaziGuncelleDto extends Kismi(YaziDto) { }
 
@@ -28,6 +32,13 @@ export class ToplantiDto {
 
     @Tarih('Toplantı tarihi', { zorunlu: true })
     meetingDate: string;
+
+    @Sayi('Toplantı süresi', { tam: true, enAz: 5, enCok: 720 })
+    dakika?: number;
+
+    /** Takvim daveti gidecek adresler; boşsa davet gönderilmez, gönderilmişse iptal edilir. */
+    @Metinler('Davetliler', { enCok: 100, enFazla: 200 })
+    davetliler?: string[];
 
     @Metin('Yer')
     location?: string | null;
@@ -44,4 +55,9 @@ export class ToplantiDto {
     @Secenek('Durum', Object.values(TOPLANTI_DURUMU), { zorunlu: true })
     status: string;
 }
+export class YaziTaslagiDto {
+    @Secenek('Yazı türü', YAZI_TURU, { zorunlu: true })
+    tur: string;
+}
+
 export class ToplantiGuncelleDto extends Kismi(ToplantiDto) { }

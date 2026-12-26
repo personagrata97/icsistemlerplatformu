@@ -18,6 +18,7 @@ import {
     ADIM, ADIM_AKISI, ADIM_ISLEMLERI, AdimBaglami, AdimIslemi, calisabilir, PROGRAM, PROGRAM_AKISI, PROGRAM_ISLEMLERI, ProgramBaglami, ProgramIslemi,
     programDuzenlenebilir, SAHA_DONEMI, SONUCA_ACIK, sonucCeliskisi,
 } from './program-akisi';
+import { bildir, NotificationPayload } from '../../common/notification/bildir';
 
 const KISI = { select: { id: true, displayName: true, title: true } } as const;
 const DENETIM = {
@@ -398,7 +399,7 @@ export class ProgramService implements OnModuleInit {
     private async programBildirimi(d: Denetim, p: AuditProgram, b: ProgramBaglami, islem: ProgramIslemi, metin: string | null, user: any) {
         const hazirlayanlar = [...b.hazirlayanlar, user.id];
         const karar = (idler: string[]) => idler.filter(id => !hazirlayanlar.includes(id));
-        const gonder = (alicilar: string[], baslik: string, tur: string) => this.bildir(alicilar, d, baslik, `${p.baslik}${metin ? `. ${metin}` : ''}`, tur, user);
+        const gonder = (alicilar: string[], baslik: string, tur: NotificationPayload['type']) => this.bildir(alicilar, d, baslik, `${p.baslik}${metin ? `. ${metin}` : ''}`, tur, user);
         switch (islem) {
             case 'GOZETIME_GONDER': return !ekOnayIster('CALISMA_PROGRAMI', 'GOZETIM_ONAY', p.createdAt) && gonder(karar(b.gozetimSorumlulari), 'Gözetim onayı bekleyen çalışma programı', 'info');
             case 'MUDURE_GONDER': case 'GOZETIM_ONAY': return !ekOnayIster('CALISMA_PROGRAMI', 'MUDUR_ONAY', p.createdAt) && gonder(karar(b.onaylayanlar), 'Müdür onayı bekleyen çalışma programı', 'info');
@@ -408,13 +409,10 @@ export class ProgramService implements OnModuleInit {
         }
     }
 
-    private async bildir(alicilar: string[], d: Denetim, title: string, metin: string, type: string, user: any, adimId?: string) {
-        const kimlikler = dolu(alicilar).filter(id => id !== user.id);
-        if (!title || !kimlikler.length) return;
-        await this.prisma.notification.createMany({
-            data: kimlikler.map(userId => ({
-                userId, title, description: `${d.auditCode || d.title}: ${metin}`, type, category: 'Çalışma Programı', module: 'audit', link: `/audit/audits/${d.id}?tab=audit_program${adimId ? `&adim=${adimId}` : ''}`,
-            })),
+    private async bildir(alicilar: string[], d: Denetim, title: string, metin: string, type: NotificationPayload['type'], user: any, adimId?: string) {
+        if (!title) return;
+        await bildir(this.prisma, alicilar.filter(id => id !== user.id), {
+            title, description: `${d.auditCode || d.title}: ${metin}`, type, category: 'Çalışma Programı', link: `/audit/audits/${d.id}?tab=audit_program${adimId ? `&adim=${adimId}` : ''}`,
         });
     }
 

@@ -17,6 +17,7 @@ import { KAGIT, kagitKosulu } from './kagit/kagit-akisi';
 import { ADIM, PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { BULGU } from './finding-workflow';
 import { tarihYaz } from '../common/tarih';
+import { bildir, NotificationPayload } from '../common/notification/bildir';
 
 type EkipliAudit = Audit & { teamMembers: Array<{ userId: string; rol: string; user: { displayName: string | null } }> };
 
@@ -229,7 +230,7 @@ export class AuditWorkflowService implements OnModuleInit {
 
     private async ilgililereBildir(d: EkipliAudit, islem: DenetimIslemi, hedef: string, metin: string | null, user: any) {
         const ekip = d.teamMembers.map(u => u.userId);
-        const gonder = (alicilar: Array<string | null>, baslik: string, tur = 'info') => this.bildir(alicilar, d, baslik, metin, tur, user);
+        const gonder = (alicilar: Array<string | null>, baslik: string, tur: NotificationPayload['type'] = 'info') => this.bildir(alicilar, d, baslik, metin, tur, user);
         switch (islem) {
             case 'PLANLA': case 'TASLAGA_AL': return gonder(ekip, islem === 'PLANLA' ? 'Denetim plana alındı' : 'Denetim taslağa alındı');
             case 'BASLAT': return gonder(ekip, 'Denetim başladı');
@@ -245,14 +246,10 @@ export class AuditWorkflowService implements OnModuleInit {
         }
     }
 
-    private async bildir(alicilar: Array<string | null>, d: Audit, baslik: string, metin: string | null, tur: string, user: any, db: Prisma.TransactionClient = this.prisma) {
-        const kimlikler = [...new Set(alicilar)].filter((x): x is string => Boolean(x) && x !== user.id);
-        if (!kimlikler.length) return;
-        await db.notification.createMany({
-            data: kimlikler.map(userId => ({
-                userId, title: baslik, description: `${d.auditCode || d.title}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Denetim', module: 'audit',
-                link: baslik === 'Silme talebi onaylandı' ? '/audit/audits' : `/audit/audits/${d.id}`,
-            })),
+    private async bildir(alicilar: Array<string | null>, d: Audit, baslik: string, metin: string | null, tur: NotificationPayload['type'], user: any, db: Prisma.TransactionClient = this.prisma) {
+        await bildir(db, alicilar.filter(k => k !== user.id), {
+            title: baslik, description: `${d.auditCode || d.title}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Denetim',
+            link: baslik === 'Silme talebi onaylandı' ? '/audit/audits' : `/audit/audits/${d.id}`,
         });
     }
 

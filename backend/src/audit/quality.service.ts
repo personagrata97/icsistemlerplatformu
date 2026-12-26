@@ -26,7 +26,7 @@ export const IIA_GIAS_2024_CHECKLIST: Array<{
     { ad: 'Alan IV — İç Denetim Yönetişimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 10] Kaynak Yönetimi: Müfettiş iş yükü, izin ve eğitim (CPE) saatleri planla uyumlu mu?', sira: 10 },
     { ad: 'Alan IV — İç Denetimin Yönetişimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 11] Etkili İletişim & 3 Hat Koordinasyonu: İkinci savunma hatlarıyla (Risk/Kontrol/Uyum) birleşik güvence koordinasyonu sağlandı mı?', sira: 11 },
     { ad: 'Alan IV — İç Denetimin Yönetişimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 12] Kalite İyileştirme: Gözden geçirme notları ve aksiyon planları zamanında kapatılıyor mu?', sira: 12 },
-    { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 13] Görev Planlaması: Denetim başlangıç/kapsam mektubu, risk-kontrol matrisi ve iş programı oluşturuldu mu?', sira: 13 },
+    { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 13] Görev Planlaması: Denetim başlangıç yazısı, risk-kontrol matrisi ve iş programı oluşturuldu mu?', sira: 13 },
     { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 14] Saha Çalışması & Kanıt: Denetim bulguları yeterli, güvenilir, ilgili ve faydalı kanıtlarla desteklendi mi?', sira: 14 },
     { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 15] Raporlama & İzleme: Bulgu mutabakatı, kök neden, tekerrür analizi ve aksiyon takibi tamamlandı mı?', sira: 15 },
 ];
@@ -61,7 +61,7 @@ export class QualityService {
 
     async getMetricById(id: string) {
         const metric = await this.prisma.qualityMetric.findFirst({ where: { id, isDeleted: false } });
-        if (!metric) throw new NotFoundException('Metrik bulunamadı');
+        if (!metric) throw new NotFoundException('Gösterge bulunamadı');
         return metric;
     }
 
@@ -86,7 +86,7 @@ export class QualityService {
         if (user) {
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username,
-                action: 'Kalite Metriki Oluşturuldu',
+                action: 'Kalite Göstergesi Oluşturuldu',
                 details: `"${data.name}" metriki oluşturuldu.`,
                 targetType: 'QualityMetric',
                 targetId: result.id
@@ -121,7 +121,7 @@ export class QualityService {
         if (user) {
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username,
-                action: 'Kalite Metriki Güncellendi',
+                action: 'Kalite Göstergesi Güncellendi',
                 details: `"${updated.name}" metriki güncellendi.`,
                 targetType: 'QualityMetric',
                 targetId: id
@@ -140,7 +140,7 @@ export class QualityService {
         if (user) {
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username,
-                action: 'Kalite Metriki Silindi',
+                action: 'Kalite Göstergesi Silindi',
                 details: `"${metric.name}" metriki silindi.`,
                 targetType: 'QualityMetric',
                 targetId: id

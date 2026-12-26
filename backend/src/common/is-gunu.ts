@@ -78,3 +78,6 @@ export function isGunuEkle(baslangic: Date, gun: number, tatiller: Tatiller = ak
     for (let kalan = gun; kalan > 0;) if (isGunuMu(t += GUN_MS, tatiller)) kalan--;
     return new Date(t).toISOString().slice(0, 10);
 }
+
+/** Bugünden termine kalan takvim günü; geçmişse eksi */
+export const kalanGun = (termin: Date, bugun = new Date()) => (Date.parse(gunAnahtari(termin)) - Date.parse(gunAnahtari(bugun))) / 86400000;

@@ -78,7 +78,7 @@ describe('İşlem kaydı sözlüğü', () => {
         ['Bulgu Oluşturuldu', 'Finding', 'create'], ['Bulgu Silindi', 'Finding', 'delete'], ['Bulgu Silme Talebi', 'Finding', 'status'],
         ['BULGU_MUDUR_ONAYLADI', 'Finding', 'status'], ['BULGU_GOZETIM_IADE_ETTI', 'Finding', 'status'], ['Bulgu Geri Yüklendi', 'Finding', 'update'],
         ['VIEW', 'Audit', 'view'], ['RAPOR_İNDİRİLDİ', 'Report', 'view'], ['Sisteme Giriş', 'Auth', 'login'], ['HESAP_KİLİTLENDİ', 'Auth', 'security'], ['YETKISIZ_ERISIM', 'System', 'security'],
-        ['Çöp Kutusu Boşaltıldı', 'Audit', 'delete'], ['Belge Yükledi', 'AiDocument', 'create'], ['ETHICS_QUERY', 'ETHICS', 'view'],
+        ['Silinen Kayıtlar Temizlendi', 'Audit', 'delete'], ['Belge Yükledi', 'AiDocument', 'create'], ['ETHICS_QUERY', 'ETHICS', 'view'],
         ['Tarama parametresi güncellendi', 'SanctionParameter', 'update'],
     ])('%s işleminin türü bulunur', (islem, tur, beklenen) => {
         expect(islemTuru(islem, tur)).toBe(beklenen);

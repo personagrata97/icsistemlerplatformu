@@ -1,6 +1,6 @@
-import { EvetHayir, Kimlik, Kismi, Metin, Metinler, Nesne, Sayi, SayiListesi, SayiTablosu, Secenek } from './alanlar';
+import { EvetHayir, Kimlik, Kismi, Liste, Metin, Metinler, Nesne, Sayi, SayiListesi, SayiTablosu, Secenek } from './alanlar';
 import { YAZI_TIPLERI, type YaziTipi } from './belge/yazi-tipleri';
-import type { GovernanceConfig } from './governance-config.types';
+import type { GecikmeKademesi, GovernanceConfig } from './governance-config.types';
 
 export class OrnekBelgeDto {
     @Secenek('Yazı tipi', Object.keys(YAZI_TIPLERI), { zorunlu: true }) fontFamily: YaziTipi;
@@ -35,6 +35,13 @@ class DenetimKurallariDto {
     @Secenek('Kapatma yetkisi', ['AUDIT_SUPERVISOR', 'AUDIT_MANAGER'], { zorunlu: true }) criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
 
+class GecikmeKademesiDto implements GecikmeKademesi {
+    @Sayi('Gecikme günü', { zorunlu: true, tam: true, enAz: 1, enCok: 365 }) gun: number;
+    @Secenek('Bildirilecek yer', ['TEFTIS', 'UST_BIRIM', 'BIRIM'], { zorunlu: true }) alici: GecikmeKademesi['alici'];
+    @Kimlik('Birim') birimId?: string | null;
+    @Metin('Birim adı') birimAdi?: string | null;
+}
+
 class BulguSureleriDto {
     @Metinler('Çözüm kategorileri', { zorunlu: true, enCok: 15, enFazla: 120 }) solutionCategories: string[];
     @SayiTablosu('Bulgu süreleri', { enCok: 1095, derinlik: 2 }) maxDaysMatrix: Record<string, Record<string, number>>;
@@ -46,7 +53,9 @@ class BulguSureleriDto {
     @Sayi('Yıl sonu döneminin bittiği ay', { zorunlu: true, tam: true, enAz: 1, enCok: 12 }) yearEndBlackoutEndMonth: number;
     @Sayi('Yıl sonu döneminin bittiği gün', { zorunlu: true, tam: true, enAz: 1, enCok: 31 }) yearEndBlackoutEndDay: number;
     @Sayi('Birimin yanıt süresi', { zorunlu: true, tam: true, enAz: 1, enCok: 60 }) unitResponseDeadlineDays: number;
+    @SayiListesi('Terminden önce hatırlatma günleri', { enCok: 60, enFazla: 5 }) reminderDaysBefore: number[];
     @SayiListesi('Hatırlatma günleri', { enCok: 365, enFazla: 10 }) overdueReminderDays: number[];
+    @Liste('Gecikme bildirimleri', () => GecikmeKademesiDto, { zorunlu: true, enCok: 5 }) escalations: GecikmeKademesi[];
     @Sayi('Süre uzatma sayısı', { zorunlu: true, tam: true, enCok: 10 }) maxExtensions: number;
     @SayiTablosu('Süre uzatma günleri', { enAz: 1, enCok: 1095 }) extensionDays: Record<string, number>;
     @EvetHayir('Uzatma onayı', { zorunlu: true }) secondExtensionNeedsApproval: boolean;
@@ -72,7 +81,7 @@ export class ParametreOnizlemeDto {
 }
 export class ParametreKaydiDto extends ParametreOnizlemeDto {
     @Metin('Gerekçe', { zorunlu: true, enAz: 5, enFazla: 1000 }) gerekce: string;
-    @Kimlik('Kaynak doküman') sourceDocumentId?: string;
+    @Kimlik('Kaynak belge') sourceDocumentId?: string;
 }
 export class ParametreGerekcesiDto {
     @Metin('Gerekçe', { zorunlu: true, enAz: 5, enFazla: 1000 }) gerekce: string;

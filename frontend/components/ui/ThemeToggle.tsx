@@ -19,7 +19,7 @@ export default function ThemeToggle({ variant = 'default', className = '' }: The
     }, []);
 
     const activeDark = mounted && isDark;
-    const label = activeDark ? 'Aydınlık Moda Geç' : 'Karanlık Moda Geç';
+    const label = activeDark ? 'Açık Görünüme Geç' : 'Koyu Görünüme Geç';
 
     const variantStyles =
         variant === 'dark-bar'

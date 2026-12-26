@@ -58,7 +58,7 @@ export class CompanyDocumentService {
 
         const existing = await this.prisma.companyDocument.findFirst({ where: { kod } });
         if (existing) {
-            throw new BadRequestException(`"${kod}" kodlu şirket dokümanı zaten mevcut. Güncellemek için "Yeni Versiyon Yükle" seçeneğini kullanın.`);
+            throw new BadRequestException(`"${kod}" kodlu düzenleme zaten kayıtlı. Güncellemek için "Yeni Sürüm Yükle" seçeneğini kullanın.`);
         }
 
         const { storedName, sha256Hash } = this.saveLocalFile(file, kod, versiyon);
@@ -89,7 +89,7 @@ export class CompanyDocumentService {
         await this.prisma.auditLog.create({
             data: {
                 user: user?.displayName || user?.username || 'Yönetici',
-                action: 'Mevzuat Dokümanı Yüklendi',
+                action: 'Kurum İçi Düzenleme Yüklendi',
                 details: `${doc.kod} - ${doc.ad} (v${doc.versiyon}) yerel sunucuya yüklendi. SHA256: ${sha256Hash.slice(0, 12)}... | Tespit edilen kural farkı: ${analysis.diffs.length}`,
                 targetType: 'CompanyDocument',
                 targetId: doc.id,
@@ -106,7 +106,7 @@ export class CompanyDocumentService {
         user: any,
     ) {
         const doc = await this.prisma.companyDocument.findUnique({ where: { id } });
-        if (!doc) throw new NotFoundException('Şirket dokümanı bulunamadı.');
+        if (!doc) throw new NotFoundException('Düzenleme bulunamadı.');
 
         const cleanOrigName = this.decodeOriginalName(file.originalname);
         const nextVer = body.versiyon?.trim() || `${(parseFloat(doc.versiyon || '1.0') + 0.1).toFixed(1)}`;
@@ -135,7 +135,7 @@ export class CompanyDocumentService {
         await this.prisma.auditLog.create({
             data: {
                 user: user?.displayName || user?.username || 'Yönetici',
-                action: 'Mevzuat Dokümanı Versiyonu Güncellendi',
+                action: 'Kurum İçi Düzenleme Sürümü Güncellendi',
                 details: `${updated.kod}: v${doc.versiyon} (SHA256: ${(doc.sha256Hash || '-').slice(0, 12)}) → v${nextVer} (SHA256: ${sha256Hash.slice(0, 12)}) yüklendi | Kural farkı: ${analysis.diffs.length}`,
                 targetType: 'CompanyDocument',
                 targetId: updated.id,
@@ -148,12 +148,12 @@ export class CompanyDocumentService {
     async getDownloadFilePath(id: string) {
         const doc = await this.prisma.companyDocument.findUnique({ where: { id } });
         if (!doc || !doc.storedFilePath) {
-            throw new NotFoundException('Bu dokümana ait yüklenmiş bir dosya bulunamadı.');
+            throw new NotFoundException('Bu belgeye ait yüklenmiş bir dosya bulunamadı.');
         }
         const safeName = path.basename(doc.storedFilePath);
         const fullPath = path.join(process.cwd(), 'uploads', 'company-documents', safeName);
         if (!fs.existsSync(fullPath)) {
-            throw new NotFoundException('Doküman dosyası disk üzerinde bulunamadı.');
+            throw new NotFoundException('Belge dosyası disk üzerinde bulunamadı.');
         }
         return {
             fullPath,
@@ -175,7 +175,7 @@ export class CompanyDocumentService {
         gozdenGecirmePeriyodu?: number;
     }) {
         if (!data.ad || !data.tur || !data.kod || !data.yururlukTarihi) {
-            throw new BadRequestException('Doküman adı, türü, kodu ve yürürlük tarihi zorunludur.');
+            throw new BadRequestException('Belge adı, türü, kodu ve yürürlük tarihi zorunludur.');
         }
 
         // Check unique code
@@ -183,7 +183,7 @@ export class CompanyDocumentService {
             where: { kod: data.kod }
         });
         if (existing) {
-            throw new BadRequestException(`"${data.kod}" kodlu şirket dokümanı zaten mevcut.`);
+            throw new BadRequestException(`"${data.kod}" kodlu düzenleme zaten kayıtlı.`);
         }
 
         return this.prisma.companyDocument.create({
@@ -215,7 +215,7 @@ export class CompanyDocumentService {
     }) {
         const doc = await this.prisma.companyDocument.findUnique({ where: { id } });
         if (!doc) {
-            throw new NotFoundException('Şirket dokümanı bulunamadı.');
+            throw new NotFoundException('Düzenleme bulunamadı.');
         }
 
         return this.prisma.companyDocument.update({
@@ -241,7 +241,7 @@ export class CompanyDocumentService {
     }) {
         const doc = await this.prisma.companyDocument.findUnique({ where: { id: data.dokumanId } });
         if (!doc) {
-            throw new NotFoundException('Atıf yapılacak şirket dokümanı bulunamadı.');
+            throw new NotFoundException('Düzenleme bulunamadı.');
         }
 
         return this.prisma.documentReference.create({
@@ -317,7 +317,7 @@ export class CompanyDocumentService {
         });
 
         if (!doc) {
-            throw new NotFoundException('Şirket dokümanı bulunamadı.');
+            throw new NotFoundException('Düzenleme bulunamadı.');
         }
 
         return doc;

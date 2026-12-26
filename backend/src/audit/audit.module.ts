@@ -30,7 +30,6 @@ import { SablonService } from './kagit/sablon.service';
 
 import { EthicsController } from './ethics.controller';
 import { EthicsService } from './ethics.service';
-import { EmailModule } from '../email/email.module';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTeamService } from './audit-team.service';
@@ -38,9 +37,8 @@ import { BagimsizlikService } from './bagimsizlik.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditRiskService } from './audit-risk.service';
-import { CronService } from './cron.service';
+import { BulguTakibiService } from './bulgu-takibi.service';
 import { DataRetentionService } from './data-retention.service';
-import { EscalationService } from './escalation.service';
 import { CommunicationController } from './communication.controller';
 import { CommunicationService } from './communication.service';
 import { NotificationModule } from '../common/notification/notification.module';
@@ -57,7 +55,7 @@ import { CompanyDocumentController } from './company-document.controller';
 import { CompanyDocumentService } from './company-document.service';
 
 @Module({
-    imports: [EmailModule, NotificationModule, ControlModule, EkipModule, ImzaModule],
+    imports: [NotificationModule, ControlModule, EkipModule, ImzaModule],
     controllers: [
         DenetimBelgeleriController,
         RaporlarController,
@@ -94,9 +92,8 @@ import { CompanyDocumentService } from './company-document.service';
         DenetimBelgeleriService,
         SablonService,
         EthicsService,
-        CronService,
+        BulguTakibiService,
         DataRetentionService,
-        EscalationService,
         FindingService,
         FindingWorkflowService,
         AuditTeamService,

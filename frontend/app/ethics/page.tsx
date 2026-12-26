@@ -225,7 +225,7 @@ export default function PublicEthicsPortalPage() {
                     <div className="inline-flex p-3.5 bg-primary/10 text-primary rounded-2xl shadow-sm mb-1 mt-2">
                         <Shield size={32} strokeWidth={1.75} />
                     </div>
-                    <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Teftiş Kurulu Etik İhbar Hattı</h2>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Etik Hat</h2>
                     <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
                         Kurumun etik değerlerine uyum sağlamak, usulsüzlükleri önlemek ve kurumsal ilkeleri korumak adına oluşturulmuş bildirim kanalıdır. Buradan bildirim yapabilir veya mevcut bildiriminizin durumunu takip edebilirsiniz.
                     </p>
@@ -431,7 +431,7 @@ export default function PublicEthicsPortalPage() {
                                         size="lg"
                                         rightIcon={!isSubmitting && <Send size={20} />}
                                     >
-                                        {isSubmitting ? 'Gönderiliyor...' : 'Etik İhbarı Gönder'}
+                                        {isSubmitting ? 'Gönderiliyor...' : 'Bildirimi Gönder'}
                                     </Button>
                                 </div>
                             </div>

@@ -7,6 +7,7 @@ import { farkliKisiOlmali } from '../common/four-eyes.util';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { gorulebilirBulgu } from './audit-access.util';
+import { bildir } from '../common/notification/bildir';
 
 @Injectable()
 export class ConciliationService {
@@ -119,12 +120,9 @@ export class ConciliationService {
                 : `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${gerekce}`,
             kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : { yanitIadeGerekcesi: gerekce },
         );
-        await this.prisma.notification.create({
-            data: {
-                userId: objection.itirazEdenId, title: kabul ? 'İtirazınız kabul edildi' : 'İtirazınız reddedildi',
-                description: `${finding.code || finding.title}: ${gerekce}`, type: kabul ? 'success' : 'warning', category: 'Bulgu', module: 'audit',
-                link: `/portal/TEFTIS/${finding.id}`,
-            },
+        await bildir(this.prisma, [objection.itirazEdenId], {
+            title: kabul ? 'İtirazınız kabul edildi' : 'İtirazınız reddedildi', description: `${finding.code || finding.title}: ${gerekce}`,
+            type: kabul ? 'success' : 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${finding.id}`,
         });
         return this.prisma.findingObjection.findUnique({ where: { id: objectionId } });
     }

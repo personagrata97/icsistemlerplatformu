@@ -8,7 +8,6 @@ import { FindingWorkflowService } from './finding-workflow.service';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
-import { EmailService } from '../email/email.service';
 
 jest.mock('fs');
 jest.mock('bcrypt', () => ({
@@ -42,7 +41,7 @@ describe('FindingService', () => {
             updateMany: jest.fn(),
         },
         extensionRequest: { findUnique: jest.fn(), updateMany: jest.fn() },
-        notification: { create: jest.fn() },
+        notification: { createMany: jest.fn() },
         auditConciliation: {
             upsert: jest.fn(),
             findUnique: jest.fn(),
@@ -52,7 +51,6 @@ describe('FindingService', () => {
     const mockAuditron = {};
     const mockAuditLog = { createLog: jest.fn(), getHistoryOf: jest.fn() };
     const mockAuditRisk = { updateOpenFindingsCount: jest.fn() };
-    const mockEmail = { sendGeneralEmail: jest.fn() };
     const mockKanit = { ekle: jest.fn() };
     const mockWorkflow = { denetle: jest.fn(), yurut: jest.fn(), kendiliginden: jest.fn() };
     const mockPdfReport = { generatePdf: jest.fn() };
@@ -71,7 +69,6 @@ describe('FindingService', () => {
                 { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('NO-2026-001') } },
                 { provide: AuditLogService, useValue: mockAuditLog },
                 { provide: AuditRiskService, useValue: mockAuditRisk },
-                { provide: EmailService, useValue: mockEmail },
                 { provide: FindingWorkflowService, useValue: mockWorkflow },
                 { provide: KanitService, useValue: mockKanit },
             ],
@@ -166,19 +163,6 @@ describe('FindingService', () => {
             mockWorkflow.denetle.mockRejectedValueOnce(new Error('yetkisiz'));
             await expect(service.acceptRisk('f1', 'Gerekçe', { originalname: 'k.pdf', buffer: Buffer.from('x') }, mockUser)).rejects.toThrow('yetkisiz');
             expect(mockKanit.ekle).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('notifyFinding', () => {
-        it('kurum dışı adrese tebliğ etmez', async () => {
-            await expect(service.notifyFinding('f1', 'test@gmail.com', mockUser)).rejects.toThrow('e-posta uzantılarından');
-            expect(mockWorkflow.yurut).not.toHaveBeenCalled();
-        });
-
-        it('kurum içi adrese tebliğ eder ve durumu iş akışına bırakır', async () => {
-            await service.notifyFinding('f1', 'user@emlakkatilimtfs.com.tr', mockUser);
-            expect(mockWorkflow.yurut).toHaveBeenCalledWith('f1', 'TEBLIG_ET', 'Bildirim user@emlakkatilimtfs.com.tr adresine gönderildi.', mockUser);
-            expect(mockEmail.sendGeneralEmail).toHaveBeenCalled();
         });
     });
 

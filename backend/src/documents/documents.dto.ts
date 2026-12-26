@@ -8,11 +8,11 @@ export class BelgeListesiDto {
 export class YeniBelgeDto {
     @Secenek('Bölüm', BOLUM_KODLARI, { zorunlu: true }) bolum: Bolum;
     /** Boşsa dosya adından yazılır. */
-    @Metin('Doküman adı', { enFazla: 250 }) ad?: string;
+    @Metin('Belge adı', { enFazla: 250 }) ad?: string;
 }
 
 export class BelgeAdiDto {
-    @Metin('Doküman adı', { zorunlu: true, enFazla: 250 }) ad: string;
+    @Metin('Belge adı', { zorunlu: true, enFazla: 250 }) ad: string;
 }
 
 export class BelgeSurumuDto {

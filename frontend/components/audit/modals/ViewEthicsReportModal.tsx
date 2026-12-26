@@ -410,7 +410,7 @@ export default function ViewEthicsReportModal({
                         {/* Compact Header Grid - Row 1 */}
                         <div className="grid grid-cols-12 gap-3 mb-3">
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-3">
-                                <span className="text-2xs font-bold text-slate-400 block mb-1">Şikayet Konusu</span>
+                                <span className="text-2xs font-bold text-slate-400 block mb-1">Konu</span>
                                 <OverflowTooltip content={r.type} className="font-bold text-slate-800 text-sm">{r.type || 'Belirtilmemiş'}</OverflowTooltip>
                             </div>
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-2">
@@ -578,7 +578,7 @@ export default function ViewEthicsReportModal({
                             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-600 mb-4 shadow-sm border border-red-100 animate-bounce">
                                 <AlertTriangle size={28} />
                             </div>
-                            <h4 className="text-base font-extrabold text-slate-800 mb-2">🔒 Erişim Kısıtlandı</h4>
+                            <h4 className="text-base font-extrabold text-slate-800 mb-2">Erişim Kısıtlandı</h4>
                             <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
                                 Mesajları görmek için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
@@ -652,7 +652,7 @@ export default function ViewEthicsReportModal({
                             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-600 mb-4 shadow-sm border border-red-100 animate-bounce">
                                 <AlertTriangle size={28} />
                             </div>
-                            <h4 className="text-base font-extrabold text-slate-800 mb-2">🔒 Erişim Kısıtlandı</h4>
+                            <h4 className="text-base font-extrabold text-slate-800 mb-2">Erişim Kısıtlandı</h4>
                             <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
                                 Notları görmek için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
@@ -754,7 +754,7 @@ export default function ViewEthicsReportModal({
                             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-600 mb-4 shadow-sm border border-red-100 animate-bounce">
                                 <AlertTriangle size={28} />
                             </div>
-                            <h4 className="text-base font-extrabold text-slate-800 mb-2">🔒 Erişim Kısıtlandı</h4>
+                            <h4 className="text-base font-extrabold text-slate-800 mb-2">Erişim Kısıtlandı</h4>
                             <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
                                 Bildirimi kapatmak için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
@@ -784,7 +784,7 @@ export default function ViewEthicsReportModal({
 
                                 {/* Denetim/Rapor Seçici - Zorunluluk outcome'a göre değişir */}
                                 <CustomSelect
-                                    label={`İlişkili Denetimler/Raporlar ${OUTCOME_OPTIONS.find(o => o.value === outcome)?.requiresAudit ? '*' : '(Opsiyonel)'}`}
+                                    label={`İlişkili Denetimler${OUTCOME_OPTIONS.find(o => o.value === outcome)?.requiresAudit ? ' *' : ''}`}
                                     value={linkedAuditIds}
                                     onChange={(v) => setLinkedAuditIds(v as string[])}
                                     options={audits.map(a => ({
@@ -803,7 +803,7 @@ export default function ViewEthicsReportModal({
                                 )}
 
                                 <CustomSelect
-                                    label="İlişkili Denetim Bulgusu (Opsiyonel)"
+                                    label="İlişkili Denetim Bulgusu"
                                     value={linkedFindingId}
                                     onChange={(v) => setLinkedFindingId(v as string)}
                                     options={findings.map(f => ({

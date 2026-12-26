@@ -36,7 +36,7 @@ function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: 
         <>
             <SectionCard title="Birim Bilgileri" icon={<Users size={16} />} compact>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <FormInput label="Birimin Adı" required maxLength={150} helperText="Raporlarda ve resmî yazılarda yazar" value={kimlik.departmentName} onChange={e => onKimlik({ departmentName: e.target.value })} />
+                    <FormInput label="Birimin Adı" required maxLength={150} helperText="Raporlarda ve yazılarda yazar" value={kimlik.departmentName} onChange={e => onKimlik({ departmentName: e.target.value })} />
                     <FormInput label="Yöneticinin Ünvanı" required maxLength={150} helperText="Belgelerin imza bölümünde yazar" value={kimlik.headTitle} onChange={e => onKimlik({ headTitle: e.target.value })} />
                 </div>
             </SectionCard>

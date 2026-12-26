@@ -69,7 +69,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
 
     const handleLinkDoc = async () => {
         if (!selectedDocId) {
-            showToast('Bir şirket dokümanı seçin.', 'warning');
+            showToast('Kurum içi düzenlemeyi seçin.', 'warning');
             return;
         }
 
@@ -81,7 +81,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 kaynakId: findingId,
                 aciklama: docAtifAciklama.trim()
             });
-            showToast('Şirket dokümanı atıf kaydı eklendi.', 'success');
+            showToast('Dayanak eklendi.', 'success');
             setShowLinkDocModal(false);
             setSelectedDocId('');
             setDocAtifAciklama('');
@@ -109,13 +109,13 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                 <SectionHeader
                     title="Kanıtlar ve Mevzuat"
-                    subtitle="Bulguyu destekleyen kanıtlar ve ilgili şirket içi dokümanlar"
+                    subtitle="Bulguyu destekleyen kanıtlar ve ilgili kurum içi düzenlemeler"
                     icon={FileCheck}
                     rightContent={
                         <div className="flex items-center gap-2">
                             {ekleyebilir && (
                                 <Button variant="secondary" size="sm" onClick={() => setShowLinkDocModal(true)} leftIcon={<Link size={14} />}>
-                                    Doküman Atfı Ekle
+                                    Dayanak Ekle
                                 </Button>
                             )}
                             {ekleyebilir && (
@@ -133,7 +133,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 <div className="bg-gradient-to-r from-slate-50 to-blue-50/30 rounded-xl border border-slate-200 p-4 space-y-3">
                     <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <Link size={14} className="text-blue-600" />
-                        İlgili Şirket İçi Dokümanlar ({docReferences.length})
+                        İlgili Kurum İçi Düzenlemeler ({docReferences.length})
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {docReferences.map(ref => (
@@ -182,25 +182,25 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
             <Modal
                 isOpen={showLinkDocModal}
                 onClose={() => setShowLinkDocModal(false)}
-                title="Doküman Atfı Ekle"
+                title="Dayanak Ekle"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowLinkDocModal(false)} onSubmit={handleLinkDoc} submitText="Atıf Ekle" loading={isSubmitting} />}
             >
                 <div className="space-y-4">
                     <div>
-                        <CustomSelect label="İlgili Şirket Dokümanı"
+                        <CustomSelect label="Kurum İçi Düzenleme"
                             value={selectedDocId}
                             onChange={val => setSelectedDocId(val as string)}
                             options={companyDocs.map(d => ({
                                 value: d.id,
                                 label: `${d.kod} - ${d.ad} (v${d.versiyon})`
                             }))}
-                            placeholder="Şirket içi mevzuat veya doküman seçin..."
+                            placeholder="Düzenleme seçin"
                         />
                     </div>
 
                     <div>
-                        <FormInput label="Atıf Yapılan Madde / İhlal Notu"
+                        <FormInput label="Madde ve Not"
                             type="text"
                             value={docAtifAciklama}
                             onChange={e => setDocAtifAciklama(e.target.value)}

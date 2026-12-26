@@ -86,7 +86,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [programSurumu, setProgramSurumu] = useState(0);
     const [auditLogs, setAuditLogs] = useState<IslemKaydi[]>([]);
 
-    /** Planlama sekmesinden istenen resmî yazı türü */
+    /** Planlama sekmesinden istenen yazı türü */
     const [acilacakYazi, setAcilacakYazi] = useState<string | null>(null);
     const yaziAcildi = useCallback(() => setAcilacakYazi(null), []);
 
@@ -324,7 +324,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
                     {effectiveTab === 'communications' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditIletisimTab audit={auditData} personel={allStaff} acilacakYazi={acilacakYazi} onAcildi={yaziAcildi} onDegisti={gecmisiYenile} />
+                            <AuditIletisimTab audit={auditData} acilacakYazi={acilacakYazi} onAcildi={yaziAcildi} onDegisti={gecmisiYenile} />
                         </div>
                     )}
 

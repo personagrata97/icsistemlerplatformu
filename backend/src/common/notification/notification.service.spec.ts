@@ -2,25 +2,28 @@ import { NotificationService } from './notification.service';
 
 describe('Bildirimler', () => {
     const kur = () => {
-        const notification = { create: jest.fn(async ({ data }: any) => data), findMany: jest.fn(async () => []), count: jest.fn(async (_: any) => 3), updateMany: jest.fn(async () => ({ count: 1 })), groupBy: jest.fn(async () => [{ category: 'İzin' }, { category: 'Bulgu' }]) };
+        const notification = { createMany: jest.fn(async ({ data }: any) => ({ count: data.length })), findMany: jest.fn(async () => []), count: jest.fn(async (_: any) => 3), updateMany: jest.fn(async () => ({ count: 1 })), groupBy: jest.fn(async () => [{ category: 'İzin' }, { category: 'Bulgu' }]) };
         const user = { findMany: jest.fn(async () => [{ id: 'a' }, { id: 'b' }]) };
         return { notification, user, servis: new NotificationService({ notification, user } as any) };
     };
 
     it('konusu verilmeyen bildirim modülünün adını alır', async () => {
-        const { servis } = kur();
-        expect(await servis.create({ userId: 'a', title: 'T', description: 'D', module: 'control' })).toMatchObject({ category: 'İç Kontrol', type: 'info', module: 'control' });
-        expect(await servis.create({ userId: 'a', title: 'T', description: 'D' })).toMatchObject({ category: 'Genel', module: 'audit' });
-        expect(await servis.create({ userId: 'a', title: 'T', description: 'D', category: 'İzin' })).toMatchObject({ category: 'İzin' });
+        const { servis, notification } = kur();
+        const ver = async (ek: object) => { await servis.create({ userId: 'a', title: 'T', description: 'D', ...ek }); return (notification.createMany.mock.calls.at(-1) as any)[0].data[0]; };
+        expect(await ver({ module: 'control' })).toMatchObject({ category: 'İç Kontrol', type: 'info', module: 'control' });
+        expect(await ver({})).toMatchObject({ category: 'Genel', module: 'audit' });
+        expect(await ver({ type: 'warning' })).toMatchObject({ epostaBekliyor: true });
+        expect(await ver({ type: 'warning', epostasiz: true })).toMatchObject({ epostaBekliyor: false });
+        expect(await ver({ category: 'İzin' })).toMatchObject({ category: 'İzin' });
     });
 
     it('yetkiyi taşıyan herkese gönderilir; yetkili yoksa sessizce geçilir', async () => {
         const { servis, notification, user } = kur();
         await servis.notifyByPermission('RISK:EDIT', { title: 'T', description: 'D' });
-        expect(notification.create).toHaveBeenCalledTimes(2);
+        expect((notification.createMany.mock.calls as any)[0][0].data.map((n: any) => n.userId)).toEqual(['a', 'b']);
         user.findMany.mockResolvedValue([]);
         await servis.notifyByPermission('RISK:EDIT', { title: 'T', description: 'D' });
-        expect(notification.create).toHaveBeenCalledTimes(2);
+        expect(notification.createMany).toHaveBeenCalledTimes(1);
     });
 
     it('liste yalnızca kişinin kendi bildirimlerini sayfalar, sayılar süzgeçten etkilenmez', async () => {

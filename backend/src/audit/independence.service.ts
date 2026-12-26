@@ -5,6 +5,7 @@ import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/indepen
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { yillikBeyanGerekliMi } from '../auth/guards/independence.guard';
 import { etkinYetkili, yetkisiOlan } from '../auth/permission.util';
+import { bildir } from '../common/notification/bildir';
 
 const KISI = { select: { id: true, displayName: true, title: true, photoUrl: true } } as const;
 
@@ -159,16 +160,9 @@ export class IndependenceService {
                 },
                 select: { id: true },
             });
-            await this.prisma.notification.createMany({
-                data: yoneticiler.map(y => ({
-                    userId: y.id,
-                    title: catismaVar ? 'Çıkar çatışması bildirildi' : 'Bağımsızlık beyanı onay bekliyor',
-                    description: `${user.displayName || user.username}, ${kapsam} beyanında ${catismaVar ? 'çıkar çatışması bildirdi. Beyan incelemenizi bekliyor.' : 'çatışma bildirmedi. Beyan onayınızı bekliyor.'}`,
-                    type: catismaVar ? 'warning' : 'info',
-                    category: 'Bağımsızlık',
-                    link: '/audit/staff/independence',
-                    module: 'audit',
-                })),
+            await bildir(this.prisma, yoneticiler.map(y => y.id), {
+                title: catismaVar ? 'Çıkar çatışması bildirildi' : 'Bağımsızlık beyanı onay bekliyor', type: 'warning', category: 'Bağımsızlık', link: '/audit/staff/independence',
+                description: `${user.displayName || user.username}, ${kapsam} beyanında ${catismaVar ? 'çıkar çatışması bildirdi. Beyan incelemenizi bekliyor.' : 'çatışma bildirmedi. Beyan onayınızı bekliyor.'}`,
             });
         } catch (hata) {
             this.logger.warn(`Beyan bildirimi oluşturulamadı: ${hata}`);
@@ -207,21 +201,11 @@ export class IndependenceService {
 
         const kapsam = declaration.auditId ? 'Görev bazlı bağımsızlık' : `${declaration.year} yılı bağımsızlık`;
         try {
-            await this.prisma.notification.create({
-                data: {
-                    userId: declaration.userId,
-                    title: data.status === 'Onaylandı'
-                        ? 'Bağımsızlık beyanınız onaylandı'
-                        : 'Bağımsızlık beyanınız hakkında karar verildi',
-                    description: data.status === 'Onaylandı'
-                        ? `${kapsam} beyanınız onaylandı.`
-                        : `${kapsam} beyanınız için karar: ${data.status}. Not: ${data.reviewNotes!.trim()}`,
-                    type: data.status === 'Onaylandı' ? 'success' : 'warning',
-                    category: 'Bağımsızlık',
-                    link: '/audit/profile?tab=independence',
-                    module: 'audit',
-                    isRead: false,
-                },
+            const onay = data.status === 'Onaylandı';
+            await bildir(this.prisma, [declaration.userId], {
+                title: onay ? 'Bağımsızlık beyanınız onaylandı' : 'Bağımsızlık beyanınız hakkında karar verildi',
+                description: onay ? `${kapsam} beyanınız onaylandı.` : `${kapsam} beyanınız için karar: ${data.status}. Not: ${data.reviewNotes!.trim()}`,
+                type: onay ? 'success' : 'warning', category: 'Bağımsızlık', link: '/audit/profile?tab=independence',
             });
         } catch (notifyErr) {
             this.logger.warn(`Bağımsızlık inceleme bildirimi oluşturulamadı: ${notifyErr}`);
