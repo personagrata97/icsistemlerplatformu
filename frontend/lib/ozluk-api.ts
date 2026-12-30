@@ -1,15 +1,16 @@
+import { dosyaFormu } from './cagir';
 import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
 import { istek } from './http';
 
-export const EGITIM_DURUMLARI = ['Tamamlandı', 'Planlandı'];
 export const DERECELER = ['Lise', 'Ön Lisans', 'Lisans', 'Yüksek Lisans', 'Doktora'];
 
 export const GECICI_GOREV = 'Geçici Görevlendirme';
 export const GOREV_TURLERI = ['Terfi', 'Atama', GECICI_GOREV];
 
-export interface Egitim { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; kurumAtadi: boolean }
-export interface Sertifika { id: string; name: string; provider: string | null; date: string | null }
+export interface OzlukBelgesi { id: string; ad: string }
+export interface Egitim { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; description: string | null; kurumAtadi: boolean; belge: OzlukBelgesi | null; degistirilebilir: boolean }
+export interface Sertifika { id: string; name: string; provider: string | null; date: string | null; belge: OzlukBelgesi | null }
 export interface Deneyim { id: string; companyName: string; position: string; department: string | null; startDate: string; endDate: string | null; isCurrent: boolean; description: string | null }
 export interface Ogrenim { id: string; schoolName: string; faculty: string | null; department: string; degree: string | null; graduationYear: number | null }
 export interface GorevDegisikligi { id: string; type: string | null; title: string; previousTitle: string | null; department: string | null; previousDepartment: string | null; promotionDate: string; endDate: string | null; notes: string | null }
@@ -28,8 +29,9 @@ async function cagir<T>(kisi: string, yol = '', method = 'GET', govde?: object):
 }
 export const ozlukApi = {
     oku: (kisi: string) => cagir<Ozluk>(kisi),
-    kaydet: (kisi: string, tur: OzlukTuru, veri: object, id?: string) => cagir(kisi, id ? `/${tur}/${id}` : `/${tur}`, id ? 'PUT' : 'POST', veri),
+    kaydet: (kisi: string, tur: OzlukTuru, veri: object, id?: string) => cagir<{ id?: string }>(kisi, id ? `/${tur}/${id}` : `/${tur}`, id ? 'PUT' : 'POST', veri),
     sil: (kisi: string, tur: OzlukTuru, id: string, gerekce?: string) => cagir(kisi, `/${tur}/${id}`, 'DELETE', { gerekce }),
-    fotografYukle: (kisi: string, dosya: File) => { const govde = new FormData(); govde.append('file', dosya); return cagir(kisi, '/fotograf', 'POST', govde); },
+    sertifikaBelgesi: (kisi: string, id: string, dosya: File) => cagir(kisi, `/sertifikalar/${id}/belge`, 'POST', dosyaFormu(dosya)),
+    fotografYukle: (kisi: string, dosya: File) => cagir(kisi, '/fotograf', 'POST', dosyaFormu(dosya)),
     fotografKaldir: (kisi: string) => cagir(kisi, '/fotograf', 'DELETE'),
 };

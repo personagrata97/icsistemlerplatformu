@@ -22,6 +22,8 @@ export const ISLEMLER = {
     revizyonNotlari: i('Revizyon Notları', MessageSquare),
     // Karar
     degerlendir: i('Değerlendir', ClipboardCheck),
+    katilimBildir: i('Katılımı Bildir', FileUp),
+    katilimKaydet: i('Katılımı Kaydet', UserCheck),
     kararVer: i('Karar Ver', Gavel),
     dogrula: i('Doğrula', ShieldCheck),
     gozdenGecir: i('Gözden Geçir', ClipboardCheck),

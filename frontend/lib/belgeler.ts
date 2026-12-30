@@ -24,6 +24,7 @@ export const belgeIndir = {
     yazi: (denetimId: string, yazi: { ad: string; metin: string; tarih?: string | null }) => indir(`audit/belgeler/denetim/${denetimId}/yazi`, { ...yazi, tarih: yazi.tarih || undefined }),
     mutabakat: (bulguId: string) => indir(`audit/belgeler/bulgu/${bulguId}/mutabakat`),
     riskKabulu: (id: string, portal: boolean) => indir(`${portal ? 'portal/' : ''}risk-acceptances/${id}/form`),
+    ozluk: (kisi: string, belgeId: string) => indir(`ozluk/${kisi}/belgeler/${belgeId}`),
     beyan: (id: string) => indir(`audit/independence/${id}/belge`),
     testAdimi: (id: string, bicim: BelgeBicimi) => indir(`audit/belgeler/test-adimi/${id}${sorgu({ bicim })}`),
     calismaKagitlari: (denetimId: string, bicim: BelgeBicimi) => indir(`audit/belgeler/denetim/${denetimId}/calisma-kagitlari${sorgu({ bicim })}`),

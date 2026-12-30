@@ -1,3 +1,4 @@
+import type { IzindekiIs } from './izin-api';
 import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
 import { istek } from './http';
@@ -18,8 +19,11 @@ export interface EkipKisisi { id: string; displayName: string; title: string | n
 
 type KisiOzeti = { id: string; displayName: string; title: string | null };
 export interface EgitimDurumu extends KisiOzeti { photoUrl: string | null; sertifikalar: string[]; tamamlanan: number; planlanan: number; oncekiYil: number }
-export interface EkipEgitimi { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; toplu: boolean; duzenlenebilir: boolean; katilimcilar: KisiOzeti[] }
-export interface EgitimAtamasi { name: string; provider: string; startDate: string; endDate: string; hours: string; status: string; katilimcilar: string[] }
+export interface EgitimKatilimcisi extends KisiOzeti { durum: string; egitimId: string }
+export interface EkipEgitimi { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; toplu: boolean; duzenlenebilir: boolean; katilimGirilebilir: boolean; kararBekliyor: boolean; katilimcilar: EgitimKatilimcisi[] }
+export interface EgitimAtamasi { name: string; provider: string; startDate: string; endDate: string; hours: string; katilimcilar: string[] }
+
+export interface EgitimCakismasi extends IzindekiIs { kisi: string }
 
 export type YetkinlikModulu = 'audit' | 'control';
 export interface YetkinlikAlani { alan: string; ad: string; aciklama: string }
@@ -54,5 +58,7 @@ export const ekipApi = {
     yetkinlikKaydet: (m: YetkinlikModulu, id: string, puanlar: { alan: string; puan: number }[], gerekce: string) => cagir(`ekip/${m}/${id}/yetkinlikler`, 'Değerlendirme kaydedilemedi.', 'PUT', { puanlar, gerekce }),
     egitimler: (m: EkipModulu, yil: number) => cagir<{ hedef: number | null; kisiler: EgitimDurumu[]; egitimler: EkipEgitimi[] }>(`ekip/${m}/egitimler?yil=${yil}`, 'Eğitimler okunamadı.'),
     egitimKaydet: (m: EkipModulu, egitim: EgitimAtamasi, id?: string) => cagir(`ekip/${m}/egitimler${id ? `/${id}` : ''}`, 'Eğitim kaydedilemedi.', id ? 'PUT' : 'POST', egitim),
+    egitimCakismalari: (m: EkipModulu, sorgu: { katilimcilar: string[]; startDate: string; endDate: string; haric?: string }) => cagir<EgitimCakismasi[]>(`ekip/${m}/egitimler/cakismalar`, 'Çakışmalar okunamadı.', 'POST', sorgu),
+    egitimKatilimi: (m: EkipModulu, id: string, katilanlar: string[]) => cagir(`ekip/${m}/egitimler/${id}/katilim`, 'Katılım kaydedilemedi.', 'PUT', { katilanlar }),
     egitimIptal: (m: EkipModulu, id: string, gerekce: string) => cagir(`ekip/${m}/egitimler/${id}`, 'Eğitim iptal edilemedi.', 'DELETE', { gerekce }),
 };

@@ -18,7 +18,7 @@ import { PLAN } from '../plan/plan-akisi';
 import { PROGRAM } from '../program/program-akisi';
 
 /** Kullanıcının üzerindeki iş: neyi, hangi durumda, nerede */
-export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza' | 'İzin Talebi' | 'Efor'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
+export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza' | 'İzin Talebi' | 'Efor' | 'Eğitim'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
 
 /** Bir sekmede gösterilen iş sayısı; toplamı ayrıca verilir. */
 const EN_COK = 8;

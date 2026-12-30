@@ -7,25 +7,24 @@ import { useToast } from '@/components/Toast';
 import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DatePicker from '@/components/ui/DatePicker';
+import { FileUpload } from '@/components/ui/FileUpload';
 import FormField from '@/components/ui/FormField';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import { BELGE_TURLERI } from '@/lib/egitim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { EkipModulu } from '@/lib/ekip-api';
-import { DERECELER, EGITIM_DURUMLARI, GECICI_GOREV, GOREV_TURLERI, type OzlukKaydi, type OzlukTuru } from '@/lib/ozluk-api';
+import { DERECELER, GECICI_GOREV, GOREV_TURLERI, type OzlukKaydi, type OzlukTuru } from '@/lib/ozluk-api';
 
 type Tip = 'metin' | 'sayi' | 'tarih' | 'secim' | 'uzun' | 'onay' | 'unvan' | 'birim';
 interface AlanTanimi { ad: string; etiket: string; tip: Tip; zorunlu?: boolean; genis?: boolean; secenekler?: string[] }
 
-const PENCERE: Record<OzlukTuru, { yeni: string; duzenle: string; alanlar: AlanTanimi[] }> = {
-    egitimler: { yeni: 'Yeni Eğitim', duzenle: 'Eğitimi Düzenle', alanlar: [
-        { ad: 'name', etiket: 'Eğitim Adı', tip: 'metin', zorunlu: true, genis: true },
-        { ad: 'provider', etiket: 'Eğitimi Veren Kurum', tip: 'metin', genis: true },
-        { ad: 'startDate', etiket: 'Başlangıç Tarihi', tip: 'tarih', zorunlu: true }, { ad: 'endDate', etiket: 'Bitiş Tarihi', tip: 'tarih', zorunlu: true },
-        { ad: 'hours', etiket: 'Süre (Saat)', tip: 'sayi', zorunlu: true }, { ad: 'status', etiket: 'Durum', tip: 'secim', zorunlu: true, secenekler: EGITIM_DURUMLARI },
-    ] },
+/** Eğitimin talep ve katılım akışı olduğu için kendi penceresi vardır. */
+export type KisiselTur = Exclude<OzlukTuru, 'egitimler'>;
+
+const PENCERE: Record<KisiselTur, { yeni: string; duzenle: string; alanlar: AlanTanimi[] }> = {
     sertifikalar: { yeni: 'Yeni Sertifika', duzenle: 'Sertifikayı Düzenle', alanlar: [
         { ad: 'name', etiket: 'Sertifika Adı', tip: 'metin', zorunlu: true, genis: true },
         { ad: 'provider', etiket: 'Veren Kurum', tip: 'metin' }, { ad: 'date', etiket: 'Alındığı Tarih', tip: 'tarih' },
@@ -51,16 +50,18 @@ const PENCERE: Record<OzlukTuru, { yeni: string; duzenle: string; alanlar: AlanT
 };
 const gun = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : '');
 
-interface OzlukPenceresiProps<T extends OzlukTuru> { tur: T; kayit?: OzlukKaydi[T]; kisi?: string; modul?: EkipModulu; kaydet: (veri: object) => Promise<unknown>; onKapat: () => void }
+interface OzlukPenceresiProps<T extends KisiselTur> { tur: T; kayit?: OzlukKaydi[T]; kisi?: string; modul?: EkipModulu; kaydet: (veri: object, belge?: File) => Promise<unknown>; onKapat: () => void }
 
 /** Özlük kayıtlarının tek giriş penceresi */
-export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, modul = 'audit', kaydet, onKapat }: OzlukPenceresiProps<T>) {
+export default function OzlukPenceresi<T extends KisiselTur>({ tur, kayit, kisi, modul = 'audit', kaydet, onKapat }: OzlukPenceresiProps<T>) {
     const { showToast } = useToast();
     const { yeni, duzenle, alanlar } = PENCERE[tur];
     const [form, setForm] = useState<Record<string, any>>(() => Object.fromEntries(alanlar.map(a => {
         const deger = (kayit as any)?.[a.ad];
         return [a.ad, a.tip === 'onay' ? !!deger : a.tip === 'tarih' ? gun(deger) : String(deger ?? '')];
     })));
+    const [belge, setBelge] = useState<File>();
+    const eskiBelge = (kayit as { belge?: { ad: string } | null } | undefined)?.belge;
     const [mesgul, setMesgul] = useState(false);
     const yaz = (ad: string, deger: string | boolean) => setForm(f => {
         const yeniForm = { ...f, [ad]: deger };
@@ -80,7 +81,7 @@ export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, 
     const gonder = async () => {
         setMesgul(true);
         try {
-            await kaydet(form);
+            await kaydet(form, belge);
             onKapat();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Kayıt kaydedilemedi.'), 'error');
@@ -108,6 +109,12 @@ export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, 
                         </div>
                     );
                 })}
+                {tur === 'sertifikalar' && (
+                    <div className="sm:col-span-2">
+                        <FileUpload label="Sertifika Belgesi" accept={BELGE_TURLERI} maxSizeMB={10} multiple={false} onFileSelect={d => setBelge(d?.[0])} />
+                        {eskiBelge && !belge && <p className="mt-1 text-xs text-slate-500">Yüklü belge: {eskiBelge.ad}. Yeni dosya seçerseniz onun yerine geçer.</p>}
+                    </div>
+                )}
             </div>
         </Modal>
     );

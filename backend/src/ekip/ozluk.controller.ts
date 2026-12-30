@@ -3,25 +3,48 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { buildContentDisposition } from '../common/file-disposition.util';
+import { KanitService } from '../common/kanit/kanit.service';
+import { EgitimService } from './egitim.service';
+import { EgitimKarariDto, KatilimDto } from './ekip.dto';
 import { DeneyimDto, EgitimDto, GerekceDto, GorevDto, OgrenimDto, OzgecmisDto, SertifikaDto } from './ozluk.dto';
 import { belgeyiGonder } from '../common/belge/gonder';
 import { OzgecmisService } from './ozgecmis.service';
 import { OZLUK_TURLERI, OzlukService, type OzlukTuru } from './ozluk.service';
+
+const BELGE = { limits: { fileSize: 10 * 1024 * 1024 } };
 
 /** Kişi "ben" ya da ekipteki personelin kimliğidir; kimin kaydına erişildiğine servis karar verir. */
 @Controller('ozluk/:kisi')
 @BeyanAranmaz()
 @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW', 'RISK:VIEW', 'SANCTION:VIEW')
 export class OzlukController {
-    constructor(private readonly ozluk: OzlukService, private readonly ozgecmis: OzgecmisService) { }
+    constructor(private readonly ozluk: OzlukService, private readonly ozgecmis: OzgecmisService, private readonly egitimler: EgitimService, private readonly kanitlar: KanitService) { }
 
     @Get()
     oku(@Param('kisi') kisi: string, @Request() req: any) { return this.ozluk.oku(kisi, req.user); }
 
     @Post('egitimler')
-    ekleEgitim(@Param('kisi') kisi: string, @Body() dto: EgitimDto, @Request() req: any) { return this.ozluk.ekle(kisi, 'egitimler', dto, req.user); }
-    @Put('egitimler/:id')
-    duzenleEgitim(@Param('kisi') kisi: string, @Param('id') id: string, @Body() dto: EgitimDto, @Request() req: any) { return this.ozluk.duzenle(kisi, 'egitimler', id, dto, req.user); }
+    @UseInterceptors(FileInterceptor('file', BELGE))
+    ekleEgitim(@Param('kisi') kisi: string, @Body() dto: EgitimDto, @UploadedFile() dosya: Express.Multer.File, @Request() req: any) { return this.egitimler.ekle(kisi, dto, dosya, req.user); }
+    @Get('egitimler/:id')
+    egitim(@Param('kisi') kisi: string, @Param('id') id: string, @Request() req: any) { return this.egitimler.ayrinti(kisi, id, req.user); }
+    @Put('egitimler/:id') @UseInterceptors(FileInterceptor('file', BELGE))
+    duzenleEgitim(@Param('kisi') kisi: string, @Param('id') id: string, @Body() dto: EgitimDto, @UploadedFile() dosya: Express.Multer.File, @Request() req: any) { return this.egitimler.kisiselDuzenle(kisi, id, dto, dosya, req.user); }
+    /** Katılımı yalnızca eğitimin sahibi bildirir. */
+    @Post('egitimler/:id/katilim') @UseInterceptors(FileInterceptor('file', BELGE))
+    egitimKatilimi(@Param('id') id: string, @Body() dto: KatilimDto, @UploadedFile() dosya: Express.Multer.File, @Request() req: any) { return this.egitimler.katilimBildir(id, dto, dosya, req.user); }
+    @Post('egitimler/:id/karar')
+    egitimKarari(@Param('kisi') kisi: string, @Param('id') id: string, @Body() dto: EgitimKarariDto, @Request() req: any) { return this.egitimler.karar(kisi, id, dto, req.user); }
+
+    @Get('belgeler/:id')
+    async belge(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
+        const { yol, ad } = await this.kanitlar.dosya(id, req.user);
+        res.setHeader('Content-Disposition', buildContentDisposition(ad, 'attachment'));
+        res.sendFile(yol);
+    }
+    @Post('sertifikalar/:id/belge') @UseInterceptors(FileInterceptor('file', BELGE))
+    sertifikaBelgesi(@Param('kisi') kisi: string, @Param('id') id: string, @UploadedFile() dosya: Express.Multer.File, @Request() req: any) { return this.egitimler.sertifikaBelgesi(kisi, id, dosya, req.user); }
 
     @Post('sertifikalar')
     ekleSertifika(@Param('kisi') kisi: string, @Body() dto: SertifikaDto, @Request() req: any) { return this.ozluk.ekle(kisi, 'sertifikalar', dto, req.user); }
@@ -54,6 +77,7 @@ export class OzlukController {
     @Delete(':tur/:id')
     sil(@Param('kisi') kisi: string, @Param('tur') tur: OzlukTuru, @Param('id') id: string, @Body() { gerekce }: GerekceDto, @Request() req: any) {
         if (!OZLUK_TURLERI.includes(tur)) throw new BadRequestException('Kayıt türü geçersiz.');
+        if (tur === 'egitimler') return this.egitimler.sil(kisi, id, gerekce, req.user);
         return this.ozluk.sil(kisi, tur, id, gerekce, req.user);
     }
 }

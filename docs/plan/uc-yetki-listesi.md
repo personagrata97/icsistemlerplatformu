@@ -201,6 +201,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /organization/units | Oturum yeterli |  |
 | GET /organization/yonetim | ADMIN:ORG_MANAGE |  |
 | GET /ozluk/:kisi | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| GET /ozluk/:kisi/belgeler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| GET /ozluk/:kisi/egitimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /portal/assessments | CONTROL:UNIT_RESPOND | Evet |
 | GET /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
@@ -389,6 +391,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /documents/dayanak | DOCUMENT:VIEW |  |
 | POST /ekip/:modul | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /ekip/:modul/egitimler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
+| POST /ekip/:modul/egitimler/cakismalar | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /eposta/dene | ADMIN:PARAM_EDIT |  |
 | POST /eposta/giden/:id/yeniden | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
 | POST /eposta/metinler/:kod/onizle | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
@@ -429,11 +432,14 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /organization/titles/ornek | ADMIN:ORG_MANAGE |  |
 | POST /ozluk/:kisi/deneyimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/egitimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /ozluk/:kisi/egitimler/:id/karar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /ozluk/:kisi/egitimler/:id/katilim | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/fotograf | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/gorevler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/ogrenimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/ozgecmis | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/sertifikalar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /ozluk/:kisi/sertifikalar/:id/belge | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /portal/findings/:id/complete | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension/:talepId/geri-cek | AUDIT:UNIT_RESPOND | Evet |
@@ -523,6 +529,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /ekip/:modul/:id/durum | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/:id/yetkinlikler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
+| PUT /ekip/:modul/egitimler/:id/katilim | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /eposta/metinler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
 | PUT /leaves/team/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /leaves/team/:id/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |

@@ -129,4 +129,4 @@ Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örn
 - [x] Verilen beyan değiştirilmez. Durumu değişen kişi yeni beyan verir, eskisi "Yenilendi" olarak kalır.
 - [x] Çıkar çatışması bildiren kişi ilgili birimi seçer. Karar verilene kadar yalnızca o birimin denetimleri kapanır. Görev alamaz kararı temiz beyanla ya da yıl değişince kalkmaz.
 - [x] Müdür de beyan verir. Kararını beyan inceleme yetkisi olan başka bir kişi verir, böyle biri yoksa sistem yöneticisi uyarılır.
-- [ ] Eğitim akışı aynı ölçüyle elden geçirilir.
+- [x] Eğitim akışı aynı ölçüyle elden geçirilir. Gidilecek eğitim önce talep edilir, biten eğitimde katılım belgesiyle bildirilir, ikisine de yönetici karar verir. Ekip eğitiminde katılanları yönetici kaydeder. Yıllık saate yalnızca onaylanan katılım sayılır.

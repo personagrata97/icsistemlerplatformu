@@ -1,9 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Award, CheckCircle2, Clock, GraduationCap, TrendingUp, Users } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Award, CheckCircle2, ClipboardCheck, Clock, GraduationCap, Users } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import EgitimAtamaPenceresi from '@/components/shared/EgitimAtamaPenceresi';
+import EgitimAyrintisi from '@/components/shared/ozluk/EgitimAyrintisi';
+import KatilimPenceresi from '@/components/shared/KatilimPenceresi';
 import PageTabs from '@/components/shared/PageTabs';
 import { useToast } from '@/components/Toast';
 import Badge from '@/components/ui/Badge';
@@ -20,6 +23,7 @@ import TruncatedText from '@/components/ui/TruncatedText';
 import { useAuth } from '@/context/AuthContext';
 import useListe from '@/hooks/useListe';
 import { gunu } from '@/lib/alanlar';
+import { YONETICIYI_BEKLEYEN } from '@/lib/egitim-api';
 import { EKIP_YONETICISI, ekipApi, type EkipEgitimi, type EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
@@ -36,7 +40,10 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
     const { showToast } = useToast();
     const { yetkili } = useAuth();
     const yonetici = yetkili(EKIP_YONETICISI[modul]);
-    const [yil, setYil] = useState(String(BU_YIL));
+    const adres = useSearchParams(), istenen = adres.get('egitim'), istenenYil = adres.get('yil');
+    const [yil, setYil] = useState(istenenYil && /^20\d\d$/.test(istenenYil) ? istenenYil : String(BU_YIL));
+    const [secili, setSecili] = useState<EkipEgitimi | null>(null);
+    const acilan = useRef<string | null>(null);
     const [veri, setVeri] = useState<Veri | null>(null);
     const [girilen, setGirilen] = useState<EkipEgitimi | 'yeni' | null>(null);
     const [iptal, setIptal] = useState<EkipEgitimi | null>(null);
@@ -47,6 +54,13 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
         try { setVeri(await ekipApi.egitimler(modul, Number(yil))); } catch (e) { showToast(getUserErrorMessage(e, 'Eğitimler okunamadı.'), 'error'); }
     }, [modul, yil, showToast]);
     useEffect(() => { yukle(); }, [yukle]);
+
+    // Bildirimden ya da iş listesinden gelince eğitim kendiliğinden açılır.
+    useEffect(() => { if (istenen && istenenYil && /^20\d\d$/.test(istenenYil)) setYil(istenenYil); }, [istenen, istenenYil]);
+    useEffect(() => {
+        const e = istenen && acilan.current !== istenen ? veri?.egitimler.find(x => x.id === istenen) : undefined;
+        if (e) { acilan.current = istenen; setSecili(e); }
+    }, [istenen, veri]);
 
     const iptalEt = async () => {
         if (!iptal) return;
@@ -67,20 +81,21 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
         ara: { egitim: e => e.name, kurum: e => e.provider, katilimci: e => e.katilimcilar.map(k => k.displayName) },
         suzgec: { durum: { deger: e => e.status }, katilimci: { deger: e => e.katilimcilar.map(k => k.displayName) } }, yenile: yukle,
     });
+    const bekliyor = (e: EkipEgitimi) => e.kararBekliyor || (e.duzenlenebilir && YONETICIYI_BEKLEYEN.includes(e.status));
     const kisiler = veri?.kisiler ?? [], hedef = veri?.hedef ?? null;
     const topla = (alan: 'tamamlanan' | 'planlanan') => kisiler.reduce((t, k) => t + k[alan], 0);
     const aktar = () => exportRecordsToExcel(liste.satirlar.flatMap(e => e.katilimcilar.map(k => ({
-        'Ad Soyad': k.displayName, 'Eğitim': e.name, 'Eğitimi Veren Kurum': e.provider ?? '-', 'Başlangıç': formatDate(e.startDate), 'Bitiş': formatDate(e.endDate), 'Süre (Saat)': e.hours, 'Durum': e.status,
+        'Ad Soyad': k.displayName, 'Eğitim': e.name, 'Eğitimi Veren Kurum': e.provider ?? '-', 'Başlangıç': formatDate(e.startDate), 'Bitiş': formatDate(e.endDate), 'Süre (Saat)': e.hours, 'Durum': k.durum,
     }))), `Mesleki Eğitimler ${yil}`);
 
     return (
         <div className="space-y-6">
             <PageTabs sekmeler={sekmeler} />
-            <div className={`grid grid-cols-2 gap-4 ${hedef ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-                <StatCard olcu title="Tamamlanan Eğitim Saati" value={veri ? saat(topla('tamamlanan')) : '-'} tone="success" icon={CheckCircle2} infoTooltip="Eğitim, bittiği yıla sayılır." />
+            <div className={`grid grid-cols-2 gap-4 ${{ 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' }[2 + Number(yonetici) + Number(!!hedef && yonetici)]}`}>
+                <StatCard olcu title="Tamamlanan Eğitim Saati" value={veri ? saat(topla('tamamlanan')) : '-'} tone="success" icon={CheckCircle2} infoTooltip="Katılımı onaylanan eğitimler. Eğitim, bittiği yıla sayılır." />
                 <StatCard olcu title="Planlanan Eğitim Saati" value={veri ? saat(topla('planlanan')) : '-'} tone="neutral" icon={Clock} />
-                <StatCard olcu title="Kişi Başına Tamamlanan" value={veri ? `${saat(kisiler.length ? topla('tamamlanan') / kisiler.length : 0)} saat` : '-'} icon={TrendingUp} />
-                {hedef && <StatCard olcu title="Hedefe Ulaşan" value={`${kisiler.filter(k => k.tamamlanan >= hedef).length} / ${kisiler.length}`} icon={Users} infoTooltip={`Yılda ${hedef} saatini tamamlayanlar`} />}
+                {yonetici && <StatCard title="Onay ya da Katılım Bekleyen" value={veri?.egitimler.filter(e => YONETICIYI_BEKLEYEN.includes(e.status)).length} tone="warning" icon={ClipboardCheck} {...liste.kart('durum', YONETICIYI_BEKLEYEN)} />}
+                {hedef && yonetici && <StatCard olcu title="Hedefe Ulaşan" value={`${kisiler.filter(k => k.tamamlanan >= hedef).length} / ${kisiler.length}`} icon={Users} infoTooltip={`Yılda ${hedef} saatini tamamlayanlar`} />}
             </div>
 
             <DataTable
@@ -101,25 +116,29 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
 
             <PageToolbar cubuk={liste.cubuk} onExportClick={liste.satirlar.length ? aktar : undefined} showAddButton={yonetici} addButtonText="Eğitim Ata" onAddClick={() => setGirilen('yeni')} />
             <DataTable
-                title={`${yil} Yılı Eğitimleri`} icon={GraduationCap} data={liste.satirlar} loading={!veri} rowKey="id" paginated itemsPerPage={10} itemUnit="eğitim" emptyIcon={Award} emptyTitle="Eğitim kaydı yok" {...liste.tablo}
+                title={`${yil} Yılı Eğitimleri`} onRowClick={setSecili} icon={GraduationCap} data={liste.satirlar} loading={!veri} rowKey="id" paginated itemsPerPage={10} itemUnit="eğitim" emptyIcon={Award} emptyTitle="Eğitim kaydı yok" {...liste.tablo}
                 columns={[
                     { key: 'name', header: 'Eğitim', align: 'left', sortable: true, grow: true, render: e => <div><TruncatedText text={e.name} />{e.provider && <div className="text-xs text-slate-500">{e.provider}</div>}</div> },
                     { key: 'katilimcilar', header: 'Katılımcılar', align: 'left', render: e => <TruncatedText text={e.katilimcilar.map(k => k.displayName).join(', ')} /> },
                     { key: 'startDate', header: 'Tarih', sortable: true, render: e => <DateDisplay value={e.startDate} endDate={e.endDate} /> },
                     { key: 'hours', header: 'Süre (Saat)', sortable: true, render: e => e.hours ?? '-' },
                     { key: 'status', header: 'Durum', sortable: true, render: e => <StatusBadge value={e.status} size="sm" /> },
-                    ...(yonetici ? [{
-                        key: 'actions', render: (e: EkipEgitimi) => <TableActions items={[
+                    {
+                        key: 'actions', render: e => <TableActions items={[
+                            { islem: e.kararBekliyor ? 'degerlendir' as const : bekliyor(e) ? 'katilimKaydet' as const : 'incele' as const, onClick: () => setSecili(e) },
                             { islem: 'duzenle' as const, hidden: !e.duzenlenebilir, onClick: () => setGirilen(e) },
                             { islem: 'iptalEt' as const, hidden: !e.duzenlenebilir, onClick: () => { setGerekce(''); setIptal(e); } },
                         ]} />,
-                    }] : []),
+                    },
                 ]}
             />
+            {secili && (yonetici && secili.toplu
+                ? <KatilimPenceresi modul={modul} egitim={secili} onKapat={() => setSecili(null)} onKaydedildi={yukle} />
+                : <EgitimAyrintisi kisi={secili.katilimcilar[0].id} id={secili.katilimcilar[0].egitimId} onKapat={() => setSecili(null)} onDegisti={yukle} />)}
             {girilen && <EgitimAtamaPenceresi modul={modul} egitim={girilen === 'yeni' ? undefined : girilen} onKapat={() => setGirilen(null)} onKaydedildi={yukle} />}
             <ConfirmModal
                 isOpen={!!iptal} onClose={() => setIptal(null)} onConfirm={iptalEt} isLoading={mesgul} type="danger" title="Eğitimi İptal Et" confirmText="İptal Et" requireReason reason={gerekce} onReasonChange={setGerekce}
-                message={`"${iptal?.name ?? ''}" eğitimi ${iptal?.katilimcilar.length ?? 0} katılımcı için iptal edilir; katılımcılara bildirim gider.`}
+                message={`"${iptal?.name ?? ''}" eğitimi ${iptal?.katilimcilar.length ?? 0} katılımcı için iptal edilecek. Katılımcılara bildirim gönderilecek.`}
             />
         </div>
     );

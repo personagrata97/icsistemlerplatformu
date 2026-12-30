@@ -2065,8 +2065,14 @@ model UserTraining {
   startDate   DateTime
   endDate     DateTime
   hours       Int? // Certificate/CPE hours
-  status      String         @default("Planlandı") // Planlandı, Tamamlandı, İptal Edildi
-  description String?
+  status      String         @default("Planlandı") // src/ekip/egitim.ts EGITIM
+  description String? // Belge yoksa ya da katılmadıysa nedeni
+  onaylayan   String? // Talebi onaylayan yönetici
+  onayTarihi  DateTime?
+  katilimTarihi DateTime? // Katılımın bildirildiği an
+  kararVeren  String? // Katılıma ya da ret ve iptale karar veren yönetici
+  kararTarihi DateTime?
+  kararNotu   String?
   isDeleted   Boolean        @default(false)
   deletedAt   DateTime?
   deletedById String?

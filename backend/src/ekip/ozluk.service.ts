@@ -2,28 +2,22 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { yetkiliMi } from '../auth/permission.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { PrismaService } from '../common/prisma.service';
+import { EGITIM, EGITIM_KANITI, gorunenDurum, gunSonu, KENDI_SILEBILIR, SERTIFIKA_KANITI } from './egitim';
 import { EkipService } from './ekip.service';
 import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
-import { type DeneyimDto, type EgitimDto, GECICI_GOREV, type GorevDto, type OgrenimDto, type SertifikaDto } from './ozluk.dto';
+import { type DeneyimDto, GECICI_GOREV, type GorevDto, type OgrenimDto, type SertifikaDto } from './ozluk.dto';
 
-const TABLOLAR = { egitimler: 'userTraining', sertifikalar: 'userCertificate', deneyimler: 'userExperience', ogrenimler: 'userEducation', gorevler: 'userPromotion' } as const;
-export type OzlukTuru = keyof typeof TABLOLAR;
-export const OZLUK_TURLERI = Object.keys(TABLOLAR) as OzlukTuru[];
-type OzlukGirisi = EgitimDto | SertifikaDto | DeneyimDto | OgrenimDto | GorevDto;
+const TABLOLAR = { sertifikalar: 'userCertificate', deneyimler: 'userExperience', ogrenimler: 'userEducation', gorevler: 'userPromotion' } as const;
+export type OzlukTuru = keyof typeof TABLOLAR | 'egitimler';
+/** Eğitimin onay akışı olduğu için kaydı EgitimService tutar. */
+type KisiselTur = Exclude<OzlukTuru, 'egitimler'>;
+export const OZLUK_TURLERI = ['egitimler', ...Object.keys(TABLOLAR)] as OzlukTuru[];
+type OzlukGirisi = SertifikaDto | DeneyimDto | OgrenimDto | GorevDto;
 
-const gunSonu = () => new Date(new Date().toISOString().slice(0, 10) + 'T23:59:59.999Z');
 const bosuNull = <T extends object>(dto: T) => Object.fromEntries(Object.entries(dto).map(([k, v]) => [k, v === '' || v === undefined ? null : v])) as T;
 
-/** Eğitimin tarih kuralları; kişisel kayıtta da toplu atamada da geçerlidir. */
-export function egitimTarihleri(dto: EgitimDto) {
-    const [startDate, endDate] = [new Date(dto.startDate), new Date(dto.endDate)];
-    if (endDate < startDate) throw new BadRequestException('Bitiş tarihi başlangıçtan önce olamaz.');
-    if (dto.status === 'Tamamlandı' && endDate > gunSonu()) throw new BadRequestException('Bitmemiş eğitim tamamlandı olarak kaydedilemez.');
-    return { name: dto.name, provider: dto.provider || null, hours: dto.hours, status: dto.status, startDate, endDate };
-}
-
 /**
- * Eğitim, sertifika, iş deneyimi ve öğrenim kayıtları. Kişi kendi kaydını, yönetici ekibindekinin kaydını tutar;
+ * Sertifika, iş deneyimi, öğrenim ve görev değişikliği kayıtları. Kişi kendi kaydını, yönetici ekibindekinin kaydını tutar;
  * ikisi de aynı uçları kullanır (kisi = "ben" ya da personelin kimliği). İşlem kaydı veritabanı katmanında tutulur.
  */
 @Injectable()
@@ -31,22 +25,23 @@ export class OzlukService {
     constructor(private readonly prisma: PrismaService, private readonly ekip: EkipService) { }
 
     async oku(kisi: string, user: any) {
-        const { id } = await this.kimin(kisi, user), kosul = { where: { userId: id, isDeleted: false } }, yil = new Date().getUTCFullYear();
+        const { id, kendisi } = await this.kimin(kisi, user), kosul = { where: { userId: id, isDeleted: false } }, yil = new Date().getUTCFullYear();
         const [egitimler, sertifikalar, deneyimler, ogrenimler, gorevler] = await Promise.all([
-            this.prisma.userTraining.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, batchId: true } }),
+            this.prisma.userTraining.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, description: true, batchId: true } }),
             this.prisma.userCertificate.findMany({ ...kosul, orderBy: { created_at: 'desc' }, select: { id: true, name: true, provider: true, date: true } }),
             this.prisma.userExperience.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, companyName: true, position: true, department: true, startDate: true, endDate: true, isCurrent: true, description: true } }),
             this.prisma.userEducation.findMany({ ...kosul, orderBy: { graduationYear: 'desc' }, select: { id: true, schoolName: true, faculty: true, department: true, degree: true, graduationYear: true } }),
             this.prisma.userPromotion.findMany({ ...kosul, orderBy: { promotionDate: 'desc' }, select: { id: true, type: true, title: true, previousTitle: true, department: true, previousDepartment: true, promotionDate: true, endDate: true, notes: true } }),
         ]);
+        const belgeler = new Map((await this.prisma.evidence.findMany({ where: { kaynakTuru: { in: [SERTIFIKA_KANITI, EGITIM_KANITI] }, kaynakId: { in: [...sertifikalar, ...egitimler].map(k => k.id) } }, select: { id: true, ad: true, kaynakId: true } })).map(({ kaynakId, ...b }) => [kaynakId, b]));
         const saat = (durum: string) => egitimler.filter(e => e.status === durum && e.endDate.getUTCFullYear() === yil).reduce((t, e) => t + (e.hours ?? 0), 0);
         return {
-            egitimler: egitimler.map(({ batchId, ...e }) => ({ ...e, kurumAtadi: !!batchId })), sertifikalar, deneyimler, ogrenimler, gorevler,
-            egitimOzeti: { yil, tamamlanan: saat('Tamamlandı'), planlanan: saat('Planlandı'), hedef: getActiveGovernanceConfig().samplingAndRisk.annualCpeTargetHours },
+            egitimler: egitimler.map(({ batchId, ...e }) => ({ ...e, status: gorunenDurum(e), kurumAtadi: !!batchId, belge: belgeler.get(e.id) ?? null, degistirilebilir: !batchId && (!kendisi || KENDI_SILEBILIR.includes(e.status)) })), sertifikalar: sertifikalar.map(x => ({ ...x, belge: belgeler.get(x.id) ?? null })), deneyimler, ogrenimler, gorevler,
+            egitimOzeti: { yil, tamamlanan: saat(EGITIM.TAMAM), planlanan: saat(EGITIM.PLANLANDI), hedef: getActiveGovernanceConfig().samplingAndRisk.annualCpeTargetHours },
         };
     }
 
-    async ekle(kisi: string, tur: OzlukTuru, dto: OzlukGirisi, user: any) {
+    async ekle(kisi: string, tur: KisiselTur, dto: OzlukGirisi, user: any) {
         const { id: userId } = await this.kimin(kisi, user, tur);
         const veri = this.hazirla(tur, dto);
         if (tur === 'gorevler') veri.previousTitle = (await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { title: true } })).title;
@@ -55,14 +50,14 @@ export class OzlukService {
         return { id: kayit.id };
     }
 
-    async duzenle(kisi: string, tur: OzlukTuru, id: string, dto: OzlukGirisi, user: any) {
+    async duzenle(kisi: string, tur: KisiselTur, id: string, dto: OzlukGirisi, user: any) {
         const sahip = await this.bul(kisi, tur, id, user);
         await this.tablo(tur).update({ where: { id }, data: this.hazirla(tur, dto) });
         if (tur === 'gorevler') await this.unvanYaz(sahip.id, id);
         return { success: true };
     }
 
-    async sil(kisi: string, tur: OzlukTuru, id: string, gerekce: string | undefined, user: any) {
+    async sil(kisi: string, tur: KisiselTur, id: string, gerekce: string | undefined, user: any) {
         const { id: userId, kendisi, kayit } = await this.bul(kisi, tur, id, user);
         if (!kendisi && !gerekce?.trim()) throw new BadRequestException('Silme gerekçesini yazın.');
         // Son görev değişikliği silinince ünvan öncekine döner.
@@ -71,7 +66,7 @@ export class OzlukService {
         return { success: true };
     }
 
-    private tablo(tur: OzlukTuru): any { return this.prisma[TABLOLAR[tur]]; }
+    private tablo(tur: KisiselTur): any { return this.prisma[TABLOLAR[tur]]; }
 
     /** Geçici görevlendirme ünvanı değiştirmez; eski tarihli kayıt da bugünkü ünvanı ezmez. */
     private sonDegisiklikMi = async (userId: string, id: string) =>
@@ -93,16 +88,14 @@ export class OzlukService {
         return { id: kisi, kendisi: false };
     }
 
-    private async bul(kisi: string, tur: OzlukTuru, id: string, user: any) {
+    private async bul(kisi: string, tur: KisiselTur, id: string, user: any) {
         const sahip = await this.kimin(kisi, user, tur), kayit = await this.tablo(tur).findFirst({ where: { id, userId: sahip.id, isDeleted: false } });
         if (!kayit) throw new NotFoundException('Kayıt bulunamadı.');
-        if (kayit.batchId) throw new BadRequestException('Toplu atanan eğitim, Eğitimler ekranından değiştirilir.');
         return { ...sahip, kayit };
     }
 
     /** Alanlar arası kurallar ve veritabanı biçimi */
-    private hazirla(tur: OzlukTuru, dto: OzlukGirisi) {
-        if (tur === 'egitimler') return egitimTarihleri(dto as EgitimDto) as any;
+    private hazirla(tur: KisiselTur, dto: OzlukGirisi) {
         const veri: any = bosuNull({ ...dto });
         if (tur === 'deneyimler') {
             veri.isCurrent = !!veri.isCurrent;

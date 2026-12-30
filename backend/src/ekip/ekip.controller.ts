@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, Post, Put, Query, Request } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Request } from '@nestjs/common';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { yetkiliMi } from '../auth/permission.util';
 import { GerekceDto } from './ozluk.dto';
-import { EgitimAtamasiDto, EgitimYiliDto, EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
+import { EgitimAtamasiDto, EgitimCakismasiDto, EgitimYiliDto, EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, KatilanlarDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
 import { EgitimService } from './egitim.service';
 import { ekipModulu, EkipService } from './ekip.service';
 import { IZIN_YONETICISI } from './izin.dto';
@@ -47,13 +47,20 @@ export class EkipController {
     egitim(@Param('modul') m: string, @Query() { yil }: EgitimYiliDto, @Request() { user }: any) { return this.egitimler.oku(ekipModulu(user, m), yil, user); }
 
     @Post('egitimler') @RequirePermissions(...YONETICILER)
-    egitimAta(@Param('modul') m: string, @Body() dto: EgitimAtamasiDto, @Request() { user }: any) { return this.egitimler.ata(ekipModulu(user, m, true), dto); }
+    egitimAta(@Param('modul') m: string, @Body() dto: EgitimAtamasiDto, @Request() { user }: any) { return this.egitimler.ata(ekipModulu(user, m, true), dto, user); }
+
+    /** Seçilen kişilerin o günlerdeki izinleri ve işleri. Yalnızca okur, kişi listesi uzun olabildiği için gövdeyle gelir. */
+    @Post('egitimler/cakismalar') @HttpCode(200) @RequirePermissions(...YONETICILER)
+    egitimCakismasi(@Param('modul') m: string, @Body() dto: EgitimCakismasiDto, @Request() { user }: any) { return this.egitimler.cakismalar(ekipModulu(user, m, true), dto.katilimcilar, dto.startDate, dto.endDate, user, dto.haric); }
+
+    @Put('egitimler/:id/katilim') @RequirePermissions(...YONETICILER)
+    egitimKatilimi(@Param('modul') m: string, @Param('id') id: string, @Body() dto: KatilanlarDto, @Request() { user }: any) { return this.egitimler.katilimYaz(ekipModulu(user, m, true), id, dto.katilanlar ?? [], user); }
 
     @Put('egitimler/:id') @RequirePermissions(...YONETICILER)
     egitimDuzenle(@Param('modul') m: string, @Param('id') id: string, @Body() dto: EgitimAtamasiDto, @Request() { user }: any) { return this.egitimler.duzenle(ekipModulu(user, m, true), id, dto, user); }
 
     @Delete('egitimler/:id') @RequirePermissions(...YONETICILER)
-    egitimIptal(@Param('modul') m: string, @Param('id') id: string, @Body() { gerekce }: GerekceDto, @Request() { user }: any) { return this.egitimler.iptal(ekipModulu(user, m, true), id, gerekce); }
+    egitimIptal(@Param('modul') m: string, @Param('id') id: string, @Body() { gerekce }: GerekceDto, @Request() { user }: any) { return this.egitimler.iptal(ekipModulu(user, m, true), id, gerekce, user); }
 
     @Put(':id') @RequirePermissions(...YONETICILER)
     guncelle(@Param('modul') m: string, @Param('id') id: string, @Body() dto: EkipUyesiDto, @Request() { user }: any) { return this.ekip.guncelle(ekipModulu(user, m, true), id, dto, user.id); }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
+import EgitimPenceresi from '@/components/shared/ozluk/EgitimPenceresi';
 import OzlukPenceresi from '@/components/shared/ozluk/OzlukPenceresi';
 import type { TableActionsItem } from '@/components/ui/TableActions';
 import type { EkipModulu } from '@/lib/ekip-api';
@@ -42,17 +43,22 @@ export default function useOzluk(kisi: string, kisiAdi?: string, modul?: EkipMod
     };
 
     return {
-        ozluk, yukle, yeni: (tur: OzlukTuru) => setAcik({ tur }),
+        ozluk, kisi, yukle, yeni: (tur: OzlukTuru) => setAcik({ tur }),
         islemler: <T extends OzlukTuru>(tur: T, kayit: OzlukKaydi[T], ad: string): TableActionsItem[] => [
             { islem: 'duzenle', onClick: () => setAcik({ tur, kayit } as Acik) },
             { islem: 'sil', onClick: () => { setGerekce(''); setSilinen({ tur, id: kayit.id, ad }); } },
         ],
         pencereler: (
             <>
-                {acik && (
+                {acik?.tur === 'egitimler' && <EgitimPenceresi kisi={kisi} kisiAdi={kisiAdi} modul={modul} egitim={acik.kayit} onKapat={() => setAcik(null)} onKaydedildi={yukle} />}
+                {acik && acik.tur !== 'egitimler' && (
                     <OzlukPenceresi
                         tur={acik.tur} kayit={acik.kayit} kisi={kisiAdi} modul={modul} onKapat={() => setAcik(null)}
-                        kaydet={async veri => { await ozlukApi.kaydet(kisi, acik.tur, veri, acik.kayit?.id); showToast(`${OZLUK_ADI[acik.tur]} kaydedildi.`, 'success'); await yukle(); }}
+                        kaydet={async (veri, belge) => {
+                            const { id = acik.kayit?.id } = await ozlukApi.kaydet(kisi, acik.tur, veri, acik.kayit?.id);
+                            if (belge && id) await ozlukApi.sertifikaBelgesi(kisi, id, belge);
+                            showToast(`${OZLUK_ADI[acik.tur]} kaydedildi.`, 'success'); await yukle();
+                        }}
                     />
                 )}
                 <ConfirmModal

@@ -1,7 +1,6 @@
 import { EvetHayir, Metin, Sayi, Secenek, Tarih, UZUN_METIN } from '../common/alanlar';
 
 /** frontend/lib/ozluk-api.ts ile aynı tutulur. */
-export const EGITIM_DURUMLARI = ['Tamamlandı', 'Planlandı'] as const;
 export const DERECELER = ['Lise', 'Ön Lisans', 'Lisans', 'Yüksek Lisans', 'Doktora'] as const;
 
 export const GECICI_GOREV = 'Geçici Görevlendirme';
@@ -13,7 +12,8 @@ export class EgitimDto {
     @Tarih('Başlangıç tarihi', { zorunlu: true }) startDate: string;
     @Tarih('Bitiş tarihi', { zorunlu: true }) endDate: string;
     @Sayi('Eğitim saati', { zorunlu: true, enAz: 1, enCok: 500, tam: true }) hours: number;
-    @Secenek('Durum', EGITIM_DURUMLARI, { zorunlu: true }) status: typeof EGITIM_DURUMLARI[number];
+    /** Belgesi olmayan katılımın nedeni */
+    @Metin('Açıklama', { enFazla: 1000 }) aciklama?: string | null;
 }
 export class SertifikaDto {
     @Metin('Sertifika adı', { zorunlu: true }) name: string;

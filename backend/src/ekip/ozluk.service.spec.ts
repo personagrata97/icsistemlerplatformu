@@ -7,33 +7,27 @@ describe('OzlukService', () => {
     let prisma: any, ekip: any, servis: OzlukService;
     beforeEach(() => {
         const tablo = () => ({ create: jest.fn().mockResolvedValue({ id: 'k1' }), update: jest.fn(), findFirst: jest.fn().mockResolvedValue({ id: 'k1' }), findMany: jest.fn().mockResolvedValue([]) });
-        prisma = { userTraining: tablo(), userCertificate: tablo(), userExperience: tablo(), userEducation: tablo(), userPromotion: { ...tablo(), findUniqueOrThrow: jest.fn().mockResolvedValue({ title: 'Müfettiş' }) },
+        prisma = { evidence: tablo(), userTraining: tablo(), userCertificate: tablo(), userExperience: tablo(), userEducation: tablo(), userPromotion: { ...tablo(), findUniqueOrThrow: jest.fn().mockResolvedValue({ title: 'Müfettiş' }) },
             user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ title: 'Müfettiş Yardımcısı' }), update: jest.fn(), updateMany: jest.fn() } };
         ekip = { ekipteMi: jest.fn(async (_id: string, ...m: string[]) => m.length > 0) };
         servis = new OzlukService(prisma, ekip);
     });
-    const egitim = { name: 'Eğitim', startDate: '2026-01-05', endDate: '2026-01-06', hours: 8, status: 'Tamamlandı' as const };
+    const sertifika = { name: 'Sertifika', date: '2026-01-05' };
 
     it('müfettiş başkasının kaydına erişemez, yönetici yalnızca ekibindekine erişir', async () => {
         await expect(servis.oku('u2', mufettis)).rejects.toThrow('ekibinizdekilerin');
-        await expect(servis.ekle('u2', 'egitimler', egitim, mufettis)).rejects.toThrow('ekibinizdekilerin');
-        await servis.ekle('u2', 'egitimler', egitim, mudur);
+        await expect(servis.ekle('u2', 'sertifikalar', sertifika, mufettis)).rejects.toThrow('ekibinizdekilerin');
+        await servis.ekle('u2', 'sertifikalar', sertifika, mudur);
         expect(ekip.ekipteMi).toHaveBeenLastCalledWith('u2', 'AUDIT');
-        expect(prisma.userTraining.create.mock.calls[0][0].data.userId).toBe('u2');
+        expect(prisma.userCertificate.create.mock.calls[0][0].data.userId).toBe('u2');
         ekip.ekipteMi.mockResolvedValue(false);
-        await expect(servis.sil('u9', 'egitimler', 'k1', 'yanlış kayıt', mudur)).rejects.toThrow('ekibinizdekilerin');
+        await expect(servis.sil('u9', 'sertifikalar', 'k1', 'yanlış kayıt', mudur)).rejects.toThrow('ekibinizdekilerin');
     });
 
     it('kaydı yalnızca adresteki kişinin kayıtları içinde arar', async () => {
-        prisma.userTraining.findFirst.mockResolvedValue(null);
-        await expect(servis.duzenle('ben', 'egitimler', 'baskasinin', egitim, mufettis)).rejects.toThrow('bulunamadı');
-        expect(prisma.userTraining.findFirst.mock.calls[0][0].where).toEqual({ id: 'baskasinin', userId: 'u1', isDeleted: false });
-    });
-
-    it('toplu atanan eğitim kişisel kayıttan değiştirilemez', async () => {
-        prisma.userTraining.findFirst.mockResolvedValue({ id: 'k1', batchId: 'b1' });
-        await expect(servis.sil('ben', 'egitimler', 'k1', undefined, mufettis)).rejects.toThrow('Toplu atanan');
-        await expect(servis.duzenle('ben', 'egitimler', 'k1', egitim, mufettis)).rejects.toThrow('Toplu atanan');
+        prisma.userCertificate.findFirst.mockResolvedValue(null);
+        await expect(servis.duzenle('ben', 'sertifikalar', 'baskasinin', sertifika, mufettis)).rejects.toThrow('bulunamadı');
+        expect(prisma.userCertificate.findFirst.mock.calls[0][0].where).toEqual({ id: 'baskasinin', userId: 'u1', isDeleted: false });
     });
 
     it('kişi kendi kaydını gerekçesiz siler, yönetici gerekçe yazar', async () => {
@@ -45,8 +39,6 @@ describe('OzlukService', () => {
 
     it('tarihleri birbirine göre denetler', async () => {
         const is = { companyName: 'A', position: 'B', startDate: '2020-01-01' };
-        await expect(servis.ekle('ben', 'egitimler', { ...egitim, endDate: '2026-01-01' }, mufettis)).rejects.toThrow('başlangıçtan önce');
-        await expect(servis.ekle('ben', 'egitimler', { ...egitim, endDate: '2099-01-01' }, mufettis)).rejects.toThrow('Bitmemiş');
         await expect(servis.ekle('ben', 'deneyimler', is, mufettis)).rejects.toThrow('Bitiş tarihini');
         await expect(servis.ekle('ben', 'sertifikalar', { name: 'S', date: '2099-01-01' }, mufettis)).rejects.toThrow('bugünden sonra');
         await servis.ekle('ben', 'deneyimler', { ...is, endDate: '2021-01-01', isCurrent: true }, mufettis);
