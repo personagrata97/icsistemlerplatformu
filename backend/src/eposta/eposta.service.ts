@@ -8,6 +8,7 @@ import { kurumIciAdres } from '../common/kurum/kurum-kimligi';
 import { parsePaginationParams } from '../common/pagination.util';
 import { PrismaService } from '../common/prisma.service';
 import { GIDEN_DURUMLARI, GidenListesiDto, MetinDto } from './eposta.dto';
+import { GelenEpostaService } from './gelen.service';
 import { DURUM, GondericiService } from './gonderici.service';
 import { gonderenSatirlari, metniOku, platformAdresi } from './kuyruk';
 import { bloklar, doldur, duzMetin, METIN_KODLARI, MetinKodu, metinTanimi, METINLER, metniDenetle, yaziBloklari } from './sablonlar';
@@ -17,7 +18,7 @@ const bol = (x?: string) => (x ?? '').split(',').filter(Boolean);
 
 @Injectable()
 export class EpostaService {
-    constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private gonderici: GondericiService) { }
+    constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private gonderici: GondericiService, private gelen: GelenEpostaService) { }
 
     // ---- Metinler ----
 
@@ -98,7 +99,7 @@ export class EpostaService {
         return { success: true };
     }
 
-    baglanti = () => this.gonderici.durum();
+    baglanti = () => ({ ...this.gonderici.durum(), etikKutu: this.gelen.durum() });
 
     async dene(kime: string) {
         if (!kurumIciAdres(kime)) throw new BadRequestException('Deneme e-postası yalnızca kurumun e-posta uzantılarına gönderilir. Uzantılar Kurum Bilgileri ekranındadır.');

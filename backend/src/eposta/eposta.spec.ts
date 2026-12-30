@@ -1,9 +1,11 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { geciciVeritabani } from '../../test/gecici-veritabani';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { smtpYakala } from '../../test/smtp-yakala';
 import { BulguTakibiService, gelenAdimlar } from '../audit/bulgu-takibi.service';
 import { CommunicationService } from '../audit/communication.service';
 import { EthicsService } from '../audit/ethics.service';
+import { EtikIncelemeService } from '../audit/etik-inceleme.service';
 import { BULGU } from '../audit/finding-workflow';
 import { FindingWorkflowService } from '../audit/finding-workflow.service';
 import { FindingService } from '../audit/finding.service';
@@ -14,7 +16,8 @@ import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { NotificationService } from '../common/notification/notification.service';
 import type { PrismaService } from '../common/prisma.service';
 import { EpostaService } from './eposta.service';
-import { cozumle } from './gelen.service';
+import { cozumle, GelenEpostaService } from './gelen.service';
+import { microsoftOturumuKapat } from './microsoft365';
 import { DURUM, GondericiService } from './gonderici.service';
 import { birimAlicilari, epostaEkle } from './kuyruk';
 import { bloklar, duzMetin, METIN_KODLARI, metinTanimi, metniDenetle, yaziBloklari } from './sablonlar';
@@ -48,11 +51,11 @@ it('hatırlatma adımları: kaçırılan gün tamamlanır, kademe gecikme günü
     expect(gelenAdimlar(-8, [3, 1], [7, 15], k)).toMatchObject({ hatirlatma: ['SONRA:7'], kademe: [{ adim: 'TEFTIS:' }] });
 });
 
-it('otomatik yanıt ve teslim edilemedi iletisi etik bildirim sayılmaz', () => {
+it('otomatik yanıt ve teslim edilemedi iletisi etik bildirim sayılmaz', async () => {
     const p = (ek: any = {}) => ({ from: { value: [{ address: 'Ali@Dis.com', name: 'Ali' }] }, headers: new Map(), attachments: [], text: ' metin ', ...ek }) as any;
-    expect(cozumle(p(), 'etik@x')).toMatchObject({ kimden: 'ali@dis.com', metin: 'metin' });
-    expect(cozumle(p({ headers: new Map([['auto-submitted', 'auto-replied']]) }), 'etik@x')).toBeNull();
-    expect(cozumle(p({ from: { value: [{ address: 'MAILER-DAEMON@dis.com' }] } }), 'etik@x')).toBeNull();
+    expect(await cozumle(p(), 'etik@x', Buffer.from('x'))).toMatchObject({ kimden: 'ali@dis.com', metin: 'metin' });
+    expect(await cozumle(p({ headers: new Map([['auto-submitted', 'auto-replied']]) }), 'etik@x', Buffer.from('x'))).toBeNull();
+    expect(await cozumle(p({ from: { value: [{ address: 'MAILER-DAEMON@dis.com' }] } }), 'etik@x', Buffer.from('x'))).toBeNull();
 });
 
 describe('Gönderim', () => {
@@ -84,8 +87,8 @@ describe('Gönderim', () => {
         bulgular = new FindingService(db, kayit, akis, {} as any, numaralar);
         takip = new BulguTakibiService(db, akis, kayit, bildirimler);
         iletisim = new CommunicationService(db, kayit);
-        etik = new EthicsService(db, bildirimler, kayit, numaralar);
-        ayarlar = new EpostaService(db, kayit, gonderici);
+        etik = new EthicsService(db, kayit, numaralar, new EtikIncelemeService(db, kayit, bildirimler));
+        ayarlar = new EpostaService(db, kayit, gonderici, new GelenEpostaService(new EventEmitter2(), bildirimler));
         jest.spyOn((gonderici as any).logger, 'warn').mockImplementation();
     }, 60000);
     afterAll(async () => { process.env = ortam; await smtp.kapat(); await kapat(); });

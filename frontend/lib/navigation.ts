@@ -94,6 +94,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/audit/regulations': { ad: 'İç Mevzuat Takibi', simge: BookOpen, aciklama: 'Yönetmelik, prosedür ve talimatların sürümleri' },
             '/audit/plan/[id]': { ad: 'Plan Detayı', simge: Calendar, aciklama: 'Planın denetimleri, sürümleri ve onayı' },
             '/audit/audits/[id]': { ad: 'Denetim Detayı', simge: ClipboardCheck, aciklama: 'Denetimin ekibi, programı, bulguları ve raporu' },
+            '/audit/ethics/[id]': { ad: 'Etik Bildirim', simge: Inbox, aciklama: 'Bildirimin içeriği, incelemesi ve sonucu', yetki: ETIK },
             '/audit/findings/[id]': { ad: 'Bulgu Detayı', simge: AlertCircle, aciklama: 'Bulgunun içeriği, birimin yanıtı ve kanıtlar' },
             '/audit/conciliation': { ad: 'Birim İtirazları', simge: Gavel, aciklama: 'Birimlerin bulgulara itirazları ve verilen kararlar' },
             '/audit/follow-up': { ad: 'Aksiyon Takibi', simge: Clock, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },

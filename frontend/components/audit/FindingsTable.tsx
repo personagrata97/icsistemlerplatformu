@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, FolderOpen } from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import FindingActionButtons from './FindingActionButtons';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -48,14 +48,6 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
                             <>
                                 <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></span>
                                 <span className="truncate max-w-[150px] text-slate-500 shrink-0">{finding.category}</span>
-                            </>
-                        )}
-                        {finding.linkedEthicsReportId && (
-                            <>
-                                <span className="w-1 h-1 rounded-full bg-blue-300 shrink-0"></span>
-                                <span className="flex items-center gap-1 text-2xs font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 tracking-tight shrink-0">
-                                    <Search size={10} /> Etik Bağlantılı
-                                </span>
                             </>
                         )}
                     </div>

@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { DENETIM_ETKIN, DENETIM } from '../audit/denetim-durumu';
+import { ETIK_INCELEYENDE } from '../audit/etik-akisi';
 import { SONUCLANMIS } from '../audit/finding-workflow';
 import { ADIM } from '../audit/program/program-akisi';
 import { YetkiKodu } from '../auth/permission-catalog';
@@ -27,7 +28,7 @@ export async function acikIsler(prisma: Pick<PrismaClient, 'audit' | 'finding' |
             prisma.masakVaka.count({ where: { sorumluId: id, durum: { in: VAKA_ACIK } } }),
             prisma.musteriIncelemesi.count({ where: { sorumluId: id, durum: { not: INCELEME.SONUCLANDI } } }),
         ]).then(([a, b]) => a + b)],
-        ['ETHICS', 'etik bildirim', prisma.ethicsReport.count({ where: { assigneeId: id, closedAt: null } })],
+        ['ETHICS', 'etik bildirim', prisma.ethicsReport.count({ where: { assigneeId: id, status: { in: ETIK_INCELEYENDE } } })],
         ['ADMIN', 'birim sorumluluğu', prisma.orgUnit.count({ where: { isActive: true, OR: [{ sorumluId: id }, { vekilId: id }] } })],
     ];
     const sayilar = await Promise.all(isler.map(([, , s]) => s));

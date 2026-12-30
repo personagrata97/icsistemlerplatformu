@@ -6,10 +6,10 @@ import { AlertOctagon, Download, FileCheck, FileText, History, MessageSquarePlus
 import BildirimDosyasi from '@/components/sanction/vaka/BildirimDosyasi';
 import VakaIslemleri from '@/components/sanction/vaka/VakaIslemleri';
 import MusteriKunyesi from '@/components/sanction/MusteriKunyesi';
-import VakaSuresi from '@/components/sanction/vaka/VakaSuresi';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
 import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
 import KanitListesi from '@/components/shared/kanit/KanitListesi';
+import KalanSure from '@/components/shared/KalanSure';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
@@ -122,7 +122,7 @@ export default function VakaSayfasi() {
                         <DetailMetaGrid columns={4} items={[
                             { label: 'Sorumlu', value: v.sorumlu?.displayName ?? 'Atanmadı' },
                             { label: 'Şüphenin Oluştuğu Gün', value: formatDate(v.supheTarihi ?? v.created_at) },
-                            ...(v.sure ? [{ label: 'Bildirim Süresi', value: <VakaSuresi sure={v.sure} bildirimTarihi={null} /> }] : []),
+                            ...(v.sure ? [{ label: 'Bildirim Süresi', value: <KalanSure sure={v.sure} /> }] : []),
                             { label: 'Vakanın Açılışı', value: kimNeZaman(null, v.created_at) },
                             ...(v.oneren ? [{ label: 'Öneren', value: kisi(v.oneren, v.oneriTarihi) }] : []),
                             ...(v.kararVeren ? [{ label: 'Karar Veren', value: kisi(v.kararVeren, v.kararTarihi) }] : []),

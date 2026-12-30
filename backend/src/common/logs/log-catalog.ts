@@ -159,6 +159,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'YetkiTalebi',
     'DocumentChunk', 'GunlukRiskOzet',
     'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
+    'EtikGizlenen', // kimin göremediği kendisine görünmesin diye bildirimin geçmişine adsız yazılır (EthicsService)
     'KutlamaKaydi', 'NumaraSayaci', 'MusteriRiski',
     'ReviewNote', // not, revizyon isteyen işlemin kendi kaydında yazılıdır
     'GovernanceConfigVersion', // hangi ayarın neyden neye değiştiğini GovernanceConfigService yazar

@@ -74,10 +74,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/conciliation | AUDIT:VIEW |  |
 | GET /audit/ekip-uygunlugu | AUDIT:CREATE veya AUDIT:EDIT |  |
 | GET /audit/ethics | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
-| GET /audit/ethics/:id/history | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
+| GET /audit/ethics/:id | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
+| GET /audit/ethics/:id/adaylar | ETHICS:ASSIGN |  |
+| GET /audit/ethics/:id/baglanabilir | ETHICS:INVESTIGATE |  |
+| GET /audit/ethics/:id/yetkililer | ETHICS:ASSIGN |  |
 | GET /audit/ethics/konular | Herkese açık |  |
 | GET /audit/ethics/query | Herkese açık |  |
-| GET /audit/ethics/stats | ETHICS:VIEW_ALL |  |
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
 | GET /audit/evren | AUDIT:VIEW |  |
 | GET /audit/evren/:id | AUDIT:VIEW |  |
@@ -291,14 +293,17 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/company-documents/link | AUDIT:EDIT |  |
 | POST /audit/company-documents/upload | DOCUMENT:MANAGE |  |
 | POST /audit/ethics | Herkese açık |  |
-| POST /audit/ethics/:id/assign | ETHICS:ASSIGN |  |
-| POST /audit/ethics/:id/close | ETHICS:CLOSE |  |
-| POST /audit/ethics/:id/declare-conflict | ETHICS:INVESTIGATE |  |
-| POST /audit/ethics/:id/message | ETHICS:INVESTIGATE |  |
-| POST /audit/ethics/:id/notes | ETHICS:INVESTIGATE |  |
-| POST /audit/ethics/:id/status | ETHICS:INVESTIGATE |  |
-| POST /audit/ethics/:id/yeniden-ac | ETHICS:CLOSE |  |
+| POST /audit/ethics/:id/ata | ETHICS:ASSIGN |  |
+| POST /audit/ethics/:id/belge | ETHICS:INVESTIGATE veya ETHICS:ASSIGN |  |
+| POST /audit/ethics/:id/beyan | ETHICS:INVESTIGATE |  |
+| POST /audit/ethics/:id/incelemeden-kapat | ETHICS:ASSIGN |  |
+| POST /audit/ethics/:id/islem | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
+| POST /audit/ethics/:id/kapat | ETHICS:CLOSE |  |
+| POST /audit/ethics/:id/mesaj | ETHICS:INVESTIGATE veya ETHICS:ASSIGN |  |
+| POST /audit/ethics/:id/not | ETHICS:INVESTIGATE veya ETHICS:ASSIGN |  |
+| POST /audit/ethics/:id/sonuc | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/manual | ETHICS:VIEW_ALL veya ETHICS:INVESTIGATE |  |
+| POST /audit/ethics/manual/eposta | ETHICS:VIEW_ALL veya ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
 | POST /audit/evren/:id/degerlendir | AUDIT:UNIVERSE_MANAGE |  |
@@ -485,6 +490,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/audits/:id | AUDIT:EDIT |  |
 | PUT /audit/conciliation/:objectionId/decide | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/conciliation/:objectionId/opinion | AUDIT:EDIT |  |
+| PUT /audit/ethics/:id | ETHICS:ASSIGN |  |
+| PUT /audit/ethics/:id/gizlenenler | ETHICS:ASSIGN |  |
 | PUT /audit/evren/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/evren/kontroller/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/evren/riskler/:id | AUDIT:UNIVERSE_MANAGE |  |

@@ -550,7 +550,6 @@ model Finding {
   processId                   String?
   riskId                      String?
   controlId                   String?
-  linkedEthicsReportId        String?
   isRecurring                 Boolean               @default(false)
   recurringFindingId          String?
   recurringNote               String?
@@ -572,7 +571,6 @@ model Finding {
   workpaper                   AuditWorkpaper?       @relation(fields: [workpaperId], references: [id])
   audit                       Audit                 @relation(fields: [auditId], references: [id], onDelete: Cascade)
   deletedBy                   User?                 @relation("DeletedFindings", fields: [deletedById], references: [id])
-  linkedEthicsReport          EthicsReport?         @relation("EthicsToFinding", fields: [linkedEthicsReportId], references: [id])
   reviewer                    User?                 @relation("FindingReviewer", fields: [reviewerId], references: [id])
   supervisor                  User?                 @relation("FindingSupervisor", fields: [supervisorId], references: [id])
   assignedUser                User?                 @relation("FindingAssignee", fields: [assignedUserId], references: [id])
@@ -1429,6 +1427,7 @@ model User {
   ekOnaylar            EkOnay[]
   akisHazirlanan       IsAkisiSurumu[] @relation("AkisHazirlayan")
   akisKararlari        IsAkisiSurumu[] @relation("AkisKararVeren")
+  gizlenenEtikBildirimler EtikGizlenen[]
 
   @@map("user")
 }
@@ -1847,7 +1846,7 @@ model EthicsReport {
   phone        String?
   description  String
   priority     String
-  status       String  @default("Beklemede")
+  status       String  @default("Yeni")
   source       String? @default("Etik Hat")
   /// Takip kodunun kendisi değil özeti; kodu yalnızca bildirim sahibi bilir.
   trackingCode String  @unique
@@ -1892,13 +1891,34 @@ model EthicsReport {
   evidences          EthicsEvidence[]
   ipLogs             EthicsIpLog[]
   investigationNotes EthicsInvestigationNote[]
-  linkedFindings     Finding[]                 @relation("EthicsToFinding")
   linkedAudits       Audit[]                   @relation("AuditToEthics")
+  gizlenenler        EtikGizlenen[]
+  /// Kuruma ulaştığı tarih; elle kayıtta kayıt tarihinden önce olabilir.
+  gelisTarihi        DateTime?
+  /// Bildirimde adı geçenler (şifreli)
+  adiGecenler        String?
+  /// Sonucu onaya sunan; bildirimi o kapatamaz
+  sunanId            String?
+  sunulmaTarihi      DateTime?
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
   @@map("ethics_report")
+}
+
+/// Bildirimde adı geçtiği için bildirimi göremeyen yetkili
+model EtikGizlenen {
+  reportId   String
+  report     EthicsReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kaynak     String // OTOMATIK | ELLE | ACILDI
+  created_at DateTime     @default(now())
+
+  @@id([reportId, userId])
+  @@index([userId])
+  @@map("etik_gizlenen")
 }
 
 model EthicsEvidence {
@@ -1927,6 +1947,7 @@ model EthicsMessage {
   isInternal     Boolean      @default(false)
   content        String
   attachments    String? // JSON array of file URLs or IDs
+  epostaKimligi  String? // e-postayla gelen yanıtın Message-ID değeri
 
   created_at DateTime @default(now())
 

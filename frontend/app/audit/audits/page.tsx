@@ -93,7 +93,6 @@ export default function AuditsPage() {
                                 <OverflowTooltip content={d.title} className="cell-title max-w-full min-w-0">{d.title}</OverflowTooltip>
                                 <div className="cell-subtitle flex items-center gap-2 mt-1">
                                     <span>{[d.type, d.department].filter(Boolean).join(' · ')}</span>
-                                    {d.linkedEthicsReportId && <Badge variant="info" size="sm">Etik Bildirimi</Badge>}
                                 </div>
                             </div>
                         ),

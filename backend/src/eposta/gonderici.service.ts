@@ -11,6 +11,7 @@ import { NotificationService } from '../common/notification/notification.service
 import { PrismaService } from '../common/prisma.service';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { epostaEkle } from './kuyruk';
+import { kutuIstegi, microsoftKullanilir } from './microsoft365';
 import { takvimMetni } from './takvim-daveti';
 import { epostaHtml, EpostaIcerigi, epostaMetni } from './tasarim';
 
@@ -33,13 +34,11 @@ export interface BaglantiDurumu { yontem: 'SMTP' | 'MICROSOFT365' | null; sunucu
 export class GondericiService {
     private readonly logger = new Logger('E-posta gönderimi');
     private suruyor = false;
-    private jeton: { deger: string; bitis: number } | null = null;
 
     constructor(private prisma: PrismaService, private bildirimler: NotificationService) { }
 
     durum(): BaglantiDurumu {
-        const o = process.env, m365 = [o.M365_TENANT_ID, o.M365_CLIENT_ID, o.M365_CLIENT_SECRET];
-        const yontem = m365.some(Boolean) ? 'MICROSOFT365' : o.SMTP_HOST ? 'SMTP' : null;
+        const o = process.env, yontem = microsoftKullanilir() ? 'MICROSOFT365' : o.SMTP_HOST ? 'SMTP' : null;
         const eksik = !yontem ? ['SMTP_HOST'] : [
             ...(yontem === 'MICROSOFT365' ? ['M365_TENANT_ID', 'M365_CLIENT_ID', 'M365_CLIENT_SECRET'].filter(a => !o[a]) : []), ...(!o.SMTP_FROM && !o.SMTP_USER ? ['SMTP_FROM'] : []),
         ];
@@ -159,7 +158,7 @@ export class GondericiService {
 
     private async yolla(ileti: Buffer, etik: boolean, alicilar: string[]) {
         const hesap = this.hesap(etik), o = process.env;
-        if (this.durum().yontem === 'MICROSOFT365') return this.microsoftIle(ileti, adres(hesap.gonderen));
+        if (this.durum().yontem === 'MICROSOFT365') return void await kutuIstegi(adres(hesap.gonderen), 'sendMail', { method: 'POST', tur: 'text/plain', govde: ileti.toString('base64') });
         const tasiyici = nodemailer.createTransport({
             host: o.SMTP_HOST, port: Number(o.SMTP_PORT) || 587, secure: o.SMTP_SECURE === 'true', ...(hesap.sifre ? { auth: { user: hesap.kullanici, pass: hesap.sifre } } : {}),
             connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000,
@@ -169,24 +168,5 @@ export class GondericiService {
         } finally {
             tasiyici.close();
         }
-    }
-
-    private async microsoftIle(ileti: Buffer, gonderen: string) {
-        const { M365_TENANT_ID: kiraci, M365_CLIENT_ID, M365_CLIENT_SECRET } = process.env, sinir = () => ({ signal: AbortSignal.timeout(30000) });
-        if (!this.jeton || this.jeton.bitis < Date.now()) {
-            const y = await fetch(`https://login.microsoftonline.com/${kiraci}/oauth2/v2.0/token`, {
-                method: 'POST', ...sinir(), body: new URLSearchParams({ grant_type: 'client_credentials', client_id: M365_CLIENT_ID!, client_secret: M365_CLIENT_SECRET!, scope: 'https://graph.microsoft.com/.default' }),
-            });
-            const veri: any = await y.json();
-            if (!y.ok) throw new Error(`Microsoft 365 oturumu açılamadı: ${veri.error_description ?? y.status}`);
-            this.jeton = { deger: veri.access_token, bitis: Date.now() + (veri.expires_in - 120) * 1000 };
-        }
-        const y = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(gonderen)}/sendMail`, {
-            method: 'POST', ...sinir(), headers: { Authorization: `Bearer ${this.jeton.deger}`, 'Content-Type': 'text/plain' }, body: ileti.toString('base64'),
-        });
-        if (y.ok) return;
-        if (y.status === 401) this.jeton = null;
-        const veri: any = await y.json().catch(() => ({}));
-        throw new Error(`Microsoft 365 e-postayı almadı: ${veri.error?.message ?? y.status}`);
     }
 }

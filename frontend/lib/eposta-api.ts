@@ -17,7 +17,7 @@ export interface GidenEposta {
     konu: string | null; kime: string[] | null; bilgi: string[];
 }
 export interface GidenListesi { items: GidenEposta[]; total: number; ozet: { gonderildi: number; bekliyor: number; gonderilemedi: number } }
-export interface BaglantiDurumu { yontem: 'SMTP' | 'MICROSOFT365' | null; sunucu: string | null; gonderen: string | null; etikGonderen: string | null; eksik: string[] }
+export interface BaglantiDurumu { yontem: 'SMTP' | 'MICROSOFT365' | null; sunucu: string | null; gonderen: string | null; etikGonderen: string | null; eksik: string[]; etikKutu: { yontem: 'IMAP' | 'MICROSOFT365' | null; sonOkuma: string | null; hata: string | null; bekleyen: number } }
 
 export const epostaApi = {
     metinler: () => cagir<MetinSatiri[]>('eposta/metinler', 'Metinler okunamadı.'),

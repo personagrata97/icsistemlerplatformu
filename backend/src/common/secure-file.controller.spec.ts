@@ -42,7 +42,8 @@ describe('SecureFileController', () => {
     const istek = (rol: string) => ({ user: rolKullanicisi(rol, { id: 'u1' }) });
     beforeEach(() => (fs.existsSync as jest.Mock).mockReturnValue(true));
 
-    it('etik ekini kurul üyesine doğrudan, inceleyiciye yalnızca atandığı bildirimde verir', async () => {
+    it('etik ekini kurul üyesine, inceleyiciye yalnızca beyan verdiği bildirimde verir, adı geçene vermez', async () => {
+      prisma.ethicsReport.count.mockResolvedValueOnce(1);
       await expect(controller.getEthicsFileAuthenticated('e.pdf', mockResponse, istek(ROL.ETIK_KURULU))).resolves.toBeInstanceOf(StreamableFile);
       expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'application/pdf' });
       prisma.ethicsReport.count.mockResolvedValue(0);

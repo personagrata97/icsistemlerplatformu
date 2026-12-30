@@ -2,6 +2,7 @@ import { AkisIslemi } from './akis';
 import { DENETIM_ISLEMLERI } from '../audit/denetim-akisi';
 import { DENETIM } from '../audit/denetim-durumu';
 import { BULGU, BULGU_ISLEMLERI } from '../audit/finding-workflow';
+import { ETIK, ETIK_ISLEMLERI } from '../audit/etik-akisi';
 import { KAGIT, KAGIT_ISLEMLERI } from '../audit/kagit/kagit-akisi';
 import { PLAN, PLAN_ISLEMLERI } from '../audit/plan/plan-akisi';
 import { ADIM, ADIM_ISLEMLERI, PROGRAM, PROGRAM_ISLEMLERI } from '../audit/program/program-akisi';
@@ -40,6 +41,7 @@ const AKISLAR: { ad: string; tablo: Tablo; durumlar: Record<string, string>; bek
     { ad: 'Test adımı', tablo: ADIM_ISLEMLERI, durumlar: ADIM, bekleyen: { [ADIM.ONAYDA]: ['GERI_CEK', 'REVIZYON_ISTE'] }, sonuclanan: { [ADIM.ONAYLANDI]: 'YENIDEN_AC' } },
     { ad: 'Çalışma kâğıdı', tablo: KAGIT_ISLEMLERI, durumlar: KAGIT, bekleyen: { [KAGIT.INCELENDI]: ['REVIZYON_ISTE'] }, sonuclanan: { [KAGIT.ONAYLANDI]: 'YENIDEN_AC' } },
     { ad: 'Örneklem', tablo: ORNEKLEM_ISLEMLERI, durumlar: ORNEKLEM, bekleyen: {}, sonuclanan: { [ORNEKLEM.TAMAMLANDI]: 'YENIDEN_AC', [ORNEKLEM.BULGUDA]: 'YENIDEN_AC' } },
+    { ad: 'Etik bildirim', tablo: ETIK_ISLEMLERI, durumlar: ETIK, bekleyen: { [ETIK.BEYANDA]: ['ATAMAYI_DEGISTIR'], [ETIK.ONAYDA]: ['SONUCU_GERI_CEK', 'IADE_ET'] }, sonuclanan: { [ETIK.KAPANDI]: 'YENIDEN_AC' } },
     { ad: 'Kontrol testi', tablo: TEST_ISLEMLERI, durumlar: TEST, bekleyen: { [TEST.ONAYDA]: ['GERI_AL', 'IADE_ET'] }, sonuclanan: { [TEST.ONAYLANDI]: 'YENIDEN_AC' } },
     {
         ad: 'Kontrol eksikliği', tablo: EKSIKLIK_ISLEMLERI, durumlar: EKSIKLIK,

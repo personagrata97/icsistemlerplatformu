@@ -29,6 +29,7 @@
         "demo:roller": "ts-node prisma/demo-roller.ts"
     },
     "dependencies": {
+        "@kenjiuno/msgreader": "^1.29.0",
         "@langchain/community": "^1.1.17",
         "@langchain/core": "^1.1.27",
         "@nestjs-modules/mailer": "^2.0.2",
@@ -53,6 +54,7 @@
         "docxtemplater": "^3.68.2",
         "exceljs": "^4.4.0",
         "helmet": "^8.1.0",
+        "iconv-lite": "^0.4.24",
         "imap": "^0.8.19",
         "langchain": "^1.2.25",
         "ldapjs": "^3.0.7",

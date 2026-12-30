@@ -30,6 +30,7 @@ import { SablonService } from './kagit/sablon.service';
 
 import { EthicsController } from './ethics.controller';
 import { EthicsService } from './ethics.service';
+import { EtikIncelemeService } from './etik-inceleme.service';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTeamService } from './audit-team.service';
@@ -94,6 +95,7 @@ import { CompanyDocumentService } from './company-document.service';
         DenetimBelgeleriService,
         SablonService,
         EthicsService,
+        EtikIncelemeService,
         BulguTakibiService,
         DataRetentionService,
         FindingService,
@@ -110,6 +112,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EthicsService],
+    exports: [FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EtikIncelemeService],
 })
 export class AuditModule { }

@@ -1,168 +1,109 @@
-import { Controller, Get, Post, Body, Param, Headers, Request, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
-import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
-import { secenekler } from '../common/listeler/listeler';
-import { GerekceDto } from '../common/gerekce.dto';
-import { EthicsService } from './ethics.service';
+import { Body, Controller, Get, Headers, Param, Post, Put, Query, UploadedFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../common/current-user.decorator';
+import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor';
+import { secenekler } from '../common/listeler/listeler';
+import {
+    ElleEtikBildirimDto, EtikAtamaDto, EtikBeyanDto, EtikBildirimDto, EtikBilgisiDto, EtikGizlemeDto, EtikIslemDto, EtikKapatmaDto, EtikListesiDto, EtikMesajiDto, EtikMetniDto, EtikSonucuDto, IncelemedenKapatDto,
+} from './dto/ethics.dto';
+import { EN_BUYUK_EK, EN_COK_EK } from './etik-ekleri';
+import { EtikIncelemeService } from './etik-inceleme.service';
+import { EthicsService } from './ethics.service';
 
+type Dosya = Express.Multer.File;
+const sinir = (istek: number) => Throttle({ default: { limit: istek, ttl: 60000 } });
+const Gorenler = () => RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED');
+const Kaydedenler = () => RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:INVESTIGATE');
+const Calisanlar = () => RequirePermissions('ETHICS:INVESTIGATE', 'ETHICS:ASSIGN');
+const TekDosya = (fileSize: number) => UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize, files: 1 } }));
+/** Girişsiz sayfadan yüklenen dosya */
+const DISARIDAN_EN_BUYUK = 10 * 1024 * 1024;
+
+/** Takip kodu adreste taşınmaz (sunucu ve vekil günlüklerine düşmesin diye), X-Takip-Kodu başlığında gelir. */
 @Controller('audit/ethics')
 export class EthicsController {
-    constructor(private readonly ethicsService: EthicsService) { }
+    constructor(private readonly bildirimler: EthicsService, private readonly inceleme: EtikIncelemeService) { }
 
-    @Public()
-    @Throttle({ default: { limit: 5, ttl: 60000 } })
-    @Post()
-    async createReport(@Body() body: EtikBildirimDto) {
-        const { trackingCode, status } = await this.ethicsService.createReport(body);
-        return { trackingCode, status };
-    }
+    // ---- Etik Hat sayfası (girişsiz) ----
 
-    /** Girişsiz bildirim formunun konu listesi */
-    @Public()
-    @Get('konular')
+    @Post() @Public() @sinir(5)
+    bildir(@Body() dto: EtikBildirimDto) { return this.bildirimler.createReport(dto); }
+
+    @Get('konular') @Public()
     konular() { return secenekler('ETIK_KONU').filter(k => k.aktif).map(k => k.ad); }
 
-    /** Telefonla, dilekçeyle ya da yüz yüze gelen bildirimin kaydı; kaynağı yalnızca buradan seçilebilir. */
-    @Post('manual')
-    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:INVESTIGATE')
-    async elleKaydet(@Body() body: ElleEtikBildirimDto, @Request() req: any) {
-        const { trackingCode, status } = await this.ethicsService.elleKaydet(body, req.user);
-        return { trackingCode, status };
+    @Get('query') @Public() @sinir(15)
+    sorgula(@Headers('x-takip-kodu') kod: string) { return this.bildirimler.queryReportByCode(kod); }
+
+    @Post('query/message') @Public() @sinir(10)
+    sahibininMesaji(@Headers('x-takip-kodu') kod: string, @Body() dto: EtikMesajiDto) { return this.bildirimler.sahibininMesaji(kod, dto.metin); }
+
+    @Post('query/evidence') @Public() @sinir(10) @TekDosya(DISARIDAN_EN_BUYUK)
+    sahibininEki(@Headers('x-takip-kodu') kod: string, @UploadedFile() dosya: Dosya) { return this.bildirimler.sahibininEki(kod, dosya); }
+
+    // ---- Elle kayıt ----
+
+    @Post('manual') @Kaydedenler()
+    @UseInterceptors(FileFieldsInterceptor([{ name: 'eposta', maxCount: 1 }, { name: 'ekler', maxCount: EN_COK_EK }], { storage: memoryStorage(), limits: { fileSize: EN_BUYUK_EK } }))
+    elleKaydet(@Body() dto: ElleEtikBildirimDto, @UploadedFiles() dosyalar: { eposta?: Dosya[]; ekler?: Dosya[] }, @CurrentUser() user: any) {
+        return this.bildirimler.elleKaydet(dto, { eposta: dosyalar?.eposta?.[0], ekler: dosyalar?.ekler }, user);
     }
 
-    // Takip kodu adreste taşınmaz (sunucu ve vekil günlüklerine düşmesin diye), X-Takip-Kodu başlığında gelir.
-    @Public()
-    @Throttle({ default: { limit: 15, ttl: 60000 } })
-    @Get('query')
-    async queryByCode(@Headers('x-takip-kodu') code: string) {
-        return this.ethicsService.queryReportByCode(code);
-    }
+    @Post('manual/eposta') @Kaydedenler() @TekDosya(EN_BUYUK_EK)
+    epostayiOku(@UploadedFile() dosya: Dosya) { return this.bildirimler.epostayiOku(dosya); }
 
-    @Public()
-    @Throttle({ default: { limit: 10, ttl: 60000 } })
-    @Post('query/message')
-    async reporterMessage(@Headers('x-takip-kodu') code: string, @Body('content') content: string) {
-        if (!content || !content.trim()) {
-            throw new BadRequestException('Mesaj içeriği boş olamaz.');
-        }
-        if (content.length > 2000) {
-            throw new BadRequestException('Mesaj içeriği maksimum 2000 karakter olabilir.');
-        }
-        return this.ethicsService.addMessage(await this.ethicsService.findIdByCode(code), content.trim(), null, true);
-    }
+    // ---- İnceleme ----
 
-    @Public()
-    @Throttle({ default: { limit: 10, ttl: 60000 } })
-    @Post('query/evidence')
-    @UseInterceptors(FileInterceptor('file', {
-        storage: diskStorage({
-            destination: './private_uploads/ethics', // Secure storage
-            filename: (req, file, cb) => {
-                const randomName = Array(32).fill(null).map(() => (Math.round(Math.random() * 16)).toString(16)).join('');
-                cb(null, `${randomName}${extname(file.originalname)}`);
-            }
-        }),
-        limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB Maksimum
-        fileFilter: (req, file, cb) => {
-            const allowed = [
-                'application/pdf',
-                'image/jpeg',
-                'image/png',
-                'application/msword',
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'application/vnd.ms-excel',
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            ];
-            if (allowed.includes(file.mimetype)) {
-                cb(null, true);
-            } else {
-                cb(new BadRequestException('Yalnızca PDF, Word, Excel, JPG ve PNG dosyaları yüklenebilir.'), false);
-            }
-        }
-    }))
-    async uploadPublicEvidence(@Headers('x-takip-kodu') code: string, @UploadedFile() file: any) {
-        if (!file) throw new BadRequestException('Dosya seçin.');
-        const { fileName, fileSize } = await this.ethicsService.addEvidence(await this.ethicsService.findIdByCode(code), file);
-        return { fileName, fileSize };
-    }
+    @Get() @Gorenler() @GoruntulemeKaydi('ETHICS')
+    liste(@Query() f: EtikListesiDto, @CurrentUser() user: any) { return this.inceleme.listele(f, user); }
 
-    @Get()
-    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED')
-    async getReports(@Query() query: any, @Request() req: any) {
-        return this.ethicsService.getReports(query, req.user);
-    }
+    @Get(':id') @Gorenler() @GoruntulemeKaydi('ETHICS')
+    getir(@Param('id') id: string, @CurrentUser() user: any) { return this.inceleme.getir(id, user); }
 
-    @Get('stats')
-    @RequirePermissions('ETHICS:VIEW_ALL')
-    async getStats() {
-        return this.ethicsService.getReportStats();
-    }
+    @Get(':id/adaylar') @RequirePermissions('ETHICS:ASSIGN')
+    adaylar(@Param('id') id: string, @CurrentUser() user: any) { return this.inceleme.adaylar(id, user); }
 
-    @Post(':id/assign')
-    @RequirePermissions('ETHICS:ASSIGN')
-    async assignReport(
-        @Param('id') id: string,
-        @Body('assigneeId') assigneeId: string,
-        @Body('conflictDeclared') conflictDeclared: boolean,
-        @Request() req: any
-    ) {
-        return this.ethicsService.assignReport(id, assigneeId, conflictDeclared ?? false, req.user.id);
-    }
+    @Get(':id/yetkililer') @RequirePermissions('ETHICS:ASSIGN')
+    yetkililer(@Param('id') id: string, @CurrentUser() user: any) { return this.inceleme.yetkililer(id, user); }
 
-    @Post(':id/declare-conflict')
-    @RequirePermissions('ETHICS:INVESTIGATE')
-    async declareConflict(@Param('id') id: string, @Request() req: any) {
-        return this.ethicsService.declareConflict(id, req.user.id);
-    }
+    @Get(':id/baglanabilir') @RequirePermissions('ETHICS:INVESTIGATE')
+    baglanabilir(@Param('id') id: string, @CurrentUser() user: any) { return this.inceleme.baglanabilir(id, user); }
 
-    @Post(':id/status')
-    @RequirePermissions('ETHICS:INVESTIGATE')
-    async updateStatus(@Param('id') id: string, @Body('status') status: string, @Request() req: any) {
-        return this.ethicsService.updateStatus(id, status, req.user);
-    }
+    /** Kimin hangi işlemi yapabileceğini iş akışı denetler. */
+    @Post(':id/islem') @Gorenler()
+    islem(@Param('id') id: string, @Body() dto: EtikIslemDto, @CurrentUser() user: any) { return this.inceleme.islem(id, dto, user); }
 
-    @Post(':id/notes')
-    @RequirePermissions('ETHICS:INVESTIGATE')
-    async updateNotes(@Param('id') id: string, @Body('notes') notes: string, @Request() req: any) {
-        return this.ethicsService.updateInternalNotes(id, notes, req.user);
-    }
+    @Post(':id/ata') @RequirePermissions('ETHICS:ASSIGN')
+    ata(@Param('id') id: string, @Body() dto: EtikAtamaDto, @CurrentUser() user: any) { return this.inceleme.ata(id, dto, user); }
 
-    @Post(':id/close')
-    @RequirePermissions('ETHICS:CLOSE')
-    async closeReport(
-        @Param('id') id: string,
-        @Body() body: {
-            investigationOutcome: string;
-            closingSummary: string;
-            disciplinaryAction: boolean;
-            disciplinaryActionDetails?: string;
-            linkedAuditIds?: string[];
-        },
-        @Request() req: any
-    ) {
-        return this.ethicsService.closeReport(id, body, req.user);
-    }
+    @Post(':id/beyan') @RequirePermissions('ETHICS:INVESTIGATE')
+    beyan(@Param('id') id: string, @Body() dto: EtikBeyanDto, @CurrentUser() user: any) { return this.inceleme.beyan(id, dto, user); }
 
-    @Post(':id/yeniden-ac')
-    @RequirePermissions('ETHICS:CLOSE')
-    yenidenAc(@Param('id') id: string, @Body() dto: GerekceDto, @Request() req: any) {
-        return this.ethicsService.yenidenAc(id, dto.gerekce, req.user);
-    }
+    @Post(':id/sonuc') @RequirePermissions('ETHICS:INVESTIGATE')
+    sonuc(@Param('id') id: string, @Body() dto: EtikSonucuDto, @CurrentUser() user: any) { return this.inceleme.sonucSun(id, dto, user); }
 
-    @Post(':id/message')
-    @RequirePermissions('ETHICS:INVESTIGATE')
-    async addMessage(@Param('id') id: string, @Body('content') content: string, @Request() req: any) {
-        return this.ethicsService.addMessage(id, content, req.user, false);
-    }
+    @Post(':id/incelemeden-kapat') @RequirePermissions('ETHICS:ASSIGN')
+    incelemedenKapat(@Param('id') id: string, @Body() dto: IncelemedenKapatDto, @CurrentUser() user: any) { return this.inceleme.incelemedenKapat(id, dto, user); }
 
-    @Get(':id/history')
-    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED')
-    async getHistory(@Param('id') id: string, @Request() req: any) {
-        return this.ethicsService.getReportWithHistory(id, req.user);
-    }
+    @Post(':id/kapat') @RequirePermissions('ETHICS:CLOSE')
+    kapat(@Param('id') id: string, @Body() dto: EtikKapatmaDto, @CurrentUser() user: any) { return this.inceleme.kapat(id, dto, user); }
+
+    @Put(':id') @RequirePermissions('ETHICS:ASSIGN')
+    bilgi(@Param('id') id: string, @Body() dto: EtikBilgisiDto, @CurrentUser() user: any) { return this.inceleme.bilgiDuzenle(id, dto, user); }
+
+    @Put(':id/gizlenenler') @RequirePermissions('ETHICS:ASSIGN')
+    gizlenenler(@Param('id') id: string, @Body() dto: EtikGizlemeDto, @CurrentUser() user: any) { return this.inceleme.gizlemeyiDuzenle(id, dto, user); }
+
+    @Post(':id/mesaj') @Calisanlar()
+    mesaj(@Param('id') id: string, @Body() dto: EtikMesajiDto, @CurrentUser() user: any) { return this.inceleme.mesaj(id, dto.metin, user); }
+
+    @Post(':id/not') @Calisanlar()
+    not(@Param('id') id: string, @Body() dto: EtikMetniDto, @CurrentUser() user: any) { return this.inceleme.not(id, dto.metin, user); }
+
+    @Post(':id/belge') @Calisanlar() @TekDosya(EN_BUYUK_EK)
+    belge(@Param('id') id: string, @UploadedFile() dosya: Dosya, @CurrentUser() user: any) { return this.inceleme.belge(id, dosya, user); }
 }

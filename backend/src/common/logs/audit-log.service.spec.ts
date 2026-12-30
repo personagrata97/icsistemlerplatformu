@@ -107,19 +107,19 @@ describe('AuditLogService', () => {
 
 describe('GET /logs', () => {
     const servis: any = { getLogs: jest.fn().mockReturnValue('kayıtlar') };
-    const uc = new LogsController(servis, {} as any);
+    const uc = new LogsController(servis, {} as any, { ethicsReport: { findMany: async () => [{ id: 'gizli', messages: [], evidences: [], investigationNotes: [] }] } } as any);
     const kullanici = (...kodlar: string[]) => ({ user: { id: 'u', permissions: kodlar.map(k => ({ module: k.split(':')[0], action: k.split(':')[1], scope: 'ALL' })) } });
 
-    it('her modül kendi yetkisini ister', () => {
-        expect(() => uc.getLogs('risk', {}, kullanici('AUDIT:LOG_VIEW'))).toThrow(ForbiddenException);
-        expect(uc.getLogs('risk', {}, kullanici('RISK:LOG_VIEW'))).toBe('kayıtlar');
-        expect(() => uc.getLogs('etik', {}, kullanici('AUDIT:LOG_VIEW'))).toThrow(BadRequestException);
+    it('her modül kendi yetkisini ister', async () => {
+        await expect(uc.getLogs('risk', {}, kullanici('AUDIT:LOG_VIEW'))).rejects.toThrow(ForbiddenException);
+        expect(await uc.getLogs('risk', {}, kullanici('RISK:LOG_VIEW'))).toBe('kayıtlar');
+        await expect(uc.getLogs('etik', {}, kullanici('AUDIT:LOG_VIEW'))).rejects.toThrow(BadRequestException);
     });
 
-    it('etik kayıtları yalnızca bütün bildirimleri görebilen kullanıcıya eklenir', () => {
-        uc.getLogs('audit', {}, kullanici('AUDIT:LOG_VIEW'));
-        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, []);
-        uc.getLogs('audit', {}, kullanici('AUDIT:LOG_VIEW', 'ETHICS:VIEW_ALL'));
-        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, ['ethics']);
+    it('etik kayıtları yalnızca bütün bildirimleri görebilen kullanıcıya eklenir, adının geçtiği bildirimler çıkarılır', async () => {
+        await uc.getLogs('audit', {}, kullanici('AUDIT:LOG_VIEW'));
+        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, [], []);
+        await uc.getLogs('audit', {}, kullanici('AUDIT:LOG_VIEW', 'ETHICS:VIEW_ALL'));
+        expect(servis.getLogs).toHaveBeenLastCalledWith('audit', {}, ['ethics'], ['gizli']);
     });
 });

@@ -3,6 +3,8 @@ import { RISK_KANITI } from '../alert-system/alert.service';
 import { UYARI, UYARI_ADI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util';
 import { DENETIM } from '../audit/denetim-durumu';
+import { ETIK } from '../audit/etik-akisi';
+import { gorebilir } from '../audit/etik-gizlilik';
 import { ACIK_SAYILMAYAN } from '../audit/finding-workflow';
 import { PanelService, type PanelIsi } from '../audit/panel/panel.service';
 import { yetkiliMi } from '../auth/permission.util';
@@ -61,13 +63,13 @@ export class IslerimService {
                 where: { finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user), benim] } }, orderBy: { terminTarihi: 'asc' }, take: EN_COK,
                 select: { id: true, aksiyonTanimi: true, durum: true, terminTarihi: true, findingId: true, finding: { select: { code: true, department: true, risk: true } } },
             }),
-            this.prisma.ethicsReport.findMany({ where: { assigneeId: id }, orderBy: { created_at: 'desc' }, take: EN_COK, select: { id: true, recordNo: true, type: true, status: true } }),
+            this.prisma.ethicsReport.findMany({ where: { AND: [gorebilir(id), { assigneeId: id }] }, orderBy: { created_at: 'desc' }, take: EN_COK, select: { id: true, recordNo: true, type: true, status: true } }),
         ]);
         const kayitlar: Kaydim[] = [
             ...denetimler.map(d => ({ id: d.id, tur: 'Denetim', kod: d.auditCode, baslik: d.title, birim: d.AuditableUnit?.name ?? d.department, risk: d.riskLevel, durum: d.status, termin: d.plannedEndDate, bitti: ([DENETIM.TAMAMLANDI, DENETIM.IPTAL] as string[]).includes(d.status), yol: `/audit/audits/${d.id}` })),
             ...bulgular.map(b => ({ id: b.id, tur: 'Bulgu', kod: b.code, baslik: b.title, birim: b.department, risk: b.risk, durum: b.status, termin: b.dueDate, bitti: ACIK_SAYILMAYAN.includes(b.status), yol: `/audit/findings/${b.id}` })),
             ...aksiyonlar.map(a => ({ id: a.id, tur: 'Aksiyon', kod: a.finding.code, baslik: a.aksiyonTanimi, birim: a.finding.department, risk: a.finding.risk, durum: AKSIYON_ADI[a.durum] ?? a.durum, termin: a.terminTarihi, bitti: AKSIYON_BITTI.includes(a.durum), yol: `/audit/findings/${a.findingId}` })),
-            ...etik.map(e => ({ id: e.id, tur: 'Etik Bildirim', kod: e.recordNo, baslik: e.type, birim: null, risk: null, durum: e.status, termin: null, bitti: e.status === 'Kapatıldı', yol: `/audit/ethics?id=${e.id}` })),
+            ...etik.map(e => ({ id: e.id, tur: 'Etik Bildirim', kod: e.recordNo, baslik: e.type, birim: null, risk: null, durum: e.status, termin: null, bitti: e.status === ETIK.KAPANDI, yol: `/audit/ethics/${e.id}` })),
         ];
         return { isler, kayitlar };
     }

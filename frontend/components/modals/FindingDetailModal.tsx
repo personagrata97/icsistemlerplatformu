@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Calendar, CheckCircle, FileText, History, Search, Shield, Tag, User } from 'lucide-react';
+import { Calendar, CheckCircle, FileText, History, Shield, Tag, User } from 'lucide-react';
 import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
 import BulguIslemleri from '@/components/audit/finding/BulguIslemleri';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
@@ -63,14 +63,6 @@ export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti
                 <div>
                     <div className="flex items-center gap-3 mb-1">
                         {finding.code && <CodeBadge code={finding.code} />}
-                        {finding.linkedEthicsReportId && (
-                            <Link
-                                href={`/audit/ethics?id=${finding.linkedEthicsReportId}`}
-                                className="flex items-center gap-1 text-2xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-200 hover:bg-blue-100 transition-colors tracking-tight"
-                            >
-                                <Search size={12} /> Etik Raporu Bağlantılı
-                            </Link>
-                        )}
                         <StatusBadge value={finding.status} size="sm" />
                     </div>
                     <h2 className="text-xl font-bold text-slate-900 leading-tight">

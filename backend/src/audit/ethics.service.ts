@@ -1,51 +1,41 @@
-import { NumaraService } from '../common/numara/numara.service';
-import { AuditLogService } from '../common/logs/audit-log.service';
-import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, InternalServerErrorException, OnModuleInit } from '@nestjs/common';
-import { ZamanlanmisGorev } from '../common/request-context';
-import { CronExpression } from '@nestjs/schedule';
-import * as fs from 'fs';
-import * as path from 'path';
-import { randomUUID } from 'crypto';
+import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { varsayilani } from '../common/listeler/listeler';
-import { PrismaService } from '../common/prisma.service';
-import { epostaEkle } from '../eposta/kuyruk';
-import { ETIK_EPOSTA, GelenEposta } from '../eposta/gelen.service';
-import { kalanGun } from '../common/is-gunu';
-import { validateUploadedFileSecurity } from '../common/file-security.validator';
-import { NotificationService } from '../common/notification/notification.service';
+import { CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
-import { sifrele, sifreCoz, sifreliMi, SIFRE_COZULEMEDI } from '../common/field-crypto';
-import { TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './ethics-code.util';
-import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
-import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
-import { aramaKosulu } from '../common/arama';
-import { tarihYaz } from '../common/tarih';
+import { simpleParser } from 'mailparser';
+import { yetkiliMi } from '../auth/permission.util';
+import { epostaDosyasiniOku, EpostaDosyasi, emlOku } from '../common/eposta-dosyasi';
+import { sifrele, sifreCoz, sifreliMi } from '../common/field-crypto';
+import { gunAnahtari, kalanGun } from '../common/is-gunu';
+import { varsayilani } from '../common/listeler/listeler';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { bildir } from '../common/notification/bildir';
+import { NumaraService } from '../common/numara/numara.service';
+import { PrismaService } from '../common/prisma.service';
+import { ZamanlanmisGorev } from '../common/request-context';
+import { ETIK_EPOSTA, GelenEposta } from '../eposta/gelen.service';
+import { epostaEkle } from '../eposta/kuyruk';
+import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
+import { TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './ethics-code.util';
+import { ETIK } from './etik-akisi';
+import { dosyaAdi, ekiSakla, EN_BUYUK_EK, EN_COK_EK, EtikEki } from './etik-ekleri';
+import { etikYetkilileri, gorebilir } from './etik-gizlilik';
+import { etikAdresi, EtikIncelemeService, etikSonGunu } from './etik-inceleme.service';
 
 /** Veritabanında şifreli duran bildirim alanları. */
-const SIFRELI_ALANLAR = ['name', 'email', 'phone', 'description', 'closingSummary', 'disciplinaryActionDetails', 'internalNotes'] as const;
-const dosyaAdi = (yol: string) => yol.split(/[\\/]/).pop() || '';
+const SIFRELI_ALANLAR = ['name', 'email', 'phone', 'description', 'closingSummary', 'disciplinaryActionDetails', 'internalNotes', 'adiGecenler'] as const;
+/** Bildirim sahibinin takip koduyla ekleyebileceği toplam dosya */
+const SAHIBININ_EK_SINIRI = 20;
+const ILETILMIS = /^\s*(?:fwd?|[iİ]lt|yönl)\s*:/i;
+type YeniBildirim = Omit<Prisma.EthicsReportUncheckedCreateInput, 'trackingCode' | 'recordNo' | 'status' | 'slaDeadline' | 'priority'>;
+interface AcilanBildirim { id: string; recordNo: string | null; trackingCode: string }
 
+/** Bildirimlerin kayda alınması: Etik Hat sayfası, Etik Hat e-postası, elle kayıt ve bildirim sahibinin takip koduyla yaptıkları. */
 @Injectable()
 export class EthicsService implements OnModuleInit {
     private readonly logger = new Logger(EthicsService.name);
 
-    constructor(
-        private prisma: PrismaService,
-        private notificationService: NotificationService,
-        private auditLogService: AuditLogService,
-        private numaralar: NumaraService,
-    ) { }
-
-    // SLA days based on priority
-    private readonly slaDays: Record<string, number> = {
-        'Kritik': 7,
-        'Yüksek': 15,
-        'Orta': 30,
-        'Düşük': 45
-    };
+    constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private numaralar: NumaraService, private inceleme: EtikIncelemeService) { }
 
     private maskText(text: string | null | undefined): string | null {
         if (!text) return null;
@@ -88,680 +78,283 @@ export class EthicsService implements OnModuleInit {
         if (eskiler.length) this.logger.log(`${eskiler.length} eski etik bildirim yeni kayıt düzenine geçirildi.`);
     }
 
-    /** Kurum içine dönen bildirim: şifreli alanlar açılır, takip kodunun özeti ve e-posta kimliği çıkarılır. */
-    private bildirimDisi<T extends Record<string, any>>(kayit: T) {
-        const { trackingCode: _kod, emailMessageId: _eposta, emailThreadId: _dizi, ...alanlar } = kayit;
-        const sonuc: Record<string, any> = alanlar;
-        for (const alan of SIFRELI_ALANLAR) if (alan in sonuc) sonuc[alan] = sifreCoz(sonuc[alan]);
-        return sonuc as Omit<T, 'trackingCode' | 'emailMessageId' | 'emailThreadId'>;
-    }
-
     /** Bildirimi yazar. Aynı anda gelen bildirimlerde kayıt numarası çakışırsa yeni numarayla yeniden dener. */
-    private async bildirimYaz(alanlar: Omit<Prisma.EthicsReportUncheckedCreateInput, 'trackingCode' | 'recordNo' | 'status' | 'slaDeadline'>) {
-        const slaDeadline = new Date();
-        slaDeadline.setDate(slaDeadline.getDate() + (this.slaDays[alanlar.priority] || 30));
+    private async bildirimYaz(alanlar: YeniBildirim): Promise<AcilanBildirim> {
+        // Önceliği, inceleyecek kişiyi seçen yetkili belirler. O ana kadar süre orta önceliğe göre işler.
+        const priority = 'Orta', slaDeadline = etikSonGunu(priority, alanlar.gelisTarihi ? new Date(alanlar.gelisTarihi) : new Date());
         for (let deneme = 1; ; deneme++) {
             const trackingCode = takipKoduUret();
             try {
                 const kayit = await this.prisma.ethicsReport.create({
                     data: {
-                        ...alanlar,
-                        ...Object.fromEntries(SIFRELI_ALANLAR.filter(a => alanlar[a]).map(a => [a, sifrele(alanlar[a] as string)])),
-                        status: 'Yeni',
-                        slaDeadline,
-                        trackingCode: takipKoduOzeti(trackingCode),
-                        recordNo: await this.numaralar.sonraki('ETIK_BILDIRIM'),
+                        ...alanlar, ...Object.fromEntries(SIFRELI_ALANLAR.filter(a => alanlar[a]).map(a => [a, sifrele(alanlar[a] as string)])),
+                        status: ETIK.YENI, priority, slaDeadline, trackingCode: takipKoduOzeti(trackingCode), recordNo: await this.numaralar.sonraki('ETIK_BILDIRIM'),
                     } as Prisma.EthicsReportUncheckedCreateInput,
                 });
                 // Kodun kendisi yalnızca bu dönüşte vardır; bildirim sahibine iletilir, saklanmaz.
-                return { id: kayit.id, recordNo: kayit.recordNo, status: kayit.status, trackingCode };
+                return { id: kayit.id, recordNo: kayit.recordNo, trackingCode };
             } catch (e: any) {
                 if (e?.code !== 'P2002' || deneme >= 10) throw e;
             }
         }
     }
 
-    /** Etik Hat formundan gelen bildirim; form girişsiz olduğu için kaynağını gönderen belirleyemez. */
-    createReport = (data: EtikBildirimDto) => this.bildirimAc(data, data.anonymous ?? true, 'Etik Hat', 'ANONYMOUS');
-
-    /** Adı yazılmayan bildirim isimsiz sayılır. */
-    elleKaydet = ({ source, ...data }: ElleEtikBildirimDto, user: any) => this.bildirimAc(data, !data.name?.trim(), source, user.displayName || user.username);
-
-    private async bildirimAc(data: EtikBildirimDto, anonymous: boolean, source: string, kaydeden: string) {
-        let bildirim: { id: string; recordNo: string | null; status: string; trackingCode: string };
-        try {
-            bildirim = await this.bildirimYaz({
-                type: data.type,
-                anonymous,
-                // Anonim bildirimde kimlik alanları gönderilmiş olsa bile saklanmaz.
-                name: anonymous ? null : data.name,
-                email: anonymous ? null : data.email,
-                phone: anonymous ? null : data.phone,
-                description: data.description,
-                priority: data.priority || 'Orta',
-                source,
-            });
-        } catch (error: any) {
-            // Bildirimin içeriği sunucu günlüğüne yazılmaz.
-            this.logger.error('Etik bildirim kaydedilemedi', error?.code || error?.name);
-            throw new InternalServerErrorException('Bildiriminiz kaydedilemedi. Daha sonra yeniden deneyin.');
-        }
-
-        await this.prisma.auditLog.create({
-            data: { action: 'ETHICS_SUBMITTED', details: `Etik bildirim kaydedildi. Geliş yolu: ${source}.`, user: kaydeden, targetType: 'ETHICS', targetId: bildirim.id },
-        });
-        try {
-            await this.yeniBildirimiDuyur(bildirim.recordNo);
-            if (!anonymous && data.email) await this.alindiYaz(data.email, bildirim);
-        } catch (hata) {
-            this.logger.error('Etik bildirimin haberi verilemedi', hata);
-        }
-        return bildirim;
-    }
-
-    /**
-     * Bütün bildirimleri görme yetkisi olmayan inceleyici yalnızca kendisine atanan bildirime erişir.
-     * Bildirim üzerinde işlem yapabilmesi için çıkar çatışması olmadığını da beyan etmiş olmalıdır.
-     */
-    private async bildirimeErisim(id: string, user: any, islemMi = false): Promise<void> {
-        const bildirim = await this.prisma.ethicsReport.findUnique({ where: { id }, select: { assigneeId: true, assigneeConflictDeclared: true } });
-        if (!bildirim) throw new NotFoundException('Bildirim bulunamadı');
-        const atanan = bildirim.assigneeId === user.id;
-        if (!atanan && !yetkiliMi(user, 'ETHICS:VIEW_ALL')) {
-            throw new ForbiddenException('Yalnızca size atanan etik bildirimlere erişebilirsiniz.');
-        }
-        if (islemMi && atanan && !bildirim.assigneeConflictDeclared) {
-            throw new ForbiddenException('İşlem yapabilmek için önce bu bildirimle ilgili çıkar çatışmanız olmadığını beyan etmelisiniz.');
+    /** Bildirimin içeriği sunucu günlüğüne hiçbir zaman yazılmaz. */
+    private async bildirimAc(alanlar: YeniBildirim): Promise<AcilanBildirim> {
+        try { return await this.bildirimYaz(alanlar); } catch (hata: any) {
+            this.logger.error('Etik bildirim kaydedilemedi', hata?.code || hata?.name);
+            throw new InternalServerErrorException('Bildirim kaydedilemedi. Daha sonra yeniden deneyin.');
         }
     }
 
-    async getReports(filters: any, user: any) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(filters);
-        const where: any = yetkiliMi(user, 'ETHICS:VIEW_ALL') ? {} : { assigneeId: user.id };
-        if (filters?.status) where.status = filters.status;
-        if (filters?.priority) where.priority = filters.priority;
-        Object.assign(where, aramaKosulu(filters?.search, ['recordNo', 'type']));
+    private log = (id: string, action: string, details: string, user: string) => this.kayitlar.createLog({ action, details, user, targetType: 'ETHICS', targetId: id });
 
-        const [reports, total] = await Promise.all([
-            this.prisma.ethicsReport.findMany({
-                where,
-                skip,
-                take,
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
-                include: {
-                    reporter: { select: { id: true, displayName: true } },
-                    assignee: { select: { id: true, displayName: true, title: true } },
-                    _count: { select: { linkedAudits: true } },
-                }
-            }),
-            this.prisma.ethicsReport.count({ where })
-        ]);
-
-        const items = reports.map(r => this.bildirimDisi(r));
-
-        return buildPaginatedResponse(items, total, page, pageSize);
+    /** Önce adı geçen yetkililere kapatılır, haber ondan sonra gider. */
+    private async duyur({ id, recordNo }: AcilanBildirim) {
+        await this.inceleme.adiGecenleriGizle(id);
+        await this.inceleme.yetkililereBildir(id, 'ETHICS:ASSIGN', 'Yeni etik bildirim', `${recordNo ?? 'Kayıt'}: inceleyecek kişiyi seçin.`);
     }
 
-    async getReportStats() {
-        const total = await this.prisma.ethicsReport.count();
-        const open = await this.prisma.ethicsReport.count({ where: { status: 'Yeni' } });
-        const investigating = await this.prisma.ethicsReport.count({ where: { status: 'İnceleniyor' } });
-        const closed = await this.prisma.ethicsReport.count({ where: { status: 'Kapatıldı' } });
+    private alindiYaz = (adres: string, b: AcilanBildirim, yanitlanan?: string) =>
+        epostaEkle(this.prisma, 'ETIK_ALINDI', { kime: [adres], alanlar: { 'Takip Kodu': b.trackingCode }, yol: '/ethics', yanitlanan, hedef: { tur: 'ETHICS', id: b.id } });
 
-        // Category breakdown
-        const byCategory = await this.prisma.ethicsReport.groupBy({
-            by: ['type'],
-            _count: { type: true }
-        });
-
-        // Outcome breakdown (Results of closed cases)
-        const byOutcome = await this.prisma.ethicsReport.groupBy({
-            by: ['investigationOutcome'],
-            where: { status: 'Kapatıldı', investigationOutcome: { not: null } },
-            _count: { investigationOutcome: true }
-        });
-
-        // Recent reports
-        const recent = await this.prisma.ethicsReport.findMany({
-            take: 5,
-            orderBy: { created_at: 'desc' },
-            include: { assignee: { select: { displayName: true } } }
-        });
-
-        return {
-            totalReports: total,
-            openReports: open,
-            investigating: investigating,
-            closedReports: closed,
-
-            categoryBreakdown: byCategory.map(c => ({
-                category: c.type,
-                count: c._count.type
-            })),
-
-            outcomeBreakdown: byOutcome.map(o => ({
-                outcome: o.investigationOutcome,
-                count: o._count.investigationOutcome
-            })),
-
-            recentReports: recent.map(r => ({
-                id: r.id,
-                recordNo: r.recordNo,
-                type: r.type,
-                title: r.type,
-                date: tarihYaz(r.created_at),
-                status: r.status,
-                priority: r.priority,
-                source: r.source || 'Etik Hat',
-                slaDeadline: r.slaDeadline,
-                assignee: r.assignee?.displayName || 'Atanmadı'
-            }))
-        };
+    /** Kayıt oluştuktan sonraki işler birbirini engellemez. Yapılamayan iş, bildirimin geçmişine yazılır. */
+    private async kayittanSonra(id: string, isler: Record<string, () => Promise<unknown>>) {
+        const yapilamayan: string[] = [];
+        for (const [ad, is] of Object.entries(isler)) {
+            try { await is(); } catch (hata: any) {
+                yapilamayan.push(ad);
+                this.logger.error(`Etik bildirim: ${ad} yapılamadı.`, hata?.code || hata?.name);
+                await this.log(id, 'ETHICS_SUBMITTED', `${ad} yapılamadı.`, 'Sistem');
+            }
+        }
+        return yapilamayan;
     }
 
-    async updateStatus(id: string, status: string, user: any) {
-        await this.bildirimeErisim(id, user, true);
-        const userId = user.id;
-        // Kapatma, gerekçe ve sonuç istediği için ayrı uçtan yapılır.
-        const validStatuses = ['Yeni', 'İnceleniyor', 'Beklemede'];
-        if (!validStatuses.includes(status)) {
-            throw new BadRequestException(`Geçersiz durum değeri: ${status}`);
-        }
+    // ---- Etik Hat sayfası ----
 
-        const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        if (report.status === 'Kapatıldı') {
-            throw new BadRequestException('Kapatılmış bildirimin durumu değiştirilemez.');
-        }
-
-        const updatedReport = await this.prisma.ethicsReport.update({
-            where: { id },
-            data: {
-                status,
-                updated_at: new Date()
-            }
-        });
-
-        // Audit Log
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'STATUS_CHANGE',
-                details: `Bildirim durumu güncellendi: ${status}`,
-                user: userId,
-                targetType: 'ETHICS',
-                targetId: id
-            }
-        });
-
-        return this.bildirimDisi(updatedReport);
+    /** Form girişsiz olduğu için geliş yolunu gönderen belirleyemez. Anonim bildirimde kimlik gönderilmiş olsa bile saklanmaz. */
+    async createReport({ type, description, anonymous = true, name, email, phone }: EtikBildirimDto) {
+        const kimlik = anonymous ? {} : { name, email, phone };
+        const b = await this.bildirimAc({ type, description, ...kimlik, anonymous: anonymous || !(name || email || phone), source: 'Etik Hat' });
+        await this.log(b.id, 'ETHICS_SUBMITTED', 'Geliş yolu: Etik Hat.', 'ANONYMOUS');
+        await this.kayittanSonra(b.id, { 'Yetkililere haber verme': () => this.duyur(b), ...(!anonymous && email && { 'Alındı yazısını gönderme': () => this.alindiYaz(email, b) }) });
+        return { trackingCode: b.trackingCode };
     }
 
-    async assignReport(id: string, assigneeId: string, conflictDeclared: boolean, userId: string) {
-        // Atamayı yönetici yapar; çıkar çatışması beyanını atanan müfettiş kendisi verir.
-        if (!(await this.prisma.user.count({ where: { AND: [etkinYetkili('ETHICS:INVESTIGATE'), { id: assigneeId || '' }] } }))) throw new BadRequestException('Seçilen kişi etik bildirim inceleyemez.');
-        const mevcut = await this.prisma.ethicsReport.findUnique({ where: { id }, select: { closedAt: true } });
-        if (!mevcut) throw new NotFoundException('Bildirim bulunamadı.');
-        if (mevcut.closedAt) throw new BadRequestException('Kapanan bildirim atanamaz. Önce yeniden açın.');
-
-        const report = await this.prisma.ethicsReport.update({
-            where: { id },
-            data: {
-                assigneeId,
-                assigneeConflictDeclared: false,
-                status: 'İnceleniyor',
-                assignedAt: new Date(),
-                updated_at: new Date()
-            },
-            include: { assignee: { select: { id: true, displayName: true, title: true } } }
-        });
-
-        // Audit Log
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'ASSIGNMENT',
-                details: `Bildirim müfettişe atandı: ${report.assignee?.displayName}. Çıkar çatışması beyanı bekleniyor.`,
-                user: userId,
-                targetType: 'ETHICS',
-                targetId: id
-            }
-        });
-
-        // K4: Atanan müfettişe in-app bildirim gönder
-        try {
-            await this.notificationService.create({
-                userId: assigneeId,
-                title: 'Etik bildirim size atandı',
-                description: 'İncelemeye başlamadan önce çıkar çatışması beyanınızı verin.',
-                type: 'warning',
-                category: 'Etik',
-                link: `/audit/ethics?id=${id}`
-            });
-        } catch (notifyError) {
-            this.logger.error('Etik atama bildirimi gönderilemedi', notifyError as Error);
-        }
-
-        return this.bildirimDisi(report);
+    /** Takip koduyla gelen isteklerde bildirimi bulur. */
+    private async kodla(trackingCode: string) {
+        const b = await this.prisma.ethicsReport.findUnique({ where: { trackingCode: takipKoduOzeti(trackingCode) }, select: { id: true, status: true } });
+        if (!b) throw new NotFoundException('Bu takip koduyla kayıtlı bir bildirim yok.');
+        return b;
     }
-
-    /** Atanan müfettiş, bildirimle ilgili çıkar çatışması olmadığını beyan eder. */
-    async declareConflict(id: string, userId: string) {
-        const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        if (report.assigneeId !== userId) {
-            throw new ForbiddenException('Bu beyanı yalnızca atanan müfettiş verebilir.');
-        }
-
-        if (report.assigneeConflictDeclared) {
-            throw new BadRequestException('Bu beyan daha önce verilmiş.');
-        }
-
-        const updatedReport = await this.prisma.ethicsReport.update({
-            where: { id },
-            data: {
-                assigneeConflictDeclared: true,
-                updated_at: new Date()
-            },
-            include: { assignee: { select: { id: true, displayName: true, title: true } } }
-        });
-
-        // Audit Log
-        const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'ETHICS_CONFLICT_DECLARED',
-                details: `Müfettiş ${user?.displayName || userId} çıkar çatışması bulunmadığını beyan etti.`,
-                user: userId,
-                targetType: 'ETHICS',
-                targetId: id
-            }
-        });
-
-        return this.bildirimDisi(updatedReport);
-    }
-
-    async closeReport(id: string, data: {
-        investigationOutcome: string;
-        closingSummary: string;
-        disciplinaryAction: boolean;
-        disciplinaryActionDetails?: string;
-        linkedFindingId?: string;
-        linkedAuditIds?: string[];
-    }, user: any) {
-        await this.bildirimeErisim(id, user, true);
-        const userId = user.id;
-        const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        if (report.status === 'Kapatıldı') {
-            throw new BadRequestException('Bu bildirim zaten kapatılmış.');
-        }
-
-        const updateData: any = {
-            status: 'Kapatıldı',
-            investigationOutcome: data.investigationOutcome,
-            closingSummary: sifrele(data.closingSummary),
-            disciplinaryAction: data.disciplinaryAction,
-            disciplinaryActionDetails: data.disciplinaryAction ? sifrele(data.disciplinaryActionDetails) : null,
-            linkedFindingId: data.linkedFindingId || null,
-            closedAt: new Date(),
-            closedById: userId,
-            updated_at: new Date()
-        };
-
-        // Handle M-N Relationship for audits
-        if (data.linkedAuditIds && data.linkedAuditIds.length > 0) {
-            updateData.linkedAudits = {
-                connect: data.linkedAuditIds.map(auditId => ({ id: auditId }))
-            };
-        }
-
-        const updatedReport = await this.prisma.ethicsReport.update({
-            where: { id },
-            data: updateData
-        });
-
-        // Audit Log
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'ETHICS_CLOSED',
-                details: `Etik bildirim kapatıldı. Sonuç: ${data.investigationOutcome}, Disiplin: ${data.disciplinaryAction ? 'Evet' : 'Hayır'}`,
-                user: userId,
-                targetType: 'ETHICS',
-                targetId: id
-            }
-        });
-
-        // RECIPROCAL INTEGRATION: Update the linked finding to point back to this ethics report
-        if (data.linkedFindingId) {
-            await this.prisma.finding.update({
-                where: { id: data.linkedFindingId },
-                data: { linkedEthicsReportId: id }
-            });
-        }
-
-        return this.bildirimDisi(updatedReport);
-    }
-
-    /** Kapatılan bildirim gerekçeyle yeniden açılır. Önceki sonuç ve kapatma özeti inceleme notu olarak saklanır. */
-    async yenidenAc(id: string, gerekce: string, user: any) {
-        await this.bildirimeErisim(id, user, true);
-        const b = await this.prisma.ethicsReport.findUniqueOrThrow({ where: { id } });
-        const { count } = await this.prisma.ethicsReport.updateMany({
-            where: { id, status: 'Kapatıldı' },
-            data: {
-                status: b.assigneeId ? 'İnceleniyor' : 'Yeni', closedAt: null, closedById: null, investigationOutcome: null, closingSummary: null,
-                disciplinaryAction: null, disciplinaryActionDetails: null,
-            },
-        });
-        if (!count) throw new BadRequestException('Yalnızca kapatılmış bildirim yeniden açılabilir.');
-        const onceki = [`Önceki sonuç: ${b.investigationOutcome ?? '-'}`, b.closingSummary && sifreCoz(b.closingSummary), b.disciplinaryAction && `Disiplin işlemi: ${sifreCoz(b.disciplinaryActionDetails) || 'Evet'}`];
-        await this.addInvestigationNote(id, [`Bildirim yeniden açıldı. Gerekçe: ${gerekce}`, ...onceki].filter(Boolean).join('\n'), user.id);
-        await this.auditLogService.createLog({ action: 'Etik bildirim yeniden açıldı', details: `Gerekçe: ${gerekce}`, targetType: 'ETHICS', targetId: id });
-        if (b.assigneeId && b.assigneeId !== user.id) {
-            await bildir(this.prisma, [b.assigneeId], { title: 'Etik bildirim yeniden açıldı', description: `${b.recordNo ?? 'Size atanan bildirim'} yeniden incelemenizde.`, type: 'warning', category: 'Etik', link: '/audit/ethics' });
-        }
-        return { success: true };
-    }
-
-    async addMessage(reportId: string, content: string, sender?: any, isFromReporter = false) {
-        const senderId: string | undefined = sender?.id;
-        const report = await this.prisma.ethicsReport.findUnique({
-            where: { id: reportId }
-        });
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        if (report.status === 'Kapatıldı') {
-            throw new BadRequestException('Kapatılmış bildirimlere yeni mesaj eklenemez.');
-        }
-
-        if (!isFromReporter) {
-            // Admin/Staff message
-            if (!report.assigneeId) {
-                throw new BadRequestException('Bildirime henüz müfettiş atanmamış. Önce atama yapın.');
-            }
-            await this.bildirimeErisim(reportId, sender, true);
-        }
-
-        const message = await this.prisma.ethicsMessage.create({
-            data: {
-                reportId,
-                content: sifrele(content)!,
-                senderId,
-                isFromReporter,
-                created_at: new Date()
-            }
-        });
-
-        // Mesajın metni ve takip kodu işlem kaydına yazılmaz; kaydı görebilen herkes etik yetkilisi değildir.
-        const gonderen = senderId ? await this.prisma.user.findUnique({ where: { id: senderId }, select: { displayName: true, username: true } }) : null;
-        const logDetail = isFromReporter ? 'Bildirim sahibi mesaj gönderdi.' : `${gonderen?.displayName || gonderen?.username || 'Müfettiş'} bildirim sahibine mesaj gönderdi.`;
-
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'MESSAGE_SENT',
-                details: logDetail,
-                user: senderId || 'SYSTEM_ANONYMOUS',
-                targetType: 'ETHICS',
-                targetId: reportId
-            }
-        });
-
-        const eposta = isFromReporter ? null : sifreCoz(report.email);
-        if (eposta && eposta !== SIFRE_COZULEMEDI) {
-            try {
-                await epostaEkle(this.prisma, 'ETIK_YANIT', { kime: [eposta], alanlar: { Yanıt: content }, yol: '/ethics', yanitlanan: report.emailMessageId, gonderenId: senderId, hedef: { tur: 'ETHICS', id: reportId } });
-            } catch (emailError) {
-                this.logger.error('Bildirim sahibine e-posta gönderilemedi', emailError);
-            }
-        }
-
-        const messageJson = JSON.parse(JSON.stringify(message));
-        return {
-            ...messageJson,
-            content,
-            createdAt: message.created_at || messageJson.created_at
-        };
-    }
-
-    private async addInvestigationNote(reportId: string, content: string, userId: string) {
-        const report = await this.prisma.ethicsReport.findUnique({
-            where: { id: reportId }
-        });
-
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        const note = await this.prisma.ethicsInvestigationNote.create({
-            data: {
-                reportId,
-                authorId: userId,
-                content: sifrele(content)!,
-                created_at: new Date()
-            },
-            include: {
-                author: { select: { displayName: true } }
-            }
-        });
-
-        // Audit log
-        const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'ETHICS_NOTE_ADDED',
-                details: 'İnceleme notu eklendi.',
-                user: user?.displayName || userId,
-                targetType: 'ETHICS',
-                targetId: reportId
-            }
-        });
-
-        return { ...note, content };
-    }
-
-    async updateInternalNotes(id: string, notes: string, user: any) {
-        await this.bildirimeErisim(id, user, true);
-        if (!String(notes ?? '').trim()) throw new BadRequestException('Not boş olamaz.');
-        return this.addInvestigationNote(id, String(notes).trim(), user.id);
-    }
-
-    async getReportWithHistory(id: string, user: any) {
-        await this.bildirimeErisim(id, user);
-        const userId = user.id;
-        const report = await this.prisma.ethicsReport.findUnique({
-            where: { id },
-            include: {
-                messages: {
-                    orderBy: { created_at: 'asc' },
-                    include: { sender: { select: { displayName: true } } }
-                },
-                evidences: true,
-                assignee: { select: { displayName: true, title: true } },
-                linkedAudits: { where: { isDeleted: false }, select: { id: true, auditCode: true, title: true } },
-                investigationNotes: {
-                    orderBy: { created_at: 'desc' },
-                    include: { author: { select: { displayName: true } } }
-                }
-            }
-        });
-
-        if (!report) return null;
-
-        // Audit Log for Viewing
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'ETHICS_VIEWED',
-                details: 'Etik bildirim incelendi.',
-                user: userId,
-                targetType: 'ETHICS',
-                targetId: id
-            }
-        });
-
-        // Etik bildirimde kaydı kimin ne zaman açtığı da geçmişte görünür.
-        const logs = await this.auditLogService.getHistory({ targetId: id, targetType: 'ETHICS' }, true);
-
-        const linkedFinding = report.linkedFindingId
-            ? await this.prisma.finding.findFirst({ where: { id: report.linkedFindingId, isDeleted: false }, select: { id: true, code: true, title: true } })
-            : null;
-
-        const bildirim = this.bildirimDisi(report);
-        const BILDIRIM_SAHIBI = ['Bildirim sahibi', 'ANONYMOUS', 'SYSTEM_ANONYMOUS'];
-        const enrichedLogs = logs.map(k => ({
-            ...k,
-            // Eski kayıtlarda kalan IP özeti, tarayıcı bilgisi, takip kodu ve mesaj parçası gösterilmez.
-            details: (k.details || '').replace(/\.? ?(IP Hash|Uploader Hash):.*$/, '.').replace(/ ?\(?Takip Kodu:.*$/, '').replace(/(mesaj gönderildi|notu eklendi): ".*$/s, '$1.'),
-            user: BILDIRIM_SAHIBI.includes(k.user) ? (!bildirim.anonymous && bildirim.name) || 'Bildirim sahibi' : k.user,
-        }));
-
-        return {
-            ...bildirim,
-            linkedFinding,
-            messages: report.messages.map(m => ({ ...m, content: sifreCoz(m.content) })),
-            investigationNotes: report.investigationNotes.map(n => ({ ...n, content: sifreCoz(n.content) })),
-            evidences: report.evidences.map(e => ({ ...e, fileUrl: dosyaAdi(e.fileUrl) })),
-            logs: enrichedLogs,
-        };
-    }
-
-    /** Takip koduyla gelen isteklerde bildirimi bulur; yalnızca kimliğini döndürür. */
-    async findIdByCode(trackingCode: string): Promise<string> {
-        const report = await this.prisma.ethicsReport.findUnique({ where: { trackingCode: takipKoduOzeti(trackingCode) }, select: { id: true } });
-        if (!report) throw new NotFoundException('Bu takip koduyla kayıtlı bir bildirim yok.');
-        return report.id;
+    private async kodlaAcik(trackingCode: string) {
+        const b = await this.kodla(trackingCode);
+        if (b.status === ETIK.KAPANDI) throw new ConflictException('Bildiriminiz sonuçlandı. Yeni bir bilginiz varsa yeni bildirim yapın.');
+        return b.id;
     }
 
     /**
      * Bildirim sahibinin takip koduyla gördüğü kayıt. Yalnızca burada sayılan alanlar döner;
-     * inceleme notları, görevlendirilen müfettiş ve kurum içi mesajlar dışarı verilmez.
+     * inceleme notları, öncelik, inceleyen kişi ve kurumun eklediği belgeler dışarı verilmez.
      */
     async queryReportByCode(trackingCode: string) {
-        const report = await this.prisma.ethicsReport.findUnique({
-            where: { trackingCode: takipKoduOzeti(trackingCode) },
+        const { id } = await this.kodla(trackingCode);
+        const r = await this.prisma.ethicsReport.findUniqueOrThrow({
+            where: { id },
             select: {
-                id: true, type: true, anonymous: true, description: true, priority: true, status: true,
-                name: true, email: true, phone: true, created_at: true, updated_at: true, closedAt: true,
-                messages: { where: { isInternal: false }, orderBy: { created_at: 'asc' }, select: { id: true, content: true, senderId: true, created_at: true } },
+                type: true, anonymous: true, description: true, status: true, name: true, email: true, phone: true, created_at: true, closedAt: true, assignedAt: true,
+                messages: { where: { isInternal: false }, orderBy: { created_at: 'asc' }, select: { id: true, content: true, isFromReporter: true, created_at: true } },
                 evidences: { where: { isInternal: false }, orderBy: { created_at: 'asc' }, select: { id: true, fileName: true, fileUrl: true, fileType: true, fileSize: true, created_at: true } },
             },
         });
-        if (!report) throw new NotFoundException('Bu takip koduyla kayıtlı bir bildirim yok.');
-
-        await this.prisma.auditLog.create({
-            data: { action: 'ETHICS_QUERY', details: 'Bildirim takip koduyla görüntülendi.', user: 'ANONYMOUS', targetType: 'ETHICS', targetId: report.id },
-        }).catch(hata => this.logger.error('Takip kodu sorgusu kayda geçirilemedi', hata));
-
-        const { id, messages, evidences, created_at, updated_at, ...alanlar } = report;
+        await this.log(id, 'ETHICS_QUERY', '', 'ANONYMOUS');
+        const kapandi = r.status === ETIK.KAPANDI;
         return {
-            ...alanlar,
-            name: this.maskText(sifreCoz(report.name)),
-            email: this.maskEmail(sifreCoz(report.email)),
-            phone: this.maskText(sifreCoz(report.phone)),
-            description: sifreCoz(report.description),
-            createdAt: created_at,
-            updatedAt: updated_at,
-            messages: messages.map(m => ({ id: m.id, content: sifreCoz(m.content), createdAt: m.created_at, isAdmin: !!m.senderId })),
-            evidences: evidences.map(({ created_at: tarih, fileUrl, ...e }) => ({ ...e, fileUrl: dosyaAdi(fileUrl), createdAt: tarih })),
+            type: r.type, anonymous: r.anonymous, description: sifreCoz(r.description), name: this.maskText(sifreCoz(r.name)), email: this.maskEmail(sifreCoz(r.email)), phone: this.maskText(sifreCoz(r.phone)),
+            // Kurum içi aşamalar (beyan, onay) bildirim sahibine üç adımla gösterilir.
+            asama: kapandi ? 'SONUCLANDI' : r.status === ETIK.YENI ? 'ALINDI' : 'INCELENIYOR', createdAt: r.created_at, assignedAt: r.assignedAt, closedAt: r.closedAt,
+            messages: r.messages.map(m => ({ id: m.id, content: sifreCoz(m.content), createdAt: m.created_at, kurumdan: !m.isFromReporter })),
+            evidences: r.evidences.map(({ created_at, fileUrl, ...e }) => ({ ...e, dosya: dosyaAdi(fileUrl), createdAt: created_at })),
         };
     }
 
-    async addEvidence(reportId: string, file: any) {
-        // 0. Handle Filename Encoding (Multer headers are latin1 by default)
-        const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
-
-        // 1. Create Evidence Record
-        const evidence = await this.prisma.ethicsEvidence.create({
-            data: {
-                reportId,
-                fileName,
-                fileUrl: file.path, // In a real scenario, this would be a relative path or cloud URL
-                fileType: file.mimetype,
-                fileSize: file.size,
-                created_at: new Date()
-            }
-        });
-
-        // 2. Log Action
-        await this.prisma.auditLog.create({
-            data: {
-                action: 'EVIDENCE_UPLOADED',
-                details: 'Bildirime kanıt eklendi.',
-                user: 'ANONYMOUS',
-                targetType: 'ETHICS',
-                targetId: reportId
-            }
-        });
-
-        return evidence;
+    async sahibininMesaji(trackingCode: string, metin: string) {
+        const id = await this.kodlaAcik(trackingCode);
+        await this.mesajYaz(id, metin);
+        await this.mesajiDuyur(id);
+        return { success: true };
     }
 
-    // ---- E-posta ----
+    async sahibininEki(trackingCode: string, dosya: EtikEki | undefined) {
+        const id = await this.kodlaAcik(trackingCode);
+        if (!dosya) throw new BadRequestException('Dosya seçin.');
+        if (await this.prisma.ethicsEvidence.count({ where: { reportId: id, isInternal: false } }) >= SAHIBININ_EK_SINIRI) throw new BadRequestException(`Bir bildirime en fazla ${SAHIBININ_EK_SINIRI} dosya eklenir.`);
+        const { fileName, fileSize } = await ekiSakla(this.prisma, id, dosya);
+        await this.log(id, 'EVIDENCE_UPLOADED', 'Bildirim sahibi dosya ekledi.', 'ANONYMOUS');
+        await this.mesajiDuyur(id, true);
+        return { fileName, fileSize };
+    }
 
-    private yeniBildirimiDuyur = (kayitNo: string | null) =>
-        this.notificationService.notifyByPermission('ETHICS:ASSIGN', { title: 'Yeni etik bildirim', description: `${kayitNo ?? 'Kayıt'} atama bekliyor.`, type: 'warning', category: 'Etik', link: '/audit/ethics' });
+    private async mesajYaz(reportId: string, metin: string, epostaKimligi?: string) {
+        await this.prisma.ethicsMessage.create({ data: { reportId, content: sifrele(metin)!, isFromReporter: true, epostaKimligi } });
+        await this.log(reportId, 'MESSAGE_SENT', 'Bildirim sahibi mesaj gönderdi.', 'SYSTEM_ANONYMOUS');
+        // Yeni mesajda bir yetkilinin adı geçiyorsa bildirim o andan sonra ona kapanır.
+        await this.inceleme.adiGecenleriGizle(reportId);
+    }
 
-    private alindiYaz = (adres: string, b: { id: string; trackingCode: string }, yanitlanan?: string) =>
-        epostaEkle(this.prisma, 'ETIK_ALINDI', { kime: [adres], alanlar: { 'Takip Kodu': b.trackingCode }, yol: '/ethics', yanitlanan, hedef: { tur: 'ETHICS', id: b.id } });
+    /** Haber inceleyene, inceleyen yoksa atama yapanlara gider. Yeni açılan bildirimin dosyaları ayrıca duyurulmaz. */
+    private async mesajiDuyur(id: string, dosya = false) {
+        const b = await this.prisma.ethicsReport.findUniqueOrThrow({ where: { id }, select: { recordNo: true, assigneeId: true, created_at: true } });
+        const title = dosya ? 'Etik bildirime dosya eklendi' : 'Bildirim sahibinden mesaj var', description = `${b.recordNo}: bildirim sahibi ${dosya ? 'yeni dosya ekledi' : 'yeni mesaj yazdı'}.`;
+        if (await this.prisma.notification.count({ where: { title, description, isRead: false } })) return;
+        if (b.assigneeId) await bildir(this.prisma, [b.assigneeId], { title, description, type: 'warning', category: 'Etik', link: etikAdresi(id) });
+        else if (!dosya || Date.now() - b.created_at.getTime() > 10 * 60000) await this.inceleme.yetkililereBildir(id, 'ETHICS:ASSIGN', title, description);
+    }
 
-    /** Etik Hat adresine gelen e-posta: yazışmanın devamıysa bildirime mesaj olarak eklenir, değilse yeni bildirim açılır. */
-    @OnEvent(ETIK_EPOSTA)
-    async epostaGeldi(e: GelenEposta) {
-        try {
-            const devami = await this.yazismaninBildirimi(e);
-            if (devami) {
-                await this.addMessage(devami, e.metin.split(/^\s*(?:>|-{3,}|_{5,}|(?:Kimden|From|Gönderen):)/m)[0].trim() || e.metin, undefined, true);
-                return await this.ekleriSakla(devami, e.ekler);
+    // ---- Elle kayıt ----
+
+    private kayitliMi = async (kimlik: string) => {
+        const [b, m] = await Promise.all([this.prisma.ethicsReport.count({ where: { emailMessageId: kimlik } }), this.prisma.ethicsMessage.count({ where: { epostaKimligi: kimlik } })]);
+        return b + m > 0;
+    };
+
+    /** Kurumda başka bir adrese gelen ihbar iletilmişse asıl ihbar içteki e-postadır. */
+    private asilIleti = (e: EpostaDosyasi) => (e.icIletiler.length === 1 && e.metin.length < 500 ? e.icIletiler[0] : e);
+
+    /** Pencereye bırakılan e-postadan formu doldurur; hiçbir şey kaydetmez. */
+    async epostayiOku(dosya: EtikEki | undefined) {
+        if (!dosya) throw new BadRequestException('E-posta dosyasını seçin.');
+        const e = this.asilIleti(await epostaDosyasiniOku(dosya));
+        return {
+            ad: e.gonderen.ad, eposta: e.gonderen.adres, konu: e.konu, metin: [e.konu, e.metin].filter(Boolean).join('\n\n'), tarih: e.tarih && gunAnahtari(e.tarih),
+            ekler: e.ekler.map(x => ({ ad: x.ad, boyut: x.icerik.length })), kayitli: await this.kayitliMi(e.kimlik),
+        };
+    }
+
+    /** Telefonla, dilekçeyle, yüz yüze ya da başka bir adrese gelen bildirim. Adı yazılmayan bildirim anonim sayılır. */
+    async elleKaydet(dto: ElleEtikBildirimDto, dosyalar: { eposta?: EtikEki; ekler?: EtikEki[] }, user: any) {
+        if (dto.gelisTarihi.slice(0, 10) > gunAnahtari(new Date())) throw new BadRequestException('Geliş tarihi ileri bir gün olamaz.');
+        if (dto.koduGonder && !dto.email) throw new BadRequestException('Takip kodunu göndermek için bildirim sahibinin e-posta adresini yazın.');
+        const anonim = !dto.name && !dto.email && !dto.phone;
+        const ileti = dosyalar.eposta ? this.asilIleti(await epostaDosyasiniOku(dosyalar.eposta)) : null;
+        if (ileti && await this.kayitliMi(ileti.kimlik)) throw new ConflictException('Bu e-posta daha önce kaydedilmiş.');
+        const b = await this.bildirimAc({
+            type: dto.type, description: dto.description, name: dto.name, email: dto.email, phone: dto.phone, anonymous: anonim, source: dto.source, adiGecenler: dto.adiGecenler,
+            gelisTarihi: new Date(`${dto.gelisTarihi.slice(0, 10)}T12:00:00+03:00`), emailMessageId: ileti?.kimlik,
+        });
+        await this.log(b.id, 'ETHICS_SUBMITTED', `Elle kaydedildi. Geliş yolu: ${dto.source}.`, user.displayName);
+        const alinmayan: string[] = [];
+        const yapilamayan = await this.kayittanSonra(b.id, {
+            'Dosyaları saklama': async () => {
+                const ekler = [...(ileti?.ekler ?? []).map(e => ({ originalname: e.ad, mimetype: e.tur, buffer: e.icerik })), ...(dosyalar.ekler ?? [])];
+                alinmayan.push(...await this.ekleriSakla(b.id, ekler, user.id));
+                // Özgün e-posta gönderenin kimliğini taşır; bildirim adsız kaydediliyorsa saklanmaz.
+                if (dosyalar.eposta && !anonim) alinmayan.push(...await this.ekleriSakla(b.id, [dosyalar.eposta], user.id, true));
+            },
+            'Yetkililere haber verme': () => this.duyur(b),
+            ...(dto.koduGonder && { 'Alındı yazısını gönderme': () => this.alindiYaz(dto.email!, b) }),
+        });
+        const gonderildi = !!dto.koduGonder && !yapilamayan.includes('Alındı yazısını gönderme');
+        const gorur = yetkiliMi(user, 'ETHICS:VIEW_ALL') && !!await this.prisma.ethicsReport.count({ where: { AND: [{ id: b.id }, gorebilir(user.id)] } });
+        // Kod bildirim sahibine e-postayla gittiyse kaydeden kişi görmez; onun yerine yazışamaz.
+        return { id: gorur ? b.id : null, recordNo: b.recordNo, trackingCode: gonderildi ? null : b.trackingCode, alinmayan, saklanamadi: yapilamayan.includes('Dosyaları saklama') };
+    }
+
+    /** Alınmayan eklerin adını ve nedenini döner; nedeni bildirimin geçmişine de yazılır. */
+    private async ekleriSakla(reportId: string, ekler: EtikEki[], yukleyenId?: string, icDosya = false): Promise<string[]> {
+        const alinmayan: string[] = [];
+        for (const [i, ek] of ekler.entries()) {
+            try {
+                if (i >= EN_COK_EK) throw new BadRequestException(`Bir kayda en fazla ${EN_COK_EK} dosya eklenir.`);
+                if (ek.buffer.length > EN_BUYUK_EK) throw new BadRequestException('Dosya 25 MB sınırını aşıyor.');
+                await ekiSakla(this.prisma, reportId, ek, { yukleyenId, icDosya });
+            } catch (hata) {
+                if (!(hata instanceof BadRequestException)) throw hata;
+                alinmayan.push(`${ek.originalname}: ${hata.message}`);
+                await this.log(reportId, 'EVIDENCE_UPLOADED', `"${ek.originalname}" alınmadı. ${hata.message}`, 'Sistem');
             }
+        }
+        return alinmayan;
+    }
+
+    // ---- Etik Hat e-postası ----
+
+    /**
+     * Etik Hat adresine gelen e-posta: yazışmanın devamıysa bildirime mesaj olarak eklenir, değilse yeni bildirim açılır.
+     * Kayıt oluştuysa true döner. Dönmezse e-posta kutuda okunmamış kalır ve yeniden denenir.
+     */
+    @OnEvent(ETIK_EPOSTA)
+    async epostaGeldi(gelen: GelenEposta): Promise<boolean> {
+        try {
+            if (await this.kayitliMi(gelen.kimlik)) return true;
+            const devami = await this.yazismaninBildirimi(gelen);
+            const ekler = gelen.ekler.map(e => ({ originalname: e.tur === 'message/rfc822' && !/\.eml$/i.test(e.ad) ? 'ekli e-posta.eml' : e.ad, mimetype: e.tur, buffer: e.icerik }));
+            if (devami?.acik) {
+                await this.mesajYaz(devami.id, gelen.metin.split(/^\s*(?:>|-{3,}|_{5,}|(?:Kimden|From|Gönderen):)/m)[0].trim() || gelen.metin || gelen.konu, gelen.kimlik);
+                await this.kayittanSonra(devami.id, { 'Ekleri saklama': () => this.ekleriSakla(devami.id, ekler), 'Yetkililere haber verme': () => this.mesajiDuyur(devami.id) });
+                return true;
+            }
+            const asil = await this.iletilenBildirim(gelen);
+            if (asil && await this.kayitliMi(asil.kimlik)) return true;
+            const { ad, adres, metin, kimlik } = asil ?? { ad: gelen.ad ?? null, adres: gelen.kimden as string | null, metin: [gelen.konu, gelen.metin].filter(Boolean).join('\n\n'), kimlik: gelen.kimlik };
             const b = await this.bildirimYaz({
-                type: varsayilani('ETIK_KONU', 'E_POSTA'), anonymous: false, name: e.ad || e.kimden.split('@')[0], email: e.kimden, description: e.metin || e.konu, priority: 'Orta', source: 'E-posta', emailMessageId: e.kimlik,
+                type: varsayilani('ETIK_KONU', 'E_POSTA'), anonymous: !ad && !adres, name: ad || adres?.split('@')[0], email: adres, description: metin, source: 'E-posta', emailMessageId: kimlik,
+                ...(asil?.tarih && asil.tarih < new Date() && { gelisTarihi: asil.tarih }),
             });
-            await this.prisma.auditLog.create({ data: { action: 'ETHICS_EMAIL_RECEIVED', details: 'E-postayla etik bildirim alındı.', user: 'SYSTEM_EMAIL', targetType: 'ETHICS', targetId: b.id } });
-            await this.ekleriSakla(b.id, e.ekler);
-            await this.alindiYaz(e.kimden, b, e.kimlik);
-            await this.yeniBildirimiDuyur(b.recordNo);
+            await this.kayittanSonra(b.id, {
+                'Geçmişe yazma': () => this.log(b.id, 'ETHICS_EMAIL_RECEIVED', asil ? `${gelen.ad || gelen.kimden} tarafından Etik Hat adresine iletildi.` : devami ? `Kapanan ${devami.recordNo} numaralı bildirime gelen yanıttan açıldı.` : '', 'Etik Hat e-postası'),
+                'Ekleri saklama': () => this.ekleriSakla(b.id, asil?.ekler ?? ekler),
+                'Yetkililere haber verme': () => this.duyur(b),
+                ...(adres && { 'Alındı yazısını gönderme': () => this.alindiYaz(adres, b, kimlik.startsWith('<') ? kimlik : undefined) }),
+            });
+            return true;
         } catch (hata: any) {
             // İletinin içeriği sunucu günlüğüne yazılmaz.
-            this.logger.error('Etik Hat adresine gelen e-posta işlenemedi.', hata?.code || hata?.name);
+            this.logger.error('Etik Hat adresine gelen e-posta kaydedilemedi.', hata?.code || hata?.name);
+            return false;
         }
+    }
+
+    /**
+     * Etik yetkilisinin kendisine gelen ihbarı Etik Hat adresine iletmesi: bildirimin sahibi ileten değil, asıl gönderendir.
+     * Asıl gönderen okunamıyorsa bildirim adsız açılır ve kimseye alındı yazısı gitmez.
+     */
+    private async iletilenBildirim(e: GelenEposta): Promise<{ ad: string | null; adres: string | null; metin: string; kimlik: string; tarih: Date | null; ekler?: EtikEki[] } | null> {
+        const ek = e.ekler.find(x => x.tur === 'message/rfc822');
+        if ((!ek && !ILETILMIS.test(e.konu)) || !(await etikYetkilileri(this.prisma)).some(k => k.email?.toLowerCase() === e.kimden)) return null;
+        if (ek) {
+            const i = await emlOku(await simpleParser(ek.icerik), ek.icerik);
+            return { ad: i.gonderen.ad, adres: i.gonderen.adres, metin: [i.konu, i.metin].filter(Boolean).join('\n\n'), kimlik: i.kimlik, tarih: i.tarih, ekler: i.ekler.map(x => ({ originalname: x.ad, mimetype: x.tur, buffer: x.icerik })) };
+        }
+        const satir = /^[>*\s]*(?:Kimden|From|Gönderen)\s*:\**\s*(.+)$/im.exec(e.metin)?.[1] ?? '', adres = /[^\s<>\[\]()"':;,]+@[^\s<>\[\]()"':;,]+\.[a-z]{2,}/i.exec(satir)?.[0].toLowerCase() ?? null;
+        const ad = satir.split(/[<[(]/)[0].replace(/["*]/g, '').trim();
+        return { ad: ad && !ad.includes('@') ? ad : null, adres, metin: [e.konu, e.metin].filter(Boolean).join('\n\n'), kimlik: e.kimlik, tarih: null };
     }
 
     /** Yalnızca bildirim sahibinin kendi adresinden gelen yanıt bildirimine bağlanır. */
-    private async yazismaninBildirimi(e: GelenEposta): Promise<string | null> {
-        const kimlikler = e.yanitladigi.map(k => /^<etik\.([a-z0-9]+)\./.exec(k)?.[1]).filter((x): x is string => !!x);
+    private async yazismaninBildirimi(e: GelenEposta): Promise<{ id: string; recordNo: string | null; acik: boolean } | null> {
         if (!e.yanitladigi.length) return null;
-        const b = await this.prisma.ethicsReport.findFirst({ where: { status: { not: 'Kapatıldı' }, OR: [{ id: { in: kimlikler } }, { emailMessageId: { in: e.yanitladigi } }] }, select: { id: true, email: true } });
-        return b && sifreCoz(b.email)?.toLowerCase() === e.kimden ? b.id : null;
+        const kimlikler = e.yanitladigi.map(k => /^<etik\.([a-z0-9]+)\./.exec(k)?.[1]).filter((x): x is string => !!x);
+        const b = await this.prisma.ethicsReport.findFirst({ where: { OR: [{ id: { in: kimlikler } }, { emailMessageId: { in: e.yanitladigi } }] }, select: { id: true, email: true, recordNo: true, status: true }, orderBy: { created_at: 'desc' } });
+        return b && sifreCoz(b.email)?.toLowerCase() === e.kimden ? { id: b.id, recordNo: b.recordNo, acik: b.status !== ETIK.KAPANDI } : null;
     }
 
-    private async ekleriSakla(reportId: string, ekler: GelenEposta['ekler']) {
-        const klasor = path.resolve('private_uploads', 'ethics');
-        for (const [i, ek] of ekler.entries()) {
-            const originalname = path.basename(ek.ad.replace(/\\/g, '/')).slice(0, 200);
-            try {
-                if (i >= 10 || ek.icerik.length > 25 * 1024 * 1024) throw new BadRequestException('Ek sınırı aşıldı.');
-                validateUploadedFileSecurity({ originalname, buffer: ek.icerik, mimetype: ek.tur }, ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx', '.xls', '.xlsx', '.txt']);
-            } catch (hata: any) {
-                await this.prisma.auditLog.create({ data: { action: 'ETHICS_EMAIL_RECEIVED', details: `E-postanın "${originalname}" eki alınmadı. ${hata.message}`, user: 'SYSTEM_EMAIL', targetType: 'ETHICS', targetId: reportId } });
-                continue;
-            }
-            await fs.promises.mkdir(klasor, { recursive: true });
-            const yol = path.join(klasor, `${randomUUID()}${path.extname(originalname).toLowerCase()}`);
-            await fs.promises.writeFile(yol, ek.icerik);
-            await this.prisma.ethicsEvidence.create({ data: { reportId, fileName: originalname, fileUrl: yol, fileType: ek.tur, fileSize: ek.icerik.length } });
-        }
-    }
+    // ---- Süre takibi ----
 
-    /** Süresi dolan bildirim: üç gün ve bir gün kala, son gün ve sonra haftada bir. Atanmamış bildirimi atama yapacak kişi öğrenir. */
+    /** Üç gün ve bir gün kala, son gün ve sonra haftada bir. İş o sırada kimin elindeyse ona, süre geçtiyse atama yapanlara da gider. */
     @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_9AM, 'Etik bildirim süre takibi')
     async sureleriIzle(bugun = new Date()) {
-        const bildirimler = await this.prisma.ethicsReport.findMany({ where: { status: { not: 'Kapatıldı' }, slaDeadline: { not: null } }, select: { id: true, recordNo: true, slaDeadline: true, assigneeId: true } });
+        const bildirimler = await this.prisma.ethicsReport.findMany({ where: { status: { not: ETIK.KAPANDI }, slaDeadline: { not: null } }, select: { id: true, recordNo: true, slaDeadline: true, assigneeId: true, sunanId: true, status: true } });
         for (const b of bildirimler) {
             const kalan = kalanGun(b.slaDeadline!, bugun);
             if (![3, 1, 0].includes(kalan) && !(kalan < 0 && -kalan % 7 === 0)) continue;
-            const sure = kalan > 0 ? `sonuçlandırmak için ${kalan} gün kaldı` : kalan === 0 ? 'süresi bugün doluyor' : `süresi ${-kalan} gün önce doldu`;
-            const veri = { title: kalan < 0 ? 'Etik bildirimin süresi geçti' : 'Etik bildirimin süresi doluyor', description: `${b.recordNo ?? 'Bildirim'}: ${sure}.`, type: 'warning' as const, category: 'Etik', link: `/audit/ethics?id=${b.id}` };
-            if (b.assigneeId) await bildir(this.prisma, [b.assigneeId], veri);
-            else await this.notificationService.notifyByPermission('ETHICS:ASSIGN', veri);
+            const sure = kalan > 0 ? `son ${kalan} gün` : kalan === 0 ? 'süresi bugün doluyor' : `süresi ${-kalan} gün önce doldu`;
+            const title = kalan < 0 ? 'Etik bildirimin süresi geçti' : 'Etik bildirimin süresi doluyor', description = `${b.recordNo ?? 'Bildirim'}: ${sure}.`;
+            const inceleyende = b.assigneeId && b.status !== ETIK.ONAYDA;
+            if (inceleyende) await bildir(this.prisma, [b.assigneeId], { title, description, type: 'warning', category: 'Etik', link: etikAdresi(b.id) });
+            if (b.status === ETIK.ONAYDA) await this.inceleme.yetkililereBildir(b.id, 'ETHICS:CLOSE', title, description, [b.sunanId]);
+            else if (!inceleyende || kalan < 0) await this.inceleme.yetkililereBildir(b.id, 'ETHICS:ASSIGN', title, description, [b.assigneeId]);
         }
     }
 }

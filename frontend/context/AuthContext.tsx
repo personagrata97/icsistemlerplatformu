@@ -48,7 +48,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const HERKESE_ACIK = ['/login', '/ethics', '/audit/ethics/submit', '/audit/fast-track'];
+const HERKESE_ACIK = ['/login', '/ethics'];
 /** Sekmeler arasında paylaşılan bilgiler: hangi kullanıcının oturumu açık, en son ne zaman işlem yapıldı. */
 const ACIK_OTURUM = 'pharos-oturum';
 const SON_ISLEM = 'pharos-son-islem';

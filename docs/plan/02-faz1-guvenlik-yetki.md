@@ -428,6 +428,8 @@ Faz sonunda sağlanmış olması gerekenler:
 
 ## G-22 — Bağımlılık kaynağı
 
+> **Bulgu (30.12.2026):** `backend/package-lock.json`, `package.json` ile uyumsuz (`@nestjs/serve-static` 5.0.4 / 4.0.2 ve eksik paketler). `npm ci` bu yüzden çalışmaz. Teslimden önce kullanılmayan paketler çıkarılıp kilit dosyası yeniden üretilir ve `npm ci` ile denenir.
+
 - **Öncelik:** YÜKSEK
 - **Yer:** `backend/package.json`, `frontend/package.json` (`xlsx` paketi `https://cdn.sheetjs.com/...` adresinden)
 - **Sorun:** Kurum ağında bu adrese erişim olmadığında `npm ci` 403 hatasıyla durur (inceleme ortamında da durdu).

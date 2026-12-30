@@ -9,7 +9,7 @@ import { DevirService } from './devir.service';
 
 describe('İş devri', () => {
     let db: PrismaService, kapat: () => Promise<void>, servis: DevirService;
-    const kayit = { createLog: jest.fn() }, bildirim = { create: jest.fn() }, etik = { assignReport: jest.fn() };
+    const kayit = { createLog: jest.fn() }, bildirim = { create: jest.fn() }, etik = { devret: jest.fn() };
     const mudur = rolKullanicisi(ROL.TEFTIS_MUDURU, { id: 'mudur' }), icKontrol = rolKullanicisi(ROL.IC_KONTROL_YONETICISI, { id: 'ky' });
     const GEREKCE = 'Görevden ayrıldı';
     const kisi = (id: string, rol: string, department = 'Teftiş Kurulu', isActive = true) => db.user.create({ data: { id, username: id, displayName: id.toUpperCase(), department, isActive, roles: { create: { role: { connect: { code: rol } } } } } });
@@ -88,11 +88,11 @@ describe('İş devri', () => {
     });
 
     it('etik bildirimi yalnızca atama yetkisi olan devreder', async () => {
-        const e = await db.ethicsReport.create({ data: { type: 'Diğer', recordNo: 'ETK-1', description: 'x', priority: 'Orta', assigneeId: 'ayrilan', trackingCode: 't1' } });
+        const e = await db.ethicsReport.create({ data: { type: 'Diğer', recordNo: 'ETK-1', status: 'İnceleniyor', description: 'x', priority: 'Orta', assigneeId: 'ayrilan', trackingCode: 't1' } });
         const turler = async (u: any) => (await servis.oku('AUDIT', 'ayrilan', u)).gruplar.map(g => g.tur);
         expect(await turler(mudur)).toContain('ETIK');
         expect(await turler({ ...mudur, permissions: mudur.permissions.filter(p => p.action !== 'ASSIGN') })).not.toContain('ETIK');
         await devret([['ETIK', e.id, 'yeni']]);
-        expect(etik.assignReport).toHaveBeenCalledWith(e.id, 'yeni', false, 'mudur');
+        expect(etik.devret).toHaveBeenCalledWith(e.id, 'yeni', expect.objectContaining({ id: 'mudur' }));
     });
 });

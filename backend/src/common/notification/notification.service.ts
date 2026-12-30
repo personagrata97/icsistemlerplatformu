@@ -26,19 +26,22 @@ export class NotificationService {
 
     create({ userId, ...b }: NotificationPayload & { userId: string }) { return bildir(this.prisma, [userId], b); }
 
-    /** Verilen yetkiyi taşıyan etkin kullanıcılara bildirim gönderir. */
-    async notifyByPermission(yetki: YetkiKodu, data: NotificationPayload) {
+    /** Verilen yetkiyi taşıyan etkin kullanıcılara bildirim gönderir. Haber verilmeyecek kişiler `haric` ile çıkarılır. */
+    async notifyByPermission(yetki: YetkiKodu, data: NotificationPayload, haric: string[] = []) {
         const kisiler = await this.prisma.user.findMany({ where: etkinYetkili(yetki), select: { id: true } });
-        if (!kisiler.length) {
+        const alicilar = kisiler.map(k => k.id).filter(id => !haric.includes(id));
+        if (!alicilar.length) {
             this.logger.warn(`"${yetkiAdi(yetki)}" yetkisine sahip etkin kullanıcı yok; bildirim gönderilmedi: ${data.title}`);
-            return this.yetkilisiYok(yetki);
+            return this.yetkilisiYok(yetki, kisiler.length > 0);
         }
-        await bildir(this.prisma, kisiler.map(k => k.id), data);
+        await bildir(this.prisma, alicilar, data);
     }
 
     /** Bir işi yapacak kimse kalmadıysa sistem yöneticisi öğrenir. İşin kendisi yazılmaz, okunmamış aynı uyarı yinelenmez. */
-    private async yetkilisiYok(yetki: YetkiKodu) {
-        const title = 'Yetkili kullanıcı yok', description = `"${yetkiAdi(yetki)}" yetkisi hiçbir etkin kullanıcıda yok, bu yetkiyi bekleyen işler ilerlemiyor. Yetkiyi içeren rolü bir kullanıcıya verin.`;
+    private async yetkilisiYok(yetki: YetkiKodu, baskasiGerekli: boolean) {
+        const title = 'Yetkili kullanıcı yok', description = baskasiGerekli
+            ? `"${yetkiAdi(yetki)}" yetkisi olan kişilerin yapamayacağı bir iş bekliyor. Yetkiyi içeren rolü başka bir kullanıcıya da verin.`
+            : `"${yetkiAdi(yetki)}" yetkisi hiçbir etkin kullanıcıda yok, bu yetkiyi bekleyen işler ilerlemiyor. Yetkiyi içeren rolü bir kullanıcıya verin.`;
         const [yoneticiler, okunmamis] = await Promise.all([
             this.prisma.user.findMany({ where: etkinYetkili('ADMIN:USER_MANAGE'), select: { id: true } }),
             this.prisma.notification.findMany({ where: { title, description, isRead: false }, select: { userId: true } }),

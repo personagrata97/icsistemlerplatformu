@@ -45,13 +45,14 @@ export class AuditLogService {
     constructor(private prisma: PrismaService) { }
 
     /** Bir modülün işlem kayıtları. Etik ve şüpheli işlem kayıtları yalnızca `gizliler` içinde sayılırsa eklenir. */
-    async getLogs(modul: KayitModulu, sorgu: KayitSorgusu = {}, gizliler: GizliTur[] = []) {
+    async getLogs(modul: KayitModulu, sorgu: KayitSorgusu = {}, gizliler: GizliTur[] = [], haric: string[] = []) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(sorgu);
         const turler = moduldekiTurler(modul, gizliler);
         // Sözlükte olmayan eski kayıtlar kaybolmasın diye Ayarlar kayıtlarında gösterilir.
-        const modulKosulu: Prisma.AuditLogWhereInput = modul === 'settings'
+        const turKosulu: Prisma.AuditLogWhereInput = modul === 'settings'
             ? { OR: [{ targetType: { in: turler } }, { targetType: { notIn: Object.keys(KAYIT_TURLERI) } }] }
             : { targetType: { in: turler } };
+        const modulKosulu: Prisma.AuditLogWhereInput = haric.length ? { AND: [turKosulu, { OR: [{ targetId: null }, { targetId: { notIn: haric } }] }] } : turKosulu;
         const kritik: Prisma.AuditLogWhereInput = { OR: [{ kind: 'delete' }, { targetType: { in: YETKI_KAYITLARI }, kind: { not: 'view' } }] };
 
         const kosullar: Prisma.AuditLogWhereInput[] = [modulKosulu];

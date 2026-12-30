@@ -1,5 +1,6 @@
 import { takipKoduOzeti } from '../audit/ethics-code.util';
 import { Controller, Get, Headers, Param, Res, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
+import { gorebilir } from '../audit/etik-gizlilik';
 import { yetkiliMi } from '../auth/permission.util';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { createReadStream, existsSync } from 'fs';
@@ -15,10 +16,9 @@ export class SecureFileController {
 
     /** Etik Kurulu bütün ekleri, inceleyici yalnızca kendisine atanan bildirimin eklerini açabilir. */
     private async assertEthicsFileAccess(filename: string, user: any): Promise<void> {
-        if (yetkiliMi(user, 'ETHICS:VIEW_ALL')) return;
         const dosya = basename(filename.replace(/\\\\/g, '/'));
-        const atanan = await this.prisma.ethicsReport.count({ where: { assigneeId: user.id, evidences: { some: { fileUrl: { endsWith: dosya } } } } });
-        if (!atanan) throw new ForbiddenException('Yalnızca size atanan etik bildirimlerin eklerini açabilirsiniz.');
+        const gorur = await this.prisma.ethicsReport.count({ where: { ...gorebilir(user.id), ...(!yetkiliMi(user, 'ETHICS:VIEW_ALL') && { assigneeId: user.id, assigneeConflictDeclared: true }), evidences: { some: { fileUrl: { endsWith: dosya } } } } });
+        if (!gorur) throw new ForbiddenException('Bu eki açma yetkiniz yok.');
     }
 
     @Get('ethics/staff/:filename')

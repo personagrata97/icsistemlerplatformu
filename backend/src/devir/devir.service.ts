@@ -4,7 +4,9 @@ import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util
 import { AuditTeamService } from '../audit/audit-team.service';
 import { DENETIM, DENETIM_ETKIN } from '../audit/denetim-durumu';
 import { EKIP_ROLU_ADI } from '../audit/denetim-ekibi';
-import { EthicsService } from '../audit/ethics.service';
+import { ETIK_INCELEYENDE } from '../audit/etik-akisi';
+import { gorebilir } from '../audit/etik-gizlilik';
+import { EtikIncelemeService } from '../audit/etik-inceleme.service';
 import { SONUCLANMIS } from '../audit/finding-workflow';
 import { SONUCA_ACIK } from '../audit/program/program-akisi';
 import type { YetkiKodu } from '../auth/permission-catalog';
@@ -39,7 +41,7 @@ export class DevirService {
     private readonly logger = new Logger(DevirService.name);
     constructor(
         private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly bildirimler: NotificationService,
-        private readonly ekip: AuditTeamService, private readonly etik: EthicsService,
+        private readonly ekip: AuditTeamService, private readonly etik: EtikIncelemeService,
     ) { }
 
     /** Sıra önemlidir: denetim görevi bulgudan önce geçer, çünkü süren denetimin bulgusunu yalnızca ekipteki kişi izler. */
@@ -75,9 +77,9 @@ export class DevirService {
         },
         ETIK: {
             modul: 'AUDIT', ad: 'Etik Bildirimler', yetki: 'ETHICS:ASSIGN', aday: 'ETHICS:INVESTIGATE', hedef: 'EthicsReport',
-            kayitlar: async kisiId => (await this.prisma.ethicsReport.findMany({ where: { assigneeId: kisiId, closedAt: null }, orderBy: { created_at: 'desc' }, select: { id: true, recordNo: true, type: true, status: true } }))
+            kayitlar: async (kisiId, user) => (await this.prisma.ethicsReport.findMany({ where: { AND: [gorebilir(user.id), { assigneeId: kisiId, status: { in: ETIK_INCELEYENDE } }] }, orderBy: { created_at: 'desc' }, select: { id: true, recordNo: true, type: true, status: true } }))
                 .map(b => ({ id: b.id, kod: b.recordNo ?? '', ad: b.type, durum: b.status, birim: null, ayrinti: null })),
-            devret: (is, _eskiId, yeniId, _dto, user) => this.etik.assignReport(is.id, yeniId, false, user.id),
+            devret: (is, _eskiId, yeniId, _dto, user) => this.etik.devret(is.id, yeniId, user),
         },
         KONTROL: {
             modul: 'CONTROL', ad: 'Kontrol Sorumluluğu', aday: null, hedef: 'ControlItem',

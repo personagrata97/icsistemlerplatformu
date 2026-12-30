@@ -4,6 +4,8 @@ import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
 import { Metin, Sayi, Secenek } from '../alanlar';
 import { LogCheckService } from './log-check.service';
 import { yetkiliMi } from '../../auth/permission.util';
+import { gizliKayitlar } from '../../audit/etik-gizlilik';
+import { PrismaService } from '../prisma.service';
 import { AuditLogService, KayitSorgusu } from './audit-log.service';
 import { KAYIT_MODULLERI, KayitModulu, MODUL_YETKISI } from './log-catalog';
 
@@ -18,16 +20,17 @@ export class AktarimDto {
 /** Bütün modüllerin işlem kayıtları tek uçtan verilir; her modül kendi yetkisini ister. */
 @Controller('logs')
 export class LogsController {
-    constructor(private readonly auditLogService: AuditLogService, private readonly kontroller: LogCheckService) { }
+    constructor(private readonly auditLogService: AuditLogService, private readonly kontroller: LogCheckService, private readonly prisma: PrismaService) { }
 
     @Get()
     @RequirePermissions('AUDIT:LOG_VIEW', 'CONTROL:LOG_VIEW', 'RISK:LOG_VIEW', 'SANCTION:LOG_VIEW', 'ADMIN:LOG_VIEW')
-    getLogs(@Query('module') modul: string, @Query() sorgu: KayitSorgusu, @Req() req: any) {
+    async getLogs(@Query('module') modul: string, @Query() sorgu: KayitSorgusu, @Req() req: any) {
         if (!KAYIT_MODULLERI.includes(modul as KayitModulu)) throw new BadRequestException('Geçersiz modül.');
         if (!yetkiliMi(req.user, MODUL_YETKISI[modul as KayitModulu])) throw new ForbiddenException('Bu modülün işlem kayıtlarını görme yetkiniz yok.');
+        const etik = modul === 'audit' && yetkiliMi(req.user, 'ETHICS:VIEW_ALL');
         return this.auditLogService.getLogs(modul as KayitModulu, sorgu, [
-            ...(yetkiliMi(req.user, 'ETHICS:VIEW_ALL') ? ['ethics' as const] : []), ...(yetkiliMi(req.user, 'SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE') ? ['masak' as const] : []),
-        ]);
+            ...(etik ? ['ethics' as const] : []), ...(yetkiliMi(req.user, 'SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE') ? ['masak' as const] : []),
+        ], etik ? await gizliKayitlar(this.prisma, req.user.id) : []);
     }
 
     /** Son bütünlük kontrolü; kontrol her gece kendiliğinden yapılır. */

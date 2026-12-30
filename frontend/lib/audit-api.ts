@@ -109,7 +109,6 @@ export interface Audit {
     endDate?: string;
     team?: { id: string, name: string, role: string }[];
     auditableUnitId?: string | null;
-    linkedEthicsReportId?: string;
 }
 
 export interface Finding {
@@ -150,7 +149,6 @@ export interface Finding {
     assignedUserId?: string | null;
     assignedUser?: User;
     audit?: Audit;
-    linkedEthicsReportId?: string;
     createdAt?: string;
     extensionRequests?: ExtensionRequest[];
     isRiskAccepted?: boolean;
@@ -593,11 +591,6 @@ export const auditApi = {
 
 
     // FOLLOW UP
-    // ETHICS
-    getEthicsStats: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/stats`);
-        return handleResponse(res);
-    },
     // CONCILIATION
     // WORKFLOW
     emptyTrash: async () => {
@@ -762,101 +755,6 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-
-    // --- ETHICS ---
-    getEthicsReports: async (filters?: any) => {
-        const params = new URLSearchParams(filters);
-        const res = await istek(`${API_BASE_URL}/audit/ethics?${params.toString()}`);
-        return handleResponse(res);
-    },
-
-    getReportWithHistory: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/history`);
-        return handleResponse(res);
-    },
-    // Bildirim sahibinin istekleri oturum bilgisi taşımaz; kurum içinden yapılan bildirim de kişiye bağlanamaz.
-    createEthicsReport: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics`, {
-            method: 'POST',
-            kimliksiz: true,
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-    elleEtikBildirim: async (data: any) => handleResponse(await istek(`${API_BASE_URL}/audit/ethics/manual`, { method: 'POST', body: JSON.stringify(data) })),
-    updateEthicsReport: async (id: string, status: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/status`, {
-            method: 'POST',
-            body: JSON.stringify({ status }),
-        });
-        return handleResponse(res);
-    },
-    updateEthicsReportNotes: async (id: string, notes: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/notes`, {
-            method: 'POST',
-            body: JSON.stringify({ notes }),
-        });
-        return handleResponse(res);
-    },
-
-    assignEthicsReport: async (id: string, assigneeId: string, conflictDeclared: boolean, justification?: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/assign`, {
-            method: 'POST',
-            body: JSON.stringify({ assigneeId, conflictDeclared, justification })
-        });
-        return handleResponse(res);
-    },
-    declareEthicsConflict: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/declare-conflict`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    closeEthicsReport: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/close`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    reopenEthicsReport: async (id: string, gerekce: string) =>
-        handleResponse(await istek(`${API_BASE_URL}/audit/ethics/${id}/yeniden-ac`, { method: 'POST', body: JSON.stringify({ gerekce }) })),
-    getEthicsReportByCode: async (code: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/query`, {
-            headers: { 'X-Takip-Kodu': code }, kimliksiz: true
-        });
-        if (res.status === 404) return null;
-        return handleResponse(res);
-    },
-    uploadEthicsEvidence: async (trackingCode: string, file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        const res = await istek(`${API_BASE_URL}/audit/ethics/query/evidence`, {
-            method: 'POST',
-            headers: { 'X-Takip-Kodu': trackingCode },
-            kimliksiz: true,
-            body: formData,
-        });
-        return handleResponse(res);
-    },
-    addReporterMessage: async (trackingCode: string, content: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/query/message`, {
-            method: 'POST',
-            headers: { 'X-Takip-Kodu': trackingCode },
-            kimliksiz: true,
-            body: JSON.stringify({ content })
-        });
-        return handleResponse(res);
-    },
-
-    // Admin message creation endpoint
-    addEthicsMessage: async (reportId: string, content: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/ethics/${reportId}/message`, {
-            method: 'POST',
-            body: JSON.stringify({ content }),
-        });
-        return handleResponse(res);
-    },
 
     // EXPORT UTILS
     exportToExcel: (data: any[], fileName: string, sheetName?: string) => {

@@ -17,13 +17,28 @@ describe('Bildirimler', () => {
         expect(await ver({ category: 'İzin' })).toMatchObject({ category: 'İzin' });
     });
 
-    it('yetkiyi taşıyan herkese gönderilir; yetkili yoksa sessizce geçilir', async () => {
+    it('yetkiyi taşıyan herkese gönderilir, çıkarılan kişiye gitmez', async () => {
+        const { servis, notification } = kur();
+        await servis.notifyByPermission('RISK:EDIT', { title: 'T', description: 'D' }, ['b']);
+        expect((notification.createMany.mock.calls as any)[0][0].data.map((n: any) => n.userId)).toEqual(['a']);
+    });
+
+    it('işi yapabilecek kimse kalmadıysa sistem yöneticisi bir kez haber alır, işin kendisi yazılmaz', async () => {
         const { servis, notification, user } = kur();
+        user.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'yonetici' }]);
+        await servis.notifyByPermission('RISK:EDIT', { title: 'Gizli iş', description: 'D' });
+        const [uyari] = (notification.createMany.mock.calls as any)[0][0].data;
+        expect(uyari).toMatchObject({ userId: 'yonetici', title: 'Yetkili kullanıcı yok', type: 'warning', link: '/settings/users' });
+        expect(uyari.description).toContain('hiçbir etkin kullanıcıda yok');
+        expect(uyari.description).not.toContain('Gizli iş');
+        // Tek yetkili, işi yapamayacak kişiyse uyarı bunu söyler. Okunmamış uyarı yinelenmez.
+        user.findMany.mockResolvedValueOnce([{ id: 'a' }]).mockResolvedValueOnce([{ id: 'yonetici' }]);
+        await servis.notifyByPermission('RISK:EDIT', { title: 'T', description: 'D' }, ['a']);
+        expect((notification.createMany.mock.calls as any)[1][0].data[0].description).toContain('yapamayacağı bir iş bekliyor');
+        user.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'yonetici' }]);
+        (notification.findMany as jest.Mock).mockResolvedValueOnce([{ userId: 'yonetici' }]);
         await servis.notifyByPermission('RISK:EDIT', { title: 'T', description: 'D' });
-        expect((notification.createMany.mock.calls as any)[0][0].data.map((n: any) => n.userId)).toEqual(['a', 'b']);
-        user.findMany.mockResolvedValue([]);
-        await servis.notifyByPermission('RISK:EDIT', { title: 'T', description: 'D' });
-        expect(notification.createMany).toHaveBeenCalledTimes(1);
+        expect(notification.createMany).toHaveBeenCalledTimes(2);
     });
 
     it('liste yalnızca kişinin kendi bildirimlerini sayfalar, sayılar süzgeçten etkilenmez', async () => {

@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Clock, FileText, Gavel, ScanSearch, Search } from 'lucide-react';
 import SuphePenceresi from '@/components/shared/SuphePenceresi';
+import KalanSure from '@/components/shared/KalanSure';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -14,7 +15,6 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import VakaSuresi from '@/components/sanction/vaka/VakaSuresi';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -91,7 +91,7 @@ function SupheliIslemler() {
                         ),
                     },
                     { key: 'tutar', header: 'En Yüksek Tutar', width: '160px', align: 'right', render: v => (v.tutar ? <MoneyText value={v.tutar} /> : '-') },
-                    { key: 'sure', header: 'Bildirim Süresi', width: '170px', render: v => <VakaSuresi sure={v.sure} bildirimTarihi={v.bildirimTarihi} /> },
+                    { key: 'sure', header: 'Bildirim Süresi', width: '170px', render: v => <KalanSure sure={v.sure} bitis={v.bildirimTarihi} bitisAdi="Bildirildi" /> },
                     { key: 'sorumlu', header: 'Sorumlu', width: '170px', align: 'left', render: v => <span className="whitespace-nowrap text-sm text-slate-700">{v.sorumlu?.displayName ?? 'Atanmadı'}</span> },
                     { key: 'durum', header: 'Durum', width: '190px', sortable: true, render: v => <StatusBadge value={VAKA_ADI[v.durum]} /> },
                     { key: 'actions', render: v => <TableActions items={[{ islem: 'incele', onClick: () => ac(v) }]} /> },

@@ -356,7 +356,10 @@ export const ALAN_ADLARI: Record<string, string> = {
     riskAcceptedBy: 'Riski kabul eden',
     riskAcceptedAt: 'Risk kabul tarihi',
     escalationLevel: 'Üst yönetime bildirim düzeyi',
-    linkedEthicsReportId: 'Bağlı etik bildirim',
+    gelisTarihi: 'Geliş tarihi',
+    adiGecenler: 'Adı geçenler',
+    sunanId: 'Sonucu sunan',
+    sunulmaTarihi: 'Sonucun sunulduğu tarih',
     recurringFindingId: 'Önceki bulgu',
     recurringNote: 'Tekrar açıklaması',
     auditTestId: 'Denetim testi',
@@ -740,8 +743,10 @@ export const TEKNIK_KAYIT_ALANLARI = new Set([
     'katilmadigiNoktalar',
     // Onaylar işlem satırında adıyla yazar.
     'onaylar', 'sonHatirlatma',
+    // Eski bulgu kayıtlarında kalan etik bildirim bağı, bulguyu gören herkese gösterilmez.
+    'linkedEthicsReportId',
     'normalizedAd', 'ham', 'storedFilePath', 'filePath', 'storedFileName', 'mimeType', 'sha256Hash',
-    'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'digitalSeal', 'photoUrl',
+    'epostaKimligi', 'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'digitalSeal', 'photoUrl',
     'evrenOzeti', 'templatePath', 'kanitDosyaUrl', 'dosyaYolu', 'rootId', 'fileUrl', 'evidencePath',
     'reportPath', 'lineKey', 'strategicPlanId', 'magicToken', 'failedLoginAttempts', 'lockedUntil', 'lastLoginAt', 'created_at', 'updated_at',
 ]);
