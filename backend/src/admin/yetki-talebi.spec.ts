@@ -11,7 +11,7 @@ import { YetkiTalebiService } from './yetki-talebi.service';
 
 describe('Kullanıcı, rol ve yetki talepleri', () => {
     let db: PrismaService, kapat: () => Promise<void>, talepler: YetkiTalebiService, kullanicilar: KullaniciService, roller: RolService;
-    const rol: Record<string, string> = {}, ldap = { etkin: false }, gerekce = 'Görev değişikliği yazısı';
+    const rol: Record<string, string> = {}, ldap = { etkin: false, izlenir: true, hesapAcikOlmali: jest.fn(), kapaliHesaplar: jest.fn() }, gerekce = 'Görev değişikliği yazısı';
     const kisi = async (id: string) => ({ ...oturumKullanicisi(await db.user.findUniqueOrThrow({ where: { id }, include: ROLLERIYLE })), userId: id });
     const rolleri = async (id: string) => (await db.userRole.findMany({ where: { userId: id }, select: { role: { select: { code: true } } } })).map(r => r.role.code).sort();
     const bekleyen = async () => (await db.yetkiTalebi.findFirstOrThrow({ where: { durum: 'Onay Bekliyor' }, orderBy: { created_at: 'desc' } })).id;
@@ -143,6 +143,19 @@ describe('Kullanıcı, rol ve yetki talepleri', () => {
         await kullanicilar.sirketeBagla(id);
         expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ isAdUser: true, passwordHash: null, geciciSifreBitis: null });
         await expect(kullanicilar.sifreSifirla(id, gerekce, admin)).rejects.toThrow('dizininde');
+    });
+
+    it('şirket dizininde kapatılan hesap pasife alınır, oturumu kapanır; rolleri yönetecek son kişi pasife alınmaz', async () => {
+        await db.user.updateMany({ data: { isAdUser: true } });
+        ldap.kapaliHesaplar.mockResolvedValue(new Set(['selim', 'admin', 'admin2']));
+        for (const userId of ['selim', 'admin2']) await db.userSession.create({ data: { id: `o-${userId}`, userId, tokenHash: `h-${userId}`, expiresAt: new Date(Date.now() + 1e6) } as any });
+        await kullanicilar.kapananlariPasifeAl();
+        expect(await db.user.findUniqueOrThrow({ where: { id: 'selim' } })).toMatchObject({ isActive: false, separationReason: 'Şirket hesabı kapatıldı.' });
+        expect(await db.user.count({ where: { id: { in: ['admin', 'admin2'] }, isActive: true } })).toBe(1);
+        expect(await db.userSession.count()).toBe(0);
+        ldap.etkin = true;
+        ldap.hesapAcikOlmali.mockRejectedValueOnce(new Error('dizininde kapalı'));
+        await expect(kullanicilar.durumDegistir('selim', true, gerekce, await kisi('admin'))).rejects.toThrow('kapalı');
     });
 
     it('kişide olan rol pasife alınmaz; yeniden etkinleşen rol eski kişilere geri dönmez', async () => {

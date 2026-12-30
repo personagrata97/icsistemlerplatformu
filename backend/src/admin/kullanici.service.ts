@@ -10,6 +10,7 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { parsePaginationParams } from '../common/pagination.util';
 import { PrismaService } from '../common/prisma.service';
+import { ZamanlanmisGorev } from '../common/request-context';
 import { acikIsler, devirBildir } from '../ekip/acik-isler';
 import { kimlikTekil } from '../ekip/kimlik';
 import { HESAP_DURUMLARI, KullaniciAdiDto, KullaniciDto, KullaniciListesiDto, KullaniciRolleriDto, YeniKullaniciDto } from './admin.dto';
@@ -132,6 +133,7 @@ export class KullaniciService {
         if (yerel && this.ldap.etkin && (gerekce?.length ?? 0) < 10) throw new BadRequestException('Yerel hesap yalnızca acil durum içindir. Gerekçesini en az 10 karakterle yazın.');
         if (roller.length && !yetkiliMi(user, 'ADMIN:USER_MANAGE')) throw new ForbiddenException('Rol verme yetkiniz yok.');
         if (await this.prisma.user.count({ where: { username } })) throw new ConflictException('Bu kullanıcı adı kayıtlı.');
+        if (!yerel) await this.ldap.hesapAcikOlmali(username);
         const data = await this.alanlar(bilgi);
         const gecici = yerel ? await this.hesaplar.yeniGeciciSifre() : null;
         const { id } = await this.prisma.user.create({ data: { ...data, username, isAdUser: true, ...gecici?.alanlar }, select: { id: true } });
@@ -162,8 +164,10 @@ export class KullaniciService {
 
     async kullaniciAdiDegistir(id: string, { username, gerekce }: KullaniciAdiDto, user: any) {
         const ad = username.toLowerCase();
-        if ((await this.bul(id)).username === ad) throw new BadRequestException('Kullanıcı adı değişmedi.');
+        const u = await this.bul(id);
+        if (u.username === ad) throw new BadRequestException('Kullanıcı adı değişmedi.');
         if (await this.prisma.user.count({ where: { username: ad } })) throw new ConflictException('Bu kullanıcı adı kayıtlı.');
+        if (u.isAdUser) await this.ldap.hesapAcikOlmali(ad);
         return this.talepler.iste('KULLANICI_ADI', { kullaniciId: id }, ad, gerekce, user);
     }
 
@@ -179,6 +183,7 @@ export class KullaniciService {
         const u = await this.bul(id);
         if (!this.ldap.etkin) throw new BadRequestException('Şirket hesabıyla giriş açık değil.');
         if (u.isAdUser) return { id };
+        await this.ldap.hesapAcikOlmali(u.username);
         await this.prisma.user.update({ where: { id }, data: { isAdUser: true, passwordHash: null, geciciSifreBitis: null, failedLoginAttempts: 0, lockedUntil: null } });
         await this.hesaplar.oturumlariKapat(id);
         await this.gunluk('Şirket hesabına bağlandı', `${u.displayName} (${u.username}) bundan sonra şirket hesabıyla giriş yapar.`, id);
@@ -199,10 +204,11 @@ export class KullaniciService {
         return { sayi };
     }
 
-    async durumDegistir(id: string, aktif: boolean, gerekce: string, user: any) {
+    async durumDegistir(id: string, aktif: boolean, gerekce: string, user: { id: string | null }) {
         if (id === user.id) throw new ForbiddenException('Kendi hesabınızı pasife alamazsınız.');
         const u = await this.bul(id);
         if (u.isActive === aktif) return { id };
+        if (aktif && u.isAdUser) await this.ldap.hesapAcikOlmali(u.username);
         if (!aktif && !(await this.talepler.rolYoneticisiKalir({ kullaniciId: id }))) throw new BadRequestException('Bu kişi pasife alınırsa rolleri yönetebilecek kimse kalmıyor. Bu yetkiyi önce başka birine verin.');
         await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10), separationReason: aktif ? null : gerekce } });
         await this.gunluk(aktif ? 'Kullanıcı etkinleştirildi' : 'Kullanıcı pasife alındı', `${u.displayName} (${u.username}). Gerekçe: ${gerekce}`, id);
@@ -212,6 +218,24 @@ export class KullaniciService {
             await devirBildir(this.bildirimler, { id, ad: u.displayName }, await acikIsler(this.prisma, id));
         }
         return { id };
+    }
+
+    /** Şirket dizininde kapatılan hesap platformda da pasife alınır, açık oturumları kapanır. */
+    @ZamanlanmisGorev('5 * * * *', 'Kapatılan şirket hesapları')
+    async kapananlariPasifeAl() {
+        if (!this.ldap.izlenir) return;
+        const kapali = await this.ldap.kapaliHesaplar();
+        if (!kapali.size) return;
+        const kisiler = (await this.prisma.user.findMany({ where: { isAdUser: true, isActive: true, isDeleted: false }, select: { id: true, username: true, displayName: true } })).filter(k => kapali.has(k.username.toLowerCase()));
+        const alinanlar: string[] = [];
+        for (const k of kisiler) {
+            // Rolleri yönetecek son kişi pasife alınmaz. Dizin girişine izin vermediği için oturumunu kapatmak yeter.
+            const sonYonetici = await this.durumDegistir(k.id, false, 'Şirket hesabı kapatıldı.', { id: null }).then(() => false, e => { if (e instanceof BadRequestException) return true; throw e; });
+            if (sonYonetici) await this.hesaplar.oturumlariKapat(k.id); else alinanlar.push(k.displayName);
+        }
+        if (alinanlar.length) await this.bildirimler.notifyByPermission('ADMIN:USER_MANAGE', {
+            title: 'Şirket hesabı kapatılan kişiler pasife alındı', description: `${alinanlar.join(', ')}. Üzerlerindeki açık işleri devredin.`, type: 'warning', category: 'Kullanıcı', module: 'settings', link: '/settings/users',
+        });
     }
 
     /** Yanlış açılmış hesap silinir. Bir kez giriş yapılmış ya da adı bir kayda geçmiş hesap silinmez, pasife alınır. */

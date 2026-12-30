@@ -1,14 +1,21 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { LoginDto } from './dto/login.dto';
-import { LdapService } from './ldap.service';
+import { LdapService, SirketGirisi } from './ldap.service';
 import { GIRIS } from './session-policy';
 import { oturumKullanicisi, OturumKullanicisi, RolleriyleKullanici, ROLLERIYLE } from './session-user';
 
 const HATALI = 'Kullanıcı adı ya da şifre hatalı.';
 const KILITLI = 'Hesabınız çok sayıda hatalı deneme nedeniyle geçici olarak kilitlendi. Daha sonra tekrar deneyin.';
+const DIZIN_ILETISI: Record<Exclude<SirketGirisi, 'DOGRU' | 'HATALI' | 'ERISILEMEDI'>, string> = {
+    KAPALI: 'Şirket hesabınız kapalı. Bilgi Teknolojileri birimine başvurun.',
+    KILITLI: 'Şirket hesabınız çok sayıda hatalı deneme nedeniyle kilitlendi. Kilidi Bilgi Teknolojileri birimi açar.',
+    SIFRE_SURESI: 'Şifrenizin süresi dolmuş. Bilgisayarınızdan yeni şifre belirledikten sonra yeniden deneyin.',
+    KISITLI: 'Şirket hesabınızla bu saatte ya da bu bilgisayardan giriş yapamazsınız. Bilgi Teknolojileri birimine başvurun.',
+};
+const DIZIN_KAYDI: typeof DIZIN_ILETISI = { KAPALI: 'şirket hesabı kapalı', KILITLI: 'şirket hesabı kilitli', SIFRE_SURESI: 'şifre süresi dolmuş', KISITLI: 'saat ya da bilgisayar kısıtı' };
 /** Kullanıcı bulunmadığında da şifre karşılaştırılır; yanıt süresinden kullanıcı adının varlığı anlaşılmasın. */
 const BOS_OZET = bcrypt.hashSync('-', 10);
 
@@ -33,12 +40,8 @@ export class AuthService {
             throw new UnauthorizedException(KILITLI);
         }
 
-        const dogru = await this.sifreDogru(user, password);
-        if (!dogru) {
-            await this.basarisiz(user.username, user.id);
-            const kilitlendi = !user.isAdUser && await this.hataliDenemeyiSay(user);
-            throw new UnauthorizedException(kilitlendi ? KILITLI : HATALI);
-        }
+        const sonuc = await this.sifreSonucu(user, password);
+        if (sonuc !== 'DOGRU') throw new UnauthorizedException(await this.redNedeni(user, sonuc, HATALI));
 
         if (!user.isAdUser && user.geciciSifreBitis && user.geciciSifreBitis < new Date()) {
             await this.basarisiz(`${user.username} (geçici şifrenin süresi dolmuş)`, user.id);
@@ -61,19 +64,27 @@ export class AuthService {
     async sifreyiDogrula(userId: string, password: string, islem = 'imza'): Promise<void> {
         const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: ROLLERIYLE });
         if (user.lockedUntil && user.lockedUntil > new Date()) throw new BadRequestException(KILITLI);
-        if (await this.sifreDogru(user, password)) {
+        const sonuc = await this.sifreSonucu(user, password);
+        if (sonuc === 'DOGRU') {
             if (user.failedLoginAttempts) await this.prisma.user.update({ where: { id: userId }, data: { failedLoginAttempts: 0, lockedUntil: null } });
             return;
         }
-        await this.basarisiz(`${user.username} (${islem})`, userId);
-        throw new BadRequestException(!user.isAdUser && await this.hataliDenemeyiSay(user) ? KILITLI : 'Şifre hatalı.');
+        throw new BadRequestException(await this.redNedeni(user, sonuc, 'Şifre hatalı.', islem));
     }
 
-    private async sifreDogru(user: RolleriyleKullanici, password: string): Promise<boolean> {
-        // Boş şifreyle dizin sunucusuna bağlanmak başarılı görünür.
-        if (!password) return false;
-        if (user.isAdUser) return this.ldapService.authenticate(user.username, password);
-        return await bcrypt.compare(password, user.passwordHash ?? BOS_OZET) && Boolean(user.passwordHash);
+    /** Dizine ulaşılamaması hatalı deneme sayılmaz. */
+    private async sifreSonucu(user: RolleriyleKullanici, password: string): Promise<Exclude<SirketGirisi, 'ERISILEMEDI'>> {
+        if (!user.isAdUser) return await bcrypt.compare(password ?? '', user.passwordHash ?? BOS_OZET) && user.passwordHash ? 'DOGRU' : 'HATALI';
+        const sonuc = await this.ldapService.authenticate(user.username, password);
+        if (sonuc === 'ERISILEMEDI') throw new ServiceUnavailableException('Şirket hesabınız şu anda doğrulanamıyor. Birkaç dakika sonra yeniden deneyin.');
+        return sonuc;
+    }
+
+    private async redNedeni(user: RolleriyleKullanici, sonuc: Exclude<SirketGirisi, 'DOGRU' | 'ERISILEMEDI'>, hatali: string, islem?: string): Promise<string> {
+        const ek = [islem, sonuc !== 'HATALI' && DIZIN_KAYDI[sonuc]].filter(Boolean).join(', ');
+        await this.basarisiz(`${user.username}${ek && ` (${ek})`}`, user.id);
+        if (sonuc !== 'HATALI') return DIZIN_ILETISI[sonuc];
+        return !user.isAdUser && await this.hataliDenemeyiSay(user) ? KILITLI : hatali;
     }
 
     async cikisYap(user: { id: string; username: string; displayName: string }): Promise<void> {

@@ -49,3 +49,7 @@ evidence_search.txt
 # OS system files
 .DS_Store
 Thumbs.db
+
+# Kurulumda sunucuya konan dosyalar
+/sertifikalar/
+/yaptirim-listeleri/

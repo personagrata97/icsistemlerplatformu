@@ -40,7 +40,7 @@ const BIRIM_YANITI = 'UNIT_RESPOND';
 
 const ROLLER = { select: { role: { select: { code: true, name: true, isDeleted: true, permissions: { select: { permission: { select: { module: true, action: true } } } } } } } } as const;
 const UYE = {
-    id: true, username: true, displayName: true, title: true, department: true, email: true, phoneNumber: true, registerNumber: true, jobStartDate: true, photoUrl: true, isActive: true,
+    id: true, username: true, displayName: true, title: true, department: true, email: true, phoneNumber: true, registerNumber: true, jobStartDate: true, photoUrl: true, isActive: true, isAdUser: true,
     roles: ROLLER,
 } satisfies Prisma.UserSelect;
 type Uye = Prisma.UserGetPayload<{ select: typeof UYE }>;
@@ -220,6 +220,7 @@ export class EkipService {
             this.rolBul(modul, dto.rol || roller[0]),
         ]);
         if (mevcut) throw new ConflictException('Bu kullanıcı adı kayıtlı. Kişiyi ekibinize almak için sistem yöneticisinden rol tanımlamasını isteyin.');
+        if (this.ldap.etkin) await this.ldap.hesapAcikOlmali(username);
         await kimlikTekil(this.prisma, dto);
         // Şirket hesabı kullanılmıyorsa kişi geçici şifreyle girer ve kendi şifresini belirler.
         const gecici = this.ldap.etkin ? null : await this.hesaplar.yeniGeciciSifre();
@@ -258,6 +259,7 @@ export class EkipService {
         if (id === yoneticiId) throw new ForbiddenException('Kendi hesabınızı pasife alamazsınız.');
         const u = await this.uyeBul(modul, id);
         if (u.isActive === aktif) return { id };
+        if (aktif && this.ldap.etkin && u.isAdUser) await this.ldap.hesapAcikOlmali(u.username);
         if (!aktif && !gerekce?.trim()) throw new BadRequestException('Pasife alma gerekçesini yazın.');
         await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10), separationReason: aktif ? null : gerekce!.trim() }, select: { id: true } });
         await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id });

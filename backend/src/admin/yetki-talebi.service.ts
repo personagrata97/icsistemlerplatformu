@@ -240,7 +240,7 @@ export class YetkiTalebiService {
     }
 
     /** Hedefi kalmayan talepler (pasife alınan kullanıcı ya da rol) kapanır. */
-    async kapat(hedef: Prisma.YetkiTalebiWhereInput, not: string, kararVerenId: string) {
+    async kapat(hedef: Prisma.YetkiTalebiWhereInput, not: string, kararVerenId: string | null) {
         await this.prisma.yetkiTalebi.updateMany({ where: { ...hedef, durum: TALEP.BEKLIYOR }, data: { durum: TALEP.GERI_CEKILDI, kararNotu: not, kararVerenId, kararTarihi: new Date() } });
     }
 

@@ -255,6 +255,8 @@ Faz sonunda sağlanmış olması gerekenler:
 
 ## G-09 — Active Directory bağlantısı
 
+- **Durum:** Yapıldı (30.12.2026). Aşağıdaki maddelerden farklı olanlar: `LDAP_CA_CERT_PATH` yalnızca kurumun kendi kök sertifikası varsa gerekir, sertifika doğrulaması her durumda açıktır. Dizinde kapatılan hesap girişte değil, okuma hesabıyla saatte bir yapılan kontrolde pasife alınır, devir ve bildirim kuralları da işler. Roller dizin gruplarından alınmaz, platformdaki yetki talebi ve onay akışıyla verilir. Sürdürülmeyen `ldapjs` yerine `ldapts` kullanılır. Samba etki alanı denetleyicisiyle denendi.
+
 - **Öncelik:** KRİTİK
 - **Yer:** `backend/src/auth/ldap.service.ts`, `backend/src/auth/auth.service.ts`
 - **Sorun:** Bağlantı `ldap://` (şifresiz) yapılıyor; kullanıcının bilgisayar açılış şifresi ağda açık metin gidiyor. Varsayılan sunucu ve alan adı koda gömülü. Boş şifre kontrolü yok (AD, boş şifreli bind'i anonim bağlantı olarak kabul edebilir; bu durumda herkes herhangi bir kullanıcı adıyla girer). AD'de devre dışı bırakılan kullanıcının sistemdeki durumu güncellenmiyor. AD grubu ile rol eşlemesi yok.

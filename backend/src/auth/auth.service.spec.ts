@@ -46,7 +46,7 @@ describe('giriş', () => {
         ldap.etkin = true;
         await giris();
         expect(bildirimler.notifyByPermission).toHaveBeenCalledWith('ADMIN:LOG_VIEW', expect.objectContaining({ title: 'Yerel hesapla giriş yapıldı' }));
-        user.isAdUser = true; ldap.authenticate.mockResolvedValue(false);
+        user.isAdUser = true; ldap.authenticate.mockResolvedValue('HATALI');
         await expect(giris()).rejects.toThrow('hatalı.');
     });
 
@@ -79,10 +79,23 @@ describe('giriş', () => {
 
     it('dizin hesabında yerel kilit uygulanmaz, yerel şifre de geçmez', async () => {
         user.isAdUser = true;
-        ldap.authenticate.mockResolvedValue(false);
+        ldap.authenticate.mockResolvedValue('HATALI');
         for (let i = 0; i < 6; i++) await expect(giris()).rejects.toThrow('hatalı.');
         expect(user).toMatchObject({ failedLoginAttempts: 0, lockedUntil: null });
-        ldap.authenticate.mockResolvedValue(true);
+        ldap.authenticate.mockResolvedValue('DOGRU');
         await expect(giris('dizinSifresi')).resolves.toBeDefined();
+    });
+
+    it('şirket hesabı reddedilirse nedeni söylenir; dizine ulaşılamaması hatalı deneme sayılmaz', async () => {
+        user.isAdUser = true;
+        for (const [sonuc, ileti] of [['KAPALI', 'hesabınız kapalı'], ['KILITLI', 'kilitlendi'], ['SIFRE_SURESI', 'süresi dolmuş'], ['KISITLI', 'bu saatte']]) {
+            ldap.authenticate.mockResolvedValue(sonuc);
+            await expect(giris()).rejects.toThrow(ileti);
+        }
+        expect(kayitlar()[0]).toBe('GIRIS_BASARISIZ Başarısız giriş denemesi: ayse (şirket hesabı kapalı).');
+        prisma.auditLog.create.mockClear();
+        ldap.authenticate.mockResolvedValue('ERISILEMEDI');
+        await expect(giris()).rejects.toMatchObject({ status: 503 });
+        expect(kayitlar()).toEqual([]);
     });
 });

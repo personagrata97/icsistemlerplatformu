@@ -163,10 +163,20 @@ server {
 
 | Entegrasyon | Ortam Değişkenleri | Fallback Davranışı |
 | :--- | :--- | :--- |
-| **Active Directory / LDAP** | `LDAP_ENABLED`, `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | `LDAP_ENABLED=false` ise kullanıcılar platformdaki yerel hesaplarıyla girer. Geçici şifre 72 saat geçerlidir ve ilk girişte değiştirilir. LDAP açıkken yerel hesap yalnızca acil durum içindir; her girişi sistem yöneticilerine bildirilir. |
+| **Active Directory / LDAP** | `LDAP_ENABLED`, `LDAP_URL`, `LDAP_DOMAIN`, `LDAP_CA_CERT_PATH`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | `LDAP_ENABLED=false` ise kullanıcılar platformdaki yerel hesaplarıyla girer. Geçici şifre 72 saat geçerlidir ve ilk girişte değiştirilir. LDAP açıkken yerel hesap yalnızca acil durum içindir; her girişi sistem yöneticilerine bildirilir. |
 | **E-posta (SMTP)** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Ayarlı değilse bildirimler yalnızca sistem içinde görünür. |
 | **E-posta (Microsoft 365)** | `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, `SMTP_FROM` | Uygulama kaydına `Mail.Send` uygulama izni verilir. İzin Exchange'de gönderen posta kutularıyla sınırlanır. Sunucu `login.microsoftonline.com` ve `graph.microsoft.com` adreslerine çıkabilmelidir. |
 | **Etik Hat posta kutusu** | `ETHICS_EMAIL_HOST`, `ETHICS_EMAIL_PORT`, `ETHICS_EMAIL_USER`, `ETHICS_EMAIL_PASSWORD` | Tanımlı değilse etik bildirimler yalnızca formdan ve elle kayıttan alınır. Kutuyu uygulama hesabından başka kimse okuyamamalıdır, kutuya gelen e-posta başka adrese otomatik iletilmemelidir. E-posta ancak bildirim kaydı oluşunca okundu işaretlenir. Microsoft 365 kullanılıyorsa yalnızca `ETHICS_EMAIL_USER` yazılır, uygulama kaydına bu kutu için `Mail.ReadWrite` izni eklenir. Posta sunucusunun sertifikası kurumun kendi kök sertifikasıyla imzalıysa kök sertifika dosyasının yolu `NODE_EXTRA_CA_CERTS` ile verilir. Teftiş Kurulu Müdürü hakkında bildirim gelirse onu görebilecek biri olması için en az bir kişiye daha Etik Kurulu Üyesi rolü verilir. |
+
+**Active Directory bağlantısı:**
+
+- `LDAP_URL` yalnızca `ldaps://` ile başlar, örneğin `ldaps://dc01.kurum.local`. Birden çok etki alanı denetleyicisi virgülle yazılır. Adres sertifikadaki adla aynı olmalıdır. `LDAP_ENABLED=true` iken adres ya da `LDAP_DOMAIN` eksikse uygulama başlamaz.
+- Sunucu 636 numaralı kapıdan etki alanı denetleyicisine erişebilmelidir. Sertifika kurumun kendi kök sertifikasıyla imzalıysa kök sertifikanın PEM dosyası `LDAP_CA_CERT_PATH` ile verilir. Sertifika doğrulaması kapatılamaz.
+- `LDAP_BIND_DN` için yalnızca okuma yetkisi olan, süresi dolmayan bir hizmet hesabı açın. Bu hesapla platform saatte bir dizine bakar, kapatılmış ya da süresi dolmuş hesapları pasife alır, açık oturumlarını kapatır ve sistem yöneticilerine bildirir. Tanımlanmazsa kapatılan hesap yeni giriş yapamaz, ancak açık oturumu süresi dolana kadar sürer.
+- Kullanıcı adları Active Directory'deki oturum açma adıyla (`sAMAccountName`) aynı yazılır. Roller platformda verilir, dizin grupları rol atamaz.
+- Platform şirket hesabının şifresini saklamaz ve değiştirmez. Aynı şifre rapor ve form imzalarken yeniden sorulur.
+- Hatalı denemeler Active Directory'nin kendi kilitleme kuralıyla sayılır.
+- Dizine ulaşılamadığında yalnızca yerel acil durum hesabıyla girilebilir. En az bir yerel sistem yöneticisi hesabı açık tutun.
 
 **E-postanın denenmesi:** Ayarlar > E-postalar > Bağlantı sekmesinde eksik ayarlar yazar ve deneme e-postası gönderilir. Gönderilemeyen e-postalar aynı ekranın Gönderilenler sekmesinde nedeniyle görünür ve yeniden gönderilir. E-posta metinlerini her modülün yöneticisi bu ekrandan değiştirir. Birimlerin adresleri Ayarlar > Organizasyon Yapısı'nda, birimin kartında tutulur; e-posta yalnızca Kurum Bilgileri'nde yazılı uzantılara gider.
 
@@ -199,6 +209,7 @@ server {
 - [ ] Örnek veri hesapları (`admin`, `mudur` vb.) Ayarlar > Kullanıcılar ekranından pasife alındı ya da silindi.
 - [ ] En az iki sistem yöneticisi tanımlandı. Kimse kendi rolünü ve şifresini yönetici ekranından değiştiremez.
 - [ ] Ayarlar > Kurum Bilgileri'nde ünvan, logo, sekme simgesi, kurum rengi ve e-posta uzantıları girildi.
+- [ ] LDAP açıksa bir kullanıcıyla giriş ve bir rapor imzası denendi, bir hesap dizinde kapatılıp bir saat içinde platformda pasife alındığı görüldü.
 - [ ] LDAP açıksa kişilerin yerel hesapları "Şirket Hesabına Bağla" ile dönüştürüldü.
 - [ ] Veritabanı (günlük artımlı + haftalık tam) ile `backend/uploads` ve `backend/private_uploads` dizinleri eş zamanlı yedekleme kapsamına alındı (6361 / BDDK 10 yıllık saklama yükümlülüğü).
 - [ ] `GET /api/v1/health` ucu kurum içi izleme (monitoring/SIEM) sistemine eklendi.

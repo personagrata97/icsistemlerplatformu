@@ -21,7 +21,7 @@ describe('Modül ekibi', () => {
             orgUnit: { findFirst: jest.fn(async () => ({ name: 'Risk Yönetimi' })) },
             role: { findFirst: jest.fn(async () => ({ id: 'r1', name: 'Risk Uzmanı' })) },
         };
-        servis = new EkipService(prisma, kayitlar as any, { etkin: true } as any, { oturumlariKapat: jest.fn() } as any, {} as any);
+        servis = new EkipService(prisma, kayitlar as any, { etkin: true, hesapAcikOlmali: jest.fn() } as any, { oturumlariKapat: jest.fn() } as any, {} as any);
     });
 
     it('ekipte olmayan kişinin kaydına ulaşılamaz', async () => {

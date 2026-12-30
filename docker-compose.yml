@@ -65,6 +65,8 @@ services:
       NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
       LDAP_ENABLED: ${LDAP_ENABLED:-false}
       LDAP_URL: ${LDAP_URL:-}
+      LDAP_DOMAIN: ${LDAP_DOMAIN:-}
+      LDAP_CA_CERT_PATH: ${LDAP_CA_CERT_PATH:-}
       LDAP_BASE_DN: ${LDAP_BASE_DN:-}
       LDAP_BIND_DN: ${LDAP_BIND_DN:-}
       LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
@@ -80,6 +82,8 @@ services:
       - private_uploads_data:/app/private_uploads
       # Yaptırım listesi dosyalarının bırakıldığı klasör; içindekiler her gece yüklenir
       - ${YAPTIRIM_LISTELERI_KLASORU:-./yaptirim-listeleri}:/app/yaptirim-listeleri:ro
+      # Kurumun kök sertifikası (Active Directory ve posta sunucusu için)
+      - ${SERTIFIKA_KLASORU:-./sertifikalar}:/app/sertifikalar:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3001/api/v1/health"]
       interval: 15s
