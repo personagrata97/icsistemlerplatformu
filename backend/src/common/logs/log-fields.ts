@@ -534,14 +534,12 @@ export const ALAN_ADLARI: Record<string, string> = {
     declarationType: 'Beyan türü',
     hasConflict: 'Çıkar çatışması var mı',
     conflictDetails: 'Çıkar çatışması açıklaması',
+    birimler: 'İlgili birimler',
+    oncekiId: 'Önceki beyan',
     hasFinancialLink: 'Mali bağ var mı',
-    financialDetails: 'Mali bağ açıklaması',
     hasFamilyLink: 'Akrabalık var mı',
-    familyDetails: 'Akrabalık açıklaması',
-    hasPreviousRole: 'Önceki görev var mı',
-    previousRoleDetails: 'Önceki görev açıklaması',
+    hasPreviousRole: 'Birimde görev yaptı mı',
     hasOtherIssue: 'Başka husus var mı',
-    otherIssueDetails: 'Diğer husus açıklaması',
     declaredAt: 'Beyan tarihi',
     reviewedBy: 'Değerlendiren',
     reviewNotes: 'Değerlendirme notu',
@@ -726,6 +724,7 @@ export const ALAN_ADLARI: Record<string, string> = {
 
 /** Bugün tablolarda olmayan ama eski işlem kayıtlarında geçen alanlar. Bir alan kaldırılınca adı buraya taşınır. */
 export const ESKI_ALAN_ADLARI: Record<string, string> = {
+    financialDetails: 'Mali bağ açıklaması', familyDetails: 'Akrabalık açıklaması', previousRoleDetails: 'Önceki görev açıklaması', otherIssueDetails: 'Diğer husus açıklaması',
     riskScore: 'Risk puanı', residualRiskScore: 'Kalan risk puanı', impactScore: 'Etki puanı', likelihoodScore: 'Olasılık puanı', inherentRisk: 'Doğal risk', changeRisk: 'Son bir yıldaki değişim',
     controlEffectiveness: 'Kontrol etkinliği', employeeCount: 'Çalışan sayısı', transactionVolume: 'İşlem hacmi', financialImpact: 'Mali etki', businessCriticality: 'İş durursa etkisi', strategicAlignment: 'Stratejik önem',
     auditCycle: 'Denetim aralığı (yıl)', lastAuditDate: 'Son denetim tarihi', lastAuditId: 'Son denetim', nextAuditDate: 'Sıradaki denetim tarihi', lastAuditResult: 'Son denetimin sonucu', openFindingsCount: 'Açık bulgu sayısı',

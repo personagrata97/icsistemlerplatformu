@@ -175,7 +175,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
 ]);
 
 /** İçeriği işlem kaydına yazılmayan tablolar; yalnızca hangi alanların değiştiği yazılır. */
-export const icerigiGizli = (model: string) => model.startsWith('Ethics') || model.startsWith('Masak');
+export const icerigiGizli = (model: string) => model.startsWith('Ethics') || model.startsWith('Masak') || model === 'IndependenceDeclaration';
 
 export const kayitTuruAdi = (tur?: string | null) => KAYIT_TURLERI[tur || '']?.ad || 'Sistem';
 

@@ -3,8 +3,8 @@ import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { ORG } from '../common/org-config';
 import { ozellikliler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
-import { ENGELLI_BEYAN_DURUMLARI } from './audit-access.util';
 import { calismaDonemleri, engelleyenDonem, ilgiliBirimler, sade, yilEkle } from './bagimsizlik';
+import { BEYAN, KAPATAN_BEYAN, kapaliBirimler } from './beyan';
 import { DENETIM } from './denetim-durumu';
 import { tarihYaz } from '../common/tarih';
 
@@ -21,13 +21,9 @@ export class BagimsizlikService {
         const nedenler = new Map<string, string>();
         if (!kisiler.length) return nedenler;
         const secilen = { in: kisiler }, bas = h.baslangic ?? new Date(), wf = getActiveGovernanceConfig().workflow, danismanlik = ozellikliler('DENETIM_TURU', 'DANISMANLIK');
-        const [beyanlar, kayitlar, sema, danismanliklar] = await Promise.all([
-            this.prisma.independenceDeclaration.findMany({
-                where: {
-                    userId: secilen, status: { in: ENGELLI_BEYAN_DURUMLARI },
-                    OR: [...(h.auditId ? [{ auditId: h.auditId }] : []), { declarationType: 'Yıllık', year: new Date().getFullYear() }, { hasConflict: true, auditId: null }],
-                }, select: { userId: true, status: true },
-            }),
+        const [beyanlar, kapali, kayitlar, sema, danismanliklar] = await Promise.all([
+            h.auditId ? this.prisma.independenceDeclaration.findMany({ where: { userId: secilen, auditId: h.auditId, status: { in: KAPATAN_BEYAN } }, select: { userId: true, status: true } }) : [],
+            h.birim ? kapaliBirimler(this.prisma, kisiler) : new Map<string, string[]>(),
             this.prisma.user.findMany({
                 where: { id: secilen }, select: {
                     id: true, department: true,
@@ -43,9 +39,10 @@ export class BagimsizlikService {
         ]);
         // Beyanın içeriği kişiseldir; ayrıntıyı yalnızca beyanı inceleyen yönetici kendi ekranında görür.
         for (const b of beyanlar) {
-            nedenler.set(b.userId, b.status === 'İnceleme Bekliyor' ? 'bağımsızlık beyanı inceleniyor' : 'bağımsızlık beyanı görev almasına uygun değil');
+            nedenler.set(b.userId, b.status === BEYAN.INCELEMEDE ? 'bağımsızlık beyanı inceleniyor' : 'bağımsızlık beyanı görev almasına uygun değil');
         }
         if (!h.birim) return nedenler;
+        for (const [kisi, birimler] of kapali) if (birimler.some(b => sade(b) === sade(h.birim))) nedenler.set(kisi, 'bu birim için çıkar çatışması bildirdi');
 
         const ilgili = ilgiliBirimler(h.birim, sema), gorevYili = wf.coolingOffAssignmentYears ?? 2, danismanlikYili = wf.coolingOffConsultingYears ?? 1;
         for (const k of kayitlar) {

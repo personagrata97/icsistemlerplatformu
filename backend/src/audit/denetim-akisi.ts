@@ -66,7 +66,7 @@ export const calisabilir = (b: DenetimBaglami, k: any): boolean =>
     gorevli(b, k) || yetkiliMi(k, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:AUDIT_APPROVE');
 
 const beyanEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireIndependenceDeclaration && b.beyaniEksikler.length
-    ? `Onaylanmış bağımsızlık beyanı bekleniyor: ${b.beyaniEksikler.join(', ')}.` : null);
+    ? `Geçerli bağımsızlık beyanı olmayan ekip üyesi var: ${b.beyaniEksikler.join(', ')}.` : null);
 const programEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => {
     if (!ayar.requireApprovedProgramForFieldwork) return null;
     if (b.onaysizProgram) return `Onayı tamamlanmamış ${b.onaysizProgram} çalışma programı var.`;

@@ -1755,17 +1755,17 @@ model IndependenceDeclaration {
   auditId             String?
   year                Int?
   declarationType     String
-  status              String    @default("Bekliyor")
+  status              String    @default("Onay Bekliyor")
   hasConflict         Boolean   @default(false)
   conflictDetails     String?
   hasFinancialLink    Boolean   @default(false)
-  financialDetails    String?
   hasFamilyLink       Boolean   @default(false)
-  familyDetails       String?
   hasPreviousRole     Boolean   @default(false)
-  previousRoleDetails String?
   hasOtherIssue       Boolean   @default(false)
-  otherIssueDetails   String?
+  /// Çıkar çatışmasının ilgili olduğu birimler: [{ id, ad }]
+  birimler            String?
+  /// Yerine geçtiği ya da kararını sürdürdüğü beyan
+  oncekiId            String?
   declaredAt          DateTime?
   reviewedBy          String?
   reviewedAt          DateTime?
@@ -1775,6 +1775,7 @@ model IndependenceDeclaration {
   audit               Audit?    @relation("AuditDeclarations", fields: [auditId], references: [id])
   user                User      @relation("UserDeclarations", fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, auditId])
   @@map("independence_declaration")
 }
 

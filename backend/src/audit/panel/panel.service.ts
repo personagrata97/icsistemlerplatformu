@@ -9,6 +9,7 @@ import { IMZA, ImzaService } from '../../imza/imza.service';
 import { EkipService } from '../../ekip/ekip.service';
 import { IZIN } from '../../ekip/izin.dto';
 import { doneminDenetimi, gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
+import { BEKLEYEN_BEYAN } from '../beyan';
 import { EKIP_ROLU } from '../denetim-ekibi';
 import { KAGIT, kagitKosulu } from '../kagit/kagit-akisi';
 import { DENETIM, DENETIM_ETKIN } from '../denetim-durumu';
@@ -105,7 +106,7 @@ export class PanelService {
                 return {
                     ...k, gorevler,
                     izinli: leaves.length > 0,
-                    declarations: declarations.map(({ created_at, declaredAt, ...b }) => ({ ...b, createdAt: declaredAt ?? created_at })),
+                    declarations: declarations.map(b => ({ id: b.id, status: b.status, year: b.year, hasConflict: b.hasConflict, createdAt: b.declaredAt ?? b.created_at, audit: b.audit })),
                 };
             }),
         };
@@ -120,10 +121,9 @@ export class PanelService {
                 id: true, displayName: true, title: true,
                 leaves: { where: { isDeleted: false, status: IZIN.ONAYLI, startDate: { lte: bugun }, endDate: { gte: bugun } }, select: { id: true } },
                 declarations: {
-                    where: { status: { in: ['Bekliyor', 'İnceleme Bekliyor'] } }, orderBy: { created_at: 'desc' },
+                    where: { status: { in: BEKLEYEN_BEYAN } }, orderBy: { created_at: 'desc' },
                     select: {
-                        id: true, userId: true, status: true, year: true, declarationType: true, hasConflict: true, hasFinancialLink: true, hasFamilyLink: true, hasPreviousRole: true, conflictDetails: true, reviewNotes: true,
-                        declaredAt: true, created_at: true, audit: { select: { id: true, auditCode: true, title: true } },
+                        id: true, status: true, year: true, hasConflict: true, declaredAt: true, created_at: true, audit: { select: { id: true, auditCode: true, title: true } },
                     },
                 },
             },

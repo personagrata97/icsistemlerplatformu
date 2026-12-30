@@ -24,19 +24,23 @@ describe('IndependenceGuard', () => {
 
     it('beyanı olmayan müfettişi durdurur, onaylı beyanla geçirir', async () => {
         await expect(guard().canActivate(istek(ROL.MUFETTIS))).rejects.toThrow('henüz vermediniz');
-        beyan = { status: 'Onaylandı' };
+        beyan = { status: 'Geçerli' };
         await expect(guard().canActivate(istek(ROL.MUFETTIS))).resolves.toBe(true);
     });
-    it.each([['Bekliyor', 'incelemesinde'], ['İnceleme Bekliyor', 'incelemesinde'], ['Sorun Var', 'kısıt'], ['Reddedildi', 'kısıt']])('%s durumundaki beyanla geçirmez', async (status, metin) => {
+    it.each([['Onay Bekliyor', 'inceleniyor'], ['İnceleme Bekliyor', 'inceleniyor'], ['Görev Alamaz', 'görev alamaz']])('%s durumundaki beyanla geçirmez', async (status, metin) => {
         beyan = { status };
         await expect(guard().canActivate(istek(ROL.GOZETIM))).rejects.toThrow(metin);
     });
-    it('beyanları inceleyen müdürden yıllık beyan istemez', async () => {
-        await expect(guard().canActivate(istek(ROL.TEFTIS_MUDURU))).resolves.toBe(true);
+    it('birimi yazılı çatışma bütün kayıtları kapatmaz', async () => {
+        beyan = { status: 'İnceleme Bekliyor', birimler: '[{"id":"b","ad":"Kadıköy Şubesi"}]' };
+        await expect(guard().canActivate(istek(ROL.MUFETTIS))).resolves.toBe(true);
+    });
+    it('müdür de yıllık beyan verir', async () => {
+        await expect(guard().canActivate(istek(ROL.TEFTIS_MUDURU))).rejects.toThrow('henüz vermediniz');
     });
     it('müdür dahil herkesi çatışma bildirdiği denetimden ve o denetimin bulgusundan uzak tutar', async () => {
         engeller = [{ auditId: 'd1' }];
-        beyan = { status: 'Onaylandı' };
+        beyan = { status: 'Geçerli' };
         await expect(guard().canActivate(istek(ROL.TEFTIS_MUDURU, { id: 'd1' }))).rejects.toThrow(ForbiddenException);
         await expect(guard().canActivate(istek(ROL.MUFETTIS, { id: 'd2' }))).resolves.toBe(true);
         bulgu = { auditId: 'd1' };
@@ -53,7 +57,7 @@ describe('IndependenceGuard', () => {
         wf.requireIndependenceDeclaration = eski;
     });
     it('göremediği denetimi ve o denetimin çalışma kâğıdını hangi uçtan istenirse istensin bulunamadı sayar', async () => {
-        beyan = { status: 'Onaylandı' };
+        beyan = { status: 'Geçerli' };
         await expect(guard().canActivate(istek(ROL.MUFETTIS, { id: 'gizli' }))).rejects.toThrow('Kayıt bulunamadı.');
         await expect(guard().canActivate(istek(ROL.MUFETTIS, { id: 'k-gizli' }))).rejects.toThrow('Kayıt bulunamadı.');
         await expect(guard().canActivate(istek(ROL.MUFETTIS, { auditId: 'acik' }))).resolves.toBe(true);

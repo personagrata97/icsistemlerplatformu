@@ -16,7 +16,8 @@ import DenetimIslemleri from '@/components/audit/DenetimIslemleri';
 import FindingDetailModal from '@/components/modals/FindingDetailModal';
 import LoadingState from '@/components/ui/LoadingState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import IndependenceQuickPanel from '@/components/audit/IndependenceQuickPanel';
+import DenetimBeyani from '@/components/audit/beyan/DenetimBeyani';
+import { BEYAN } from '@/lib/beyan-api';
 import { belgeIndir } from '@/lib/belgeler';
 
 import AuditDetailHeader from '@/components/audit/detail/AuditDetailHeader';
@@ -190,12 +191,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     // Gizlilik: ekipte olmayan denetimin ayrıntısını, beyan vermemiş ekip üyesi çalışma sekmelerini göremez.
     const isTeamMember = gozetimYetkisi || auditData.creatorId === user?.id || ekip.some(u => u.userId === user?.id);
     const restrictConfidentiality = !isTeamMember;
-    const restrictIndependence = !!akis?.beyan && akis.beyan.durum !== 'Onaylandı' && !gozetimYetkisi;
+    const restrictIndependence = !!akis?.beyan && akis.beyan.durum !== BEYAN.GECERLI && !gozetimYetkisi;
 
     const isSensitiveTabBlocked = restrictConfidentiality || restrictIndependence;
     const blockedReason = restrictConfidentiality 
         ? 'Bu denetimin ekibinde değilsiniz'
-        : 'Önce bağımsızlık beyanınızın onaylanması gerekir';
+        : akis?.beyan?.durum ? 'Bağımsızlık beyanınız inceleniyor' : 'Önce bağımsızlık beyanınızı verin';
 
     const gorevliler = ekip.map(u => ({ value: u.userId, label: u.user.displayName || 'Kullanıcı', subtitle: u.user.title ?? undefined }));
 
@@ -218,7 +219,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             </AuditWorkflowStepper>
 
             {akis?.beyan && !denetimKapali(auditData.status) && (
-                <IndependenceQuickPanel auditId={id} beyan={akis.beyan} onDeclared={() => loadData(false)} />
+                <DenetimBeyani denetim={{ id, ad: [auditData.auditCode, auditData.title].filter(Boolean).join(' ') }} beyan={akis.beyan} onVerildi={() => loadData(false)} />
             )}
 
             <AuditInformationGrid denetim={auditData} sure={duration} gerceklesenSure={actualDuration} />

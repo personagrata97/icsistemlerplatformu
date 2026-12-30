@@ -10,6 +10,7 @@ import { etkinYetkili } from '../auth/permission.util';
 import { ImzaService } from '../imza/imza.service';
 import { DenetimBelgeleriService } from './belge/denetim-belgeleri.service';
 import { gorulebilirDenetim } from './audit-access.util';
+import { BEYAN } from './beyan';
 import { calisabilir, DENETIM_AKISI, DENETIM_ISLEMLERI, DenetimBaglami, DenetimIslemi, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIP_ROLU } from './denetim-ekibi';
 import { DENETIM } from './denetim-durumu';
@@ -56,7 +57,7 @@ export class AuditWorkflowService implements OnModuleInit {
     private async kisininBeyani(denetim: EkipliAudit, user: any): Promise<{ durum: string | null; not: string | null } | null> {
         if (!denetim.teamMembers.some(u => u.userId === user.id)) return null;
         const beyan = await this.prisma.independenceDeclaration.findFirst({
-            where: { auditId: denetim.id, userId: user.id }, orderBy: { declaredAt: 'desc' }, select: { status: true, reviewNotes: true },
+            where: { auditId: denetim.id, userId: user.id, status: { not: BEYAN.YENILENDI } }, orderBy: { created_at: 'desc' }, select: { status: true, reviewNotes: true },
         });
         return { durum: beyan?.status ?? null, not: beyan?.reviewNotes ?? null };
     }
@@ -123,7 +124,7 @@ export class AuditWorkflowService implements OnModuleInit {
         const [onaylayanlar, silmeOnaylayanlar, beyanlar, onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, sureTalebi] = await Promise.all([
             this.yetkililer('AUDIT:AUDIT_APPROVE'),
             this.yetkililer('AUDIT:DELETE_APPROVE'),
-            this.prisma.independenceDeclaration.findMany({ where: { auditId: id, status: 'Onaylandı' }, select: { userId: true } }),
+            this.prisma.independenceDeclaration.findMany({ where: { auditId: id, status: BEYAN.GECERLI }, select: { userId: true } }),
             this.prisma.auditProgram.count({ where: { auditId: id, onayDurumu: PROGRAM.ONAYLANDI } }),
             this.prisma.auditProgram.count({ where: { auditId: id, onayDurumu: { not: PROGRAM.ONAYLANDI } } }),
             this.prisma.auditTest.count({ where: { program: { auditId: id }, status: { in: SONUCA_ACIK } } }),

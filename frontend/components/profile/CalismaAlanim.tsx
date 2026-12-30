@@ -114,7 +114,7 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
                     <OzgecmisBolumu kanca={kanca} />
                 </>
             )}
-            {sekme === 'independence' && modul === 'audit' && <BeyanSekmesi beyanlar={alan.beyanlar} yenile={yukle} />}
+            {sekme === 'independence' && modul === 'audit' && <BeyanSekmesi />}
             {kanca.pencereler}
             {ozgecmis && <OzgecmisPenceresi kisi="ben" kisiAdi={alan.profil.displayName} onKapat={() => setOzgecmis(false)} />}
         </div>

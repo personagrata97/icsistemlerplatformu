@@ -22,19 +22,13 @@ export const terminDurumu = ({ bitti, termin }: Kaydim): TerminDurumu | null => 
     const gun = gunu(termin);
     return gun < gunu(new Date()) ? 'Termini Geçen' : gun <= gunu(Date.now() + 30 * 864e5) ? '30 Gün İçinde Dolacak' : null;
 };
-export interface Beyanim {
-    id: string; year: number | null; declarationType: string; hasConflict: boolean; conflictDetails: string | null; status: string; declaredAt: string | null; reviewNotes: string | null;
-    audit: { id: string; title: string; auditCode: string | null } | null;
-}
 type Kisi = { id: string; displayName: string; title: string | null };
 export interface CalismaAlani {
     profil: Bilgilerim;
     isler: Record<IsSekmesi, { toplam: number; kayitlar: PanelIsi[] }>;
     kayitlar: Kaydim[];
     izin: { yil: number; onayli: number; bekleyen: number; kayitlar: Izin[]; vekaletler: { id: string; startDate: string; endDate: string; workdays: number; user: Kisi }[]; vekiller: Kisi[]; onaylayanlar: string[] };
-    beyanlar: Beyanim[];
 }
-export interface BeyanGirisi { declarationType: 'Yıllık'; year: number; hasConflict: boolean; conflictDetails?: string }
 
 async function cagir<T>(yol: string, hata: string, method = 'GET', govde?: object): Promise<T> {
     const res = await istek(`${API_BASE_URL}/profile/me${yol}`, { method, ...(govde && { body: JSON.stringify(govde) }) });
@@ -45,10 +39,4 @@ export const profileApi = {
     bilgilerim: () => cagir<Bilgilerim>('', 'Bilgileriniz okunamadı.'),
     calismaAlani: (modul: CalismaModulu) => cagir<CalismaAlani>(`/workspace/${modul}`, 'Çalışma alanınız okunamadı.'),
     guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[]; languages?: string[]; birthDay?: string; celebrationsHidden?: boolean; epostaBildirimi: boolean }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
-    /** Yürürlükteki beyandan sonra ortaya çıkan çıkar çatışması */
-    degisiklikBildir: async (beyanId: string, bildirim: { conflictDetails: string }) => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/${beyanId}`, { method: 'PUT', body: JSON.stringify({ ...bildirim, hasConflict: true }) });
-        if (!res.ok) throw await parseApiError(res, 'Değişiklik bildirilemedi.');
-    },
-    beyanVer: (beyan: BeyanGirisi) => cagir('/independence', 'Beyan kaydedilemedi.', 'POST', beyan),
 };

@@ -1,7 +1,10 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Request } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { CurrentUser } from '../common/current-user.decorator';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto, BeyanYiliDto } from './dto/independence.dto';
+import { belgeyiGonder } from '../common/belge/gonder';
+import { BeyanKarariDto, BeyanVerDto, BeyanYiliDto } from './dto/independence.dto';
 import { IndependenceService } from './independence.service';
 
 @Controller('audit/independence')
@@ -12,16 +15,22 @@ export class IndependenceController {
     @Get() @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
     yilin(@Query() { yil }: BeyanYiliDto) { return this.beyanlar.yilin(yil); }
 
-    /** Oturum sahibinin yıllık beyan durumu */
+    /** Oturum sahibinin beyanları ve bu yılki durumu */
+    @Get('my') @RequirePermissions('AUDIT:VIEW')
+    benim(@CurrentUser() user: any) { return this.beyanlar.benim(user); }
+
     @Get('my/status') @RequirePermissions('AUDIT:VIEW')
-    yillikDurum(@Request() req: any) { return this.beyanlar.yillikDurum(req.user); }
+    yillikDurum(@CurrentUser() user: any) { return this.beyanlar.yillikDurum(user); }
 
     @Post() @RequirePermissions('AUDIT:EDIT')
-    create(@Request() req: any, @Body() dto: BeyanOlusturDto) { return this.beyanlar.create(req.user, dto); }
+    ver(@CurrentUser() user: any, @Body() dto: BeyanVerDto) { return this.beyanlar.ver(user, dto); }
 
-    @Put(':id') @RequirePermissions('AUDIT:EDIT')
-    update(@Request() req: any, @Param('id') id: string, @Body() dto: BeyanGuncelleDto) { return this.beyanlar.update(id, req.user, dto); }
+    @Get(':id') @RequirePermissions('AUDIT:VIEW')
+    oku(@Param('id') id: string, @CurrentUser() user: any) { return this.beyanlar.oku(id, user); }
 
-    @Put(':id/review') @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
-    review(@Request() req: any, @Param('id') id: string, @Body() dto: BeyanInceleDto) { return this.beyanlar.review(id, req.user, dto); }
+    @Get(':id/belge') @RequirePermissions('AUDIT:VIEW')
+    async belge(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) { belgeyiGonder(res, await this.beyanlar.belge(id, user)); }
+
+    @Post(':id/karar') @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
+    karar(@Param('id') id: string, @CurrentUser() user: any, @Body() dto: BeyanKarariDto) { return this.beyanlar.karar(id, user, dto); }
 }

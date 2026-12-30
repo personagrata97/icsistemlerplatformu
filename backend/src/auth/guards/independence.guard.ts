@@ -5,17 +5,18 @@ import { getActiveGovernanceConfig } from '../../common/governance-config.types'
 import { BEYAN_ARANMAZ_KEY } from '../decorators/independence-exempt.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { yalnizBirimMi, yetkiliMi } from '../permission.util';
-import { ENGELLI_BEYAN_DURUMLARI, gorulebilirBulgu, gorulebilirDenetim } from '../../audit/audit-access.util';
+import { gorulebilirBulgu, gorulebilirDenetim } from '../../audit/audit-access.util';
+import { BEYAN, KAPATAN_BEYAN } from '../../audit/beyan';
 
-/** Yıllık beyan denetim dosyalarında çalışanlardan aranır; beyanları inceleyen yöneticiden aranmaz. */
+/** Yıllık beyanı müdür dahil denetim kayıtlarında çalışan herkes verir. Müdürün beyanını, beyan inceleme yetkisi olan başka bir kişi inceler. */
 export function yillikBeyanGerekliMi(user: any): boolean {
     if (!getActiveGovernanceConfig().workflow.requireIndependenceDeclaration) return false;
-    return yetkiliMi(user, 'AUDIT:EDIT') && !yetkiliMi(user, 'AUDIT:INDEPENDENCE_REVIEW');
+    return yetkiliMi(user, 'AUDIT:EDIT');
 }
 
 /**
- * Müfettişin yıllık bağımsızlık beyanı yürürlükte değilse denetim verisine,
- * çıkar çatışması bildirdiği denetimin verisine ise hiçbir durumda erişememesini sağlar.
+ * Yıllık bağımsızlık beyanını vermeyen kişi denetim kayıtlarına erişemez. Çıkar çatışması bildiren kişi,
+ * yönetici karar verene kadar yalnızca o denetimin ya da birimin kayıtlarına erişemez.
  */
 @Injectable()
 export class IndependenceGuard implements CanActivate {
@@ -41,17 +42,18 @@ export class IndependenceGuard implements CanActivate {
 
         const yil = new Date().getFullYear();
         const beyan = await this.prisma.independenceDeclaration.findFirst({
-            where: { userId, year: yil, auditId: null },
-            select: { status: true },
+            where: { userId, year: yil, auditId: null, status: { not: BEYAN.YENILENDI } }, orderBy: { created_at: 'desc' },
+            select: { status: true, birimler: true },
         });
-        if (beyan?.status === 'Onaylandı') return true;
+        // Birimi yazılı çatışma yalnızca o birimin kayıtlarını kapatır, görünürlük koşulu bunu uygular.
+        if (beyan && (beyan.status === BEYAN.GECERLI || (KAPATAN_BEYAN.includes(beyan.status) && beyan.birimler))) return true;
 
         this.logger.warn(`Yıllık beyanı yürürlükte olmayan kullanıcı denetim verisine erişemedi: ${user.username || userId}`);
-        if (!beyan) throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınızı henüz vermediniz. Çalışma Alanım sayfasından beyanınızı verdikten sonra devam edebilirsiniz.`);
-        if (beyan.status === 'Sorun Var' || beyan.status === 'Reddedildi') {
-            throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız hakkında yönetici kısıt kararı verdi. Kısıt kalkmadan denetim verilerine erişemezsiniz.`);
+        if (!beyan) throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınızı henüz vermediniz. Çalışma Alanım sayfasından beyanınızı verip devam edin.`);
+        if (beyan.status === BEYAN.GOREV_ALAMAZ) {
+            throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız için görev alamaz kararı verildi. Denetim kayıtlarını göremezsiniz.`);
         }
-        throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız yönetici incelemesinde. İnceleme tamamlanınca denetim verilerine erişebilirsiniz.`);
+        throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız inceleniyor. İnceleme bitince denetim kayıtlarını görebilirsiniz.`);
     }
 
     /**
@@ -79,7 +81,7 @@ export class IndependenceGuard implements CanActivate {
 
     private async denetimEngeliniKontrolEt(request: any, userId: string): Promise<void> {
         const engeller = await this.prisma.independenceDeclaration.findMany({
-            where: { userId, auditId: { not: null }, status: { in: ENGELLI_BEYAN_DURUMLARI } },
+            where: { userId, auditId: { not: null }, status: { in: KAPATAN_BEYAN } },
             select: { auditId: true },
         });
         if (engeller.length === 0) return;
@@ -93,7 +95,7 @@ export class IndependenceGuard implements CanActivate {
             if (bulgu) adaylar.push(bulgu.auditId);
         }
         if (adaylar.some(id => engelliDenetimler.has(id))) {
-            throw new ForbiddenException('Bu denetim için çıkar çatışması bildirdiniz. Yönetici kararı olumlu sonuçlanmadan denetimin verilerine erişemezsiniz.');
+            throw new ForbiddenException('Bu denetim için çıkar çatışması bildirdiniz. Görev alabileceğinize karar verilene kadar denetimin kayıtlarını göremezsiniz.');
         }
     }
 }

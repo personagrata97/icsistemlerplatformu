@@ -25,6 +25,8 @@ class DenetimKurallariDto {
     @Sayi('Danışmanlık verilen birimi denetleme yasağı', { zorunlu: true, tam: true, enAz: 1, enCok: 10 }) coolingOffConsultingYears: number;
     @EvetHayir('Bağımsızlık beyanı', { zorunlu: true }) requireIndependenceDeclaration: boolean;
     @EvetHayir('Beyan onayı', { zorunlu: true }) requireApprovalForCleanDeclaration: boolean;
+    @Metin('Yıllık beyan metni', { zorunlu: true, enAz: 50, enFazla: 3000 }) yillikBeyanMetni: string;
+    @Metin('Denetim öncesi beyan metni', { zorunlu: true, enAz: 50, enFazla: 3000 }) denetimBeyanMetni: string;
     @EvetHayir('Denetim programı onayı', { zorunlu: true }) requireApprovedProgramForFieldwork: boolean;
     @EvetHayir('Çalışma kâğıdı onayı', { zorunlu: true }) requireWorkpaperSupervisorSignOff: boolean;
     @EvetHayir('Tebliğ onayı', { zorunlu: true }) requireManagerApprovalForNotification: boolean;

@@ -20,6 +20,8 @@ const KAYNAKLAR = {
     AiDocument: { yonetim: 'CONTROL:STAFF_MANAGE', modul: 'control', yol: () => '/control/reports' },
     // İmzalayacak yöneticiyi talebin akışı belirler, listeden kişi çıkarılmaz.
     RiskKabulu: { yonetim: null, modul: 'risk', yol: (id: string) => `/risk/acceptances/${id}` },
+    // Kişi kendi beyanını verirken imzalar.
+    BagimsizlikBeyani: { yonetim: null, modul: 'audit', yol: () => '/audit/profile?tab=independence' },
 } as const satisfies Record<string, { yonetim: YetkiKodu | null; modul: string; yol: (id: string) => string }>;
 export type ImzaKaynagi = keyof typeof KAYNAKLAR;
 
@@ -78,6 +80,18 @@ export class ImzaService {
         else await tx.signedDocument.update({ where: { id: belge.id }, data: { durum: IMZA.TAMAM } });
         return () => this.kaydet(belge, 'BELGE_İMZALANDI', `${i.ad} şifresini doğrulayarak imzaladı. İçerik özeti: ${belge.ozet}`);
     }
+
+    /** Tek kişinin verirken imzaladığı belge (bağımsızlık beyanı) kaydıyla aynı işlemde imzalı olarak saklanır. Şifreyi çağıran doğrular. */
+    async imzaliSakla(tx: Prisma.TransactionClient, kaynak: ImzaKaynagi, kaynakId: string, ad: string, icerik: string, i: { userId: string; ad: string; unvan: string | null; tarih: Date }): Promise<() => Promise<unknown>> {
+        const belge = await tx.signedDocument.create({
+            data: {
+                kaynak, kaynakId, ad, icerik, ozet: icerikOzeti(icerik), yontem: 'SISTEM', durum: IMZA.TAMAM,
+                imzalar: { create: [{ no: 0, sira: 1, userId: i.userId, ad: i.ad, unvan: i.unvan ?? '', imzaTarihi: i.tarih }] },
+            }, include: IMZALARIYLE,
+        });
+        return () => this.kaydet(belge, 'BELGE_İMZALANDI', `${i.ad} şifresini doğrulayarak imzaladı. İçerik özeti: ${belge.ozet}`);
+    }
+    sifreyiDenetle = (userId: string, sifre: string) => this.giris.sifreyiDogrula(userId, sifre);
 
     /** Onaylayacak yönetici ayrılınca imza yeni makamdan beklenir. */
     async bekleyenMakamiDegistir(kaynak: ImzaKaynagi, kaynakId: string, makam: string): Promise<void> {

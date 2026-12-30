@@ -14,6 +14,7 @@ import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
 import FormInput from '@/components/ui/FormInput';
+import FormTextarea from '@/components/ui/FormTextarea';
 import LoadingState from '@/components/ui/LoadingState';
 import SectionCard from '@/components/ui/SectionCard';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -46,8 +47,12 @@ function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: 
                     <SayiAlani ad="Danışmanlık Verdiği Birimi Denetleme Yasağı" birim="yıl" enAz={1} enCok={10} aciklama="En az 1 yıl" deger={akis.coolingOffConsultingYears} onDegis={coolingOffConsultingYears => onAkis({ coolingOffConsultingYears })} />
                 </div>
                 <div className="mt-4 divide-y divide-slate-100">
-                    <AyarSatiri ad="Saha çalışmasından önce bağımsızlık beyanı verilsin" acik={akis.requireIndependenceDeclaration} onDegis={requireIndependenceDeclaration => onAkis({ requireIndependenceDeclaration })} />
+                    <AyarSatiri ad="Yıllık ve denetim öncesi bağımsızlık beyanı verilsin" acik={akis.requireIndependenceDeclaration} onDegis={requireIndependenceDeclaration => onAkis({ requireIndependenceDeclaration })} />
                     <AyarSatiri ad="Çatışma bildirilmeyen beyanı da müdür onaylasın" acik={akis.requireApprovalForCleanDeclaration} onDegis={requireApprovalForCleanDeclaration => onAkis({ requireApprovalForCleanDeclaration })} />
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <FormTextarea label="Yıllık Beyan Metni" required rows={6} maxLength={3000} helperText="Yeni metin bundan sonra verilen beyanlarda kullanılır" value={akis.yillikBeyanMetni} onChange={e => onAkis({ yillikBeyanMetni: e.target.value })} />
+                    <FormTextarea label="Denetim Öncesi Beyan Metni" required rows={6} maxLength={3000} helperText="Ekip üyeleri denetime başlamadan önce imzalar" value={akis.denetimBeyanMetni} onChange={e => onAkis({ denetimBeyanMetni: e.target.value })} />
                 </div>
             </SectionCard>
             <SectionCard title="Onaylar" icon={<ClipboardCheck size={16} />} compact>

@@ -26,6 +26,9 @@ export interface GovernanceWorkflowConfig {
     coolingOffConsultingYears: number;     // Danışmanlık yaptığı birimde güvence denetimi yasağı (yıl)
     requireIndependenceDeclaration: boolean; // Saha başlangıcı öncesi beyan zorunluluğu
     requireApprovalForCleanDeclaration: boolean; // Çatışma bildirilmeyen beyan da yönetici onayından geçsin
+    /** Kişilerin imzaladığı beyan metinleri. Değişince yalnızca yeni beyanlara işler. */
+    yillikBeyanMetni: string;
+    denetimBeyanMetni: string;
     requireApprovedProgramForFieldwork: boolean; // Çalışma programı Başmüfettiş+Müdür onayı
     requireWorkpaperSupervisorSignOff: boolean; // Çalışma kağıtlarında gözetim onayı
     requireManagerApprovalForNotification: boolean; // Bulgu tebliği öncesi Müdür onayı
@@ -126,6 +129,8 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         coolingOffConsultingYears: 1,
         requireIndependenceDeclaration: true,
         requireApprovalForCleanDeclaration: false,
+        yillikBeyanMetni: 'Denetleyebileceğim birimlerle ve çalışanlarıyla mali ya da ticari ilişkim olmadığını, bu birimlerde eşimin, akrabamın ya da yakınımın çalışmadığını ve tarafsızlığımı etkileyecek başka bir durum olmadığını beyan ederim. Bu durum değişirse aynı gün bildireceğim.',
+        denetimBeyanMetni: 'Denetlenen birimle ve çalışanlarıyla mali ya da ticari ilişkim olmadığını, birimde eşimin, akrabamın ya da yakınımın çalışmadığını ve tarafsızlığımı etkileyecek başka bir durum olmadığını beyan ederim. Denetim boyunca tarafsız davranacağım. Bu durum değişirse aynı gün bildireceğim.',
         requireApprovedProgramForFieldwork: true,
         requireWorkpaperSupervisorSignOff: true,
         requireManagerApprovalForNotification: true,

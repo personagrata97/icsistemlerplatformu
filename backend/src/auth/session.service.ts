@@ -2,6 +2,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { OTURUM } from './session-policy';
+import { kapaliBirimler } from '../audit/beyan';
+import { yetkiliMi } from './permission.util';
 import { oturumKullanicisi, ROLLERIYLE } from './session-user';
 
 export const OTURUM_CEREZI = 'pharos_oturum';
@@ -46,7 +48,12 @@ export class SessionService {
         if (!arkaPlan && bosta > DAKIKA) {
             await this.prisma.userSession.updateMany({ where: { id: oturum.id }, data: { lastSeenAt: new Date(simdi) } });
         }
-        return { ...oturumKullanicisi(oturum.user), userId: oturum.userId, oturumId: oturum.id };
+        const kullanici = oturumKullanicisi(oturum.user);
+        return {
+            ...kullanici, userId: oturum.userId, oturumId: oturum.id,
+            /** Çıkar çatışması bildirdiği için denetim kayıtlarını göremediği birimler */
+            kapaliBirimler: yetkiliMi(kullanici, 'AUDIT:VIEW') ? (await kapaliBirimler(this.prisma, [oturum.userId])).get(oturum.userId) ?? [] : [],
+        };
     }
 
     async anahtarlaKapat(anahtar: string): Promise<void> {

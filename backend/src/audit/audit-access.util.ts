@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { yalnizBirimMi, yetkiKapsami, yetkiliMi } from '../auth/permission.util';
+import { KAPATAN_BEYAN } from './beyan';
 import { EKIP_ROLU } from './denetim-ekibi';
 import { birimeAcikKosulu } from './finding-visibility';
 
@@ -8,11 +9,10 @@ const HICBIRI = { id: { in: [] as string[] } };
 /** Birim kullanıcısının adına yanıt verebileceği birimler */
 const birimleri = (user: any): string[] => user.birimler ?? (user.department ? [user.department] : []);
 
-/** Yönetici kararı bekleyen ya da engel konmuş beyan */
-export const ENGELLI_BEYAN_DURUMLARI = ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'];
-/** Çıkar çatışması bildirilen denetim, karar olumlu sonuçlanana kadar o kişiye hiçbir ekrandan görünmez. */
+/** Çıkar çatışması bildirilen denetim ve birim, karar olumlu sonuçlanana kadar o kişiye hiçbir ekrandan görünmez. */
 const catismasiz = (user: any): Prisma.AuditWhereInput => ({
-    declarations: { none: { userId: String(user?.id || ''), status: { in: ENGELLI_BEYAN_DURUMLARI } } },
+    declarations: { none: { userId: String(user?.id || ''), status: { in: KAPATAN_BEYAN } } },
+    ...(user?.kapaliBirimler?.length && { OR: [{ department: null }, { department: { notIn: user.kapaliBirimler } }] }),
 });
 
 /** Kullanıcının görevli olduğu denetim: oluşturan, gözetim sorumlusu ya da ekip üyesi */
@@ -68,7 +68,7 @@ export function gorulebilirBulgu(user: any): Prisma.FindingWhereInput {
     const gorevli: Prisma.FindingWhereInput[] = [
         { assignedUserId: user.id }, { submittedById: user.id }, { supervisorId: user.id }, { audit: { OR: gorevliOldugu(user) } },
     ];
-    const kosullar: Prisma.FindingWhereInput[] = [{ audit: catismasiz(user) }];
+    const kosullar: Prisma.FindingWhereInput[] = [{ audit: catismasiz(user) }, ...(user?.kapaliBirimler?.length ? [{ OR: [{ department: null }, { department: { notIn: user.kapaliBirimler } }] }] : [])];
     if (!yetkiliMi(user, 'AUDIT:CONFIDENTIAL_VIEW')) kosullar.push({ OR: [{ isConfidential: false, audit: { isConfidential: false } }, ...gorevli] });
     if (kapsam === 'OWN') kosullar.push({ OR: gorevli });
     if (kapsam === 'DEPARTMENT') {

@@ -6,7 +6,6 @@ import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { yanitiIndir } from './dosya-indir';
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
-import type { BekleyenBeyan } from './panel';
 import type { AdayAnahtari, AdayListesi } from './bulgu-adayi';
 // import { toast } from '@/components/Toast'; // Moved to components
 import {
@@ -292,9 +291,6 @@ export interface Itiraz {
     finding?: { id: string; code: string | null; title: string; risk: string; department: string | null };
 }
 
-type BeyanSahibi = { id: string; displayName: string; title: string | null; photoUrl: string | null };
-export interface EkipBeyani extends BekleyenBeyan { user: BeyanSahibi }
-export interface YilinBeyanlari { yil: number; beyanlar: EkipBeyani[]; vermeyenler: BeyanSahibi[] }
 
 /** Mevzuat (savings-finance-rules.ts) ya da suistimal ve gelir kaybı kuralı (suistimal-kurallari.ts) */
 export interface SavingsFinanceRule {
@@ -729,32 +725,6 @@ export const auditApi = {
         const res = await istek(`${API_BASE_URL}/audit/findings/check-repeat?${qs.toString()}`);
         return handleResponse(res);
     },
-
-    // ==================== INDEPENDENCE DECLARATION ====================
-
-    getIndependenceDeclarations: async (yil: number): Promise<YilinBeyanlari> => {
-        const res = await istek(`${API_BASE_URL}/audit/independence?yil=${yil}`);
-        return handleResponse(res);
-    },
-    getMyIndependenceStatus: async (): Promise<{ yil: number; gerekli: boolean; durum: string | null; not: string | null }> => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/my/status`);
-        return handleResponse(res);
-    },
-    createIndependenceDeclaration: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/independence`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    reviewIndependenceDeclaration: async (id: string, data: { status: string; reviewNotes?: string }) => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/${id}/review`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
 
     // EXPORT UTILS
     exportToExcel: (data: any[], fileName: string, sheetName?: string) => {

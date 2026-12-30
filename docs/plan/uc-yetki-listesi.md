@@ -98,6 +98,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/findings/check-repeat | AUDIT:VIEW |  |
 | GET /audit/follow-up | AUDIT:VIEW |  |
 | GET /audit/independence | AUDIT:INDEPENDENCE_REVIEW |  |
+| GET /audit/independence/:id | AUDIT:VIEW |  |
+| GET /audit/independence/:id/belge | AUDIT:VIEW |  |
+| GET /audit/independence/my | AUDIT:VIEW |  |
 | GET /audit/independence/my/status | AUDIT:VIEW |  |
 | GET /audit/kagit-sablonlari | AUDIT:VIEW |  |
 | GET /audit/kagit-sablonlari/:id/dosya | AUDIT:VIEW |  |
@@ -327,6 +330,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/findings/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/findings/check-recurring | AUDIT:VIEW |  |
 | POST /audit/independence | AUDIT:EDIT |  |
+| POST /audit/independence/:id/karar | AUDIT:INDEPENDENCE_REVIEW |  |
 | POST /audit/kagit-sablonlari | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | POST /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
@@ -438,7 +442,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /portal/items/:kaynak/:id/response | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/risk-acceptance | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
 | POST /portal/risk-acceptances/:id/workflow | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND | Evet |
-| POST /profile/me/independence | Oturum yeterli | Evet |
 | POST /profile/me/kutlamalar/goruldu | Oturum yeterli | Evet |
 | POST /profile/me/kutlamalar/tebrik | Oturum yeterli | Evet |
 | POST /risk-acceptances/:id/workflow | RISK:VIEW veya AUDIT:FINDING_APPROVE veya CONTROL:DEFICIENCY_DECIDE |  |
@@ -500,8 +503,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/findings/:id | AUDIT:EDIT |  |
 | PUT /audit/follow-up/:id | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
 | PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
-| PUT /audit/independence/:id | AUDIT:EDIT |  |
-| PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
 | PUT /audit/kagit-sablonlari/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | PUT /audit/plans/:id | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
-import BeyanInceleme from '@/components/audit/executive/BeyanInceleme';
+import BeyanAyrintisi from '@/components/audit/beyan/BeyanAyrintisi';
 import GorevTakvimi, { cakisanlar } from '@/components/audit/executive/GorevTakvimi';
 import YetkinlikOzeti from '@/components/audit/executive/YetkinlikOzeti';
 import PendingDeletionsModal from '@/components/audit/PendingDeletionsModal';
@@ -23,7 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { panelApi, type BekleyenBeyan, type EkipKisisi, type YoneticiPaneli } from '@/lib/panel';
+import { panelApi, type EkipKisisi, type YoneticiPaneli } from '@/lib/panel';
 
 /** Müdürün kararını bekleyen işler ve ekibin iş yükü */
 export default function YoneticiPaneliSayfasi() {
@@ -33,7 +33,7 @@ export default function YoneticiPaneliSayfasi() {
     const [okundu, setOkundu] = useState('');
     const [hata, setHata] = useState(false);
     const [silmeler, setSilmeler] = useState(false);
-    const [beyan, setBeyan] = useState<{ kisi: string; kayit: BekleyenBeyan } | null>(null);
+    const [beyan, setBeyan] = useState<string | null>(null);
     const [kisi, setKisi] = useState<EkipKisisi | null>(null);
 
     const yukle = useCallback(async () => {
@@ -79,7 +79,7 @@ export default function YoneticiPaneliSayfasi() {
                 <PanelListesi
                     tur="tasks" baslik="Bağımsızlık Beyanları" yol="/audit/staff/independence" kayitlar={beyanlar} bos="İnceleme bekleyen beyan yok"
                     satir={b => ({
-                        id: b.kayit.id, title: b.kisi, status: b.kayit.hasConflict ? 'Çıkar Çatışması' : b.kayit.status, onClick: () => setBeyan(b),
+                        id: b.kayit.id, title: b.kisi, status: b.kayit.hasConflict ? 'Çıkar Çatışması' : b.kayit.status, onClick: () => setBeyan(b.kayit.id),
                         subtitle: [b.kayit.audit ? [b.kayit.audit.auditCode, b.kayit.audit.title].filter(Boolean).join(' ') : `${b.kayit.year} yılı beyanı`, formatDate(b.kayit.createdAt)].join(' · '),
                     })}
                 />
@@ -104,7 +104,7 @@ export default function YoneticiPaneliSayfasi() {
             />
             <YetkinlikOzeti />
 
-            {beyan && <BeyanInceleme beyan={beyan.kayit} kisi={beyan.kisi} onKapat={() => setBeyan(null)} onDegisti={yukle} />}
+            {beyan && <BeyanAyrintisi id={beyan} onKapat={() => setBeyan(null)} onDegisti={yukle} />}
             {kisi && <GorevTakvimi kisi={kisi} ekip={panel.personel} onKapat={() => setKisi(null)} onDegisti={yukle} />}
             <PendingDeletionsModal isOpen={silmeler} onClose={() => setSilmeler(false)} items={panel.silmeTalepleri} onApprove={silmeKarari('SILME_ONAY', 'Kayıt silindi.')} onReject={silmeKarari('SILME_RED', 'Silme talebi reddedildi.')} />
         </div>

@@ -12,9 +12,9 @@ describe('ProfileService', () => {
         jest.clearAllMocks();
         prisma = {
             user: { findUnique: jest.fn().mockResolvedValue(KISI), findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
-            userLeave: { findMany: jest.fn().mockResolvedValue([]) }, independenceDeclaration: { findMany: jest.fn().mockResolvedValue([]) },
+            userLeave: { findMany: jest.fn().mockResolvedValue([]) },
         };
-        servis = new ProfileService(prisma, { create: jest.fn() } as any, islerim as any);
+        servis = new ProfileService(prisma, islerim as any);
     });
 
     it('modülü görmeyen kişiye o modülün iş listesi verilmez', async () => {
@@ -24,11 +24,8 @@ describe('ProfileService', () => {
         expect(islerim.oku).not.toHaveBeenCalled();
     });
 
-    it('beyanı yalnızca beyan verilen modüllerde okur', async () => {
-        await servis.calismaAlani(rolKullanicisi(ROL.RISK_YONETICISI, { id: 'u1' }), 'risk');
-        expect(prisma.independenceDeclaration.findMany).not.toHaveBeenCalled();
+    it('bilgileri ve işleri birlikte verir', async () => {
         const alan = await servis.calismaAlani(rolKullanicisi(ROL.MUFETTIS, { id: 'u1' }), 'audit');
-        expect(prisma.independenceDeclaration.findMany).toHaveBeenCalled();
         expect(alan.profil.skills).toEqual(['Kredi', 'Veri Analizi']);
     });
 

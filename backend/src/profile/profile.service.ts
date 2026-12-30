@@ -1,8 +1,6 @@
 import { kidem } from '../ekip/kidem';
 import { metinListesi } from '../ekip/ozgecmis.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { BeyanOlusturDto } from '../audit/dto/independence.dto';
-import { IndependenceService } from '../audit/independence.service';
 import type { YetkiKodu } from '../auth/permission-catalog';
 import { EKIP_YETKILERI, etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { isGunuSayisi } from '../common/is-gunu';
@@ -18,7 +16,7 @@ const MODULLER: IsModulu[] = ['audit', 'control', 'risk', 'sanction'];
 /** Oturumdaki kişinin kendi bilgileri; başka birinin kaydı bu servisten okunmaz. */
 @Injectable()
 export class ProfileService {
-    constructor(private readonly prisma: PrismaService, private readonly beyanlar: IndependenceService, private readonly islerim: IslerimService) { }
+    constructor(private readonly prisma: PrismaService, private readonly islerim: IslerimService) { }
 
     async bilgilerim(user: any) {
         const kisi = await this.prisma.user.findUnique({
@@ -35,18 +33,14 @@ export class ProfileService {
 
     async calismaAlani(user: any, modul: IsModulu) {
         if (!MODULLER.includes(modul) || yalnizBirimMi(user) || !yetkiliMi(user, `${modul.toUpperCase()}:VIEW` as YetkiKodu)) throw new ForbiddenException('Bu modülü görme yetkiniz yok.');
-        const [profil, is, izin, beyanlar] = await Promise.all([
+        const [profil, is, izin] = await Promise.all([
             this.bilgilerim(user), this.islerim.oku(modul, user), this.izinlerim(user.id, modul),
-            modul === 'audit' ? this.prisma.independenceDeclaration.findMany({
-                where: { userId: user.id }, orderBy: { created_at: 'desc' },
-                select: { id: true, year: true, declarationType: true, hasConflict: true, conflictDetails: true, status: true, declaredAt: true, reviewNotes: true, audit: { select: { id: true, title: true, auditCode: true } } },
-            }) : [],
         ]);
         // Vekil aynı birimden seçilir.
         const vekiller = await this.prisma.user.findMany({
             where: { isActive: true, isDeleted: false, id: { not: user.id }, department: profil.department }, orderBy: { displayName: 'asc' }, select: { id: true, displayName: true, title: true },
         });
-        return { profil, ...is, izin: { ...izin, vekiller }, beyanlar };
+        return { profil, ...is, izin: { ...izin, vekiller } };
     }
 
     async guncelle(user: any, { skills, languages, birthDay: gun, ...dto }: ProfilimDto) {
@@ -56,10 +50,6 @@ export class ProfileService {
         const liste = (l: string[]) => JSON.stringify([...new Set(l.map(s => s.trim()).filter(Boolean))]);
         await this.prisma.user.update({ where: { id: user.id }, data: { ...dto, ...(birthDay !== undefined && { birthDay: birthDay || null }), ...(skills && { skills: liste(skills) }), ...(languages && { languages: liste(languages) }) }, select: { id: true } });
         return { success: true };
-    }
-
-    beyanVer(user: any, dto: BeyanOlusturDto) {
-        return this.beyanlar.create(user, { ...dto, auditId: dto.declarationType === 'Görev Bazlı' ? dto.auditId : undefined });
     }
 
     private async izinlerim(id: string, modul: IsModulu) {

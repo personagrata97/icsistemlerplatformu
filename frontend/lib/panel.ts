@@ -18,10 +18,7 @@ export interface DenetimPaneli {
     islemler: { id: string; islem: string; user: string | null; date: string; details: string | null }[] | null;
 }
 export interface GorevKaydi { auditId: string; title: string; role: string; gozetim: boolean; startDate: string | null; endDate: string | null }
-export interface BekleyenBeyan {
-    id: string; userId: string; status: string; year: number; declarationType: string; hasConflict: boolean; hasFinancialLink: boolean; hasFamilyLink: boolean; hasPreviousRole: boolean; hasOtherIssue: boolean;
-    conflictDetails: string | null; reviewNotes: string | null; createdAt: string; audit: { id: string; auditCode: string | null; title: string } | null;
-}
+export interface BekleyenBeyan { id: string; status: string; year: number; hasConflict: boolean; createdAt: string; audit: { id: string; auditCode: string | null; title: string } | null }
 export interface EkipKisisi { id: string; displayName: string; title: string | null; izinli: boolean; gorevler: GorevKaydi[]; declarations: BekleyenBeyan[] }
 export interface YoneticiPaneli extends DenetimPaneli {
     surenDenetimler: { id: string; auditCode: string | null; title: string; type: string | null; status: string; birim: string | null }[];

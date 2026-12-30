@@ -9,7 +9,7 @@ export interface KurumKimligi {
 }
 export interface DenetimAkisi {
     coolingOffAssignmentYears: number; coolingOffConsultingYears: number;
-    requireIndependenceDeclaration: boolean; requireApprovalForCleanDeclaration: boolean; requireApprovedProgramForFieldwork: boolean;
+    requireIndependenceDeclaration: boolean; requireApprovalForCleanDeclaration: boolean; yillikBeyanMetni: string; denetimBeyanMetni: string; requireApprovedProgramForFieldwork: boolean;
     requireWorkpaperSupervisorSignOff: boolean; requireManagerApprovalForNotification: boolean; requireJustificationOnStatusReturn: boolean;
     closingRequiresAllFindingsApproved: boolean; managerSignsAuditReport: boolean;
     signatureMethod: 'SISTEM' | 'DISARIDA'; criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';

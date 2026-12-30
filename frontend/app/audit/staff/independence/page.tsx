@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Scale, UserX } from 'lucide-react';
-import BeyanInceleme from '@/components/audit/executive/BeyanInceleme';
+import BeyanAyrintisi from '@/components/audit/beyan/BeyanAyrintisi';
 import PageTabs from '@/components/shared/PageTabs';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -17,24 +17,23 @@ import TableActions from '@/components/ui/TableActions';
 import TruncatedText from '@/components/ui/TruncatedText';
 import useListe from '@/hooks/useListe';
 import { gunu } from '@/lib/alanlar';
-import { auditApi, type EkipBeyani, type YilinBeyanlari } from '@/lib/audit-api';
+import { BEKLEYEN_BEYAN, BEYAN, beyanApi, type EkipBeyani } from '@/lib/beyan-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { getPhotoUrl } from '@/lib/format-utils';
 
 const BU_YIL = Number(gunu(new Date()).slice(0, 4));
 const YILLAR = Array.from({ length: 5 }, (_, i) => String(BU_YIL - i));
 const VERILMEDI = 'Beyan Vermedi';
-const BEKLEYEN = ['Bekliyor', 'İnceleme Bekliyor'];
 /** Beyan vermeyen kişinin satırında yalnızca adı ve durumu vardır. */
 interface Satir { id: string; kisi: EkipBeyani['user']; durum: string; beyan?: EkipBeyani }
 
 export default function BagimsizlikBeyanlari() {
     const { showToast } = useToast();
     const [yil, setYil] = useState(String(BU_YIL));
-    const [veri, setVeri] = useState<YilinBeyanlari | null>(null);
+    const [veri, setVeri] = useState<Awaited<ReturnType<typeof beyanApi.yilin>> | null>(null);
     const [secili, setSecili] = useState<EkipBeyani | null>(null);
     const yukle = useCallback(async () => {
-        try { setVeri(await auditApi.getIndependenceDeclarations(Number(yil))); } catch (e) { showToast(getUserErrorMessage(e, 'Beyanlar okunamadı.'), 'error'); }
+        try { setVeri(await beyanApi.yilin(Number(yil))); } catch (e) { showToast(getUserErrorMessage(e, 'Beyanlar okunamadı.'), 'error'); }
     }, [yil, showToast]);
     useEffect(() => { yukle(); }, [yukle]);
 
@@ -52,10 +51,10 @@ export default function BagimsizlikBeyanlari() {
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <StatCard title="Yürürlükte" value={say('Onaylandı')} tone="success" icon={CheckCircle2} {...liste.kart('durum', ['Onaylandı'])} />
-                <StatCard title="İnceleme Bekleyen" value={say(...BEKLEYEN)} tone="warning" icon={Clock} {...liste.kart('durum', BEKLEYEN)} />
-                <StatCard title="Görevlendirme Engeli" value={say('Sorun Var', 'Reddedildi')} tone="danger" icon={AlertTriangle} {...liste.kart('durum', ['Sorun Var', 'Reddedildi'])} />
-                <StatCard title="Beyan Vermeyen" value={say(VERILMEDI)} tone="warning" icon={UserX} infoTooltip="Yıllık beyanını vermeyen ekip üyeleri; müdür beyan vermez." {...liste.kart('durum', [VERILMEDI])} />
+                <StatCard title="Geçerli" value={say(BEYAN.GECERLI)} tone="success" icon={CheckCircle2} {...liste.kart('durum', [BEYAN.GECERLI])} />
+                <StatCard title="İnceleme Bekleyen" value={say(...BEKLEYEN_BEYAN)} tone="warning" icon={Clock} {...liste.kart('durum', BEKLEYEN_BEYAN)} />
+                <StatCard title="Görev Alamaz" value={say(BEYAN.GOREV_ALAMAZ)} tone="danger" icon={AlertTriangle} {...liste.kart('durum', [BEYAN.GOREV_ALAMAZ])} />
+                <StatCard title="Yıllık Beyan Vermeyen" value={say(VERILMEDI)} tone="warning" icon={UserX} {...liste.kart('durum', [VERILMEDI])} />
             </div>
             <PageToolbar cubuk={liste.cubuk} leftActions={<div className="w-28"><CustomSelect value={yil} onChange={y => setYil(String(y))} options={YILLAR.map(y => ({ value: y, label: y }))} /></div>} />
             <DataTable
@@ -63,14 +62,13 @@ export default function BagimsizlikBeyanlari() {
                 columns={[
                     { key: 'kisi', header: 'Personel', align: 'left', render: s => <PersonCell name={s.kisi.displayName} title={s.kisi.title ?? undefined} avatarUrl={getPhotoUrl(s.kisi.photoUrl ?? undefined)} size="sm" /> },
                     { key: 'kapsam', header: 'Kapsam', align: 'left', grow: true, render: s => (s.beyan?.audit ? <KayitBaglantisi href={`/audit/audits/${s.beyan.audit.id}`} kod={s.beyan.audit.auditCode ?? undefined} ad={s.beyan.audit.title} /> : `${yil} yılı, bütün denetimler`) },
-                    { key: 'catisma', header: 'Çıkar Çatışması', render: s => (s.beyan ? (s.beyan.hasConflict ? 'Var' : 'Yok') : '-') },
+                    { key: 'catisma', header: 'Çıkar Çatışması', render: s => (s.beyan ? (s.beyan.hasConflict ? s.beyan.birimler.join(', ') || 'Var' : 'Yok') : '-') },
                     { key: 'tarih', header: 'Beyan Tarihi', render: s => <DateDisplay value={s.beyan?.createdAt} format="datetime" /> },
                     { key: 'durum', header: 'Durum', render: s => <StatusBadge value={s.durum} size="sm" /> },
-                    { key: 'not', header: 'Yönetici Notu', align: 'left', render: s => <TruncatedText text={s.beyan?.reviewNotes || '-'} /> },
-                    { key: 'actions', render: s => <TableActions items={[{ islem: BEKLEYEN.includes(s.durum) ? 'degerlendir' : 'incele', hidden: !s.beyan, onClick: () => s.beyan && setSecili(s.beyan) }]} /> },
+                    { key: 'actions', render: s => <TableActions items={[{ islem: BEKLEYEN_BEYAN.includes(s.durum) ? 'degerlendir' : 'incele', hidden: !s.beyan, onClick: () => s.beyan && setSecili(s.beyan) }]} /> },
                 ]}
             />
-            {secili && <BeyanInceleme beyan={secili} kisi={secili.user.displayName} onKapat={() => setSecili(null)} onDegisti={yukle} />}
+            {secili && <BeyanAyrintisi id={secili.id} onKapat={() => setSecili(null)} onDegisti={yukle} />}
         </div>
     );
 }

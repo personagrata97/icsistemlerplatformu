@@ -1,5 +1,4 @@
 import { Body, Controller, Get, Param, Patch, Post, Request } from '@nestjs/common';
-import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { OturumYeterli } from '../auth/decorators/permissions.decorator';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import type { IsModulu } from './islerim.service';
@@ -30,7 +29,4 @@ export class ProfileController {
 
     @Post('kutlamalar/tebrik') @OturumYeterli()
     tebrikEt(@Request() req: any, @Body() dto: TebrikDto) { return this.kutlamalar.tebrikEt(req.user, dto); }
-
-    @Post('independence') @OturumYeterli()
-    beyanVer(@Request() req: any, @Body() dto: BeyanOlusturDto) { return this.profil.beyanVer(req.user, dto); }
 }

@@ -124,4 +124,9 @@ Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örn
 - [x] Talep açılırken kaç iş günü tuttuğu, kimin onaylayacağı ve o günlerdeki görevler görünür. Yönetici karar verirken kişinin işlerini ve ekipte izinli olanları görür.
 - [x] Bekleyen izin talebi ve efor, yöneticinin Çalışma Alanım sayfasındaki "Onayımı Bekleyenler" listesine düşer. Bekleyen izin talebi hatırlatılır.
 - [x] Onaylanan ama başlamamış izinden vazgeçilir. Yöneticiye ve vekile haber gider.
-- [ ] Efor, eğitim ve bağımsızlık beyanı aynı ölçüyle elden geçirilir.
+- [x] Efor ekranları gözden geçirildi.
+- [x] Bağımsızlık beyanı yılda bir kez ve her denetimden önce verilir, şifreyle imzalanır. Metni ve cevapları imzalandığı günkü haliyle saklanır, PDF olarak iner. Beyan metinleri Ayarlar > Denetim Kuralları ekranından değişir.
+- [x] Verilen beyan değiştirilmez. Durumu değişen kişi yeni beyan verir, eskisi "Yenilendi" olarak kalır.
+- [x] Çıkar çatışması bildiren kişi ilgili birimi seçer. Karar verilene kadar yalnızca o birimin denetimleri kapanır. Görev alamaz kararı temiz beyanla ya da yıl değişince kalkmaz.
+- [x] Müdür de beyan verir. Kararını beyan inceleme yetkisi olan başka bir kişi verir, böyle biri yoksa sistem yöneticisi uyarılır.
+- [ ] Eğitim akışı aynı ölçüyle elden geçirilir.
