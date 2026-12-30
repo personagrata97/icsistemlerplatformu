@@ -17,6 +17,7 @@ class KurumDto extends OrnekBelgeDto {
     @Metin('Simge', { enFazla: 60 }) iconFile: string;
     @Metin('Kurum rengi', { zorunlu: true, enFazla: 7 }) primaryColor: string;
     @Metinler('E-posta uzantıları', { enCok: 10, enFazla: 100 }) emailDomains: string[];
+    @Metinler('Ortak klasörler', { enCok: 20, enFazla: 300 }) sharedFolders: string[];
     @EvetHayir('Kutlamalar', { zorunlu: true }) celebrationsEnabled: boolean;
 }
 

@@ -20,6 +20,7 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'identity.iconFile': ['Sekme simgesi', v => (v ? 'Yüklenen simge' : 'Otomatik')],
     'identity.primaryColor': ['Kurum rengi'],
     'identity.emailDomains': ['Kurumun e-posta uzantıları'],
+    'identity.sharedFolders': ['Ortak klasör adresleri'],
     'identity.celebrationsEnabled': ['Doğum günü, kıdem yılı ve terfi kutlaması'],
     'workflow.coolingOffAssignmentYears': ['Eski birimini denetleme yasağı', yil],
     'workflow.coolingOffConsultingYears': ['Danışmanlık verilen birimi denetleme yasağı', yil],

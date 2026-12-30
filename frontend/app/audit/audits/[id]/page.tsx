@@ -28,6 +28,7 @@ import AuditReportSection from '@/components/audit/detail/AuditReportSection';
 import InvestigationReportSection from '@/components/audit/detail/InvestigationReportSection';
 import AuditOverviewTab from '@/components/audit/detail/AuditOverviewTab';
 import AuditFindingsTab from '@/components/audit/detail/AuditFindingsTab';
+import KlasorBaglantilari from '@/components/audit/kagit/KlasorBaglantilari';
 import KagitListesi from '@/components/audit/kagit/KagitListesi';
 import AuditTeamTab, { type EkipUyesi } from '@/components/audit/detail/AuditTeamTab';
 import type { IslemKaydi } from '@/lib/logs-api';
@@ -286,6 +287,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     {effectiveTab === 'attachments' && (
                         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <KagitListesi denetimId={id} onDegisti={gecmisiYenile} />
+                            <KlasorBaglantilari denetimId={id} onDegisti={gecmisiYenile} />
                         </div>
                     )}
 

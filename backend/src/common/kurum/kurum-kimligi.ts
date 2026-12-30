@@ -4,6 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { gorselBoyutu } from '../gorsel';
 import { getActiveGovernanceConfig, type GovernanceIdentityConfig } from '../governance-config.types';
 import { kanallar, karistir, karsitlik, koyuZeminde, RENK_DESENI } from '../renk';
+import { klasorAdresi } from '../ortak-klasor';
 import { saklananDosya } from '../yuklenen-dosya';
 
 export const KURUM_KLASORU = 'kurum';
@@ -63,7 +64,14 @@ export function kimligiDenetle(k: GovernanceIdentityConfig) {
     const yanlis = k.emailDomains.find(u => !UZANTI_DESENI.test(u));
     if (yanlis !== undefined) throw new BadRequestException(`"${yanlis}" geçerli bir e-posta uzantısı değil. Örnek: kurum.com.tr`);
     if (new Set(k.emailDomains).size !== k.emailDomains.length) throw new BadRequestException('Aynı e-posta uzantısı iki kez yazılmış.');
+    ortakKlasorleriDenetle(k.sharedFolders);
 }
+
+/** Ortak klasör adresleri: tanımlı kökün dışına bağlantı verilmez. */
+const ortakKlasorleriDenetle = (adresler: string[]) => {
+    const duz = adresler.map(a => klasorAdresi(a).toLocaleLowerCase('tr-TR'));
+    if (new Set(duz).size !== duz.length) throw new BadRequestException('Aynı ortak klasör iki kez yazılmış.');
+};
 
 /** Adres kurumun e-posta uzantılarından birinde mi? Uzantı tanımlı değilse hiçbir adres kurum içi sayılmaz. */
 export const kurumIciAdres = (adres: string | null | undefined) =>

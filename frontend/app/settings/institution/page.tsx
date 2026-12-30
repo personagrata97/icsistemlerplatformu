@@ -10,6 +10,7 @@ import Surumler from '@/components/settings/Surumler';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
+import FormTextarea from '@/components/ui/FormTextarea';
 import LoadingState from '@/components/ui/LoadingState';
 import SectionCard from '@/components/ui/SectionCard';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -30,8 +31,21 @@ function EpostaUzantilari({ deger, onDegis }: { deger: string[]; onDegis: (uzant
     useEffect(() => { setMetin(m => (coz(m).join() === deger.join() ? m : deger.join(', '))); }, [deger]);
     return (
         <FormInput
-            label="E-posta Uzantıları" placeholder="kurum.com.tr" maxLength={500} value={metin} helperText="Bulgu bildirimi yalnızca bu uzantılardaki adreslere gönderilir; birden çoksa virgülle ayırın"
+            label="E-posta Uzantıları" placeholder="kurum.com.tr" maxLength={500} value={metin} helperText="Bulgu bildirimi yalnızca bu uzantılardaki adreslere gönderilir. Birden çoksa virgülle ayırın"
             onChange={e => { setMetin(e.target.value); onDegis(coz(e.target.value)); }} onBlur={() => setMetin(deger.join(', '))}
+        />
+    );
+}
+
+/** Her satır bir adres. Klasör adında boşluk ve virgül olabildiği için satırla ayrılır. */
+function OrtakKlasorler({ deger, onDegis }: { deger: string[]; onDegis: (adresler: string[]) => void }) {
+    const coz = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
+    const [metin, setMetin] = useState(deger.join('\n'));
+    useEffect(() => { setMetin(m => (coz(m).join('\n') === deger.join('\n') ? m : deger.join('\n'))); }, [deger]);
+    return (
+        <FormTextarea
+            label="Ortak Klasörler" rows={3} maxLength={6000} placeholder={'\\\\sunucu\\Teftis'} value={metin} helperText="Denetimlere yalnızca bu adreslerin içindeki klasörlerin bağlantısı eklenir. Her satıra bir adres yazın"
+            onChange={e => { setMetin(e.target.value); onDegis(coz(e.target.value)); }} onBlur={() => setMetin(deger.join('\n'))}
         />
     );
 }
@@ -61,6 +75,7 @@ function KurumBilgileri() {
                             <FormInput label="Kurum Ünvanı" required maxLength={150} helperText="Belge kapaklarında ve e-postalarda yazar" value={k.companyFullName} onChange={e => yaz({ companyFullName: e.target.value })} />
                             <FormInput label="Gizlilik İbaresi" required maxLength={150} helperText="Belgelerin kapağında ve sayfa altında yazar" value={k.confidentiality} onChange={e => yaz({ confidentiality: e.target.value })} />
                             <EpostaUzantilari deger={k.emailDomains} onDegis={emailDomains => yaz({ emailDomains })} />
+                            <OrtakKlasorler deger={k.sharedFolders} onDegis={sharedFolders => yaz({ sharedFolders })} />
                         </div>
                     </SectionCard>
                     <KurumKimligiFormu kimlik={k} onDegis={yaz} />

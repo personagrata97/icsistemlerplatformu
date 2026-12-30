@@ -14,6 +14,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { AKSIYON_BITTI } from '@/lib/aksiyon';
+import { KANIT_DOSYALARI } from '@/lib/kanit-api';
 import { portalApi, PortalDetayi } from '@/lib/portal-api';
 import { riskKabuluApi, type RiskKabuluKaynagi, type RiskKabuluTalebi } from '@/lib/risk-kabulu-api';
 
@@ -74,7 +75,7 @@ export function PortalEvidenceModal({ kayit, onClose, onSaved }: Props) {
                 <FileUpload
                     multiple={false}
                     maxSizeMB={25}
-                    accept=".pdf,.docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg,.txt,.csv,.zip"
+                    accept={KANIT_DOSYALARI}
                     description="PDF, Word, Excel, görsel, metin veya ZIP, en fazla 25 MB"
                     onFileSelect={d => setDosya(d?.[0] ?? null)}
                 />

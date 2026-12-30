@@ -17,6 +17,8 @@ export interface GovernanceIdentityConfig {
     primaryColor: string;
     /** Kurum içi sayılan e-posta uzantıları (kurum.com.tr) */
     emailDomains: string[];
+    /** Belge bağlantısı verilebilen ortak klasörler: \\sunucu\paylaşım ya da https adresi */
+    sharedFolders: string[];
     /** Doğum günü, kıdem yılı ve terfi kutlamaları */
     celebrationsEnabled: boolean;
 }
@@ -122,6 +124,7 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         iconFile: '',
         primaryColor: '#009c45',
         emailDomains: (process.env.ORG_EMAIL_DOMAINS ?? 'emlakkatilimtfs.com.tr').split(',').map(u => u.trim().toLowerCase()).filter(Boolean),
+        sharedFolders: [],
         celebrationsEnabled: true,
     },
     workflow: {

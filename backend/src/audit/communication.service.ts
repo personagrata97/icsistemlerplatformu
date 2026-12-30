@@ -122,7 +122,7 @@ export class CommunicationService {
 
     // ---- Ortak ----
 
-    private async denetim(id: string, user: any) {
+    async denetim(id: string, user: any) {
         const denetim = await this.prisma.audit.findFirst({
             where: { AND: [{ id, isDeleted: false }, gorulebilirDenetim(user)] },
             select: { id: true, status: true, department: true, creatorId: true, supervisorId: true, teamMembers: { where: { aktif: true }, select: { userId: true } } },
@@ -131,21 +131,21 @@ export class CommunicationService {
         return denetim;
     }
 
-    private gorevli(d: { creatorId: string | null; supervisorId: string | null; teamMembers: Array<{ userId: string }> }, user: any) {
+    gorevli(d: { creatorId: string | null; supervisorId: string | null; teamMembers: Array<{ userId: string }> }, user: any) {
         const idler = [d.creatorId, d.supervisorId, ...d.teamMembers.map(u => u.userId)].filter((x): x is string => Boolean(x));
         return calisabilir({ gorevliler: idler }, user);
     }
 
     /** Sonuç raporu yazısı denetim tamamlandıktan sonra yazılır; iptal edilen denetimde yazışma yapılmaz. */
-    private yaziYazilir = (durum: string) => durum !== DENETIM.IPTAL;
+    yaziYazilir = (durum: string) => durum !== DENETIM.IPTAL;
 
-    private async gorevliOlmali(auditId: string, user: any) {
+    async gorevliOlmali(auditId: string, user: any) {
         const denetim = await this.denetim(auditId, user);
         if (!this.gorevli(denetim, user)) throw new BadRequestException('Yazışma ve toplantıları yalnızca denetimde görevli olanlar değiştirebilir.');
         return denetim;
     }
 
-    private async yaziIcin(auditId: string, user: any) {
+    async yaziIcin(auditId: string, user: any) {
         const denetim = await this.gorevliOlmali(auditId, user);
         if (!this.yaziYazilir(denetim.status)) throw new BadRequestException('İptal edilen denetimde yazışma yapılamaz.');
     }

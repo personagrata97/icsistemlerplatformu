@@ -9,7 +9,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import type { KanitBilgisi } from '@/lib/kanit-api';
+import { KANIT_DOSYALARI, type KanitBilgisi } from '@/lib/kanit-api';
 
 const TURLER = ['Belge', 'Ekran Görüntüsü', 'Sistem Çıktısı', 'Mülakat Notu', 'Fotoğraf', 'Video'].map(t => ({ value: t, label: t }));
 
@@ -45,8 +45,8 @@ export default function KanitEkleModal({ altBaslik, onClose, yukle, onEklendi }:
         >
             <div className="space-y-4">
                 <FileUpload
-                    label="Dosya *" description="PDF, Word, Excel, görsel, metin ya da ZIP; en fazla 25 MB"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.zip" maxSizeMB={25} multiple={false} onFileSelect={d => setDosya(d?.[0] || null)}
+                    label="Dosya *" description="PDF, Word, Excel, görsel, metin, e-posta ya da ZIP, en fazla 25 MB"
+                    accept={KANIT_DOSYALARI} maxSizeMB={25} multiple={false} onFileSelect={d => setDosya(d?.[0] || null)}
                 />
                 <FormInput label="Kanıt Adı" helperText="Boş bırakılırsa dosya adı kullanılır" maxLength={200} {...alan('ad')} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

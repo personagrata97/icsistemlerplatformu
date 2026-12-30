@@ -462,6 +462,8 @@ model Audit {
   declarations        IndependenceDeclaration[] @relation("AuditDeclarations")
   auditExtensions     AuditExtensionRequest[]
   communications      AuditCommunication[]
+  epostalar           DenetimEpostasi[]
+  klasorler           DenetimKlasoru[]
   meetings            AuditMeeting[]
   teamMembers         AuditTeamMember[]
   auditPrograms       AuditProgram[]
@@ -1413,6 +1415,8 @@ model User {
 
   notifications       Notification[]            @relation("UserNotifications")
   sentCommunications  AuditCommunication[]      @relation("LetterSender")
+  denetimEpostalari   DenetimEpostasi[]         @relation("DenetimEpostasiEkleyen")
+  denetimKlasorleri   DenetimKlasoru[]          @relation("DenetimKlasoruEkleyen")
   leaves              UserLeave[]               @relation("UserLeaves")
   proxyLeaves         UserLeave[]               @relation("ProxyLeaves")
   bulguAdayiKararlari BulguAdayiKarari[]
@@ -2245,6 +2249,45 @@ model AuditCommunication {
 
   @@index([auditId])
   @@map("audit_communication")
+}
+
+/// Outlook'ta yürüyen yazışmadan denetime eklenen e-posta. Metni ve ekleri saklanan özgün dosyadan okunur.
+model DenetimEpostasi {
+  id         String    @id @default(cuid())
+  auditId    String
+  kimlik     String    // iletinin kendi kimliği; aynı e-posta denetime bir kez eklenir
+  konu       String
+  gonderen   String
+  alicilar   String
+  tarih      DateTime?
+  ekSayisi   Int       @default(0)
+  dosya      String
+  dosyaAdi   String
+  ekleyenId  String
+  created_at DateTime  @default(now())
+
+  audit   Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  ekleyen User  @relation("DenetimEpostasiEkleyen", fields: [ekleyenId], references: [id])
+
+  @@unique([auditId, kimlik])
+  @@map("denetim_epostasi")
+}
+
+/// Kurumun ortak klasöründeki çalışma dosyalarının yeri
+model DenetimKlasoru {
+  id         String   @id @default(cuid())
+  auditId    String
+  ad         String
+  adres      String
+  aciklama   String?
+  ekleyenId  String
+  created_at DateTime @default(now())
+
+  audit   Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  ekleyen User  @relation("DenetimKlasoruEkleyen", fields: [ekleyenId], references: [id])
+
+  @@index([auditId])
+  @@map("denetim_klasoru")
 }
 
 model AuditMeeting {

@@ -43,6 +43,9 @@ import { BulguTakibiService } from './bulgu-takibi.service';
 import { DataRetentionService } from './data-retention.service';
 import { CommunicationController } from './communication.controller';
 import { CommunicationService } from './communication.service';
+import { DenetimEpostasiController, DenetimKlasoruController } from './yazisma/yazisma.controller';
+import { DenetimEpostasiService } from './yazisma/denetim-epostasi.service';
+import { DenetimKlasoruService } from './yazisma/denetim-klasoru.service';
 import { NotificationModule } from '../common/notification/notification.module';
 import { KvkkController } from './kvkk.controller';
 import { KvkkService } from './kvkk.service';
@@ -74,6 +77,8 @@ import { CompanyDocumentService } from './company-document.service';
         SablonController,
         EthicsController,
         CommunicationController,
+        DenetimEpostasiController,
+        DenetimKlasoruController,
         KvkkController,
         FollowUpController,
         ConciliationNewController,
@@ -106,6 +111,8 @@ import { CompanyDocumentService } from './company-document.service';
         AuditTrashService,
         EvrenService,
         CommunicationService,
+        DenetimEpostasiService,
+        DenetimKlasoruService,
         KvkkService,
         FollowUpService,
         ConciliationService,

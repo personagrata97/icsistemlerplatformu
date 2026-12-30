@@ -5,7 +5,7 @@ import { kurumuYenile } from './kurum';
 /** backend/src/common/governance-config.types.ts ile aynı alanlar */
 export interface KurumKimligi {
     companyFullName: string; departmentName: string; headTitle: string; confidentiality: string;
-    fontFamily: string; bodyFontSizePt: number; textAlign: 'justify' | 'left'; logoFile: string; iconFile: string; primaryColor: string; emailDomains: string[]; celebrationsEnabled: boolean;
+    fontFamily: string; bodyFontSizePt: number; textAlign: 'justify' | 'left'; logoFile: string; iconFile: string; primaryColor: string; emailDomains: string[]; sharedFolders: string[]; celebrationsEnabled: boolean;
 }
 export interface DenetimAkisi {
     coolingOffAssignmentYears: number; coolingOffConsultingYears: number;

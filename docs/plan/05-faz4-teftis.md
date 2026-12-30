@@ -332,3 +332,15 @@ Teftiş modülü platformun en olgun bölümüdür; denetim evreni, risk esaslı
   2. **Belge doğrulama:** PDF'in altına kısa doğrulama kodu yazılır; oturum açan kişi kodu girince belgenin imza kayıtlarını ve dosyanın değişip değişmediğini görür.
   3. **Giden yazılar:** Denetim bildirimi ve resmî yazılar da müdürün sistemdeki imzasıyla çıkar (T-16 ile birlikte).
 - **Kabul ölçütü:** Hiçbir belgede "İmza ve Tarih" yazısı kalmaz; imzadan sonra indirilen belge imzalanan metnin aynısıdır.
+
+## T-26 — Denetim yazışmaları ve ortak klasör bağlantıları
+
+- [x] Birimle yazışma Outlook'ta sürer. Müfettiş e-postayı (.msg, .eml) denetimin İletişim sekmesine bırakır. Gönderen, alıcılar, tarih, metin ve ekler dosyadan okunur, özgün dosya değişmeden saklanır. Sistem kimsenin posta kutusunu okumaz.
+- [x] Aynı e-posta bir denetime bir kez eklenir. Ekler özgün dosyadan indirilir, program dosyaları inmez.
+- [x] E-posta ya da tek bir eki bulguya kanıt olarak eklenir. E-posta silinse de kanıt kalır. Silme gerekçeyle olur ve işlem kaydına yazılır, tamamlanan denetimden silinmez.
+- [x] Denetimin Çalışma Kâğıtları sekmesine ortak klasör bağlantısı eklenir. Yalnızca Kurum Bilgileri ekranında tanımlı klasörlerin içi kabul edilir. Sürücü harfi, http adresi ve kök dışına çıkan yol reddedilir.
+- [x] Kanıt ve süre uzatma belgelerinde .msg ve .eml de yüklenebilir.
+
+## T-27 — Birimden belge talebi
+
+- [ ] Müfettiş istediği belgeleri birim ve son günüyle listeler. Birim kendi ekranından dosyayı yükler ya da neden veremediğini yazar. Müfettiş belgeyi kabul eder ya da gerekçeyle geri gönderir. Son gün hatırlatılır.

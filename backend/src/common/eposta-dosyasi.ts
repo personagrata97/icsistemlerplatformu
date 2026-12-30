@@ -80,4 +80,4 @@ async function msgIletisi(okuyucu: MsgReader, d: FieldsData, ham: Buffer | strin
 }
 
 const kodSayfasi = (n?: number) => (!n || n === 65001 ? 'utf8' : n === 28599 ? 'iso-8859-9' : `cp${n}`);
-function sifreli(): never { throw new BadRequestException('E-posta şifreli olduğu için içeriği okunamıyor. Bilgileri elle yazın, gerekiyorsa e-postanın PDF çıktısını ekleyin.'); }
+function sifreli(): never { throw new BadRequestException('E-posta şifreli olduğu için okunamıyor. Outlook\'ta açıp PDF olarak kaydedin ve PDF dosyasını ekleyin.'); }

@@ -26,6 +26,9 @@ export interface Kanit {
     aksiyon?: string;
 }
 
+/** Kanıt olarak yüklenebilen dosyalar; backend/src/common/kanit/kanit.service.ts ile aynı tutulur. */
+export const KANIT_DOSYALARI = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.zip,.msg,.eml';
+
 /** Kanıt eklenirken girilen bilgiler */
 export interface KanitBilgisi {
     ad?: string;

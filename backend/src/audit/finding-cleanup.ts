@@ -7,13 +7,14 @@ export async function bulguKanitlariniSil(tx: Prisma.TransactionClient, findingI
     return kanitlariSil(tx, findingIds, []);
 }
 
-/** Kalıcı silinen denetimlerin bulgu, aksiyon ve test adımı kanıtlarını siler. */
+/** Kalıcı silinen denetimlerin bulgu, aksiyon ve test adımı kanıtlarını siler. Denetime eklenen e-postaların kaydı denetimle birlikte silinir, dosyaları buradan döner. */
 export async function denetimKanitlariniSil(tx: Prisma.TransactionClient, auditIds: string[]): Promise<string[]> {
-    const [bulgular, adimlar] = [
+    const [bulgular, adimlar, epostalar] = [
         await tx.finding.findMany({ where: { auditId: { in: auditIds } }, select: { id: true } }),
         await tx.auditTest.findMany({ where: { program: { auditId: { in: auditIds } } }, select: { id: true } }),
+        await tx.denetimEpostasi.findMany({ where: { auditId: { in: auditIds } }, select: { dosya: true } }),
     ];
-    return kanitlariSil(tx, bulgular.map(b => b.id), adimlar.map(a => a.id));
+    return [...await kanitlariSil(tx, bulgular.map(b => b.id), adimlar.map(a => a.id)), ...epostalar.map(e => e.dosya)];
 }
 
 async function kanitlariSil(tx: Prisma.TransactionClient, findingIds: string[], adimIds: string[]): Promise<string[]> {

@@ -73,7 +73,9 @@ export function validateUploadedFileSecurity(
         if (!isOle && !isZip) {
             throw new BadRequestException(`Dosyanın içeriği ${ext} uzantısıyla uyuşmuyor.`);
         }
-    } else if (ext === '.csv' || ext === '.txt' || ext === '.json' || ext === '.md') {
+    } else if (ext === '.msg') {
+        if (!buf.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) throw new BadRequestException('Dosya bir Outlook e-postası değil.');
+    } else if (ext === '.eml' || ext === '.csv' || ext === '.txt' || ext === '.json' || ext === '.md') {
         const sample = buf.subarray(0, Math.min(512, buf.length));
         if (sample.includes(0x00)) {
             throw new BadRequestException(`Dosyanın içeriği ${ext} uzantısıyla uyuşmuyor.`);

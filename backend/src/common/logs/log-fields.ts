@@ -655,6 +655,9 @@ export const ALAN_ADLARI: Record<string, string> = {
     guncelleyen: 'Güncelleyen',
     aksiyonId: 'Aksiyon',
     dosyaAdi: 'Dosya adı',
+    gonderen: 'Gönderen',
+    ekSayisi: 'Ek sayısı',
+    ekleyenId: 'Ekleyen',
     redGerekce: 'Ret gerekçesi',
     itirazEdenId: 'İtiraz eden',
     itirazTarihi: 'İtiraz tarihi',
@@ -745,6 +748,8 @@ export const TEKNIK_KAYIT_ALANLARI = new Set([
     'katilmadigiNoktalar',
     // Onaylar işlem satırında adıyla yazar.
     'onaylar', 'sonHatirlatma',
+    // E-posta iletisinin başlığındaki kimlik, yalnızca aynı e-postanın ikinci kez eklenmesini önler.
+    'kimlik',
     // Eski bulgu kayıtlarında kalan etik bildirim bağı, bulguyu gören herkese gösterilmez.
     'linkedEthicsReportId',
     'normalizedAd', 'ham', 'storedFilePath', 'filePath', 'storedFileName', 'mimeType', 'sha256Hash',

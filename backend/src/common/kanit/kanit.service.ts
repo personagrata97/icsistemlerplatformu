@@ -12,8 +12,9 @@ import { KanitBilgisiDto } from './kanit.dto';
 
 /** Kanıt dosyası en fazla 25 MB olabilir. */
 export const KANIT_YUKLEME = { limits: { fileSize: 25 * 1024 * 1024 } };
-const KANIT_UZANTILARI = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.png', '.jpg', '.jpeg', '.zip'];
-const VARSAYILAN_KLASOR = 'evidence';
+/** frontend/lib/kanit-api.ts KANIT_DOSYALARI ile aynı tutulur. */
+export const KANIT_UZANTILARI = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.png', '.jpg', '.jpeg', '.zip', '.msg', '.eml'];
+export const VARSAYILAN_KLASOR = 'evidence';
 
 /** Kanıtın bağlı olduğu ana kayıt; kararın geçmişi buraya yazılır. */
 export interface KanitKaydi {

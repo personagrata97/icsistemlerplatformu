@@ -7,6 +7,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /admin/roles/:id | ADMIN:ROLE_MANAGE |  |
 | DELETE /admin/users/:id | ADMIN:USER_MANAGE |  |
 | DELETE /audit/:auditId/communications/:id | AUDIT:EDIT |  |
+| DELETE /audit/:auditId/epostalar/:id | AUDIT:EDIT |  |
+| DELETE /audit/:auditId/klasorler/:id | AUDIT:EDIT |  |
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | DELETE /audit/evren/oge/:tur/:id | AUDIT:UNIVERSE_MANAGE |  |
@@ -46,6 +48,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /alerts/actions | RISK:VIEW |  |
 | GET /alerts/units | RISK:EDIT |  |
 | GET /audit/:auditId/communications | AUDIT:VIEW |  |
+| GET /audit/:auditId/epostalar | AUDIT:VIEW |  |
+| GET /audit/:auditId/epostalar/:id | AUDIT:VIEW |  |
+| GET /audit/:auditId/epostalar/:id/dosya | AUDIT:VIEW |  |
+| GET /audit/:auditId/epostalar/:id/ekler/:sira | AUDIT:VIEW |  |
+| GET /audit/:auditId/klasorler | AUDIT:VIEW |  |
 | GET /audit/:auditId/meetings | AUDIT:VIEW |  |
 | GET /audit/:auditId/yazi-taslagi | AUDIT:EDIT |  |
 | GET /audit/audits | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
@@ -283,6 +290,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /alerts/actions/:id/evidence | RISK:EDIT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
 | POST /audit/:auditId/communications/:id/geri-cek | AUDIT:EDIT |  |
+| POST /audit/:auditId/epostalar | AUDIT:EDIT |  |
+| POST /audit/:auditId/epostalar/:id/kanit | AUDIT:EDIT |  |
+| POST /audit/:auditId/klasorler | AUDIT:EDIT |  |
 | POST /audit/:auditId/meetings | AUDIT:EDIT |  |
 | POST /audit/audits | AUDIT:CREATE |  |
 | POST /audit/audits/:auditId/program | AUDIT:EDIT |  |
@@ -494,6 +504,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /alerts/actions/:id | RISK:ALERT_CLOSE |  |
 | PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
+| PUT /audit/:auditId/klasorler/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | PUT /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | PUT /audit/audits/:id | AUDIT:EDIT |  |
