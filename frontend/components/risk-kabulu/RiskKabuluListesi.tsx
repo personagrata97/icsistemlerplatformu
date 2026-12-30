@@ -13,12 +13,15 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
 import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
+import { useBirimEkrani, useBirimKayitlari } from '@/lib/birim-ekrani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { RISK_KABULU_ADI, RISK_KABULU_KAYNAGI, type RiskKabulu, riskKabuluApi, type RiskKabuluDurumu } from '@/lib/risk-kabulu-api';
 
 export default function RiskKabuluListesi({ portal }: { portal: boolean }) {
     return <Suspense fallback={<LoadingState message="Risk kabulleri yükleniyor..." />}><Liste portal={portal} /></Suspense>;
 }
+
+const BOS: RiskKabulu[] = [];
 
 function Liste({ portal }: { portal: boolean }) {
     const router = useRouter();
@@ -34,7 +37,9 @@ function Liste({ portal }: { portal: boolean }) {
     }, [portal]);
     useEffect(() => { yukle(); }, [yukle]);
 
-    const tumu = talepler ?? [];
+    const { kok } = useBirimEkrani(), { satirlar: birimin } = useBirimKayitlari(talepler, k => [k.birim, k.onayBirimi]);
+    // Risk Yönetimi bütün birimlerin taleplerini görür, birim seçimi yalnızca birim ekranını süzer.
+    const tumu = portal ? birimin : talepler ?? BOS;
     const liste = useListe(tumu, {
         ara: { kayitNo: k => k.kayitNo, baslik: k => k.konu, birim: k => k.birim },
         suzgec: {
@@ -44,7 +49,7 @@ function Liste({ portal }: { portal: boolean }) {
         yenile: yukle,
     });
     const kart = (...d: (RiskKabuluDurumu | 'ONAYIMDA')[]) => ({ value: talepler ? liste.say('durum', d) : '-', ...liste.kart('durum', d) });
-    const ac = (k: RiskKabulu) => router.push(`${portal ? '/portal/risk-kabulleri' : '/risk/acceptances'}/${k.id}`);
+    const ac = (k: RiskKabulu) => router.push(`${portal ? `${kok}/risk-kabulleri` : '/risk/acceptances'}/${k.id}`);
     const kolonlar: Column<RiskKabulu>[] = [
         {
             key: 'konu', header: 'Kayıt', align: 'left', sortable: true, grow: true, render: k => (

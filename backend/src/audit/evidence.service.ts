@@ -68,7 +68,7 @@ export class EvidenceService implements OnModuleInit {
         const b = await this.prisma.finding.findUnique({ where: { id } });
         return b && {
             tur: 'Finding', id, ad: b.code || b.title, module: 'audit',
-            // Belgeyi birim yüklediyse bağlantı portala, müfettiş yüklediyse bulguya gider.
+            // Belgeyi birim yüklediyse bağlantı birim ekranına, müfettiş yüklediyse bulguya gider.
             adres: birimden => (birimin || birimden ? `/portal/TEFTIS/${id}` : `/audit/findings/${id}`),
         };
     }

@@ -20,7 +20,7 @@ export interface RiskKabulu {
     gorus: 'OLUMLU' | 'OLUMSUZ' | null; gorusMetni: string | null; gorusVeren: Kisi | null; gorusTarihi: string | null;
     onayBirimi: string | null; onaylar: { birim: string; makam: string; ad: string; unvan: string | null; tarih: string; not: string }[];
     sonucNotu: string | null; sonucTarihi: string | null; sonucVeren: string | null;
-    /** Yalnızca portalda: kişinin onayını bekliyor */
+    /** Yalnızca birim ekranında: kişinin onayını bekliyor */
     onayimda?: boolean;
 }
 export interface RiskKabuluDetayi extends RiskKabulu {

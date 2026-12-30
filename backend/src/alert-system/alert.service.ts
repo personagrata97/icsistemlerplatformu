@@ -52,7 +52,7 @@ export class AlertService implements OnModuleInit {
                 const a = await this.prisma.riskAction.findUnique({ where: { id }, include: { uyari: { include: { kpi: true } } } });
                 return a && {
                     tur: 'Uyari', id: a.alertId, ad: `${a.uyari.kpi.aciklama} uyarısı`, module: 'risk',
-                    // Belgeyi birim yüklediyse bağlantı portala, risk ekibi yüklediyse uyarıya gider.
+                    // Belgeyi birim yüklediyse bağlantı birim ekranına, risk ekibi yüklediyse uyarıya gider.
                     adres: birimden => (birimden ? `/portal/RISK/${a.alertId}` : `/risk/alerts/${a.alertId}`),
                 };
             },
@@ -238,7 +238,7 @@ export class AlertService implements OnModuleInit {
         return birimeBildir(this.prisma, 'RISK:UNIT_RESPOND', u.birimId ?? '', u.atananId, { ...veri, module: 'risk', link: `/portal/RISK/${u.uyari_id}` }, veri.type === 'warning' ? 'UYARI_BIRIME' : undefined);
     }
 
-    // ------------------------------------------------------------ Birim (portaldan)
+    // ------------------------------------------------------------ Birim (kendi ekranından)
 
     async birimYaniti(id: string, { gorus, aciklama }: Yanit, birim: string, userId: string) {
         const uyari = await this.uyari(id);

@@ -12,6 +12,7 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import { useBirimEkrani } from '@/lib/birim-ekrani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { AKSIYON_BITTI } from '@/lib/aksiyon';
 import { KANIT_DOSYALARI } from '@/lib/kanit-api';
@@ -122,6 +123,7 @@ export function PortalExtensionModal({ kayit, onClose, onSaved }: Props) {
 /** Talep gönderilince birim talebin sayfasına geçer ve sonucu oradan izler. */
 export function PortalRiskKabuluModal({ kayit, onClose }: Pick<Props, 'kayit' | 'onClose'>) {
     const router = useRouter();
+    const { kok } = useBirimEkrani();
     const { showToast } = useToast();
     const [bekliyor, setBekliyor] = useState(false);
     const kaynak = kayit.kaynak as RiskKabuluKaynagi;
@@ -130,7 +132,7 @@ export function PortalRiskKabuluModal({ kayit, onClose }: Pick<Props, 'kayit' | 
         try {
             const { id } = await riskKabuluApi.iste(kaynak, kayit.id, talep);
             showToast('Risk kabulü talebiniz gönderildi.', 'success');
-            router.push(`/portal/risk-kabulleri/${id}`);
+            router.push(`${kok}/risk-kabulleri/${id}`);
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Talep gönderilemedi.'), 'error');
             setBekliyor(false);

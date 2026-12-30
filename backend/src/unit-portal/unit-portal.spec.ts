@@ -61,6 +61,26 @@ describe('Birimi kim yanıtlar', () => {
         await db.user.update({ where: { id: 'calisan' }, data: { department: 'Operasyon' } });
     });
 
+    it('birim, haberi olmayan denetimi görmez', async () => {
+        const denetim = (id: string, ek = {}) => db.audit.create({ data: { id, auditCode: id, title: id, type: 'Birim Denetimi', department: 'Operasyon', startDate: '2026-03-01', status: 'Planlandı', creatorId: 'mufettis', opinion: 'gizli kanaat', ...ek } });
+        const gorulen = async () => (await portal.denetimler(await giris('calisan'))).map(d => d.id).sort();
+        await denetim('habersiz'); await denetim('sahada', { status: 'Devam Ediyor' }); await denetim('taslak', { status: 'Taslak' }); await denetim('gizli', { status: 'Tamamlandı', isConfidential: true });
+        await denetim('sorusturma', { status: 'Tamamlandı', type: 'Soruşturma' }); await denetim('biten', { status: 'Tamamlandı' }); await denetim('baska', { status: 'Tamamlandı', department: 'Hukuk' });
+        expect(await gorulen()).toEqual(['biten']);
+        const yazi = (type: string, status = 'Gönderildi') => db.auditCommunication.create({ data: { auditId: 'habersiz', type, subject: 'x', content: 'x', status } as any });
+        await yazi('ASSIGNMENT_LETTER'); await yazi('NOTIFICATION', 'Taslak');
+        expect(await gorulen()).toEqual(['biten']);
+        await yazi('NOTIFICATION');
+        await db.auditMeeting.create({ data: { auditId: 'sahada', type: 'OPENING', title: 'Açılış', meetingDate: new Date(), davetTarihi: new Date() } as any });
+        await bulgu({ auditId: 'sorusturma' }); await bulgu({ auditId: 'baska' }); await bulgu({ auditId: 'gizli' }); await bulgu({ auditId: 'taslak', status: BULGU.TASLAK });
+        expect(await gorulen()).toEqual(['baska', 'biten', 'habersiz', 'sahada', 'sorusturma']);
+        await db.audit.update({ where: { id: 'sahada' }, data: { status: 'Müdür Onayında' } });
+        const [d] = (await portal.denetimler(await giris('calisan'))).filter(x => x.id === 'sahada');
+        expect(d).toMatchObject({ durum: 'Devam Ediyor', birimler: ['Operasyon'], bulgular: [] });
+        expect(JSON.stringify(d)).not.toContain('gizli kanaat');
+        await db.auditCommunication.deleteMany(); await db.auditMeeting.deleteMany(); await db.finding.deleteMany(); await db.audit.deleteMany({ where: { id: { not: 'd' } } });
+    });
+
     it('birimde çalışan, sorumlu ve vekil yanıtlar; rolü olmayan, ayrılan ve görevi biten yanıtlamaz', async () => {
         const kimler = async (b: string) => (await birimiYanitlayanlar(db, Y, b)).sort();
         expect(await kimler('Operasyon')).toEqual(['calisan', 'gmy', 'vekil']);

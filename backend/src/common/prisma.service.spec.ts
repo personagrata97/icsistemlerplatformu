@@ -151,6 +151,9 @@ describe('PrismaService', () => {
       expect(await son()).toMatchObject({ kind: 'create', targetType: 'Senaryo', targetId: senaryo_kodu });
       await db.senaryo.updateMany({ where: { senaryo_kodu }, data: { iptalArtisi: 20 } });
       expect(await son()).toMatchObject({ action: 'GÜNCELLEME', targetType: 'Senaryo', targetId: senaryo_kodu });
+      await db.senaryo.create({ data: { ad: 'Kriz 2' } });
+      await db.senaryo.updateMany({ where: { senaryo_kodu: { not: 'yok' } }, data: { iptalArtisi: 30 } });
+      expect(await son()).toMatchObject({ targetType: 'Senaryo', targetId: null });
     });
 
     it('istek içinde değişiklik ile işlemin adı tek kayıtta birleşir, ilgisiz kayıtlar sırasıyla kalır', async () => {

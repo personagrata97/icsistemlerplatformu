@@ -31,7 +31,7 @@ export default function UyariIslemleri({ uyari, onDegisti }: { uyari: RiskUyaris
             onDegisti={onDegisti}
             aciklama={islem => {
                 if (islem === 'YANITI_IADE_ET') return 'Uyarı birime geri döner. Birim gerekçenizi görür ve yeniden yanıtlar.';
-                if (islem === 'BIRIMDEN_GERI_AL') return 'Uyarı birimin portalından kalkar ve başka bir birime atanabilir.';
+                if (islem === 'BIRIMDEN_GERI_AL') return 'Uyarı birimin ekranından kalkar ve başka bir birime atanabilir.';
                 if (islem === 'YENIDEN_AC') return 'Uyarı kapanmadan önceki aşamasına döner.';
                 return uyari.normaleDonme ? null : 'Gösterge hâlâ limitin dışında. Kapattığınızda, gösterge limitin içine dönüp yeniden aşmadıkça ya da aşım ağırlaşmadıkça yeni uyarı açılmaz.';
             }}
@@ -56,7 +56,7 @@ function AtamaPenceresi({ uyari, bekliyor, kapat, calistir }: PencereOzellikleri
             footer={<ModalFooter onCancel={kapat} submitText="Ata" loading={bekliyor} disabled={!secim.birim && 'Birim seçin.'} onSubmit={() => calistir('BIRIME_ATA', () => riskApi.assignAlert(uyari.uyari_id, secim.birim, secim.kisiId))} />}
         >
             <div className="space-y-4">
-                <p className="text-sm text-slate-600">Uyarı, birimin portalında açılır ve birimden yanıt istenir.</p>
+                <p className="text-sm text-slate-600">Uyarı birimin ekranında açılır ve birimden yanıt istenir.</p>
                 <BirimKisiSecimi oku={riskApi.getAlertUnits} value={secim} onChange={setSecim} />
             </div>
         </Modal>

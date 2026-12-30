@@ -7,6 +7,8 @@ import Tooltip from '@/components/ui/Tooltip';
 import { useAuth } from '@/context/AuthContext';
 import NotificationDropdown from '@/components/NotificationDropdown';
 import KullaniciMenusu from './KullaniciMenusu';
+import { useModulAdi } from '@/lib/birim-ekrani';
+import { isUnitOnlyUser } from '@/lib/unit-routing';
 import { useOncekiAdres } from '@/lib/gezinti';
 import { modulBul, MODULLER, sayfaBul, sayfaYetkisi, ustSayfa } from '@/lib/navigation';
 
@@ -30,9 +32,10 @@ export default function ModuleHeader({
     hideSidebarToggle = false,
 }: ModuleHeaderProps) {
     const pathname = usePathname();
-    const { yetkili } = useAuth();
+    const { user, yetkili } = useAuth();
 
     const modul = modulBul(pathname || '');
+    const modulAdi = useModulAdi(modul);
     const baglanti = (sayfa: string) => {
         const yol = `/${modul}/${sayfa}`;
         return yol in MODULLER[modul].digerSayfalar && yetkili(...sayfaYetkisi(modul, yol)) ? { yol, ad: MODULLER[modul].digerSayfalar[yol].ad } : null;
@@ -74,7 +77,7 @@ export default function ModuleHeader({
                             {String(title || '')}
                         </h1>
                         <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                            <span className={`font-semibold text-slate-700 ${menuKapali ? '' : 'lg:hidden'}`}>{MODULLER[modul].ad}</span>
+                            <span className={`font-semibold text-slate-700 ${menuKapali ? '' : 'lg:hidden'}`}>{modulAdi}</span>
                             {subtitle && <span className="hidden lg:inline">{menuKapali && ' · '}{subtitle}</span>}
                         </p>
                     </div>
@@ -82,14 +85,17 @@ export default function ModuleHeader({
             </div>
 
             <div className="flex items-center gap-0.5 sm:gap-2 lg:gap-4 shrink-0">
-                <Tooltip content="Modül Seçimi" position="bottom">
-                    <Link
-                        href="/"
-                        className={`rounded-lg p-2 text-slate-400 transition-colors hover:bg-primary/5 hover:text-primary ${geri ? 'max-sm:hidden' : ''}`}
-                    >
-                        <Home size={20} />
-                    </Link>
-                </Tooltip>
+                {/* Birim çalışanının geçebileceği başka modül yoktur. */}
+                {user && !isUnitOnlyUser(user.permissions) && (
+                    <Tooltip content="Modül Seçimi" position="bottom">
+                        <Link
+                            href="/"
+                            className={`rounded-lg p-2 text-slate-400 transition-colors hover:bg-primary/5 hover:text-primary ${geri ? 'max-sm:hidden' : ''}`}
+                        >
+                            <Home size={20} />
+                        </Link>
+                    </Tooltip>
+                )}
 
                 {bilgiBankasi && (
                     <Tooltip content={bilgiBankasi.ad} position="bottom">

@@ -7,7 +7,7 @@ export const DEGERLENDIRME_ADI: Record<string, string> = { BIRIMDE: 'Birimde', Y
 export type DegerlendirmeIslemi = 'IPTAL_ET' | 'IADE_ET' | 'ONAYLA' | 'SURE_DEGISTIR' | 'YENIDEN_AC';
 export interface DegerlendirmeBaglami { ek?: EkDurum; durum: string; yanitlayanId: string | null; /** Değerlendirmeden açılmış eksiklik sayısı */ eksiklik: number }
 
-/** Öz değerlendirmeyi İç Kontrol başlatır, birim portaldan doldurur, İç Kontrol onaylar ya da iade eder. */
+/** Öz değerlendirmeyi İç Kontrol başlatır, birim kendi ekranından doldurur, İç Kontrol onaylar ya da iade eder. */
 export const DEGERLENDIRME_ISLEMLERI: Record<DegerlendirmeIslemi, AkisIslemi<DegerlendirmeBaglami, null, 'SURE'>> = {
     IPTAL_ET: {
         ad: 'İptal Et', kayit: 'Öz değerlendirme iptal edildi', kaynak: [DEGERLENDIRME.BIRIMDE], yetki: ['CONTROL:ASSESSMENT_REVIEW'], gorunum: 'kaldirma', not: { etiket: 'Gerekçe', zorunlu: true, enAz: 10 },

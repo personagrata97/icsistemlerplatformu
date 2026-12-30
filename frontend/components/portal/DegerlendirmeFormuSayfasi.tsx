@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
@@ -24,8 +23,7 @@ import { DEGISIKLIK_YOK } from '@/lib/kapali';
 const tamam = (s: PortalDegerlendirmeSatiri) => !!s.rating && !!s.likelihood && !!s.impact && (s.rating === 'ETKIN' || !!s.justification?.trim());
 
 /** Birimin öz değerlendirme formu; gönderildikten sonra yalnızca okunur. */
-export default function PortalDegerlendirmeSayfasi() {
-    const { id } = useParams<{ id: string }>();
+export default function DegerlendirmeFormuSayfasi({ id }: { id: string }) {
     const { showToast } = useToast();
     const [d, setD] = useState<PortalDegerlendirmeDetayi | null>(null);
     const [satirlar, setSatirlar] = useState<PortalDegerlendirmeSatiri[]>([]);

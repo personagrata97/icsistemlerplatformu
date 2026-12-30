@@ -22,11 +22,11 @@ export interface KanitKaydi {
     id: string;
     ad: string;
     module: string;
-    /** Yükleyen kişinin kaydı açacağı adres. Birimin ilettiği belgede Birim Portalı'na gider. */
+    /** Yükleyen kişinin kaydı açacağı adres. Birimin ilettiği belgede birim ekranına gider. */
     adres: (birimden: boolean) => string;
 }
 
-/** `birimden` istekten alınmaz, yalnızca Birim Portalı yazar. */
+/** `birimden` istekten alınmaz, yalnızca birim ekranının uçları yazar. */
 export type KanitGirdisi = KanitBilgisiDto & { birimden?: boolean };
 
 /** Kanıt bağlanabilen kayıt türü. Her modül kendi türünü tanımlar; saklama, indirme ve karar kuralları ortaktır. */

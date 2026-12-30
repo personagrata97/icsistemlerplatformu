@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
-import { MODULLER, SAYFA_SEKMELERI, sayfaBul, sayfaYetkisi, modulBul } from '../../../frontend/lib/navigation';
+import { BIRIM_SAYFALARI, birimAdresi, birimKoku, birimSayfasi, gorunenMenu, MODULLER, SAYFA_SEKMELERI, sayfaBul, sayfaYetkisi, modulBul } from '../../../frontend/lib/navigation';
 
 const FE = join(__dirname, '../../../frontend');
 const dosyalar = (dizin: string): string[] => readdirSync(dizin).flatMap(ad => {
     const yol = join(dizin, ad);
     return statSync(yol).isDirectory() ? dosyalar(yol) : /\.tsx?$/.test(ad) ? [yol] : [];
 });
-const yollar = dosyalar(join(FE, 'app')).filter(d => d.endsWith('page.tsx')).map(d => relative(join(FE, 'app'), d).replace(/\/?page\.tsx$/, '').replace(/^/, '/'));
+const yollar = dosyalar(join(FE, 'app')).filter(d => d.endsWith('page.tsx')).map(d => relative(join(FE, 'app'), d).replace(/\/?page\.tsx$/, '').replace(/^/, '/'))
+    // Birim ekranının bütün sayfaları tek dosyadan açılır.
+    .flatMap(y => (y.endsWith('/[[...yol]]') ? Object.keys(BIRIM_SAYFALARI).map(s => [y.replace('/[[...yol]]', ''), s].filter(Boolean).join('/')) : [y]));
 /** Modül çerçevesi dışında açılan sayfalar */
 const CERCEVESIZ = ['/', '/login', '/ethics'];
 const tanimlar = Object.values(MODULLER).flatMap(m => [...m.menu.flatMap(g => g.ogeler).map(o => [o.href, o] as const), ...Object.entries(m.digerSayfalar)]);
@@ -49,5 +51,41 @@ describe('Ekran adları', () => {
         expect(yetki('/audit/logs')).toEqual(['AUDIT:LOG_VIEW']);
         expect(yetki('/audit/findings/abc')).toEqual(['AUDIT:VIEW']);
         expect(yetki('/audit/trash')).toEqual(['AUDIT:DELETE_APPROVE']);
+        expect(yetki('/control/birimimiz/audits')).toEqual(['AUDIT:UNIT_RESPOND']);
+    });
+
+    describe('birim ekranı', () => {
+        const yetkileri = (...kodlar: string[]) => (...istenen: string[]) => istenen.some(k => kodlar.includes(k));
+        const BIRIM = ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'];
+        const birim = yetkileri(...BIRIM), risk = yetkileri('RISK:VIEW', ...BIRIM), mufettis = yetkileri('AUDIT:VIEW', 'CONTROL:VIEW', ...BIRIM);
+        const birimimiz = (modul: Parameters<typeof gorunenMenu>[0], y: typeof birim) => gorunenMenu(modul, y).find(g => g.ad === 'Birimimiz')?.ogeler.map(o => o.href) ?? [];
+
+        it('iç sistemler çalışanı birimine gelen kayıtları tek bir modülde görür, birim çalışanı kendi ekranında', () => {
+            expect(birimimiz('portal', birim)).toContain('/portal/belge-talepleri');
+            expect(birimimiz('risk', risk)).toContain('/risk/birimimiz');
+            expect(gorunenMenu('portal', risk)).toEqual([]);
+            expect(birimimiz('audit', mufettis)).toHaveLength(5);
+            expect(birimimiz('control', mufettis)).toEqual([]);
+            expect(birimimiz('risk', yetkileri('RISK:VIEW'))).toEqual([]);
+        });
+
+        it('bildirimdeki bağlantı herkeste kendi ekranına gider', () => {
+            expect(birimKoku(birim)).toBe('/portal');
+            expect(birimAdresi('/portal/TEFTIS/f1', birim)).toBeNull();
+            expect(birimAdresi('/portal/TEFTIS/f1', risk)).toBe('/risk/birimimiz/TEFTIS/f1');
+            expect(birimAdresi('/portal', risk)).toBe('/risk/birimimiz');
+            expect(birimAdresi('/portal/profile', risk)).toBe('/risk/profile');
+            expect(birimAdresi('/control/birimimiz/audits', risk)).toBe('/risk/birimimiz/audits');
+            expect(birimAdresi('/risk/birimimiz/audits', risk)).toBeNull();
+            expect(birimAdresi('/portalx', risk)).toBeNull();
+        });
+
+        it('adres sayfasını bulur, tanımsız adres açılmaz', () => {
+            expect(birimSayfasi([])).toBe('');
+            expect(birimSayfasi(['risk-kabulleri', '1'])).toBe('risk-kabulleri/[id]');
+            expect(birimSayfasi(['KONTROL', '1'])).toBe('[kaynak]/[id]');
+            expect(birimSayfasi(['BASKA', '1'])).toBeNull();
+            expect(birimSayfasi(['audits', '1'])).toBeNull();
+        });
     });
 });

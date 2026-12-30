@@ -77,6 +77,32 @@ const ekipSayfalari = (kok: string, { matris = true, sure, beyan }: { /** Yetkin
     [`${kok}/[id]`]: { ad: 'Personel Detayı', simge: UserCircle, aciklama: 'Kişinin bilgileri, izinleri ve özlük kayıtları' },
 });
 
+const BIRIM_YETKISI: YetkiKodu[] = ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'];
+const BULGU_YANITLAR: YetkiKodu[] = ['AUDIT:UNIT_RESPOND'], DEGERLENDIRIR: YetkiKodu[] = ['CONTROL:UNIT_RESPOND'];
+/** Birime iletilen kayıtların sayfaları. Birim çalışanı /portal altında, iç sistemler çalışanı kendi modülünün "Birimimiz" bölümünde açar. */
+export const BIRIM_SAYFALARI = {
+    '': { ad: 'Bize İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', yetki: BIRIM_YETKISI, menude: true },
+    'belge-talepleri': { ad: 'İstenen Belgeler', simge: FileText, aciklama: 'Denetim için biriminizden istenen belgeler', yetki: BULGU_YANITLAR, menude: true },
+    'risk-kabulleri': { ad: 'Risk Kabullerimiz', simge: ShieldCheck, aciklama: 'İstediğiniz ve onayınızı bekleyen risk kabulleri', yetki: [...BULGU_YANITLAR, ...DEGERLENDIRIR], menude: true },
+    'risk-kabulleri/[id]': { ad: 'Risk Kabulü Talebi', simge: ShieldCheck, aciklama: 'Birimin gerekçesi, görüş ve yönetici onayı', yetki: [...BULGU_YANITLAR, ...DEGERLENDIRIR], menude: false },
+    degerlendirme: { ad: 'Öz Değerlendirmemiz', simge: FileCheck, aciklama: 'Kontrollerinizi değerlendirmeniz istenen dönemler', yetki: DEGERLENDIRIR, menude: true },
+    'degerlendirme/[id]': { ad: 'Öz Değerlendirme Formu', simge: FileCheck, aciklama: 'Kontrollerinizin işleyişi ve kalan risk', yetki: DEGERLENDIRIR, menude: false },
+    audits: { ad: 'Bizdeki Denetimler', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: BULGU_YANITLAR, menude: true },
+    '[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler', yetki: BIRIM_YETKISI, menude: false },
+} satisfies Record<string, SayfaTanimi & { menude: boolean }>;
+export type BirimYolu = keyof typeof BIRIM_SAYFALARI;
+const BIRIM_YOLLARI = Object.keys(BIRIM_SAYFALARI) as BirimYolu[];
+const desenUyar = (desen: string, parcalar: string[]) => { const d = desen ? desen.split('/') : []; return d.length === parcalar.length && d.every((p, i) => p.startsWith('[') || p === parcalar[i]); };
+/** Adresin birim ekranındaki karşılığı. Kayıt türü üç kaynaktan biri olmalıdır. */
+export const birimSayfasi = (yol: string[]): BirimYolu | null => BIRIM_YOLLARI.find(d => desenUyar(d, yol) && (d !== '[kaynak]/[id]' || ['TEFTIS', 'KONTROL', 'RISK'].includes(yol[0]))) ?? null;
+
+const birimTanimlari = (kok: string, menude: boolean): [string, SayfaTanimi][] =>
+    BIRIM_YOLLARI.filter(y => BIRIM_SAYFALARI[y].menude === menude).map(y => { const { menude: _, ...sayfa } = BIRIM_SAYFALARI[y]; return [y ? `${kok}/${y}` : kok, sayfa]; });
+const birimSayfalari = (kok: string, menude: boolean) => Object.fromEntries(birimTanimlari(kok, menude));
+const birimOgeleri = (kok: string): MenuOgesi[] => birimTanimlari(kok, true).map(([href, s]) => ({ href, ...s, ...(href === kok && { altYollar: ['TEFTIS', 'KONTROL', 'RISK'].map(k => `${kok}/${k}`) }) }));
+const birimimiz = (modul: ModulKodu): MenuGrubu => ({ ad: BIRIMIMIZ, ogeler: birimOgeleri(`/${modul}/birimimiz`) });
+const BIRIMIMIZ = 'Birimimiz';
+
 export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     audit: {
         ad: 'Teftiş Kurulu',
@@ -97,6 +123,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/audit/ethics/[id]': { ad: 'Etik Bildirim', simge: Inbox, aciklama: 'Bildirimin içeriği, incelemesi ve sonucu', yetki: ETIK },
             '/audit/findings/[id]': { ad: 'Bulgu Detayı', simge: AlertCircle, aciklama: 'Bulgunun içeriği, birimin yanıtı ve kanıtlar' },
             '/audit/conciliation': { ad: 'Birim İtirazları', simge: Gavel, aciklama: 'Birimlerin bulgulara itirazları ve verilen kararlar' },
+            ...birimSayfalari('/audit/birimimiz', false),
             '/audit/follow-up': { ad: 'Aksiyon Takibi', simge: Clock, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
         },
         menu: [
@@ -133,6 +160,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/audit/ethics', ad: 'Etik Bildirimler', simge: Inbox, aciklama: 'Gelen bildirimler ve inceleme durumları', yetki: ETIK },
                 ],
             },
+            birimimiz('audit'),
         ],
     },
     control: {
@@ -146,6 +174,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/control/inventory/[id]': { ad: 'Kontrol Detayı', simge: Layers, aciklama: 'Kontrolün bilgileri, testleri ve eksiklikleri' },
             '/control/deficiencies/[id]': { ad: 'Eksiklik Detayı', simge: AlertOctagon, aciklama: 'Tespit, birimin yanıtı, kararlar ve aksiyonlar' },
             '/control/rcsa/[id]': { ad: 'Öz Değerlendirme Detayı', simge: FileCheck, aciklama: 'Birimin kontrolleri için verdiği cevaplar' },
+            ...birimSayfalari('/control/birimimiz', false),
             '/control/notifications': bildirimler(),
             ...ekipSayfalari('/control/staff', { sure: ['CONTROL:STAFF_MANAGE'] }),
         },
@@ -170,6 +199,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ],
             },
             { ad: 'Raporlama', ogeler: [{ href: '/control/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'İç Kontrolün dönem raporları' }] },
+            birimimiz('control'),
         ],
     },
     risk: {
@@ -180,6 +210,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         digerSayfalar: {
             '/risk/knowledge-base': bilgiBankasi('Mevzuat, limit politikaları, yöntem belgeleri ve şablonlar'),
             '/risk/logs': islemKayitlari('RISK:LOG_VIEW'),
+            ...birimSayfalari('/risk/birimimiz', false),
             '/risk/notifications': bildirimler(),
             ...ekipSayfalari('/risk/staff', { matris: false }),
             '/risk/acceptances/[id]': { ad: 'Risk Kabulü', simge: ShieldCheck, aciklama: 'Birimin gerekçesi, görüş ve yönetici onayı' },
@@ -205,6 +236,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/risk/actions', ad: 'Aksiyon Takibi', simge: CheckSquare, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
                 ],
             },
+            birimimiz('risk'),
         ],
     },
     sanction: {
@@ -214,6 +246,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         yetki: ['SANCTION:VIEW'],
         digerSayfalar: {
             '/sanction/logs': islemKayitlari('SANCTION:LOG_VIEW'),
+            ...birimSayfalari('/sanction/birimimiz', false),
             '/sanction/notifications': bildirimler(),
             ...ekipSayfalari('/sanction/staff', { matris: false }),
             '/sanction/cases/[id]': { ad: 'Şüpheli İşlem', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
@@ -245,6 +278,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/sanction/settings', ad: 'Uyum Kuralları', simge: SlidersHorizontal, aciklama: 'Tarama eşikleri, senaryolar, risk puanı ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },
+            birimimiz('sanction'),
         ],
     },
     settings: {
@@ -293,26 +327,13 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         ],
     },
     portal: {
-        ad: 'Birim Portalı',
+        // Ekranda bu ad yerine kişinin biriminin adı yazar (lib/birim-ekrani.ts).
+        ad: 'Birimim',
         aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarılarını yanıtlayın.',
         simge: Building2,
-        yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
-        digerSayfalar: {
-            '/portal/degerlendirme/[id]': { ad: 'Öz Değerlendirme Formu', simge: FileCheck, aciklama: 'Kontrollerinizin işleyişi ve kalan risk', yetki: ['CONTROL:UNIT_RESPOND'] },
-            '/portal/risk-kabulleri/[id]': { ad: 'Risk Kabulü', simge: ShieldCheck, aciklama: 'Birimin gerekçesi, görüş ve yönetici onayı', yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'] },
-            '/portal/[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler' },
-        },
-        menu: [{
-            ad: 'Birim Portalı',
-            ogeler: [
-                { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
-                { href: '/portal/belge-talepleri', ad: 'Belge Talepleri', simge: FileText, aciklama: 'Denetim için biriminizden istenen belgeler', yetki: ['AUDIT:UNIT_RESPOND'] },
-                { href: '/portal/risk-kabulleri', ad: 'Risk Kabulleri', simge: ShieldCheck, aciklama: 'İstediğiniz ve onayınızı bekleyen risk kabulleri', yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'] },
-                { href: '/portal/degerlendirme', ad: 'Öz Değerlendirme', simge: FileCheck, aciklama: 'Kontrollerinizi değerlendirmeniz istenen dönemler', yetki: ['CONTROL:UNIT_RESPOND'] },
-                { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: ['AUDIT:UNIT_RESPOND'] },
-                { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: 'İletişim bilgileriniz' },
-            ],
-        }],
+        yetki: BIRIM_YETKISI,
+        digerSayfalar: birimSayfalari('/portal', false),
+        menu: [{ ad: 'Birimimiz', ogeler: [...birimOgeleri('/portal'), { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: 'İletişim bilgileriniz' }] }],
     },
 };
 
@@ -321,10 +342,7 @@ export function sayfaBul(yol: string): SayfaTanimi | undefined {
     const pathname = yol.split(/[?#]/)[0];
     const { menu, digerSayfalar } = MODULLER[modulBul(pathname)];
     const parcalar = pathname.split('/');
-    return menu.flatMap(g => g.ogeler).find(o => o.href === pathname) ?? digerSayfalar[pathname] ?? Object.entries(digerSayfalar).find(([desen]) => {
-        const d = desen.split('/');
-        return desen.includes('[') && d.length === parcalar.length && d.every((p, i) => p.startsWith('[') || p === parcalar[i]);
-    })?.[1];
+    return menu.flatMap(g => g.ogeler).find(o => o.href === pathname) ?? digerSayfalar[pathname] ?? Object.entries(digerSayfalar).find(([desen]) => desen.includes('[') && desenUyar(desen, parcalar))?.[1];
 }
 
 /** Aynı konunun ayrı sayfalara bölünmüş sekmeleri. Sekme sayfanın adını taşır; ilk sayfa konunun adını taşıdığı için onun sekmesine ayrı ad verilir. */
@@ -352,10 +370,24 @@ export function modulBul(pathname: string): ModulKodu {
 
 export type YetkiKontrolu = (...kodlar: YetkiKodu[]) => boolean;
 
+/** İç sistemler çalışanının "Birimimiz" bölümünü gördüğü modül; backend/src/auth/permission.util.ts ile aynı. Birim çalışanında ayrı ekran açılır. */
+const birimModulu = (yetkili: YetkiKontrolu): ModulKodu => (['audit', 'control', 'risk', 'sanction'] as const).find(m => yetkili(...MODULLER[m].yetki)) ?? 'portal';
+export const birimKoku = (yetkili: YetkiKontrolu) => { const m = birimModulu(yetkili); return m === 'portal' ? '/portal' : `/${m}/birimimiz`; };
+/** Birime iletilen kayda giden bağlantı herkese aynı adresle gönderilir. Kişinin ekranı başka yerdeyse oradaki karşılığı döner. */
+export function birimAdresi(pathname: string, yetkili: YetkiKontrolu): string | null {
+    const [, kok, devam = ''] = pathname.match(/^(\/portal|\/(?:audit|control|risk|sanction)\/birimimiz)(\/.*)?$/) ?? [];
+    if (!kok || !yetkili(...BIRIM_YETKISI)) return null;
+    const dogru = birimKoku(yetkili);
+    if (kok === dogru) return null;
+    return devam === '/profile' ? `/${dogru.split('/')[1]}/profile` : dogru + devam;
+}
+
 /** Kullanıcının göreceği menü; açabileceği sayfa olmayan grup gösterilmez. */
 export function gorunenMenu(modul: ModulKodu, yetkili: YetkiKontrolu): MenuGrubu[] {
-    const { yetki, menu } = MODULLER[modul];
+    const { yetki, menu } = MODULLER[modul], birim = birimModulu(yetkili);
+    if (modul === 'portal' && birim !== 'portal') return [];
     return menu
+        .filter(g => modul === 'portal' || g.ad !== BIRIMIMIZ || birim === modul)
         .map(g => ({ ...g, ogeler: g.ogeler.filter(o => yetkili(...(o.yetki ?? yetki))) }))
         .filter(g => g.ogeler.length > 0);
 }

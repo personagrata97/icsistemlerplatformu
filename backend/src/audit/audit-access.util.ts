@@ -1,13 +1,15 @@
 import { Prisma } from '@prisma/client';
-import { yalnizBirimMi, yetkiKapsami, yetkiliMi } from '../auth/permission.util';
+import { yetkiKapsami, yetkiliMi } from '../auth/permission.util';
+import { ozellikliler } from '../common/listeler/listeler';
 import { KAPATAN_BEYAN } from './beyan';
 import { EKIP_ROLU } from './denetim-ekibi';
+import { DENETIM } from './denetim-durumu';
+import { YAZI_DURUMU } from './dto/iletisim.dto';
+import { BELGE_TALEBI } from './yazisma/belge-talebi';
+import { EKIBE_GIDEN_YAZILAR } from './yazi-metni';
 import { birimeAcikKosulu } from './finding-visibility';
 
 const HICBIRI = { id: { in: [] as string[] } };
-
-/** Birim kullanıcısının adına yanıt verebileceği birimler */
-const birimleri = (user: any): string[] => user.birimler ?? (user.department ? [user.department] : []);
 
 /** Çıkar çatışması bildirilen denetim ve birim, karar olumlu sonuçlanana kadar o kişiye hiçbir ekrandan görünmez. */
 const catismasiz = (user: any): Prisma.AuditWhereInput => ({
@@ -34,15 +36,6 @@ export function gozetimindeki(user: any): Prisma.AuditWhereInput {
 
 /** Kullanıcının görebileceği denetimler; liste, tek kayıt, dosya ve arama aynı koşulu kullanır. */
 export function gorulebilirDenetim(user: any): Prisma.AuditWhereInput {
-    if (yalnizBirimMi(user)) {
-        const department = { in: birimleri(user) };
-        const bulgu = { department, isDeleted: false, isConfidential: false, ...birimeAcikKosulu() };
-        return {
-            isConfidential: false,
-            status: { notIn: ['Taslak', 'İptal', 'Silindi'] },
-            OR: [{ department }, { findings: { some: bulgu } }],
-        };
-    }
     const kapsam = yetkiKapsami(user, 'AUDIT:VIEW');
     if (!kapsam) return HICBIRI;
 
@@ -59,9 +52,6 @@ export function gorulebilirDenetim(user: any): Prisma.AuditWhereInput {
 
 /** Kullanıcının görebileceği bulgular */
 export function gorulebilirBulgu(user: any): Prisma.FindingWhereInput {
-    if (yalnizBirimMi(user)) {
-        return { isConfidential: false, department: { in: birimleri(user) }, ...birimeAcikKosulu() };
-    }
     const kapsam = yetkiKapsami(user, 'AUDIT:VIEW');
     if (!kapsam) return HICBIRI;
 
@@ -77,6 +67,36 @@ export function gorulebilirBulgu(user: any): Prisma.FindingWhereInput {
     }
     return { AND: kosullar };
 }
+
+/** Birime tebliğ edilmiş, gizli olmayan bulgular */
+export const biriminBulgulari = (birimler: string[]): Prisma.FindingWhereInput => ({ isDeleted: false, isConfidential: false, department: { in: birimler }, ...birimeAcikKosulu() });
+
+/** Birimden istenen belgeler. Geri çekilen talep, birimin denetimden haberdar edildiği anlamına gelmez. */
+export const biriminTalepleri = (birimler: string[]): Prisma.BelgeTalebiWhereInput => ({ birim: { in: birimler }, yalnizKisi: false, durum: { not: BELGE_TALEBI.GERI_CEKILDI } });
+
+/**
+ * Birimin görebileceği denetimler. Birim, habersiz yapılacak bir denetimi önceden öğrenmesin diye denetim ancak birime
+ * yazı, toplantı daveti, belge talebi ya da bulgu gittikten sonra veya denetim tamamlanınca görünür.
+ * Soruşturma ve inceleme yalnızca birime tebliğ edilmiş bulgusu varsa görünür.
+ */
+export const biriminDenetimleri = (birimler: string[]): Prisma.AuditWhereInput => {
+    const department = { in: birimler };
+    return {
+        isDeleted: false, isConfidential: false, status: { notIn: [DENETIM.TASLAK, DENETIM.IPTAL, DENETIM.SILME_ONAYINDA, DENETIM.SILINDI] },
+        OR: [
+            { findings: { some: biriminBulgulari(birimler) } },
+            {
+                type: { notIn: ozellikliler('DENETIM_TURU', 'SORUSTURMA') },
+                OR: [
+                    { belgeTalepleri: { some: biriminTalepleri(birimler) } },
+                    { department, OR: [{ status: DENETIM.TAMAMLANDI }, { communications: { some: { status: YAZI_DURUMU.GONDERILDI, type: { notIn: EKIBE_GIDEN_YAZILAR } } } }, { meetings: { some: { type: { not: 'INTERIM' }, davetTarihi: { not: null } } } }] },
+                ],
+            },
+        ],
+    };
+};
+/** Denetimin birime gösterilen durumu. Raporun Teftiş Kurulu içindeki aşamaları birime yazılmaz. */
+export const birimeGorunenDurum = (status: string) => (status === DENETIM.PLANLANDI || status === DENETIM.TAMAMLANDI ? status : DENETIM.SAHADA);
 
 /** Gerçekleşen ya da planlanan tarihi döneme değen denetimler; tarihi yoksa açılış günü esas alınır. */
 export const doneminDenetimi = (bas: Date, son: Date) => ({

@@ -21,7 +21,7 @@ export const birimiYanitlayanlar = async (db: Pick<PrismaService, 'user'>, yetki
 
 export interface YanitBirimi { birim: string; kisiler: { id: string; ad: string; unvan: string | null }[] }
 
-/** Kayıt iletilebilecek birimler ve Birim Portalı'nda yanıt verebilecek kişileri. Yanıt verecek kişisi olmayan birim boş listeyle döner. */
+/** Kayıt iletilebilecek birimler ve birim ekranında yanıt verebilecek kişileri. Yanıt verecek kişisi olmayan birim boş listeyle döner. */
 export async function yanitVerenBirimler(prisma: PrismaService, yetki: YetkiKodu): Promise<YanitBirimi[]> {
     const ad = { where: { isActive: true }, select: { name: true } } as const;
     const [kisiler, birimler] = await Promise.all([

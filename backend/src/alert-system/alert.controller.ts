@@ -7,7 +7,7 @@ import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { RiskAksiyonuDto, UyariAtaDto, UyariIslemDto, UyariListesiDto } from './alert.dto';
 import { AlertService } from './alert.service';
 
-/** Risk Yönetiminin uyarı ve aksiyon uçları. Birim, kendisine iletilen uyarıyı Birim Portalı'ndan yanıtlar. */
+/** Risk Yönetiminin uyarı ve aksiyon uçları. Birim, kendisine iletilen uyarıyı kendi ekranından yanıtlar. */
 @Controller('alerts')
 export class AlertController {
     constructor(private readonly alertService: AlertService) { }

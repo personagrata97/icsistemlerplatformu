@@ -93,7 +93,7 @@ export function ErrorState({
 export function AccessDeniedState({
     title = 'Bu sayfayı açma yetkiniz yok',
     description = 'Erişim gerekiyorsa sistem yöneticinize başvurun.',
-    backLabel = 'Modül Seçimine Dön',
+    backLabel = 'Ana Sayfaya Dön',
     onBack
 }: {
     title?: string;

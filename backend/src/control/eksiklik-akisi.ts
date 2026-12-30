@@ -37,7 +37,7 @@ const katilmadi = (b: EksiklikBaglami) => b.gorus !== null && b.gorus !== 'KATIL
 
 /**
  * Eksiklik akışı: Taslak → Birim Yanıtı Bekleniyor → Birim Yanıtladı → Aksiyon Sürüyor → Kapandı.
- * Birimle uzlaşılamazsa karar üst yönetimindir. Birimin yanıtı ve aksiyonları yalnızca Birim Portalı'ndan gelir.
+ * Birimle uzlaşılamazsa karar üst yönetimindir. Birimin yanıtı ve aksiyonları yalnızca birim ekranından gelir.
  */
 export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBaglami, null, 'FORM' | 'GONDER' | 'KARAR' | 'AKSIYON' | 'SURE'>> = {
     SIL: { ad: 'Sil', kayit: 'Eksiklik silindi', kaynak: [TASLAK], yetki: ['CONTROL:CREATE'], gorunum: 'kaldirma', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 } },

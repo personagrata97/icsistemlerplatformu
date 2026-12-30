@@ -29,6 +29,12 @@ export interface PortalKaydi {
     riskKabulu?: { id: string; durum: 'GORUSTE' | 'IADEDE' | 'ONAYDA' } | null;
 }
 
+/** Birimde yapılan ve birimin haberdar edildiği denetim */
+export interface PortalDenetimi {
+    id: string; no: string | null; ad: string; birimler: string[]; kapsam: string | null; donem: string | null; durum: string; baslangic: string | null; bitis: string | null;
+    ekip: { ad: string; unvan: string | null; gorev: string }[]; gozetim: string | null; bulgular: PortalKaydi[];
+}
+
 export interface PortalDetayi extends PortalKaydi {
     denetim: string | null;
     /** Aksiyonlara verilebilecek en geç tarih */
@@ -72,6 +78,7 @@ export interface PortalDegerlendirmeSatiri { id: string; rating: string | null; 
 export interface PortalDegerlendirmeDetayi extends Omit<PortalDegerlendirme, 'kontrol'> { respondedBy: string | null; items: PortalDegerlendirmeSatiri[] }
 
 export const portalApi = {
+    denetimler: async (): Promise<PortalDenetimi[]> => (await iste('audits')).json(),
     degerlendirmeler: async (): Promise<PortalDegerlendirme[]> => (await iste('assessments')).json(),
     degerlendirme: async (id: string): Promise<PortalDegerlendirmeDetayi> => (await iste(`assessments/${encodeURIComponent(id)}`)).json(),
     degerlendirmeKaydet: async (id: string, satirlar: Omit<PortalDegerlendirmeSatiri, 'control'>[], gonder: boolean): Promise<PortalDegerlendirmeDetayi> =>

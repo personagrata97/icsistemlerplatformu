@@ -140,7 +140,7 @@ export class DegerlendirmeService implements OnModuleInit {
         return birimeBildir(this.prisma, 'CONTROL:UNIT_RESPOND', d.department, null, { ...veri, module: 'control', link: `/portal/degerlendirme/${d.id}` }, veri.type === 'warning' ? 'DEGERLENDIRME_BIRIME' : undefined);
     }
 
-    // ------------------------------------------------------------ Birim (portaldan)
+    // ------------------------------------------------------------ Birim (kendi ekranından)
 
     async biriminListesi(birimler: string[]) {
         const liste = await this.prisma.controlAssessment.findMany({ where: { department: { in: birimler }, status: { not: DEGERLENDIRME.IPTAL } }, include: { _count: { select: { items: true } } }, orderBy: { created_at: 'desc' } });

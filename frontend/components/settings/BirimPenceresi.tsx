@@ -104,7 +104,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
                     <CustomSelect label="Vekil" showSearch disabled={!form.sorumluId && 'Önce birim sorumlusunu seçin.'} value={form.sorumluId ? form.vekilId ?? '' : ''} onChange={v => yaz({ vekilId: String(v) || null })} options={kisiSecenekleri(b?.vekil, form.sorumluId)} />
                     {yanitlayamayan.length > 0 && (
                         <div className="space-y-2 sm:col-span-2">
-                            <Alert variant="warning" size="sm" title="Birime gelen kayıtları yanıtlayamaz" description={`${yanitlayamayan.map(k => `${k.ad}${k.rolBekliyor ? ' (rol değişikliği onay bekliyor)' : ''}`).join(', ')} e-postaları alır. Kaydı portalda açıp yanıtlaması için Birim Kullanıcısı rolü de gerekir.${verilecek.length || yanitlayamayan.every(k => k.rolBekliyor) ? '' : ' Rolü kullanıcıları yöneten başka bir sistem yöneticisi verebilir.'}`} />
+                            <Alert variant="warning" size="sm" title="Birime gelen kayıtları yanıtlayamaz" description={`${yanitlayamayan.map(k => `${k.ad}${k.rolBekliyor ? ' (rol değişikliği onay bekliyor)' : ''}`).join(', ')} e-postaları alır. Kaydı açıp yanıtlaması için Birim Kullanıcısı rolü de gerekir.${verilecek.length || yanitlayamayan.every(k => k.rolBekliyor) ? '' : ' Rolü kullanıcıları yöneten başka bir sistem yöneticisi verebilir.'}`} />
                             {verilecek.length > 0 && <Checkbox id="rol-ver" checked={rolVer} onChange={setRolVer} label="Kaydederken bu rolü ver" />}
                         </div>
                     )}

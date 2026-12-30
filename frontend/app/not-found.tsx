@@ -10,7 +10,7 @@ export default function Bulunamadi() {
                 icon={FileQuestion}
                 title="Aradığınız sayfa bulunamadı"
                 description="Adres değişmiş ya da yanlış yazılmış olabilir."
-                action={{ label: 'Modül Seçimine Dön', onClick: () => window.location.assign('/') }}
+                action={{ label: 'Ana Sayfaya Dön', onClick: () => window.location.assign('/') }}
             />
         </div>
     );

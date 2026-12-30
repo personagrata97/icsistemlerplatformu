@@ -35,7 +35,7 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Ortak seçim kutusu:** `CustomSelect` klavyeyle açılır ve gezilir; ekran okuyucuya tanıtılır. Esc yalnızca listeyi kapatır, pencereyi kapatmaz.
 - **PDF tabloları:** Ortak tema `getCorporateAutoTableTheme(doc)`; diğer çıktılar da sırası geldikçe buna geçirilecek.
 - **İşlem kaydı kilitlenmesi:** İşlem (transaction) içindeki kayıtlar işlem bittikten sonra yazılır.
-- **Birim Portalı:** Birim kullanıcısı bulgu, eksiklik ve risk aksiyonlarını yalnızca portalda görür ve yanıtlar. Birim kullanıcısına uçlar varsayılan olarak kapalıdır; açık olanlar `@BirimeAcik()` ile işaretlenir.
+- **Birim ekranı:** Birim kullanıcısı bulgu, eksiklik ve risk aksiyonlarını yalnızca kendi ekranında görür ve yanıtlar. Birim kullanıcısına uçlar varsayılan olarak kapalıdır; açık olanlar `@BirimeAcik()` ile işaretlenir.
 - **Bağımsızlık beyanı:** Bütün ekranlar aynı servisi kullanır. Saha rolleri yıllık beyan vermeden denetim kayıtlarını açamaz; Teftiş Müdürü yıllık beyandan muaftır. Çatışma bildirilen denetim herkese, müdüre de, kapalıdır.
 - **İstek sınırı:** Sınır kullanıcı ve IP başına sayılır; aynı istek iki kez sayılmaz. Sunucu önünde ayrı makinede ters vekil varsa `TRUST_PROXY` tanımlanır.
 - **E-01:** Etik hatta IP adresi, IP özeti ve tarayıcı bilgisi tutulmaz. Takip kodu, mesaj ve not metni işlem kaydına, sunucu günlüğüne ve kurul e-postasına yazılmaz. Takip koduyla sorgulayan kişi inceleme notunu, görevli müfettişi ve kurum içi mesajları göremez. Kullanılmayan ikinci uç takımı (`audit/ethics-reports`) kaldırıldı.

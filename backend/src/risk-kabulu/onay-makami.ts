@@ -54,7 +54,7 @@ export const riskBirimiMi = (birimler: OrgBirimi[], ad: string): boolean => ustZ
 export const orgBirimleri = (db: Pick<Db, 'orgUnit'>): Promise<OrgBirimi[]> => db.orgUnit.findMany({ where: { isActive: true }, select: { id: true, name: true, type: true, parentId: true, moduller: true } });
 
 const kartinda = (birim: string): Prisma.UserWhereInput[] => [{ sorumluBirimler: { some: { name: birim, isActive: true } } }, { vekilBirimler: { some: { name: birim, isActive: true } } }];
-/** Makamın sorumlusu ve vekili. Hesabı kapalı ya da portala giremeyen kişi ile talebi açan birimin kendi çalışanı sayılmaz. */
+/** Makamın sorumlusu ve vekili. Hesabı kapalı ya da birimi adına giremeyen kişi ile talebi açan birimin kendi çalışanı sayılmaz. */
 export async function makaminKisileri(db: Db, makam: string, talepBirimi: string, yetki: YetkiKodu): Promise<OnayMakami> {
     const [tanim, kisiler] = await Promise.all([db.orgUnit.findUnique({ where: { name: makam }, select: { name: true, type: true, sorumluId: true } }), db.user.findMany({
         where: { AND: [etkinYetkili(yetki), { OR: kartinda(makam) }], NOT: { OR: [{ department: talepBirimi }, ...kartinda(talepBirimi)] } }, select: { id: true, displayName: true, title: true, leaves: { where: BUGUN_IZINLI(), select: { id: true } } },

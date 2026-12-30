@@ -191,7 +191,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.BIRIM, ad: 'Birim Kullanıcısı', kapsam: 'DEPARTMENT', eskiKodlar: ['AUDIT_UNIT', 'AUDIT_VIEWER', 'AUDITEE', 'UNIT_USER', 'UNIT_MANAGER'],
-        aciklama: 'Yalnızca Birim Portalını kullanır. Birimine iletilen kayıtlara yanıt verir.',
+        aciklama: 'Yalnızca birimine iletilen kayıtları görür ve yanıtlar.',
         yetkiler: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
     },
     {

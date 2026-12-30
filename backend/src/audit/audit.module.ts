@@ -124,6 +124,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [BelgeTalebiService, FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EtikIncelemeService],
+    exports: [BelgeTalebiService, DenetimBelgeleriService, FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EtikIncelemeService],
 })
 export class AuditModule { }

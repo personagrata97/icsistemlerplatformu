@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { YetkiKodu, yetkiAdi } from '../../auth/permission-catalog';
-import { etkinYetkili } from '../../auth/permission.util';
+import { birimModulu, etkinYetkili } from '../../auth/permission.util';
 import { aramaKosulu } from '../arama';
 import { parsePaginationParams } from '../pagination.util';
 import { PrismaService } from '../prisma.service';
@@ -16,7 +16,13 @@ const DURUMLAR: Record<string, Prisma.NotificationWhereInput> = { OKUNMADI: { is
 const bol = (x?: string) => (x ?? '').split(',').filter(Boolean);
 
 /** Kişinin hesabına ve rollerine ilişkin bildirimler (settings) hangi modülde olursa olsun görünür. */
-const modulunki = (module?: string): Prisma.NotificationWhereInput => (module ? { module: { in: [module, 'settings'] } } : {});
+const BIRIMDEN: Prisma.NotificationWhereInput = { link: { startsWith: '/portal' } };
+/** İç sistemler çalışanı kendi birimine iletilen kayıtları "Birimimiz" bölümünün bulunduğu modülde görür; bildirimi de o modülde çıkar. */
+const modulunki = (user: any, module?: string): Prisma.NotificationWhereInput => {
+    if (!module) return {};
+    const kendi: Prisma.NotificationWhereInput = { module: { in: [module, 'settings'] } };
+    return module === birimModulu(user) ? { OR: [kendi, BIRIMDEN] } : { AND: [kendi, { OR: [{ link: null }, { NOT: BIRIMDEN }] }] };
+};
 
 @Injectable()
 export class NotificationService {
@@ -49,9 +55,9 @@ export class NotificationService {
         await bildir(this.prisma, yoneticiler.map(k => k.id).filter(id => !okunmamis.some(b => b.userId === id)), { title, description, type: 'warning', module: 'settings', link: '/settings/users' });
     }
 
-    async listele(userId: string, f: BildirimListesiDto) {
+    async listele(user: any, f: BildirimListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams({ page: f.page, pageSize: f.pageSize ?? 20 });
-        const kendi: Prisma.NotificationWhereInput = { userId, ...modulunki(f.module) };
+        const kendi: Prisma.NotificationWhereInput = { userId: user.id, ...modulunki(user, f.module) };
         const [durumlar, konular] = [bol(f.durum).filter(d => Object.keys(DURUMLAR).includes(d)), bol(f.konu)];
         const where: Prisma.NotificationWhereInput = {
             AND: [kendi, durumlar.length ? { OR: durumlar.map(d => DURUMLAR[d]) } : {}, konular.length ? { category: { in: konular } } : {}, aramaKosulu(f.ara, ['title', 'description'])],
@@ -65,8 +71,8 @@ export class NotificationService {
         return { items, total, page, pageSize, ozet: { toplam, okunmamis, dikkat }, konular: gruplar.map(g => g.category).sort((a, b) => a.localeCompare(b, 'tr')) };
     }
 
-    okunmamis(userId: string, module?: string) {
-        return this.prisma.notification.count({ where: { userId, isRead: false, ...modulunki(module) } });
+    okunmamis(user: any, module?: string) {
+        return this.prisma.notification.count({ where: { userId: user.id, isRead: false, ...modulunki(user, module) } });
     }
 
     async oku(id: string, userId: string) {
@@ -74,8 +80,8 @@ export class NotificationService {
         return { okunan: count };
     }
 
-    async hepsiniOku(userId: string, module?: string) {
-        const { count } = await this.prisma.notification.updateMany({ where: { userId, isRead: false, ...modulunki(module) }, data: { isRead: true } });
+    async hepsiniOku(user: any, module?: string) {
+        const { count } = await this.prisma.notification.updateMany({ where: { userId: user.id, isRead: false, ...modulunki(user, module) }, data: { isRead: true } });
         return { okunan: count };
     }
 }

@@ -1,5 +1,4 @@
 import { Prisma } from '@prisma/client';
-import { yalnizBirimMi } from '../auth/permission.util';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -69,12 +68,7 @@ export class AuditService {
         const [kayitlar, total, sayilar] = await Promise.all([
             this.prisma.audit.findMany({
                 where, skip, take, orderBy: { [sirala]: sortBy ? sortDir : 'desc' },
-                include: {
-                    ...EKIBIYLE,
-                    AuditableUnit: { select: { id: true, name: true } },
-                    // Birim portalı, tebliğ edilen bulguları listeyle birlikte gösterir.
-                    findings: yalnizBirimMi(user) ? { where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } : false,
-                },
+                include: { ...EKIBIYLE, AuditableUnit: { select: { id: true, name: true } } },
             }),
             this.prisma.audit.count({ where }),
             this.prisma.audit.groupBy({ by: ['status'], where: kosul, _count: true }),

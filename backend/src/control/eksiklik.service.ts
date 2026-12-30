@@ -273,7 +273,7 @@ export class EksiklikService implements OnModuleInit {
         return this.bildirimler.notifyByPermission('CONTROL:DEFICIENCY_DECIDE', { ...veri, module: 'control' });
     }
 
-    // ------------------------------------------------------------ Birim (portaldan)
+    // ------------------------------------------------------------ Birim (kendi ekranından)
 
     private async biriminki(id: string, birim: string, durum: string, ileti: string) {
         const e = await this.bul(id);
@@ -342,7 +342,7 @@ export class EksiklikService implements OnModuleInit {
         return a;
     }
 
-    /** Birim Portalı'ndan yüklenen belge */
+    /** Birim ekranından yüklenen belge */
     async kanitEkle(aksiyonId: string, dosya: Express.Multer.File | undefined, bilgi: KanitGirdisi, user: any, birim: string) {
         const a = await this.acikAksiyon(aksiyonId);
         if (a.eksiklik.responsibleUnit !== birim) throw new NotFoundException('Aksiyon bulunamadı.');

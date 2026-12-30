@@ -469,7 +469,7 @@ export class FindingService {
         return this.prisma.conciliationMessage.findMany({ where: { findingId }, orderBy: { created_at: 'asc' } });
     }
 
-    /** Müfettişin birime yazdığı mesaj; birim bunu portaldaki kaydında görür. */
+    /** Müfettişin birime yazdığı mesaj; birim bunu kendi ekranındaki kayıtta görür. */
     async addConciliationMessage(findingId: string, mesaj: string, user: any) {
         const finding = await this.gorulebilirOlmali(findingId, user);
         const metin = mesaj?.trim();

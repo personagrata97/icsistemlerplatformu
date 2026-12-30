@@ -205,7 +205,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             if (once && !Object.keys(degisiklik).length) return null;
         }
         ad ||= kayitAdi(model, kaynak);
-        const targetId = kaynak?.[kimlik] ?? params.args?.where?.[kimlik] ?? null;
+        // Toplu işlemde kimlik yerine { in: [...] } gibi bir koşul gelebilir, o tek bir kaydı göstermez.
+        const kosul = params.args?.where?.[kimlik];
+        const targetId = kaynak?.[kimlik] ?? (typeof kosul === 'object' ? null : kosul) ?? null;
         return {
             user: '',
             action: islem,

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useAcikKayit } from '@/context/PageTitleContext';
-import { gorunenMenu, ModulKodu, MODULLER, sayfaBul, sayfaYetkisi } from '@/lib/navigation';
+import { useModulAdi } from '@/lib/birim-ekrani';
+import { gorunenMenu, ModulKodu, sayfaBul, sayfaYetkisi } from '@/lib/navigation';
 import { AccessDeniedState } from '@/components/ui/EmptyState';
 import KutlamaPenceresi from '@/components/shared/kutlama/KutlamaPenceresi';
 import KutlamaSeridi from '@/components/shared/kutlama/KutlamaSeridi';
@@ -19,7 +20,8 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
     const { user, isLoading, yetkili } = useAuth();
     const kayit = useAcikKayit();
     const sayfa = sayfaBul(pathname);
-    const baslik = sayfa?.ad ?? MODULLER[modul].ad;
+    const modulAdi = useModulAdi(modul);
+    const baslik = sayfa?.ad ?? modulAdi;
     // Geniş ekranda menü açık başlar ve düğme kapatır; dar ekranda kapalı başlar ve düğme açar.
     const [degisti, setDegisti] = useState(false);
     const menu = gorunenMenu(modul, yetkili);
@@ -39,7 +41,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
         if (yonlen) router.replace(yonlen);
     }, [yonlen, router]);
 
-    useEffect(() => { document.title = `${baslik} | ${MODULLER[modul].ad} | Pharos`; }, [baslik, modul, pathname]);
+    useEffect(() => { document.title = `${baslik} | ${modulAdi} | Pharos`; }, [baslik, modulAdi, pathname]);
 
     useEffect(() => {
         if (window.matchMedia('(max-width: 1023px)').matches) setDegisti(false);

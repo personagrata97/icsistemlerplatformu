@@ -1,6 +1,8 @@
 import { etkinYetkili } from '../auth/permission.util';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Evidence, Finding, Prisma } from '@prisma/client';
+import { biriminBulgulari, biriminDenetimleri, biriminTalepleri, birimeGorunenDurum } from '../audit/audit-access.util';
+import { EKIBIYLE, ekipGorunumu } from '../audit/denetim-ekibi';
 import { AlertService, RISK_KANITI } from '../alert-system/alert.service';
 import { UYARI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -11,13 +13,13 @@ import { aksiyonPlaniYaz } from '../audit/finding-action';
 import { BULGU } from '../audit/finding-workflow';
 import { gunFarki, subeMi, terminKontrolu } from '../audit/bulgu-suresi';
 import { FindingService } from '../audit/finding.service';
-import { birimeAcikKosulu, birimeAcikMi } from '../audit/finding-visibility';
+import { birimeAcikMi } from '../audit/finding-visibility';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { EKSIKLIK, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
 import { AKSIYON_KANITI, eksiklikNoktalari, EksiklikService } from '../control/eksiklik.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
-import { Asama, Kaynak, KAYNAK_YETKISI, PortalDetayi, PortalKaydi } from './unit-portal.types';
+import { Asama, Kaynak, KAYNAK_YETKISI, PortalDenetimi, PortalDetayi, PortalKaydi } from './unit-portal.types';
 import { bulguGorusu, GORUS, GORUS_ADI, Nokta, NOKTA_ADI, noktalariOku, OLCUM_GORUSU, yanitMetni } from '../common/birim-gorusu';
 import { birimiYanitlayan } from '../common/birim-yanit';
 import { tarihYaz } from '../common/tarih';
@@ -31,7 +33,7 @@ const RISK_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Orta', G
 
 type RiskUyarisi = Prisma.UyariGetPayload<{ include: { kpi: true; aksiyonlar: true } }>;
 type Eksiklik = Prisma.ControlDeficiencyGetPayload<{ include: { control: { select: { code: true; title: true } }; aksiyonlar: true } }>;
-/** Portalı kullanan kişi ve adına yanıt verebileceği birimler */
+/** Birim ekranını kullanan kişi ve adına yanıt verebileceği birimler */
 export interface PortalKisisi { id: string; ad: string; birimler: string[]; kaynaklar: Kaynak[] }
 
 const bulguNoktalari = (x: Finding): Nokta[] => ['TESPIT', 'RISK', ...(x.criteria ? ['DAYANAK' as const] : []), ...(x.rootCause ? ['KOK_NEDEN' as const] : []), ...(x.recommendation ? ['ONERI' as const] : [])];
@@ -92,7 +94,7 @@ export class UnitPortalService {
         const birim = { in: b.birimler };
         const [bulgular, eksiklikler, uyarilar] = await Promise.all([
             this.prisma.finding.findMany({
-                where: { isDeleted: false, isConfidential: false, department: birim, AND: [birimeAcikKosulu()] },
+                where: biriminBulgulari(b.birimler),
             }),
             this.prisma.controlDeficiency.findMany({
                 where: { responsibleUnit: birim, status: { not: EKSIKLIK.TASLAK } }, include: { control: { select: { code: true, title: true } }, aksiyonlar: true },
@@ -108,6 +110,29 @@ export class UnitPortalService {
             ...uyarilar.map(x => this.uyariKaydi(x)),
         ].filter(k => b.kaynaklar.includes(k.kaynak)).map(k => this.taleple(k, talep.get(k.id))).sort((x, y) => Number(y.gecikti) - Number(x.gecikti) || oncelik[x.asama] - oncelik[y.asama]
             || (x.sonTarih?.getTime() ?? Infinity) - (y.sonTarih?.getTime() ?? Infinity));
+    }
+
+    /** Birimde yapılan ve birimin haberdar edildiği denetimler, birime tebliğ edilmiş bulgularıyla */
+    async denetimler(b: PortalKisisi): Promise<PortalDenetimi[]> {
+        const denetimler = await this.prisma.audit.findMany({
+            where: biriminDenetimleri(b.birimler), orderBy: { created_at: 'desc' },
+            include: { ...EKIBIYLE, findings: { where: biriminBulgulari(b.birimler), orderBy: { created_at: 'asc' } }, belgeTalepleri: { where: biriminTalepleri(b.birimler), select: { birim: true } } },
+        });
+        const talep = new Map((await this.kabuller.surenTalep('TEFTIS', denetimler.flatMap(d => d.findings.map(f => f.id)))).map(t => [t.kayitId, t]));
+        return denetimler.map(d => {
+            const { team, supervisor } = ekipGorunumu(d), ilgili = [d.department, ...d.findings.map(f => f.department), ...d.belgeTalepleri.map(t => t.birim)];
+            return {
+                id: d.id, no: d.auditCode, ad: d.title, birimler: b.birimler.filter(x => ilgili.includes(x)), kapsam: d.scope, donem: d.period, durum: birimeGorunenDurum(d.status),
+                baslangic: d.actualStartDate ?? d.plannedStartDate ?? d.startDate, bitis: d.actualEndDate ?? d.plannedEndDate ?? d.endDate,
+                ekip: team.map(k => ({ ad: k.name, unvan: k.title || null, gorev: k.role })), gozetim: supervisor, bulgular: d.findings.map(f => this.taleple(this.bulguKaydi(f), talep.get(f.id))),
+            };
+        });
+    }
+
+    async denetim(id: string, b: PortalKisisi): Promise<PortalDenetimi> {
+        const d = (await this.denetimler(b)).find(x => x.id === id);
+        if (!d) throw new NotFoundException('Denetim bulunamadı.');
+        return d;
     }
 
     async detail(kaynak: Kaynak, id: string, b: PortalKisisi): Promise<PortalDetayi> {
@@ -496,7 +521,7 @@ export class UnitPortalService {
         const sorumlu = await this.prisma.user.findFirst({ where: { AND: [birimiYanitlayan(KAYNAK_YETKISI[k.kaynak], k.birim), { id: { not: b.id }, sorumluBirimler: { some: { name: k.birim } } }] }, select: { id: true } });
         if (!sorumlu) return;
         await this.notificationService.create({
-            userId: sorumlu.id, title, description: `${[k.kod, k.baslik].filter(Boolean).join(' ')}. ${ayrinti}`, type: 'info', category: 'Birim Portalı', module: 'portal', link: `/portal/${k.kaynak}/${k.id}`,
+            userId: sorumlu.id, title, description: `${[k.kod, k.baslik].filter(Boolean).join(' ')}. ${ayrinti}`, type: 'info', category: 'Birim Yanıtı', module: 'portal', link: `/portal/${k.kaynak}/${k.id}`,
         });
     }
 

@@ -205,7 +205,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                     )}
                     {yetkili('AUDIT:EDIT') && !SONUCLANMIS.includes(bulgu.status) && (
                         <div className="space-y-2">
-                            <FormTextarea label="Birime mesaj" rows={3} maxLength={4000} value={metin} onChange={e => setMetin(e.target.value)} helperText="Birim mesajı portaldaki bulgu kaydında görür." />
+                            <FormTextarea label="Birime mesaj" rows={3} maxLength={4000} value={metin} onChange={e => setMetin(e.target.value)} helperText="Birim mesajı bulgunun sayfasında görür." />
                             <div className="flex justify-end"><Button size="sm" disabled={yazin(metin, 'Mesajınızı')} isLoading={bekliyor && !karar} onClick={gonder}>Gönder</Button></div>
                         </div>
                     )}

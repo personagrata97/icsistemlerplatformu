@@ -57,19 +57,18 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/:auditId/klasorler | AUDIT:VIEW |  |
 | GET /audit/:auditId/meetings | AUDIT:VIEW |  |
 | GET /audit/:auditId/yazi-taslagi | AUDIT:EDIT |  |
-| GET /audit/audits | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
+| GET /audit/audits | AUDIT:VIEW |  |
 | GET /audit/audits/:auditId/program | AUDIT:VIEW |  |
 | GET /audit/audits/:auditId/team | AUDIT:VIEW |  |
 | GET /audit/audits/:id | AUDIT:VIEW |  |
 | GET /audit/audits/:id/history | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workflow | AUDIT:VIEW |  |
-| GET /audit/belgeler/bulgu/:id/mutabakat | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
+| GET /audit/belgeler/bulgu/:id/mutabakat | AUDIT:VIEW |  |
 | GET /audit/belgeler/calisma-kagidi/:id/onay-sayfasi | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/birimler | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/calisma-kagitlari | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/imza | AUDIT:VIEW |  |
-| GET /audit/belgeler/denetim/:id/ozet | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/belgeler/denetim/:id/sorusturma | AUDIT:EXPORT |  |
 | GET /audit/belgeler/orneklem | AUDIT:EXPORT |  |
 | GET /audit/belgeler/plan/:id | AUDIT:VIEW |  |
@@ -214,6 +213,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /ozluk/:kisi/egitimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /portal/assessments | CONTROL:UNIT_RESPOND | Evet |
 | GET /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
+| GET /portal/audits | AUDIT:UNIT_RESPOND | Evet |
+| GET /portal/audits/:id/ozet | AUDIT:UNIT_RESPOND | Evet |
 | GET /portal/belge-talepleri | AUDIT:UNIT_RESPOND | Evet |
 | GET /portal/belge-talepleri/:id/dosyalar/:dosyaId | AUDIT:UNIT_RESPOND | Evet |
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |

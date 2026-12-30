@@ -350,8 +350,6 @@ function TrashPageContent() {
                 {...liste.tablo}
             />
 
-            {/* View Modal */}
-            {/* View Modal - Using Portal via simple conditional check if document exists or createPortal */}
             <Modal
                 isOpen={showViewModal && !!selectedItem}
                 onClose={() => setShowViewModal(false)}

@@ -13,6 +13,7 @@ import { ozelligi } from '../../common/listeler/listeler';
 import { PrismaService } from '../../common/prisma.service';
 import { gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
 import { EKIBIYLE, ekipGorunumu } from '../denetim-ekibi';
+import { ASAMA_ADI, type PortalDenetimi } from '../../unit-portal/unit-portal.types';
 import { DENETIM } from '../denetim-durumu';
 import { birimeAcikKosulu } from '../finding-visibility';
 import { BULGU } from '../finding-workflow';
@@ -197,15 +198,21 @@ export class DenetimBelgeleriService {
     }
 
     /** Denetlenen birimin indirdiği özet; yalnızca kendisine tebliğ edilmiş bulguları içerir. */
-    async denetimOzeti(id: string, user: any): Promise<HazirBelge> {
-        const d = await this.denetim(id, user);
-        const bulgular = await this.prisma.finding.findMany({ where: { AND: [{ auditId: id, isDeleted: false }, gorulebilirBulgu(user), birimeAcikKosulu()] }, orderBy: { created_at: 'asc' } });
-        const b = this.kur({ ad: 'Denetim Özeti', kayit: d.auditCode ?? undefined });
-        b.belgeBasligi(d.title, 'Denetim Özeti');
-        b.bilgi([['Denetim No', d.auditCode], ['Durum', d.status, durumRengi(d.status)], ['Birim', d.birim], ['İncelenen Dönem', d.period]]);
+    /** Birimin indirdiği özet. Birimin ekranda gördüğü denetim ve bulgularla aynıdır, denetimin iç aşamaları yazılmaz. */
+    async denetimOzeti(d: PortalDenetimi): Promise<HazirBelge> {
+        const b = this.kur({ ad: 'Denetim Özeti', kayit: d.no ?? undefined }), birimYazar = d.birimler.length > 1;
+        b.belgeBasligi(d.ad, 'Denetim Özeti');
+        b.bilgi([
+            ['Denetim No', d.no], ['Durum', d.durum, durumRengi(d.durum)], ['Birim', d.birimler.join(', ')], ['Denetim Tarihi', donemYaz(d.baslangic, d.bitis)],
+            ['İncelenen Dönem', d.donem], ['Denetim Ekibi', d.ekip.map(k => k.ad).join(', ') || null], ['Gözetim Sorumlusu', d.gozetim],
+        ]);
+        if (d.kapsam) { b.baslik('Kapsam'); b.paragraf(d.kapsam); }
         b.baslik('Birime Tebliğ Edilen Bulgular');
-        b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, f.title, f.risk, f.status, tarihYaz(f.dueDate)]), bos: 'Birime tebliğ edilen bulgu yok.' });
-        return this.ver(b, `${d.auditCode || 'Denetim'} - Denetim Özeti`, ['Audit', id]);
+        b.tablo({
+            kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, ...(birimYazar ? ['Birim'] : []), RISK, DURUM, 'Son Tarih'],
+            satirlar: d.bulgular.map(f => [f.kod, f.baslik, ...(birimYazar ? [f.birim] : []), f.seviye, ASAMA_ADI[f.asama], tarihYaz(f.sonTarih)]), bos: 'Birime tebliğ edilen bulgu yok.',
+        });
+        return this.ver(b, `${d.no || 'Denetim'} - Denetim Özeti`, ['Audit', d.id]);
     }
 
     async mutabakatFormu(id: string, user: any): Promise<HazirBelge> {

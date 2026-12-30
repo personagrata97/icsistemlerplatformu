@@ -10,16 +10,15 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { useAuth } from '@/context/AuthContext';
-import useListe, { type Suzgec } from '@/hooks/useListe';
+import useListe from '@/hooks/useListe';
 import { BELGE_TALEBI, birimTalebiApi, type BirimTalebi } from '@/lib/belge-talebi-api';
+import { useBirimKayitlari } from '@/lib/birim-ekrani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 const GECIKEN = 'Geciken', BITEN: string[] = [BELGE_TALEBI.ALINDI, BELGE_TALEBI.ALINAMADI, BELGE_TALEBI.GERI_CEKILDI];
 
 /** Denetim için birimden istenen belgeler; birim dosyayı buradan gönderir */
-export default function BelgeTalepleriPage() {
-    const cokBirimli = (useAuth().user?.birimler.length ?? 0) > 1;
+export default function BelgeTalepleriSayfasi() {
     const [talepler, setTalepler] = useState<BirimTalebi[] | null>(null), [hata, setHata] = useState<string | null>(null), [acik, setAcik] = useState<string | null>(null);
     const yukle = useCallback(async () => {
         try {
@@ -31,10 +30,10 @@ export default function BelgeTalepleriPage() {
     }, []);
     useEffect(() => { yukle(); }, [yukle]);
 
-    const liste = useListe(talepler ?? [], {
+    const { satirlar, birimYazar } = useBirimKayitlari(talepler, t => t.birim);
+    const liste = useListe(satirlar, {
         ara: { dokuman: t => t.ad, denetim: t => t.denetim },
         suzgec: {
-            ...(cokBirimli ? { birim: { deger: (t: BirimTalebi) => t.birim } } : {} as { birim: Suzgec<BirimTalebi> }),
             durum: { deger: t => [t.durum, ...(t.gecikti ? [GECIKEN] : [])], secenekler: [...Object.values(BELGE_TALEBI), GECIKEN].map(d => ({ value: d, label: d })) },
         },
         yenile: yukle,
@@ -43,7 +42,7 @@ export default function BelgeTalepleriPage() {
     const talep = talepler?.find(t => t.id === acik);
     const sutunlar: Column<BirimTalebi>[] = [
         { key: 'ad', header: 'Belge', align: 'left', grow: true, sortable: true, render: t => <div className="min-w-0"><p className="cell-title">{t.ad}</p>{t.aciklama && <p className="cell-subtitle">{t.aciklama}</p>}</div> },
-        { key: 'denetim', header: 'Denetim', align: 'left', sortable: true, width: '260px', render: t => <div className="min-w-0">{t.denetim && <p>{t.denetim}</p>}<p className="text-xs text-slate-500">{[`İsteyen: ${t.isteyen}`, cokBirimli && t.birim].filter(Boolean).join(' · ')}</p></div> },
+        { key: 'denetim', header: 'Denetim', align: 'left', sortable: true, width: '260px', render: t => <div className="min-w-0">{t.denetim && <p>{t.denetim}</p>}<p className="text-xs text-slate-500">{[`İsteyen: ${t.isteyen}`, birimYazar && t.birim].filter(Boolean).join(' · ')}</p></div> },
         { key: 'sonTarih', header: 'Son Gün', type: 'date', sortable: true, width: '130px', render: t => <TalepSonGunu t={t} /> },
         { key: 'durum', header: 'Durum', sortable: true, width: '170px', render: t => <StatusBadge value={t.durum} size="sm" /> },
         { key: 'actions', render: t => <TableActions items={[{ islem: 'incele', onClick: () => setAcik(t.id) }]} /> },

@@ -112,8 +112,11 @@
 - Risk Kabul Formu (PDF) talep sayfasından, bulgudan ve eksiklikten indirilir. Kabul bilgisi denetim raporunda, mutabakat formunda ve İç Kontrol raporunda yazar.
 
 ## Y-15 — Birim ekranının adı ve iç sistemler modüllerinde "Birimimiz"
-- **Durum: SIRADA.** Birim çalışanı girince menüde kendi biriminin organizasyon yapısındaki adını görür. Birden fazla birimden sorumlu kişi birimini üstten seçer.
-- İç Kontrol, Risk Yönetimi ve MASAK Uyum çalışanları kendi birimlerine iletilen kayıtları kendi modüllerinin yan menüsünde görür.
+- **Durum: YAPILDI (30.12.2026).** Birim çalışanının ekranı biriminin organizasyon yapısındaki adıyla açılır. Birden çok birime bakan kişi birimini sayfanın üstünden seçer, "Tüm Birimlerim" seçiliyken satırlarda birimin adı yazar.
+- Teftiş Kurulu, İç Kontrol, Risk Yönetimi ve MASAK Uyum çalışanı birimine iletilen kayıtları kendi modülünün yan menüsündeki "Birimimiz" bölümünde görür. Birden çok modülü olan kişide bölüm yalnızca birinde çıkar.
+- Sayfalar tek yerde tanımlıdır (`BIRIM_SAYFALARI`, `components/portal/BirimSayfasi.tsx`). Bildirim ve e-postadaki `/portal/...` bağlantısı kişinin kendi ekranına yönlenir. Kayıt bildirimi de "Birimimiz" bölümünün bulunduğu modülde görünür.
+- Birim, denetimi ancak kendisine yazı, toplantı daveti, belge talebi ya da bulgu gittikten sonra görür. Soruşturma yalnızca tebliğ edilmiş bulgusu varsa görünür. Denetimin iç alanları ve Teftiş Kurulu içindeki aşamaları birime dönmez (`GET portal/audits`).
+- Ekranda "portal" sözcüğü geçmez, `yazim.spec.ts` korur.
 
 ## Kabul denemesi
 Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örneği kurulur. İkisinde de plan, denetim, açılış toplantısı, bulgu tebliği, birim yanıtı, aksiyon, kontrol eksikliği, risk uyarısı ve etik bildirim uçtan uca denenir. Birim adı değişikliği, sorumlunun ayrılması, birimlerin birleşmesi ve akış değişikliği açık dosyalar varken yapılır.

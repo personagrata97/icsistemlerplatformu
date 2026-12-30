@@ -320,7 +320,7 @@ export class FindingWorkflowService implements OnModuleInit {
         } else if (hedef === BULGU.TAMAMLANDI) {
             [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu sonuçlandı: ${hedef}`, 'success'];
         }
-        // Birim, kendisine tebliğ edilmiş bulgudaki değişikliği portaldan öğrenir.
+        // Birim, kendisine tebliğ edilmiş bulgudaki değişikliği kendi ekranından öğrenir.
         const birimeBaslik = bulgu.notificationDate && { TAKIBE_AL: bulgu.status === BULGU.BIRIM_YANITLADI ? 'Yanıtınız incelendi, aksiyonlarınız takibe alındı' : '', YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı', KAPAT: 'Biriminizin bulgusu kapatıldı' }[islem as string];
         if (birimeBaslik) {
             const birim = await this.birim(bulgu);

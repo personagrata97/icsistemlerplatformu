@@ -11,7 +11,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { profileApi, type Bilgilerim } from '@/lib/profile-api';
 import { DEGISIKLIK_YOK } from '@/lib/kapali';
 
-interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim Portalı'nda mesleki bilgiler ve doğum günü sorulmaz */ yalnizIletisim?: boolean; actions?: React.ReactNode }
+interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim ekranında mesleki bilgiler ve doğum günü sorulmaz */ yalnizIletisim?: boolean; actions?: React.ReactNode }
 
 const YOK = { value: '', label: 'Seçilmedi' };
 const iki = (n: number) => String(n).padStart(2, '0');

@@ -19,7 +19,7 @@ const sorgu = (alanlar: Record<string, unknown>) => { const s = sorguMetni(alanl
 
 export const belgeIndir = {
     denetim: (id: string, secim: { bicim?: BelgeBicimi; birim?: string } = {}) => indir(`audit/belgeler/denetim/${id}${sorgu(secim)}`),
-    denetimOzeti: (id: string) => indir(`audit/belgeler/denetim/${id}/ozet`),
+    denetimOzeti: (id: string) => indir(`portal/audits/${id}/ozet`),
     sorusturma: (id: string, bicim?: BelgeBicimi) => indir(`audit/belgeler/denetim/${id}/sorusturma${sorgu({ bicim })}`),
     yazi: (denetimId: string, yazi: { ad: string; metin: string; tarih?: string | null }) => indir(`audit/belgeler/denetim/${denetimId}/yazi`, { ...yazi, tarih: yazi.tarih || undefined }),
     mutabakat: (bulguId: string) => indir(`audit/belgeler/bulgu/${bulguId}/mutabakat`),

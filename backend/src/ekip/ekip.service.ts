@@ -35,7 +35,7 @@ const TAKVIM_AYI = 3;
 const TAKVIM_DENETIMLERI: string[] = [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
 export interface TakvimOlayi { kisiId: string; tur: 'IZIN' | 'EGITIM' | 'GOREV'; ad: string; ilk: string; son: string; kayitId: string | null }
 
-/** Birim portalından yanıt verebilmek kişiyi modülün ekibinden yapmaz. */
+/** Birimi adına yanıt verebilmek kişiyi modülün ekibinden yapmaz. */
 const BIRIM_YANITI = 'UNIT_RESPOND';
 
 const ROLLER = { select: { role: { select: { code: true, name: true, isDeleted: true, permissions: { select: { permission: { select: { module: true, action: true } } } } } } } } as const;

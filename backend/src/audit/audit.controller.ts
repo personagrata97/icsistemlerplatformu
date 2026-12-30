@@ -11,7 +11,6 @@ import { AuditTeamService } from './audit-team.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -35,10 +34,8 @@ export class AuditController {
         private readonly auditWorkflow: AuditWorkflowService,
     ) { }
 
-
-    @BirimeAcik()
     @Get('audits')
-    @RequirePermissions('AUDIT:VIEW', 'AUDIT:UNIT_RESPOND')
+    @RequirePermissions('AUDIT:VIEW')
     async getAudits(@Query() secim: DenetimListesiDto, @Request() req: any) {
         return this.auditService.getAllAudits(req.user, secim);
     }

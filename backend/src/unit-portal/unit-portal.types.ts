@@ -8,6 +8,8 @@ export const KAYNAK_YETKISI: Record<Kaynak, YetkiKodu> = { TEFTIS: 'AUDIT:UNIT_R
 
 export type Asama = 'YANIT_BEKLIYOR' | 'AKSIYONDA' | 'INCELEMEDE' | 'KAPANDI';
 
+export const ASAMA_ADI: Record<Asama, string> = { YANIT_BEKLIYOR: 'Yanıt Bekliyor', AKSIYONDA: 'Aksiyon Sürüyor', INCELEMEDE: 'İnceleniyor', KAPANDI: 'Kapandı' };
+
 export interface PortalKaydi {
     kaynak: Kaynak;
     id: string;
@@ -21,6 +23,23 @@ export interface PortalKaydi {
     gecikti: boolean;
     /** Sonucu beklenen risk kabulü talebi */
     riskKabulu?: { id: string; durum: string } | null;
+}
+
+/** Birimde yapılan denetim. Yalnızca birimin bilmesi gereken bilgiler döner, denetimin iç alanları dönmez. */
+export interface PortalDenetimi {
+    id: string;
+    no: string | null;
+    ad: string;
+    /** Kişinin adına yanıt verdiği birimlerden bu denetimle ilgili olanlar */
+    birimler: string[];
+    kapsam: string | null;
+    donem: string | null;
+    durum: string;
+    baslangic: Date | string;
+    bitis: Date | string | null;
+    ekip: { ad: string; unvan: string | null; gorev: string }[];
+    gozetim: string | null;
+    bulgular: PortalKaydi[];
 }
 
 export interface PortalDetayi extends PortalKaydi {

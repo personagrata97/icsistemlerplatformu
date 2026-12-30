@@ -17,6 +17,7 @@ import { ErrorState } from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import SectionCard from '@/components/ui/SectionCard';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useBirimEkrani } from '@/lib/birim-ekrani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
@@ -41,8 +42,9 @@ function siradakiAdim(k: PortalDetayi): string {
     return 'Aksiyonu tamamladığınızda belgesini ekleyin. Kayıt inceleme sonrası kapatılır.';
 }
 
-export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; id: string } }) {
-    const { kaynak, id } = params;
+/** Birime iletilen kaydın sayfası: tespit, birimin yanıtı, aksiyonlar ve belgeler */
+export default function KayitSayfasi({ kaynak, id }: { kaynak: Kaynak; id: string }) {
+    const { kok } = useBirimEkrani();
     const router = useRouter();
     const { showToast } = useToast();
     const { user } = useAuth();
@@ -94,7 +96,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     {islemler.sureUzat && <Button variant="secondary" leftIcon={<CalendarClock size={16} />} onClick={() => setPencere('sure')}>Süre Uzatma İste</Button>}
                     {islemler.riskKabulu && <Button variant="secondary" leftIcon={<ShieldCheck size={16} />} onClick={() => setPencere('risk')}>Risk Kabulü İste</Button>}
-                    {talep && <Button variant={talep.durum === 'IADEDE' ? 'primary' : 'secondary'} leftIcon={<ShieldCheck size={16} />} onClick={() => router.push(`/portal/risk-kabulleri/${talep.id}`)}>Risk Kabulü Talebini Aç</Button>}
+                    {talep && <Button variant={talep.durum === 'IADEDE' ? 'primary' : 'secondary'} leftIcon={<ShieldCheck size={16} />} onClick={() => router.push(`${kok}/risk-kabulleri/${talep.id}`)}>Risk Kabulü Talebini Aç</Button>}
                     {islemler.tamamla && <Button leftIcon={<CheckCheck size={16} />} onClick={() => setPencere('tamamla')}>Doğrulamaya Gönder</Button>}
                 </div>
             )}

@@ -25,13 +25,13 @@ export default function TebligPenceresi({ id, ad, bekliyor, kapat, calistir }: {
                 <div className="space-y-4">
                     <DetailMetaGrid items={[
                         { label: 'Birim', value: bilgi.birim }, { label: 'Yanıt Son Tarihi', value: formatDate(bilgi.yanitSonu) },
-                        { label: 'Portalda Yanıtlayabilecekler', colSpan: 2, value: bilgi.yanitlayanlar.map(k => k.ad).join(', ') },
+                        { label: 'Yanıtlayabilecekler', colSpan: 2, value: bilgi.yanitlayanlar.map(k => k.ad).join(', ') },
                     ]} />
                     {yanitlayanYok
                         ? <Alert variant="error" size="sm" title="Bulgu tebliğ edilemez" description="Birim adına yanıt verebilecek kullanıcı yok. Sistem yöneticisi birim sorumlusuna ya da birimden bir çalışana Birim Kullanıcısı rolü verince tebliğ edebilirsiniz." />
-                        : bilgi.yanitlayamayanlar.length > 0 && <Alert variant="warning" size="sm" title={`${bilgi.yanitlayamayanlar.join(', ')} yanıt veremez`} description="E-posta gider ama yanıt rolü olmadığı için bulguyu portalda açamaz." />}
-                    {!yanitlayanYok && <GonderimBilgisi alicilar={bilgi} kapaliyken="Birim bulguyu yalnızca portalda görecek." />}
-                    <p className="text-sm text-slate-600">Bulgu birimin portalında açılır. Tebliğden sonra metni değiştirilemez.</p>
+                        : bilgi.yanitlayamayanlar.length > 0 && <Alert variant="warning" size="sm" title={`${bilgi.yanitlayamayanlar.join(', ')} yanıt veremez`} description="E-posta gider ama yanıt rolü olmadığı için bulguyu açamaz." />}
+                    {!yanitlayanYok && <GonderimBilgisi alicilar={bilgi} kapaliyken="Birim bulguyu yalnızca Pharos içinde görecek." />}
+                    <p className="text-sm text-slate-600">Bulgu birimin ekranında açılır. Tebliğden sonra metni değiştirilemez.</p>
                 </div>
             )}
         </Modal>

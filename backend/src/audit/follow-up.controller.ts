@@ -4,7 +4,7 @@ import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { AksiyonDurumuDto, AksiyonDuzeltDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { FollowUpService } from './follow-up.service';
 
-/** Bulgu aksiyonlarının takibi. Aksiyonu ve belgesini birim, portaldan bildirir. */
+/** Bulgu aksiyonlarının takibi. Aksiyonu ve belgesini birim kendi ekranından bildirir. */
 @Controller('audit/follow-up')
 @UseGuards(IndependenceGuard)
 export class FollowUpController {

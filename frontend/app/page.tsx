@@ -7,6 +7,7 @@ import KullaniciMenusu from '@/components/shared/KullaniciMenusu';
 import KutlamaPenceresi from '@/components/shared/kutlama/KutlamaPenceresi';
 import EmptyState from '@/components/ui/EmptyState';
 import { gorunenMenu, ModulKodu, MODULLER } from '@/lib/navigation';
+import { useModulAdi } from '@/lib/birim-ekrani';
 import Logo from '@/components/ui/Logo';
 
 const KARTLAR: { modul: ModulKodu; renk: { cerceve: string; simge: string; yazi: string } }[] = [
@@ -38,6 +39,7 @@ const KARTLAR: { modul: ModulKodu; renk: { cerceve: string; simge: string; yazi:
 
 export default function Home() {
     const { user, isLoading, yetkili } = useAuth();
+    const birimAdi = useModulAdi('portal');
 
     if (isLoading || !user) {
         return (
@@ -80,10 +82,10 @@ export default function Home() {
                                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-5 group-hover:text-white transition-all duration-300 ${renk.simge}`}>
                                     <Simge size={28} />
                                 </div>
-                                <h2 className="text-xl font-bold text-slate-900 mb-2.5 tracking-tight">{MODULLER[modul].ad}</h2>
+                                <h2 className="text-xl font-bold text-slate-900 mb-2.5 tracking-tight">{modul === 'portal' ? birimAdi : MODULLER[modul].ad}</h2>
                                 <p className="text-slate-600 text-sm mb-5 leading-relaxed">{MODULLER[modul].aciklama}</p>
                                 <span className={`inline-flex items-center font-bold group-hover:gap-2 transition-all text-sm mt-auto pt-3 ${renk.yazi}`}>
-                                    Modülü Aç <ArrowRight size={18} className="ml-1" />
+                                    {modul === 'portal' ? 'Kayıtları Aç' : 'Modülü Aç'} <ArrowRight size={18} className="ml-1" />
                                 </span>
                             </Link>
                         ))}

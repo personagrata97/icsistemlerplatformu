@@ -30,7 +30,7 @@ interface ExtensionModalProps {
 
 const EN_AZ = 20;
 
-/** Süre uzatma talebi; bulgu, denetim ve birim portalı aynı pencereyi kullanır. */
+/** Süre uzatma talebi; bulgu, denetim ve birim ekranı aynı pencereyi kullanır. */
 export default function ExtensionModal({ onClose, onConfirm, termin, terminAdi = 'Mevcut termin', ikinciUzatma = false, bekliyor }: ExtensionModalProps) {
     const [yeniTarih, setYeniTarih] = useState('');
     const [gerekce, setGerekce] = useState('');

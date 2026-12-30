@@ -47,7 +47,7 @@ export default function DegerlendirmeBaslatPenceresi({ onClose, onBaslatildi }: 
             footer={<ModalFooter onCancel={onClose} submitText="Başlat" loading={bekliyor} disabled={eksikler(!f.donem && 'Dönem seçin.', !f.birimler.length && 'En az bir birim seçin.', !f.sonTarih && 'Son yanıt tarihini seçin.')} onSubmit={baslat} />}
         >
             <div className="space-y-4">
-                <p className="text-sm text-slate-600">Her birim, kendi kontrollerinin işleyip işlemediğini ve kalan riski Birim Portalı&apos;ndan değerlendirir.</p>
+                <p className="text-sm text-slate-600">Her birim, kendi kontrollerinin işleyip işlemediğini ve kalan riski kendi ekranından değerlendirir.</p>
                 <CustomSelect label="Dönem" required isCreatable placeholder="Dönem seçin ya da yazın" value={f.donem} onChange={v => setF({ ...f, donem: String(v) })} options={[...new Set([...donemler(), ...(f.donem ? [f.donem] : [])])].map(d => ({ value: d, label: d }))} />
                 <CustomSelect
                     label="Birimler" required isMulti checkAllOption placeholder={birimler ? 'Birim seçin' : 'Birimler yükleniyor...'} bekle={!birimler} value={f.birimler} onChange={v => setF({ ...f, birimler: [v].flat() })}

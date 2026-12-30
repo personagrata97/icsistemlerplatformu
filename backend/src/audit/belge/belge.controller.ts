@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Request, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { RequirePermissions } from '../../auth/decorators/permissions.decorator';
-import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
 import { IndependenceGuard } from '../../auth/guards/independence.guard';
 import { belgeyiGonder } from '../../common/belge/gonder';
 import { CalismaKagidiBelgesiDto, DenetimBelgesiDto, OrneklemBelgesiDto, YaziBelgesiDto } from './belge.dto';
@@ -29,11 +28,6 @@ export class DenetimBelgeleriController {
     @RequirePermissions('AUDIT:AUDIT_APPROVE')
     imzayaAc(@Param('id') id: string, @Request() req: any) { return this.belgeler.imzayaAc(id, req.user); }
 
-    @BirimeAcik()
-    @Get('denetim/:id/ozet')
-    @RequirePermissions('AUDIT:VIEW', 'AUDIT:UNIT_RESPOND')
-    async ozet(@Param('id') id: string, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.denetimOzeti(id, req.user)); }
-
     @Get('denetim/:id/sorusturma')
     @RequirePermissions('AUDIT:EXPORT')
     async sorusturma(@Param('id') id: string, @Query() secim: DenetimBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.sorusturmaRaporu(id, req.user, secim.bicim)); }
@@ -42,9 +36,8 @@ export class DenetimBelgeleriController {
     @RequirePermissions('AUDIT:EDIT')
     async yazi(@Param('id') id: string, @Body() dto: YaziBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.yazi(id, dto, req.user)); }
 
-    @BirimeAcik()
     @Get('bulgu/:id/mutabakat')
-    @RequirePermissions('AUDIT:VIEW', 'AUDIT:UNIT_RESPOND')
+    @RequirePermissions('AUDIT:VIEW')
     async mutabakat(@Param('id') id: string, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.mutabakatFormu(id, req.user)); }
 
     @Get('denetim/:id/calisma-kagitlari')

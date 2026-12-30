@@ -15,7 +15,7 @@ export const BILDIRIM_TURU: Record<Bildirim['type'], { anlam: Anlam; simge: Luci
     error: { anlam: 'danger', simge: XCircle },
 };
 
-/** Bildirimler sayfası olan modüller; modül seçim ekranında, ayarlarda ve birim portalında bütün bildirimler birlikte gösterilir. */
+/** Bildirimler sayfası olan modüller; modül seçim ekranında, ayarlarda ve birim ekranında bütün bildirimler birlikte gösterilir. */
 const SAYFASI_OLAN: ModulKodu[] = ['audit', 'control', 'risk', 'sanction'];
 export const bildirimModulu = (yol: string) => SAYFASI_OLAN.find(m => yol.startsWith(`/${m}/`) || yol === `/${m}`);
 

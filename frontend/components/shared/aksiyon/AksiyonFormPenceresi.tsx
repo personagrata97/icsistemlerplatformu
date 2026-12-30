@@ -19,7 +19,7 @@ interface AksiyonFormPenceresiProps {
     onKaydet: (aksiyon: AksiyonDuzeltmesi) => void;
 }
 
-/** Aksiyon ekleme ve düzeltme penceresi; bütün modüllerde ve Birim Portalı'nda aynıdır. Düzeltmede gerekçe istenir. */
+/** Aksiyon ekleme ve düzeltme penceresi; bütün modüllerde ve birim ekranında aynıdır. Düzeltmede gerekçe istenir. */
 export default function AksiyonFormPenceresi({ altBaslik, duzeltilen, sorumlu = '', bekliyor, onClose, onKaydet }: AksiyonFormPenceresiProps) {
     const [a, setA] = useState<AksiyonDuzeltmesi>({ tanim: '', termin: '', sorumlu, gerekce: '', ...duzeltilen });
     const degisti = !duzeltilen || a.tanim.trim() !== duzeltilen.tanim || a.termin !== duzeltilen.termin || (a.sorumlu ?? '').trim() !== (duzeltilen.sorumlu ?? '');

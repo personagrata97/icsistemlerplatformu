@@ -2,7 +2,7 @@ import type { AksiyonKaydi, AksiyonKurallari } from '@/components/shared/aksiyon
 import { kontrolApi } from './control-api';
 import { EKSIKLIK_BITTI } from './kontrol';
 
-/** Belgeyi birim, Birim Portalı'ndan ekler. */
+/** Belgeyi birim, kendi ekranından ekler. */
 export const KONTROL_AKSIYON_KURALLARI: AksiyonKurallari = {
     kararYetkisi: 'CONTROL:DEFICIENCY_DECIDE',
     kararVer: kontrolApi.aksiyonKarari,

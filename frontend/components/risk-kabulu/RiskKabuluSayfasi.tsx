@@ -17,12 +17,14 @@ import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import { useAuth } from '@/context/AuthContext';
 import { useKayitBasligi } from '@/context/PageTitleContext';
 import useUrlTab from '@/hooks/useUrlTab';
+import { useBirimEkrani } from '@/lib/birim-ekrani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { RISK_KABULU_ADI, RISK_KABULU_KAYNAGI, riskKabuluApi, type RiskKabuluDetayi, type RiskKabuluDurumu } from '@/lib/risk-kabulu-api';
 
-/** Risk Yönetiminin ve portaldaki birimle yöneticinin açtığı talep sayfası */
+/** Risk Yönetiminin ile birimin ve onaylayan yöneticinin açtığı talep sayfası */
 export default function RiskKabuluSayfasi({ id, portal }: { id: string; portal: boolean }) {
     const { user } = useAuth();
+    const { kok } = useBirimEkrani();
     const [k, setK] = useState<RiskKabuluDetayi | null>(null);
     const [hata, setHata] = useState<string | null>(null);
     const [sekme, setSekme] = useUrlTab(['request', 'record', 'history'] as const, 'request');
@@ -55,7 +57,7 @@ export default function RiskKabuluSayfasi({ id, portal }: { id: string; portal: 
                     </div>
                     <p className="text-xl font-bold text-slate-900">{k.konu}</p>
                     <p className="text-sm text-slate-600">{RISK_KABULU_KAYNAGI[k.kaynak]} · {k.birim}</p>
-                    {portal && kendiBirimi && <KayitBaglantisi href={`/portal/${k.kaynak}/${k.kayitId}`} ad={k.kaynak === 'TEFTIS' ? 'Bulguya git' : 'Eksikliğe git'} className="text-sm" />}
+                    {portal && kendiBirimi && <KayitBaglantisi href={`${kok}/${k.kaynak}/${k.kayitId}`} ad={k.kaynak === 'TEFTIS' ? 'Bulguya git' : 'Eksikliğe git'} className="text-sm" />}
                 </div>
                 <div className="flex flex-wrap items-start gap-2"><RiskKabulFormuDugmesi id={k.id} portal={portal} />{k.islemler.length > 0 && <RiskKabuluIslemleri k={k} portal={portal} onDegisti={yukle} />}</div>
             </div>

@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MenuGrubu, ModulKodu, MODULLER, seciliOge } from '@/lib/navigation';
+import { useModulAdi } from '@/lib/birim-ekrani';
 import Logo from '@/components/ui/Logo';
 
 export default function ModuleSidebar({ modul, menu }: { modul: ModulKodu; menu: MenuGrubu[] }) {
-    const { ad: modulAdi, simge: ModulSimgesi } = MODULLER[modul];
+    const { simge: ModulSimgesi } = MODULLER[modul];
+    const modulAdi = useModulAdi(modul);
     const secili = seciliOge(menu, usePathname() || '');
 
     return (
@@ -14,9 +16,9 @@ export default function ModuleSidebar({ modul, menu }: { modul: ModulKodu; menu:
             <div className="h-[64px] flex items-center justify-center bg-slate-50 border-b border-slate-200 shrink-0">
                 <Logo />
             </div>
-            <div className="flex h-12 items-center gap-2.5 border-b border-slate-200 px-4 shrink-0">
+            <div className="flex min-h-12 items-center gap-2.5 border-b border-slate-200 px-4 py-2 shrink-0">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600"><ModulSimgesi size={16} /></span>
-                <span className="truncate text-sm font-bold text-slate-900">{modulAdi}</span>
+                <span className="line-clamp-2 text-sm font-bold leading-tight text-slate-900">{modulAdi}</span>
             </div>
             <nav aria-label="Modül menüsü" className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent hover:scrollbar-thumb-slate-300">
                 <ul className="nav-links space-y-2 px-2 py-2">

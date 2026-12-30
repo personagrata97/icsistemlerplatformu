@@ -9,6 +9,8 @@ import { yetkiliMi } from '../auth/permission.util';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
+import { DenetimBelgeleriService } from '../audit/belge/denetim-belgeleri.service';
+import { belgeyiGonder } from '../common/belge/gonder';
 import { BelgeTalebiService, EN_COK_DOSYA } from '../audit/yazisma/belge-talebi.service';
 import { BelgeGonderimDto, BelgeVerilemiyorDto } from '../audit/yazisma/yazisma.dto';
 import { DegerlendirmeService } from '../control/degerlendirme.service';
@@ -24,7 +26,7 @@ const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k
 @BirimeAcik()
 @Controller('portal')
 export class UnitPortalController {
-    constructor(private readonly portal: UnitPortalService, private readonly degerlendirmeler: DegerlendirmeService, private readonly talepler: BelgeTalebiService) { }
+    constructor(private readonly portal: UnitPortalService, private readonly degerlendirmeler: DegerlendirmeService, private readonly talepler: BelgeTalebiService, private readonly belgeler: DenetimBelgeleriService) { }
 
     private kisi(req: any): PortalKisisi {
         if (!req.user.birimler.length) throw new ForbiddenException('Hesabınıza birim tanımlanmamış. Sistem yöneticinize başvurun.');
@@ -52,6 +54,18 @@ export class UnitPortalController {
     @RequirePermissions('CONTROL:UNIT_RESPOND')
     answerAssessment(@Param('id') id: string, @Body() dto: DegerlendirmeYanitiDto, @Request() req: any) {
         return this.degerlendirmeler.yanitla(id, dto, this.kisi(req).birimler, req.user.id);
+    }
+
+    @Get('audits')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    audits(@Request() req: any) {
+        return this.portal.denetimler(this.kisi(req));
+    }
+
+    @Get('audits/:id/ozet')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    async auditSummary(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
+        belgeyiGonder(res, await this.belgeler.denetimOzeti(await this.portal.denetim(id, this.kisi(req))));
     }
 
     @Get('belge-talepleri')

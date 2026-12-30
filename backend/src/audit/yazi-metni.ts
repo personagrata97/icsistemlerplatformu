@@ -32,3 +32,5 @@ export function yaziAlanlari(d: Denetim): Alanlar {
         'Rapor Adı': `${d.type.replace(/ Denetimi$/, ' Denetim')} Raporu`, 'Teftiş Birimi': getActiveGovernanceConfig().identity.departmentName,
     };
 }
+/** Birime gönderilmeyen yazılar */
+export const EKIBE_GIDEN_YAZILAR = Object.keys(YAZI_METNI).filter(t => YAZI_METNI[t].alici === 'EKIP');

@@ -29,7 +29,7 @@ export class RiskKabuluController {
     islem(@Param('id') id: string, @Body() dto: RiskKabuluIslemDto, @CurrentUser() user: any) { return this.kabuller.islem(id, dto.islem, dto.not, user, dto.sifre); }
 }
 
-/** Birimin talepleri ve yöneticinin onayları. Talep, bulgunun ya da eksikliğin portal sayfasından açılır. */
+/** Birimin talepleri ve yöneticinin onayları. Talep, bulgunun ya da eksikliğin birim ekranındaki sayfasından açılır. */
 @BirimeAcik()
 @Controller('portal/risk-acceptances')
 @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND')

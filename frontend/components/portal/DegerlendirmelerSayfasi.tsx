@@ -8,18 +8,19 @@ import { ErrorState } from '@/components/ui/EmptyState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { useAuth } from '@/context/AuthContext';
 import useListe from '@/hooks/useListe';
 import { gunu, secenekler } from '@/lib/alanlar';
+import { useBirimEkrani, useBirimKayitlari } from '@/lib/birim-ekrani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { portalApi, type PortalDegerlendirme } from '@/lib/portal-api';
 
 const DURUM: Record<PortalDegerlendirme['status'], string> = { BIRIMDE: 'Yanıt Bekliyor', YANITLANDI: 'Gönderildi', ONAYLANDI: 'Onaylandı' };
 
-export default function PortalDegerlendirmeleriSayfasi() {
+/** Birimden istenen öz değerlendirmeler */
+export default function DegerlendirmelerSayfasi() {
     const router = useRouter();
-    const cokBirimli = (useAuth().user?.birimler.length ?? 0) > 1;
+    const { kok } = useBirimEkrani();
     const [kayitlar, setKayitlar] = useState<PortalDegerlendirme[] | null>(null);
     const [hata, setHata] = useState<string | null>(null);
     const yukle = useCallback(async () => {
@@ -31,8 +32,9 @@ export default function PortalDegerlendirmeleriSayfasi() {
         }
     }, []);
     useEffect(() => { yukle(); }, [yukle]);
-    const liste = useListe(kayitlar ?? [], { ara: { donem: d => d.donem }, suzgec: { durum: { deger: d => d.status, secenekler: secenekler(DURUM) } }, yenile: yukle });
-    const ac = (d: PortalDegerlendirme) => router.push(`/portal/degerlendirme/${d.id}`);
+    const { satirlar, birimYazar } = useBirimKayitlari(kayitlar, d => d.birim);
+    const liste = useListe(satirlar, { ara: { donem: d => d.donem }, suzgec: { durum: { deger: d => d.status, secenekler: secenekler(DURUM) } }, yenile: yukle });
+    const ac = (d: PortalDegerlendirme) => router.push(`${kok}/degerlendirme/${d.id}`);
     const bugun = gunu(new Date());
 
     if (hata) return <ErrorState message={hata} onRetry={yukle} />;
@@ -43,7 +45,7 @@ export default function PortalDegerlendirmeleriSayfasi() {
                 data={liste.satirlar} loading={!kayitlar} rowKey="id" onRowClick={ac} paginated itemsPerPage={15} itemUnit="değerlendirme"
                 columns={[
                     { key: 'donem', header: 'Dönem', grow: true, align: 'left', sortable: true },
-                    ...(cokBirimli ? [{ key: 'birim', header: 'Birim', align: 'left' as const, width: '220px', sortable: true }] : []),
+                    ...(birimYazar ? [{ key: 'birim', header: 'Birim', align: 'left' as const, width: '220px', sortable: true }] : []),
                     { key: 'kontrol', header: 'Kontrol', width: '110px' },
                     {
                         key: 'sonTarih', header: 'Son Tarih', width: '140px', sortable: true, render: d => {

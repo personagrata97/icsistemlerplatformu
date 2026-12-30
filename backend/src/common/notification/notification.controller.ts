@@ -13,13 +13,13 @@ export class NotificationController {
     constructor(private readonly bildirimler: NotificationService) { }
 
     @Get()
-    listele(@CurrentUser() user: any, @Query() dto: BildirimListesiDto) { return this.bildirimler.listele(user.id, dto); }
+    listele(@CurrentUser() user: any, @Query() dto: BildirimListesiDto) { return this.bildirimler.listele(user, dto); }
 
     @Get('unread-count')
-    async okunmamis(@CurrentUser() user: any, @Query() { module }: BildirimModuluDto) { return { count: await this.bildirimler.okunmamis(user.id, module) }; }
+    async okunmamis(@CurrentUser() user: any, @Query() { module }: BildirimModuluDto) { return { count: await this.bildirimler.okunmamis(user, module) }; }
 
     @Patch('read-all')
-    hepsiniOku(@CurrentUser() user: any, @Query() { module }: BildirimModuluDto) { return this.bildirimler.hepsiniOku(user.id, module); }
+    hepsiniOku(@CurrentUser() user: any, @Query() { module }: BildirimModuluDto) { return this.bildirimler.hepsiniOku(user, module); }
 
     @Patch(':id/read')
     oku(@Param('id') id: string, @CurrentUser() user: any) { return this.bildirimler.oku(id, user.id); }

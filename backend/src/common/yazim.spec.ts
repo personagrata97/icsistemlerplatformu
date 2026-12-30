@@ -54,16 +54,16 @@ describe('Metin yazımı', () => {
     });
 
     /** Şüpheli işlem kodlarının açıklamaları MASAK rehberindeki halleriyle durur. */
-    it('cümleler noktalı virgülle uzatılmaz, "makam" denmez', () => {
+    it('cümleler noktalı virgülle uzatılmaz, "makam" ve "portal" denmez', () => {
         const PARCA = [ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail];
         const hatalar = [...DIZINLER, 'backend/prisma'].flatMap(d => dosyalar(join(KOK, d))).filter(yol => !/\.spec\.ts$|\.d\.ts$|masak-kodlari|file-disposition|eposta\/tasarim/.test(yol)).flatMap(yol => {
             const metin = readFileSync(yol, 'utf8'), bulunan: string[] = [];
-            if (!/[^\s]; ?[^\s]/.test(metin)) return bulunan;
+            if (!/[^\s]; ?[^\s]|portal/i.test(metin)) return bulunan;
             const kaynak = ts.createSourceFile(yol, metin, ts.ScriptTarget.Latest, true);
             const gez = (n: ts.Node) => {
                 if (ts.isStringLiteralLike(n) || ts.isJsxText(n) || PARCA.includes(n.kind)) {
                     const yazi = metin.slice(ts.isJsxText(n) ? n.pos : n.getStart(), n.end).replace(/&#?\w+;/g, '');
-                    if (/(?<![\w./-])makam/i.test(yazi) || /; [\wçğıöşüÇĞİÖŞÜ]|; ?['"`]$|^[}`]; [^`]/.test(yazi) && !/\\\\;|[a-z-]+: ?[^;çğıöşü ]{1,40};/.test(yazi)) bulunan.push(`${relative(KOK, yol)}:${kaynak.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${yazi.slice(0, 90)}`);
+                    if (/(?<![\w./-])makam|(?<![\w./*(|-])portal(?![-/|'"`)]|: )/i.test(yazi) || /; [\wçğıöşüÇĞİÖŞÜ]|; ?['"`]$|^[}`]; [^`]/.test(yazi) && !/\\\\;|[a-z-]+: ?[^;çğıöşü ]{1,40};/.test(yazi)) bulunan.push(`${relative(KOK, yol)}:${kaynak.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${yazi.slice(0, 90)}`);
                 }
                 ts.forEachChild(n, gez);
             };
