@@ -302,7 +302,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     birimId: 'Birim',
     sonOlcumTarihi: 'Son ölçüm tarihi',
     normaleDonme: 'Limitin içine dönme tarihi',
-    iadeGerekcesi: 'Yanıtın iade gerekçesi',
+    iadeGerekcesi: 'İade gerekçesi',
     kapatanId: 'Kapatan',
     kapanisTarihi: 'Kapanış tarihi',
     atananId: 'Atanan kişi',
@@ -659,6 +659,12 @@ export const ALAN_ADLARI: Record<string, string> = {
     dosyaAdi: 'Dosya adı',
     gonderen: 'Gönderen',
     ekSayisi: 'Ek sayısı',
+    kisiId: 'Kişi',
+    yalnizKisi: 'Yalnızca seçilen kişi görür',
+    gonderimTarihi: 'Gönderim tarihi',
+    gonderimNotu: 'Birimin açıklaması',
+    verilmemeNedeni: 'Belgenin verilememe nedeni',
+    iadeTarihi: 'İade tarihi',
     ekleyenId: 'Ekleyen',
     redGerekce: 'Ret gerekçesi',
     itirazEdenId: 'İtiraz eden',
@@ -749,7 +755,7 @@ export const TEKNIK_KAYIT_ALANLARI = new Set([
     // Okunur hali yanıt gerekçesindedir.
     'katilmadigiNoktalar',
     // Onaylar işlem satırında adıyla yazar.
-    'onaylar', 'sonHatirlatma',
+    'onaylar', 'sonHatirlatma', 'hatirlatmalar',
     // E-posta iletisinin başlığındaki kimlik, yalnızca aynı e-postanın ikinci kez eklenmesini önler.
     'kimlik',
     // Eski bulgu kayıtlarında kalan etik bildirim bağı, bulguyu gören herkese gösterilmez.

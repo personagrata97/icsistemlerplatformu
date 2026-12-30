@@ -7,9 +7,10 @@ import { CurrentUser } from '../../common/current-user.decorator';
 import { buildContentDisposition } from '../../common/file-disposition.util';
 import { GerekceDto } from '../../common/gerekce.dto';
 import { KANIT_YUKLEME } from '../../common/kanit/kanit.service';
+import { BelgeTalebiService } from './belge-talebi.service';
 import { DenetimEpostasiService } from './denetim-epostasi.service';
 import { DenetimKlasoruService } from './denetim-klasoru.service';
-import { EpostaKanitiDto, KlasorDto } from './yazisma.dto';
+import { BelgeIadeDto, BelgeKabulDto, BelgeKanitiDto, BelgeTalebiDto, BelgeTalebiDuzenleDto, EpostaKanitiDto, KlasorDto } from './yazisma.dto';
 
 /** Dışarıdan gelen içerik tarayıcıda açılmaz, yalnızca iner. */
 function ver(res: Response, { ad, icerik }: { ad: string; icerik: Buffer }) {
@@ -59,4 +60,35 @@ export class DenetimKlasoruController {
 
     @Delete(':id') @RequirePermissions('AUDIT:EDIT')
     sil(@Param('auditId') auditId: string, @Param('id') id: string, @CurrentUser() user: any) { return this.klasorler.sil(auditId, id, user); }
+}
+
+/** Birimin gönderdiği dosyalar ortak kanıt adresinden iner (kanit/:id/file). */
+@Controller('audit/:auditId/belge-talepleri')
+@UseGuards(IndependenceGuard)
+export class BelgeTalebiController {
+    constructor(private readonly talepler: BelgeTalebiService) { }
+
+    @Get() @RequirePermissions('AUDIT:VIEW')
+    liste(@Param('auditId') auditId: string, @CurrentUser() user: any) { return this.talepler.liste(auditId, user); }
+
+    @Get('secenekler') @RequirePermissions('AUDIT:EDIT')
+    secenekler(@Param('auditId') auditId: string, @CurrentUser() user: any) { return this.talepler.secenekler(auditId, user); }
+
+    @Post() @RequirePermissions('AUDIT:EDIT')
+    iste(@Param('auditId') auditId: string, @Body() dto: BelgeTalebiDto, @CurrentUser() user: any) { return this.talepler.iste(auditId, dto, user); }
+
+    @Put(':id') @RequirePermissions('AUDIT:EDIT')
+    duzenle(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: BelgeTalebiDuzenleDto, @CurrentUser() user: any) { return this.talepler.duzenle(auditId, id, dto, user); }
+
+    @Post(':id/kabul') @RequirePermissions('AUDIT:EDIT')
+    kabul(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: BelgeKabulDto, @CurrentUser() user: any) { return this.talepler.kabul(auditId, id, dto.not, user); }
+
+    @Post(':id/iade') @RequirePermissions('AUDIT:EDIT')
+    iade(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: BelgeIadeDto, @CurrentUser() user: any) { return this.talepler.iade(auditId, id, dto, user); }
+
+    @Post(':id/geri-cek') @RequirePermissions('AUDIT:EDIT')
+    geriCek(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: GerekceDto, @CurrentUser() user: any) { return this.talepler.geriCek(auditId, id, dto.gerekce, user); }
+
+    @Post(':id/kanit') @RequirePermissions('AUDIT:EDIT')
+    kanitYap(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: BelgeKanitiDto, @CurrentUser() user: any) { return this.talepler.kanitYap(auditId, id, dto, user); }
 }

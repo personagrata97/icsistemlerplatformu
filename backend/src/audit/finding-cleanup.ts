@@ -1,28 +1,30 @@
 import { Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
+import { TALEP_DOSYASI } from './yazisma/belge-talebi';
 
 /** Kalıcı silinen bulguların, veritabanı ilişkisi olmayan kanıt kayıtlarını siler; silinecek dosyaların adını döndürür. */
 export async function bulguKanitlariniSil(tx: Prisma.TransactionClient, findingIds: string[]): Promise<string[]> {
     return kanitlariSil(tx, findingIds, []);
 }
 
-/** Kalıcı silinen denetimlerin bulgu, aksiyon ve test adımı kanıtlarını siler. Denetime eklenen e-postaların kaydı denetimle birlikte silinir, dosyaları buradan döner. */
+/** Kalıcı silinen denetimlerin bulgu, aksiyon ve test adımı kanıtlarını, birimlerin gönderdiği belgeleri siler. Denetime eklenen e-postaların kaydı denetimle birlikte silinir, dosyaları buradan döner. */
 export async function denetimKanitlariniSil(tx: Prisma.TransactionClient, auditIds: string[]): Promise<string[]> {
-    const [bulgular, adimlar, epostalar] = [
+    const [bulgular, adimlar, epostalar, talepler] = [
         await tx.finding.findMany({ where: { auditId: { in: auditIds } }, select: { id: true } }),
         await tx.auditTest.findMany({ where: { program: { auditId: { in: auditIds } } }, select: { id: true } }),
         await tx.denetimEpostasi.findMany({ where: { auditId: { in: auditIds } }, select: { dosya: true } }),
+        await tx.belgeTalebi.findMany({ where: { auditId: { in: auditIds } }, select: { id: true } }),
     ];
-    return [...await kanitlariSil(tx, bulgular.map(b => b.id), adimlar.map(a => a.id)), ...epostalar.map(e => e.dosya)];
+    return [...await kanitlariSil(tx, bulgular.map(b => b.id), adimlar.map(a => a.id), talepler.map(t => t.id)), ...epostalar.map(e => e.dosya)];
 }
 
-async function kanitlariSil(tx: Prisma.TransactionClient, findingIds: string[], adimIds: string[]): Promise<string[]> {
+async function kanitlariSil(tx: Prisma.TransactionClient, findingIds: string[], adimIds: string[], talepIds: string[] = []): Promise<string[]> {
     const aksiyonlar = await tx.findingAction.findMany({ where: { findingId: { in: findingIds } }, select: { id: true } });
     const where: Prisma.EvidenceWhereInput = {
         OR: [
             { kaynakTuru: 'BULGU', kaynakId: { in: findingIds } }, { kaynakTuru: 'AKSIYON', kaynakId: { in: aksiyonlar.map(a => a.id) } },
-            { kaynakTuru: 'PROGRAM_ADIMI', kaynakId: { in: adimIds } },
+            { kaynakTuru: 'PROGRAM_ADIMI', kaynakId: { in: adimIds } }, { kaynakTuru: TALEP_DOSYASI, kaynakId: { in: talepIds } },
         ],
     };
     const kanitlar = await tx.evidence.findMany({ where, select: { dosyaId: true } });

@@ -5,6 +5,7 @@ import { CalendarPlus, Mail, MailPlus, Plus } from 'lucide-react';
 import ToplantiModal, { TOPLANTI_TURLERI } from '@/components/audit/communication/ToplantiModal';
 import EpostaEklePenceresi from '@/components/audit/communication/EpostaEklePenceresi';
 import EpostaPenceresi from '@/components/audit/communication/EpostaPenceresi';
+import BelgeTalepleri from '@/components/audit/communication/BelgeTalepleri';
 import YaziModal from '@/components/audit/communication/YaziModal';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -23,7 +24,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 type Satir = { id: string; date: string | null; ad: string; alt: string; tur: string; status: string } & ({ yazi: DenetimYazisi; toplanti?: undefined; eposta?: undefined } | { toplanti: DenetimToplantisi; yazi?: undefined; eposta?: undefined } | { eposta: DenetimEpostasi; yazi?: undefined; toplanti?: undefined });
 type Pencere = { ne: 'yazi'; yazi?: DenetimYazisi; tur: string } | { ne: 'toplanti'; toplanti?: DenetimToplantisi } | { ne: 'epostaEkle' } | { ne: 'eposta'; eposta: DenetimEpostasi };
 
-/** Denetimin yazıları, toplantıları ve Outlook'tan eklenen e-postaları */
+/** Denetimin yazıları, toplantıları, Outlook'tan eklenen e-postaları ve birimden istenen belgeler */
 export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegisti }: {
     audit: any;
     /** Başka sekmeden istenen yazı türü; sekme açılınca penceresi gelir */
@@ -115,7 +116,7 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
     ];
 
     return (
-        <>
+        <div className="space-y-6">
             <DataTable
                 title="Yazışmalar ve Toplantılar" description="Yazılar, toplantılar ve Outlook’tan eklenen e-postalar" icon={Mail}
                 rightElement={
@@ -128,6 +129,7 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
                 data={veri?.satirlar ?? []} loading={!veri} columns={sutunlar} rowKey="id" onRowClick={s => { if (s.eposta || duzenlenir(s)) duzenle(s); }} paginated itemsPerPage={10}
                 emptyIcon={Mail} emptyTitle="Yazışma ya da toplantı yok" emptyDescription="Görevlendirme yazısı, başlangıç yazısı, toplantılar ve eklenen e-postalar burada listelenir."
             />
+            <BelgeTalepleri denetimId={audit.id} onDegisti={onDegisti} />
             {pencere?.ne === 'yazi' && <YaziModal audit={audit} yazi={pencere.yazi} tur={pencere.tur} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
             {pencere?.ne === 'epostaEkle' && <EpostaEklePenceresi denetim={audit} onClose={() => setPencere(null)} onEklendi={degisti} />}
             {pencere?.ne === 'eposta' && <EpostaPenceresi denetimId={audit.id} id={pencere.eposta.id} konu={pencere.eposta.konu} onClose={() => setPencere(null)} onDegisti={onDegisti} />}
@@ -135,13 +137,13 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
             <ConfirmModal
                 isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={sil} isLoading={bekliyor} type="danger" confirmText="Sil"
                 requireReason={!!silinecek?.eposta} reason={gerekce} onReasonChange={setGerekce}
-                title={silinecek?.yazi ? 'Yazıyı Sil' : silinecek?.eposta ? 'E-postayı Sil' : 'Toplantıyı Sil'} message={`"${silinecek?.ad ?? ''}" silinecek.${silinecek?.eposta ? ' Bulgulara kanıt olarak eklediğiniz kopyalar kalır.' : ''}${silinecek?.toplanti?.davetliler.length ? ' Davetlilere iptal e-postası gönderilir ve toplantı takvimlerinden kalkar.' : ''}`}
+                title={silinecek?.yazi ? 'Yazıyı Sil' : silinecek?.eposta ? 'E-postayı Sil' : 'Toplantıyı Sil'} message={`"${silinecek?.ad ?? ''}" silinecek.${silinecek?.eposta ? ' Kanıt olarak eklediğiniz kopyalar kalır.' : ''}${silinecek?.toplanti?.davetliler.length ? ' Davetlilere iptal e-postası gönderilir ve toplantı takvimlerinden kalkar.' : ''}`}
             />
             <ConfirmModal
                 isOpen={!!geriAlinacak} onClose={() => setGeriAlinacak(null)} onConfirm={geriAl} isLoading={bekliyor} type="warning" confirmText="Geri Çek"
                 requireReason reason={gerekce} onReasonChange={setGerekce} title="Gönderilen Yazıyı Geri Çek"
                 message={`"${geriAlinacak?.ad ?? ''}" taslağa alınır ve düzeltilebilir. ${geriAlinacak?.yazi?.alicilar ? 'Gönderilen e-posta geri alınamaz. Yazıyı düzelttikten sonra yeniden gönderin.' : 'Yazıyı sistem dışından ilettiyseniz düzeltmeyi de ayrıca iletin.'}`}
             />
-        </>
+        </div>
     );
 }

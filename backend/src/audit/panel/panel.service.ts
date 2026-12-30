@@ -14,11 +14,12 @@ import { EKIP_ROLU } from '../denetim-ekibi';
 import { KAGIT, kagitKosulu } from '../kagit/kagit-akisi';
 import { DENETIM, DENETIM_ETKIN } from '../denetim-durumu';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
+import { BELGE_TALEBI, talepYolu } from '../yazisma/belge-talebi';
 import { PLAN } from '../plan/plan-akisi';
 import { PROGRAM } from '../program/program-akisi';
 
 /** Kullanıcının üzerindeki iş: neyi, hangi durumda, nerede */
-export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza' | 'İzin Talebi' | 'Efor' | 'Eğitim'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
+export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza' | 'İzin Talebi' | 'Efor' | 'Eğitim' | 'Belge Talebi'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
 
 /** Bir sekmede gösterilen iş sayısı; toplamı ayrıca verilir. */
 const EN_COK = 8;
@@ -175,7 +176,7 @@ export class PanelService {
         const denetimSecimi = { id: true, auditCode: true, title: true, status: true, department: true, updated_at: true, AuditableUnit: { select: { name: true } } } as const;
         const eski = { updated_at: 'asc' } as const;
 
-        const [oBulgu, oProgram, oDenetim, oKagit, oPlan, dBulgu, dProgram, dKagit, gorevler] = await Promise.all([
+        const [oBulgu, oProgram, oDenetim, oKagit, oPlan, dBulgu, dProgram, dKagit, dTalep, gorevler] = await Promise.all([
             this.prisma.finding.findMany({
                 where: {
                     AND: [bulgu, ...benDegil('createdById', 'submittedById', 'assignedUserId'), { OR: [
@@ -211,6 +212,11 @@ export class PanelService {
             }),
             this.prisma.auditProgram.findMany({ where: { audit: denetim, onayDurumu: PROGRAM.REVIZYON, OR: [{ sorumluId: id }, { sorumluId: null, createdById: id }] }, orderBy: { updatedAt: 'asc' }, select: programSecimi }),
             this.prisma.auditWorkpaper.findMany({ where: { ...kagitKosulu, status: KAGIT.REVIZYON, preparerId: id, audit: denetim }, orderBy: eski, select: kagitSecimi }),
+            // Birimin yanıtladığı belge talebi, denetimi yapanın incelemesini bekler.
+            this.prisma.belgeTalebi.findMany({
+                where: { durum: BELGE_TALEBI.INCELENIYOR, audit: { AND: [denetim, { teamMembers: { some: { userId: id, aktif: true, rol: { not: EKIP_ROLU.GOZETIM } } } }] } },
+                orderBy: { gonderimTarihi: 'asc' }, select: { id: true, auditId: true, ad: true, birim: true, durum: true, updated_at: true, audit: { select: { auditCode: true } } },
+            }),
             this.prisma.audit.findMany({
                 where: { AND: [denetim, { status: { in: DENETIM_ETKIN } }, { OR: [{ supervisorId: id }, { teamMembers: { some: { userId: id, aktif: true } } }] }] }, orderBy: { plannedEndDate: 'asc' }, select: denetimSecimi,
             }),
@@ -228,7 +234,7 @@ export class PanelService {
         const gorev = deDenetim(gorevler);
         return {
             onay: sekme(deBulgu(oBulgu), deProgram(oProgram), deDenetim(oDenetim), deKagit(oKagit), dePlan, await this.ekip.onayBekleyenler('AUDIT', user)),
-            calisma: sekme(deImza, deBulgu(dBulgu), deProgram(dProgram), deKagit(dKagit)),
+            calisma: sekme(deImza, deBulgu(dBulgu), deProgram(dProgram), deKagit(dKagit), dTalep.map(t => ({ id: t.id, tur: 'Belge Talebi' as const, kod: t.audit.auditCode, baslik: t.ad, aciklama: t.birim, durum: t.durum, yol: talepYolu(t), t: t.updated_at }))),
             gorev: { toplam: gorev.length, kayitlar: gorev.slice(0, EN_COK).map(({ t, ...k }) => k as PanelIsi) },
         };
     }

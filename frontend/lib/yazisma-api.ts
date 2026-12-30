@@ -5,11 +5,13 @@ import { parseApiError } from './error-utils';
 import { istek, UZUN_ISLEM } from './http';
 
 export interface DenetimEpostasi { id: string; konu: string; gonderen: string; alicilar: string; tarih: string | null; ekSayisi: number; created_at: string; ekleyen: { id: string; displayName: string } }
-export interface EpostaAyrintisi {
+/** Kanıt eklenebilecek yerler; denetimde görevli olmayana boş gelir */
+export interface KanitYerleri { bulgular: { id: string; code: string | null; title: string }[]; adimlar: { id: string; title: string; program: string }[] }
+export interface KanitHedefi { bulguId?: string; adimId?: string; aciklama?: string }
+export interface EpostaAyrintisi extends KanitYerleri {
     id: string; konu: string; gonderen: string; alicilar: string; tarih: string | null; ekleyen: string; eklenme: string; metin: string;
     ekler: { ad: string; boyut: number }[]; icIletiler: { konu: string; gonderen: string; tarih: string | null; metin: string }[];
-    /** Kanıt olarak eklenebileceği bulgular; denetimde görevli olmayana boş gelir */
-    bulgular: { id: string; code: string | null; title: string }[]; silinebilir: boolean;
+    silinebilir: boolean;
 }
 export interface DenetimKlasoru { id: string; ad: string; adres: string; aciklama: string | null; created_at: string; ekleyen: { id: string; displayName: string } }
 export interface KlasorListesi { duzenlenebilir: boolean; /** Kurumun tanımlı ortak klasörleri */ kokler: string[]; items: DenetimKlasoru[] }
@@ -28,7 +30,7 @@ export const epostaApi = {
     ayrinti: (denetimId: string, id: string) => cagir<EpostaAyrintisi>(E(denetimId, `/${id}`), 'E-posta açılamadı.'),
     dosya: (denetimId: string, id: string, ad: string) => indir(E(denetimId, `/${id}/dosya`), ad),
     ek: (denetimId: string, id: string, sira: number, ad: string) => indir(E(denetimId, `/${id}/ekler/${sira}`), ad),
-    kanitYap: (denetimId: string, id: string, b: { bulguId: string; ek?: number; aciklama?: string }) => cagir(E(denetimId, `/${id}/kanit`), 'Kanıt eklenemedi.', 'POST', b),
+    kanitYap: (denetimId: string, id: string, b: KanitHedefi & { ek?: number }) => cagir(E(denetimId, `/${id}/kanit`), 'Kanıt eklenemedi.', 'POST', b),
     sil: (denetimId: string, id: string, gerekce: string) => cagir(E(denetimId, `/${id}`), 'E-posta silinemedi.', 'DELETE', { gerekce }),
 };
 export const klasorApi = {

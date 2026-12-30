@@ -306,6 +306,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             ad: 'Birim Portalı',
             ogeler: [
                 { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
+                { href: '/portal/belge-talepleri', ad: 'Belge Talepleri', simge: FileText, aciklama: 'Denetim için biriminizden istenen belgeler', yetki: ['AUDIT:UNIT_RESPOND'] },
                 { href: '/portal/risk-kabulleri', ad: 'Risk Kabulleri', simge: ShieldCheck, aciklama: 'İstediğiniz ve onayınızı bekleyen risk kabulleri', yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND'] },
                 { href: '/portal/degerlendirme', ad: 'Öz Değerlendirme', simge: FileCheck, aciklama: 'Kontrollerinizi değerlendirmeniz istenen dönemler', yetki: ['CONTROL:UNIT_RESPOND'] },
                 { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: ['AUDIT:UNIT_RESPOND'] },

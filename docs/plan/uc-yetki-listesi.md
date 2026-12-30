@@ -47,6 +47,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /alerts/:id | RISK:VIEW |  |
 | GET /alerts/actions | RISK:VIEW |  |
 | GET /alerts/units | RISK:EDIT |  |
+| GET /audit/:auditId/belge-talepleri | AUDIT:VIEW |  |
+| GET /audit/:auditId/belge-talepleri/secenekler | AUDIT:EDIT |  |
 | GET /audit/:auditId/communications | AUDIT:VIEW |  |
 | GET /audit/:auditId/epostalar | AUDIT:VIEW |  |
 | GET /audit/:auditId/epostalar/:id | AUDIT:VIEW |  |
@@ -212,6 +214,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /ozluk/:kisi/egitimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /portal/assessments | CONTROL:UNIT_RESPOND | Evet |
 | GET /portal/assessments/:id | CONTROL:UNIT_RESPOND | Evet |
+| GET /portal/belge-talepleri | AUDIT:UNIT_RESPOND | Evet |
+| GET /portal/belge-talepleri/:id/dosyalar/:dosyaId | AUDIT:UNIT_RESPOND | Evet |
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
@@ -288,6 +292,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /alerts/:id/assign | RISK:EDIT |  |
 | POST /alerts/:id/workflow | RISK:VIEW |  |
 | POST /alerts/actions/:id/evidence | RISK:EDIT |  |
+| POST /audit/:auditId/belge-talepleri | AUDIT:EDIT |  |
+| POST /audit/:auditId/belge-talepleri/:id/geri-cek | AUDIT:EDIT |  |
+| POST /audit/:auditId/belge-talepleri/:id/iade | AUDIT:EDIT |  |
+| POST /audit/:auditId/belge-talepleri/:id/kabul | AUDIT:EDIT |  |
+| POST /audit/:auditId/belge-talepleri/:id/kanit | AUDIT:EDIT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
 | POST /audit/:auditId/communications/:id/geri-cek | AUDIT:EDIT |  |
 | POST /audit/:auditId/epostalar | AUDIT:EDIT |  |
@@ -450,6 +459,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ozluk/:kisi/ozgecmis | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/sertifikalar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/sertifikalar/:id/belge | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /portal/belge-talepleri/:id/dosyalar | AUDIT:UNIT_RESPOND | Evet |
+| POST /portal/belge-talepleri/:id/verilemiyor | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/complete | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension | AUDIT:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension/:talepId/geri-cek | AUDIT:UNIT_RESPOND | Evet |
@@ -503,6 +514,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /admin/users/:id | ADMIN:USER_MANAGE |  |
 | PUT /alerts/actions/:id | RISK:ALERT_CLOSE |  |
 | PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
+| PUT /audit/:auditId/belge-talepleri/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/klasorler/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/meetings/:id | AUDIT:EDIT |  |

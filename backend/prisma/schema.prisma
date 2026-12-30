@@ -464,6 +464,7 @@ model Audit {
   communications      AuditCommunication[]
   epostalar           DenetimEpostasi[]
   klasorler           DenetimKlasoru[]
+  belgeTalepleri      BelgeTalebi[]
   meetings            AuditMeeting[]
   teamMembers         AuditTeamMember[]
   auditPrograms       AuditProgram[]
@@ -1417,6 +1418,10 @@ model User {
   sentCommunications  AuditCommunication[]      @relation("LetterSender")
   denetimEpostalari   DenetimEpostasi[]         @relation("DenetimEpostasiEkleyen")
   denetimKlasorleri   DenetimKlasoru[]          @relation("DenetimKlasoruEkleyen")
+  istedigiBelgeler    BelgeTalebi[]             @relation("BelgeIsteyen")
+  sorumluBelgeler     BelgeTalebi[]             @relation("BelgeSorumlusu")
+  gonderdigiBelgeler  BelgeTalebi[]             @relation("BelgeGonderen")
+  belgeKararlari      BelgeTalebi[]             @relation("BelgeKararVeren")
   leaves              UserLeave[]               @relation("UserLeaves")
   proxyLeaves         UserLeave[]               @relation("ProxyLeaves")
   bulguAdayiKararlari BulguAdayiKarari[]
@@ -2292,6 +2297,42 @@ model DenetimKlasoru {
 
   @@index([auditId])
   @@map("denetim_klasoru")
+}
+
+/// Denetim sırasında birimden istenen tek bir belge. Birimin gönderdiği dosyalar ortak kanıt tablosundadır (BELGE_TALEBI).
+model BelgeTalebi {
+  id             String    @id @default(cuid())
+  auditId        String
+  birim          String
+  kisiId         String?
+  yalnizKisi     Boolean   @default(false) // gizli denetimde talebi birimin öteki çalışanları görmez
+  ad             String
+  aciklama       String?
+  sonTarih       DateTime
+  durum          String
+  hatirlatmalar  String? // bu son tarih için gönderilen hatırlatmalar: ONCE:3,SONRA:1
+  isteyenId      String
+  gonderenId     String?
+  gonderimTarihi DateTime?
+  gonderimNotu   String?
+  verilmemeNedeni String?
+  iadeTarihi     DateTime?
+  iadeGerekcesi  String?
+  kararVerenId   String?
+  kararTarihi    DateTime?
+  kararNotu      String?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  audit      Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  isteyen    User  @relation("BelgeIsteyen", fields: [isteyenId], references: [id])
+  kisi       User? @relation("BelgeSorumlusu", fields: [kisiId], references: [id])
+  gonderen   User? @relation("BelgeGonderen", fields: [gonderenId], references: [id])
+  kararVeren User? @relation("BelgeKararVeren", fields: [kararVerenId], references: [id])
+
+  @@index([auditId])
+  @@index([birim, durum])
+  @@map("belge_talebi")
 }
 
 model AuditMeeting {

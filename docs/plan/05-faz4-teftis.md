@@ -343,4 +343,11 @@ Teftiş modülü platformun en olgun bölümüdür; denetim evreni, risk esaslı
 
 ## T-27 — Birimden belge talebi
 
-- [ ] Müfettiş istediği belgeleri birim ve son günüyle listeler. Birim kendi ekranından dosyayı yükler ya da neden veremediğini yazar. Müfettiş belgeyi kabul eder ya da gerekçeyle geri gönderir. Son gün hatırlatılır.
+- [x] Müfettiş denetimin İletişim sekmesinden bir birimden aynı son günle bir ya da birkaç belge ister. Excel'den kopyalanan liste satırlara dağılır. Birim tek bildirim ve tek e-posta alır.
+- [x] Birim, Belge Talepleri sayfasından dosyaları gönderir ya da veremeyeceği belge için neden seçip açıklama yazar. Birimin yanıtı müfettiş kabul edene kadar talebi kapatmaz.
+- [x] Müfettiş belgeyi kabul eder, gerekçe ve yeni son günle iade eder ya da talebi geri çeker. Yanlış kabul edilen talep yeniden iade edilebilir. Kimse kendi gönderdiği belgeyi kabul edemez.
+- [x] Gelen dosya bulguya ya da test adımına kanıt olarak eklenir. Denetime eklenen e-postalar da aynı pencereyle test adımına eklenebilir.
+- [x] Son gün hatırlatmaları Denetim Kuralları'ndaki günlere göre gider, tatil günlerinde gönderilmez. Son gün geçince isteyen müfettişe de haber verilir.
+- [x] Gizli denetim ve soruşturmada talep yalnızca seçilen kişiye gider, denetimin adı yazmaz.
+- [x] Sonuçlanmamış talep varken denetim gözden geçirmeye gönderilemez. Denetim iptal edilince ya da silinince açık talepler kapanır ve birime bildirilir.
+

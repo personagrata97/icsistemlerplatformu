@@ -21,6 +21,7 @@ export interface MetinTanimi {
 }
 
 const ornekTablo: Tablo = { basliklar: ['No', 'Konu', 'Termin', 'Durum'], satirlar: [['OPR-2026-004', 'Yetki devri yazılı yapılmamış', '15.03.2026', '7 gün geçti'], ['OPR-2026-009', 'Sözleşme eki eksik', '20.03.2026', '2 gün geçti']] };
+const ornekBelge: Tablo = { basliklar: ['Belge', 'Açıklama'], satirlar: [['İmza sirküleri', '2026 yılında yürürlükte olan bütün sirküler'], ['Kasa sayım tutanakları', 'Ocak ve şubat ayları']] };
 const bulgu = { 'Bulgu No': 'OPR-2026-004', 'Bulgu Başlığı': 'Yetki devri yazılı yapılmamış', 'Risk Seviyesi': 'Yüksek', Birim: 'Operasyon Müdürlüğü', Denetim: 'Operasyon Müdürlüğü Denetimi' };
 const toplanti = { Toplantı: 'Açılış Toplantısı', Denetim: 'Operasyon Müdürlüğü Denetimi', Birim: 'Operasyon Müdürlüğü', Tarih: '12.03.2026 14:30', Yer: 'Toplantı Salonu 2', Gündem: 'Denetimin kapsamı ve takvimi', Düzenleyen: 'Mert Yıldız' };
 const yazi = {
@@ -46,6 +47,17 @@ export const METINLER = tanimla({
         ad: 'Geciken Bulguların Üst Kademeye Bildirilmesi', modul: 'audit', aciklama: 'Denetim Kuralları ekranındaki gün dolunca orada seçilen birime gider.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo },
         konu: 'Geciken denetim bulguları: {Birim}',
         metin: '{Birim} için yanıt ya da termin tarihi geçen ve henüz sonuçlanmayan bulgular aşağıdadır.\n\n{Kayıtlar}\n\nBilginize sunarız.',
+    },
+    BELGE_TALEBI: {
+        ad: 'Belge Talebi', modul: 'audit', aciklama: 'Müfettiş birimden belge isteyince birimin adresine ve sorumlusuna gider. Gizli denetimde yalnızca belgenin istendiği kişiye gider ve denetimin adı yazmaz.', dugme: 'Belge Taleplerini Aç',
+        alanlar: { Birim: 'Operasyon Müdürlüğü', Denetim: 'Operasyon Müdürlüğü Denetimi', 'Son Gün': '20.03.2026', İsteyen: 'Mert Yıldız', Kayıtlar: ornekBelge },
+        konu: 'Biriminizden belge isteniyor: {Birim}',
+        metin: 'Aşağıdaki belgeleri {Son Gün} tarihine kadar sisteme yüklemenizi rica ederiz. Veremeyeceğiniz bir belge varsa nedenini yine sistemden yazabilirsiniz.\n\n{Kayıtlar}\n\nDenetim: {Denetim}\nİsteyen: {İsteyen}',
+    },
+    BELGE_HATIRLATMA: {
+        ad: 'Belge Talebi Hatırlatması', modul: 'audit', aciklama: 'İstenen belgenin son günü yaklaşınca ve geçince birime gider. Aynı günün belgeleri tek e-postada toplanır.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: { basliklar: ['Belge', 'Son Gün', 'Durum'], satirlar: [['İmza sirküleri', '20.03.2026', '1 gün geçti']] } }, dugme: 'Belge Taleplerini Aç',
+        konu: 'Belge talebi hatırlatması: {Birim}',
+        metin: 'Biriminizden istenen ve henüz gelmeyen belgeler aşağıdadır. Belgeleri sisteme yüklemenizi rica ederiz.\n\n{Kayıtlar}',
     },
     TOPLANTI_DAVETI: {
         ad: 'Toplantı Daveti', modul: 'audit', aciklama: 'Açılış, ara ve kapanış toplantılarında katılımcılara takvim davetiyle gider. Tarih ya da yer değişince yeniden gönderilir.', alanlar: toplanti, kapanmaz: true,
@@ -170,6 +182,6 @@ export function metniDenetle(kod: MetinKodu, konu: string, metin: string): strin
     const icinde = metin.split('\n').some(s => !/^\{[^{}]+\}$/.test(s.trim()) && kullanilanAlanlar(s).some(a => tabloMu(alanlar[a])));
     if (icinde) return 'Kayıt listesini ayrı bir satıra yazın.';
     // Bu değerler olmadan e-posta işe yaramaz.
-    const gerekli = ({ ETIK_ALINDI: 'Takip Kodu', ETIK_YANIT: 'Yanıt', BILDIRIM: 'Kayıtlar', BULGU_HATIRLATMA: 'Kayıtlar', BULGU_GECIKME: 'Kayıtlar', TOPLANTI_DAVETI: 'Tarih' } as Partial<Record<MetinKodu, string>>)[kod];
+    const gerekli = ({ ETIK_ALINDI: 'Takip Kodu', ETIK_YANIT: 'Yanıt', BILDIRIM: 'Kayıtlar', BULGU_HATIRLATMA: 'Kayıtlar', BULGU_GECIKME: 'Kayıtlar', BELGE_TALEBI: 'Kayıtlar', BELGE_HATIRLATMA: 'Kayıtlar', TOPLANTI_DAVETI: 'Tarih' } as Partial<Record<MetinKodu, string>>)[kod];
     return gerekli && !kullanilanAlanlar(metin).includes(gerekli) ? `Metinde {${gerekli}} alanı kalmalı.` : null;
 }

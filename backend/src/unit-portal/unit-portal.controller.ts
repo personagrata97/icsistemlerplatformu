@@ -1,7 +1,7 @@
 import {
-    Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Put, Request, Res, StreamableFile, UploadedFile, UseInterceptors,
+    Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Put, Request, Res, StreamableFile, UploadedFile, UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { createReadStream } from 'fs';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
@@ -9,6 +9,8 @@ import { yetkiliMi } from '../auth/permission.util';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
+import { BelgeTalebiService, EN_COK_DOSYA } from '../audit/yazisma/belge-talebi.service';
+import { BelgeGonderimDto, BelgeVerilemiyorDto } from '../audit/yazisma/yazisma.dto';
 import { DegerlendirmeService } from '../control/degerlendirme.service';
 import { DegerlendirmeYanitiDto } from '../control/kontrol.dto';
 import { type PortalKisisi, UnitPortalService } from './unit-portal.service';
@@ -22,11 +24,16 @@ const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k
 @BirimeAcik()
 @Controller('portal')
 export class UnitPortalController {
-    constructor(private readonly portal: UnitPortalService, private readonly degerlendirmeler: DegerlendirmeService) { }
+    constructor(private readonly portal: UnitPortalService, private readonly degerlendirmeler: DegerlendirmeService, private readonly talepler: BelgeTalebiService) { }
 
     private kisi(req: any): PortalKisisi {
         if (!req.user.birimler.length) throw new ForbiddenException('Hesabınıza birim tanımlanmamış. Sistem yöneticinize başvurun.');
         return { id: req.user.id, ad: req.user.displayName || req.user.username, birimler: req.user.birimler, kaynaklar: KAYNAKLAR.filter(k => yetkiliMi(req.user, KAYNAK_YETKISI[k])) };
+    }
+
+    private dosyaVer(res: Response, { yol, ad }: { yol: string; ad: string }) {
+        res.set({ 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': buildContentDisposition(ad, 'attachment') });
+        return new StreamableFile(createReadStream(yol));
     }
 
     @Get('assessments')
@@ -45,6 +52,31 @@ export class UnitPortalController {
     @RequirePermissions('CONTROL:UNIT_RESPOND')
     answerAssessment(@Param('id') id: string, @Body() dto: DegerlendirmeYanitiDto, @Request() req: any) {
         return this.degerlendirmeler.yanitla(id, dto, this.kisi(req).birimler, req.user.id);
+    }
+
+    @Get('belge-talepleri')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    documentRequests(@Request() req: any) {
+        return this.talepler.biriminTalepleri(this.kisi(req));
+    }
+
+    @Post('belge-talepleri/:id/dosyalar')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    @UseInterceptors(FilesInterceptor('dosyalar', EN_COK_DOSYA, KANIT_YUKLEME))
+    sendDocuments(@Param('id') id: string, @UploadedFiles() dosyalar: Express.Multer.File[], @Body() dto: BelgeGonderimDto, @Request() req: any) {
+        return this.talepler.gonder(id, dosyalar, dto.aciklama, this.kisi(req));
+    }
+
+    @Post('belge-talepleri/:id/verilemiyor')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    cannotSend(@Param('id') id: string, @Body() dto: BelgeVerilemiyorDto, @Request() req: any) {
+        return this.talepler.verilemiyor(id, dto.neden, dto.aciklama, this.kisi(req));
+    }
+
+    @Get('belge-talepleri/:id/dosyalar/:dosyaId')
+    @RequirePermissions('AUDIT:UNIT_RESPOND')
+    async sentDocument(@Param('id') id: string, @Param('dosyaId') dosyaId: string, @Request() req: any, @Res({ passthrough: true }) res: Response) {
+        return this.dosyaVer(res, await this.talepler.birimDosyasi(id, dosyaId, this.kisi(req)));
     }
 
     @Get('items')
@@ -99,12 +131,7 @@ export class UnitPortalController {
         @Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Param('kanitId') kanitId: string,
         @Request() req: any, @Res({ passthrough: true }) res: Response,
     ) {
-        const { yol, ad } = await this.portal.evidenceFile(kaynak, id, kanitId, this.kisi(req));
-        res.set({
-            'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
-            'Content-Disposition': buildContentDisposition(ad, 'attachment'),
-        });
-        return new StreamableFile(createReadStream(yol));
+        return this.dosyaVer(res, await this.portal.evidenceFile(kaynak, id, kanitId, this.kisi(req)));
     }
 
     @Post('findings/:id/complete')

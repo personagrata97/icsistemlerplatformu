@@ -39,6 +39,8 @@ export interface DenetimBaglami {
     /** Gözetim onayı verilmemiş çalışma kâğıtları */
     onaysizKagit: number;
     tebligliBulgu: number;
+    /** Birimden istenip henüz sonuçlanmamış belgeler */
+    acikBelgeTalebi: number;
     bekleyenSureTalebi: { isteyenId: string } | null;
 }
 
@@ -75,13 +77,14 @@ const programEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => {
 const adimEngeli = (b: DenetimBaglami) => (b.onaysizAdim ? `Onayı tamamlanmamış ${b.onaysizAdim} test adımı var.` : null);
 const kagitEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireWorkpaperSupervisorSignOff && b.onaysizKagit
     ? `Gözetim onayı verilmemiş ${b.onaysizKagit} çalışma kâğıdı var.` : null);
+const talepEngeli = (b: DenetimBaglami) => (b.acikBelgeTalebi ? `Birimden istenip sonuçlanmamış ${b.acikBelgeTalebi} belge var. İletişim sekmesinden sonuçlandırın ya da geri çekin.` : null);
 const iadeGerekcesi = { etiket: 'İade gerekçesi', zorunlu: (a: DenetimAyarlari) => a.requireJustificationOnStatusReturn };
 
 /** Gözden geçirmenin bitmesi için denetimde tamamlanmış olması gerekenler */
 const incelemeEksigi = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.closingRequiresAllFindingsApproved && b.hazirlananBulgu
-    ? `Müdür onayına ulaşmamış ${b.hazirlananBulgu} bulgu var.` : adimEngeli(b) ?? kagitEngeli(b, ayar));
+    ? `Müdür onayına ulaşmamış ${b.hazirlananBulgu} bulgu var.` : adimEngeli(b) ?? kagitEngeli(b, ayar) ?? talepEngeli(b));
 const kapanisEksigi = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.closingRequiresAllFindingsApproved && b.onaysizBulgu
-    ? `Onayı tamamlanmamış ${b.onaysizBulgu} bulgu var.` : beyanEngeli(b, ayar) ?? adimEngeli(b) ?? kagitEngeli(b, ayar));
+    ? `Onayı tamamlanmamış ${b.onaysizBulgu} bulgu var.` : beyanEngeli(b, ayar) ?? adimEngeli(b) ?? kagitEngeli(b, ayar) ?? talepEngeli(b));
 const EKIPTE = 'Ekibinde yer aldığınız denetime onay veremezsiniz.';
 
 export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami, DenetimAyarlari, DenetimPenceresi>> = {
@@ -105,7 +108,7 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
         ad: 'Gözden Geçirmeye Gönder', kayit: 'Denetim gözden geçirmeye gönderildi', kaynak: [DENETIM.SAHADA], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
         kosul: calisabilir,
         // Ekibe saha sırasında katılan kişinin beyanı da burada aranır.
-        engel: (b, _k, ayar) => beyanEngeli(b, ayar) ?? (b.bitmeyenAdim ? `Sonucu onaya gönderilmemiş ${b.bitmeyenAdim} test adımı var.` : null),
+        engel: (b, _k, ayar) => beyanEngeli(b, ayar) ?? (b.bitmeyenAdim ? `Sonucu onaya gönderilmemiş ${b.bitmeyenAdim} test adımı var.` : talepEngeli(b)),
     },
     GERI_CEK: {
         ad: 'Geri Çek', kayit: 'Denetim geri çekildi', kaynak: [DENETIM.INCELEMEDE, DENETIM.MUDURDE], yetki: ['AUDIT:EDIT', 'AUDIT:FINDING_SUPERVISE'], gorunum: 'ikincil',

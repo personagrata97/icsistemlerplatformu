@@ -12,6 +12,7 @@ import { DENETIM } from '../denetim-durumu';
 import { denetimKanitlariniSil } from '../finding-cleanup';
 import { FindingService } from '../finding.service';
 import { DenetimEpostasiService } from './denetim-epostasi.service';
+import { KanitAktarimiService } from './kanit-aktarimi.service';
 import { DenetimKlasoruService } from './denetim-klasoru.service';
 
 const kokler = (sharedFolders: string[]) => setActiveGovernanceConfig({ ...DEFAULT_GOVERNANCE_CONFIG, identity: { ...DEFAULT_GOVERNANCE_CONFIG.identity, sharedFolders } });
@@ -36,7 +37,7 @@ describe('Denetime eklenen e-postalar ve klasör bağlantıları', () => {
         const kanitlar = new KanitService(db, kayitlar, { create: jest.fn() } as any);
         kanitlar.kaynakTanimla('BULGU', { gorur: async () => true, kararYetkisi: 'AUDIT:FINDING_SUPERVISE', kayit: async () => null });
         const yazismalar = new CommunicationService(db, kayitlar), bulgular = new FindingService(db, kayitlar, {} as any, kanitlar, {} as any);
-        epostalar = new DenetimEpostasiService(db, yazismalar, bulgular, kayitlar);
+        epostalar = new DenetimEpostasiService(db, yazismalar, new KanitAktarimiService(db, bulgular, {} as any), kayitlar);
         klasorler = new DenetimKlasoruService(db, yazismalar, kayitlar);
     });
     afterAll(async () => {
@@ -48,7 +49,7 @@ describe('Denetime eklenen e-postalar ve klasör bağlantıları', () => {
     it('gönderen, tarih, metin ve ekler dosyadan okunur, özgün dosya aynen iner', async () => {
         const { id } = await epostalar.ekle('d', eml('m1@k'), mufettis);
         expect(await epostalar.liste('d', mufettis)).toEqual([expect.objectContaining({ konu: 'Kasa sayimi', gonderen: 'Burak Şahin (burak@kurum.com.tr)', alicilar: 'mert@kurum.com.tr', ekSayisi: 1 })]);
-        expect(await epostalar.ayrinti('d', id, mufettis)).toMatchObject({ metin: 'Tutanak ektedir.', ekler: [{ ad: 'tutanak.pdf', boyut: 16 }], bulgular: [{ id: 'b' }], silinebilir: true });
+        expect(await epostalar.ayrinti('d', id, mufettis)).toMatchObject({ metin: 'Tutanak ektedir.', ekler: [{ ad: 'tutanak.pdf', boyut: 16 }], bulgular: [{ id: 'b' }], adimlar: [], silinebilir: true });
         expect((await epostalar.dosya('d', id, mufettis)).icerik).toEqual(eml('m1@k').buffer);
         expect((await epostalar.ek('d', id, 0, mufettis)).icerik.toString()).toBe('%PDF-1.4 tutanak');
         await expect(epostalar.ek('d', id, 5, mufettis)).rejects.toThrow('eki bulunamadı');

@@ -37,6 +37,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     AuditMeeting: h('Denetim toplantısı', 'audit'),
     AuditCommunication: h('Yazı', 'audit'),
     DenetimEpostasi: h('Denetime eklenen e-posta', 'audit'),
+    BelgeTalebi: h('Belge talebi', 'audit'),
     DenetimKlasoru: h('Klasör bağlantısı', 'audit'),
     AuditExtensionRequest: h('Denetim süre uzatma talebi', 'audit'),
     AuditWorkpaper: h('Çalışma kâğıdı', 'audit'),

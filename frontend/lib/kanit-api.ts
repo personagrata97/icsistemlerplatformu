@@ -45,6 +45,7 @@ const cagir = async (yol: string, ayar: Parameters<typeof istek>[1], hata: strin
 };
 
 export const kanitApi = {
+    oku: async (id: string) => (await cagir(`${id}/file`, {}, 'Dosya açılamadı.')).blob(),
     indir: async (id: string, ad: string) => yanitiIndir(await cagir(`${id}/file`, {}, 'Dosya indirilemedi.'), ad),
     dogrula: (id: string) => cagir(`${id}/verify`, { method: 'POST' }, 'Kanıt doğrulanamadı.'),
     gecersizKil: (id: string, gerekce: string) => cagir(`${id}/invalidate`, { method: 'POST', body: JSON.stringify({ gerekce }) }, 'Kanıt geçersiz sayılamadı.'),

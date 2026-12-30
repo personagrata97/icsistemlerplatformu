@@ -9,7 +9,7 @@ import { tarihSaatYaz } from '../../common/tarih';
 import { dosyayiSakla, saklananDosya, saklananDosyayiSil, yuklenenDosyaAdi } from '../../common/yuklenen-dosya';
 import { CommunicationService } from '../communication.service';
 import { icerikDegisebilir } from '../denetim-akisi';
-import { FindingService } from '../finding.service';
+import { KanitAktarimiService } from './kanit-aktarimi.service';
 import type { EpostaKanitiDto } from './yazisma.dto';
 
 const kisiAdi = (k: EpostaKisisi) => (k.ad && k.adres && k.ad.toLowerCase() !== k.adres ? `${k.ad} (${k.adres})` : k.ad || k.adres || 'Bilinmiyor');
@@ -17,10 +17,10 @@ const kisiAdi = (k: EpostaKisisi) => (k.ad && k.adres && k.ad.toLowerCase() !== 
 const butunEkler = (e: EpostaDosyasi): EpostaDosyasi['ekler'] => [...e.ekler, ...e.icIletiler.flatMap(butunEkler)];
 const butunIletiler = (e: EpostaDosyasi): EpostaDosyasi[] => e.icIletiler.flatMap(i => [i, ...butunIletiler(i)]);
 
-/** Outlook'ta yürüyen yazışmadan denetime eklenen e-postalar. Özgün dosya değişmeden saklanır, metin ve ekler her açılışta ondan okunur. */
+/** Outlook'tan denetime eklenen e-postalar. Özgün dosya değişmeden saklanır, metin ve ekler her açılışta ondan okunur. */
 @Injectable()
 export class DenetimEpostasiService {
-    constructor(private prisma: PrismaService, private yazismalar: CommunicationService, private bulgular: FindingService, private kayitlar: AuditLogService) { }
+    constructor(private prisma: PrismaService, private yazismalar: CommunicationService, private aktarim: KanitAktarimiService, private kayitlar: AuditLogService) { }
 
     async liste(auditId: string, user: any) {
         await this.yazismalar.denetim(auditId, user);
@@ -51,13 +51,13 @@ export class DenetimEpostasiService {
 
     async ayrinti(auditId: string, id: string, user: any) {
         const denetim = await this.yazismalar.denetim(auditId, user), kayit = await this.kayit(auditId, id), e = await this.oku(kayit), gorevli = this.yazismalar.gorevli(denetim, user);
-        const bulgular = gorevli ? await this.prisma.finding.findMany({ where: { auditId, isDeleted: false }, select: { id: true, code: true, title: true }, orderBy: { created_at: 'asc' } }) : [];
+        const hedefler = gorevli ? await this.aktarim.hedefler(auditId) : { bulgular: [], adimlar: [] };
         const { ekleyen } = await this.prisma.denetimEpostasi.findUniqueOrThrow({ where: { id }, select: { ekleyen: { select: { displayName: true } } } });
         return {
             id, konu: kayit.konu, gonderen: kayit.gonderen, alicilar: kayit.alicilar, tarih: kayit.tarih, ekleyen: ekleyen.displayName, eklenme: kayit.created_at, metin: e.metin,
             ekler: butunEkler(e).map(x => ({ ad: yuklenenDosyaAdi({ originalname: x.ad }), boyut: x.icerik.length })),
             icIletiler: butunIletiler(e).map(i => ({ konu: i.konu || 'Konusuz e-posta', gonderen: kisiAdi(i.gonderen), tarih: i.tarih, metin: i.metin })),
-            bulgular, silinebilir: gorevli && icerikDegisebilir(denetim.status),
+            ...hedefler, silinebilir: gorevli && icerikDegisebilir(denetim.status),
         };
     }
 
@@ -72,15 +72,14 @@ export class DenetimEpostasiService {
         return this.ekiAl(await this.kayit(auditId, id), sira);
     }
 
-    /** Seçilen dosyanın bir nüshası bulgunun kanıtlarına girer; e-posta denetimden silinse de kanıt kalır. */
+    /** Seçilen dosyanın bir kopyası bulgunun ya da test adımının kanıtlarına girer; e-posta denetimden silinse de kanıt kalır. */
     async kanitYap(auditId: string, id: string, dto: EpostaKanitiDto, user: any) {
         await this.yazismalar.gorevliOlmali(auditId, user);
         const kayit = await this.kayit(auditId, id);
-        if (!(await this.prisma.finding.count({ where: { id: dto.bulguId, auditId, isDeleted: false } }))) throw new BadRequestException('Seçilen bulgu bu denetimde yok.');
         const { ad, icerik } = dto.ek === undefined ? { ad: kayit.dosyaAdi, icerik: await this.icerik(kayit.dosya) } : await this.ekiAl(kayit, dto.ek);
-        return this.bulgular.uploadEvidence(dto.bulguId, { originalname: ad, buffer: icerik }, {
+        return this.aktarim.aktar(auditId, dto, { ad, icerik }, {
             ad, kanitTuru: 'Belge', kaynagi: kayit.gonderen.slice(0, 300), eldeEdilmeYontemi: `${kayit.tarih ? `${tarihSaatYaz(kayit.tarih)} tarihli ` : ''}e-posta`, aciklama: dto.aciklama?.trim() || `E-postanın konusu: ${kayit.konu}`,
-        } as any, user);
+        }, user);
     }
 
     async sil(auditId: string, id: string, gerekce: string, user: any) {

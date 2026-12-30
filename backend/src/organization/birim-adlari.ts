@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { DENETIM } from '../audit/denetim-durumu';
 import { SONUCLANMIS } from '../audit/finding-workflow';
+import { ACIK_TALEP } from '../audit/yazisma/belge-talebi';
 import { UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AKTIF } from '../control/kontrol';
 import { DEGERLENDIRME } from '../control/degerlendirme-akisi';
@@ -24,6 +25,7 @@ export const BIRIM_ADI_ALANLARI: BirimAdiAlani[] = [
     { tablo: 'user', alan: 'department', acik: { ad: 'personel', kosul: { isActive: true, isDeleted: false } } },
     { tablo: 'audit', alan: 'department', acik: { ad: 'denetim', kosul: { isDeleted: false, status: { notIn: [DENETIM.TAMAMLANDI, DENETIM.IPTAL, DENETIM.SILINDI] } } } },
     { tablo: 'finding', alan: 'department', acik: { ad: 'bulgu', kosul: { isDeleted: false, status: { notIn: SONUCLANMIS } } } },
+    { tablo: 'belgeTalebi', alan: 'birim', acik: { ad: 'belge talebi', kosul: { durum: { in: ACIK_TALEP } } } },
     { tablo: 'controlItem', alan: 'department', acik: { ad: 'kontrol', kosul: { status: AKTIF } } },
     { tablo: 'controlDeficiency', alan: 'responsibleUnit', acik: { ad: 'kontrol eksikliği', kosul: { status: { notIn: EKSIKLIK_BITTI } } } },
     { tablo: 'controlAssessment', alan: 'department', acik: { ad: 'öz değerlendirme', kosul: { status: { notIn: [DEGERLENDIRME.ONAYLANDI, DEGERLENDIRME.IPTAL] } } } },

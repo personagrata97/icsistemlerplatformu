@@ -98,10 +98,11 @@ describe('Plan kaydı', () => {
 
     it.each([PLAN.ONAYDA, PLAN.ONAYLANDI, PLAN.KALKTI])('"%s" durumundaki plana dokunulamaz', async status => {
         const { servis, prisma } = kur(plan({ status }), [{ id: 's' }]);
-        for (const is of [
+        // Hepsi birlikte beklenir; sırası gelmeden reddedilen söz test sürecini çökertir.
+        await Promise.all([
             servis.guncelle('p', { description: 'x' }, mudur), servis.satirEkle('p', [{ auditableUnitId: 'b' }], mudur),
             servis.satirGuncelle('p', 's', { title: 'x' }, mudur), servis.satirCikar('p', 's', mudur),
-        ]) await expect(is).rejects.toThrow('değiştirilemez');
+        ].map(is => expect(is).rejects.toThrow(status === PLAN.ONAYDA ? 'Plan onayda' : 'değiştirilemez')));
         expect(prisma.auditPlanItem.createMany).not.toHaveBeenCalled();
         expect(prisma.auditPlanItem.delete).not.toHaveBeenCalled();
     });

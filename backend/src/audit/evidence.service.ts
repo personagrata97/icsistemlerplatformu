@@ -4,9 +4,10 @@ import { KanitKaydi, KanitKaynagi, KanitService } from '../common/kanit/kanit.se
 import { PrismaService } from '../common/prisma.service';
 import { gorulebilirBulgu, gorulebilirDenetim, gozetimindeki } from './audit-access.util';
 import { FollowUpService } from './follow-up.service';
+import { PORTAL_YOLU, TALEP_DOSYASI, talepYolu } from './yazisma/belge-talebi';
 import { SAHA_DONEMI, SONUCA_ACIK } from './program/program-akisi';
 
-/** Teftişin kanıt bağlanan kayıtları: bulgu, bulgu aksiyonu, program adımı ve çalışma kâğıdı. */
+/** Teftişin kanıt bağlanan kayıtları: bulgu, bulgu aksiyonu, program adımı, birimden istenen belge ve çalışma kâğıdı. */
 @Injectable()
 export class EvidenceService implements OnModuleInit {
     constructor(
@@ -43,6 +44,14 @@ export class EvidenceService implements OnModuleInit {
             silinebilir: async id => {
                 const adim = await this.adim(id);
                 return Boolean(adim && SONUCA_ACIK.includes(adim.status) && SAHA_DONEMI.includes(adim.program.audit.status));
+            },
+        });
+        tanimla(TALEP_DOSYASI, {
+            gorur: async (id, user) => (await this.prisma.belgeTalebi.count({ where: { id, audit: { AND: [{ isDeleted: false }, gorulebilirDenetim(user)] } } })) > 0,
+            kararEngeli: async () => 'Birimden gelen belgeye denetimin İletişim sekmesinden karar verilir.',
+            kayit: async id => {
+                const t = await this.prisma.belgeTalebi.findUnique({ where: { id } });
+                return t && { tur: 'Audit', id: t.auditId, ad: t.ad, module: 'audit', adres: birimden => (birimden ? PORTAL_YOLU : talepYolu(t)) };
             },
         });
         tanimla('CALISMA_KAGIDI', {

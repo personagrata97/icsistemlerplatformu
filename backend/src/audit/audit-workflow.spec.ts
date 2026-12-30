@@ -25,7 +25,7 @@ const AYAR: DenetimAyarlari = {
 const baglam = (ek: Partial<DenetimBaglami> = {}): DenetimBaglami => ({
     durum: DENETIM.PLANLANDI, olusturanId: 'mudur', gozetimSorumlusuId: 'gozetmen', ekip: ['mufettis'], onaylayanlar: ['mudur'], silmeOnaylayanlar: ['mudur'],
     silmeTalepEdenId: null, gozdenGecirenId: null, eksikAlanlar: [], beyaniEksikler: [], onayliProgram: 1, onaysizProgram: 0, bitmeyenAdim: 0, onaysizAdim: 0, hazirlananBulgu: 0, onaysizBulgu: 0, onaysizKagit: 0,
-    tebligliBulgu: 0, bekleyenSureTalebi: null, ...ek,
+    tebligliBulgu: 0, acikBelgeTalebi: 0, bekleyenSureTalebi: null, ...ek,
 });
 const engeli = (islem: DenetimIslemi, b: DenetimBaglami, k: any, ayar = AYAR) => {
     const i = DENETIM_AKISI.sunulan(b, k, ayar).find(x => x.islem === islem);
@@ -50,6 +50,11 @@ describe('denetim akışı', () => {
         expect(engeli('INCELEMEYE_GONDER', baglam({ durum: DENETIM.SAHADA, onaysizAdim: 2 }), MUFETTIS)).toBeNull();
         expect(engeli('MUDURE_GONDER', baglam({ durum: DENETIM.INCELEMEDE, onaysizAdim: 1 }), GOZETMEN)).toContain('1 test adımı');
         expect(engeli('TAMAMLA', baglam({ durum: DENETIM.MUDURDE, onaysizAdim: 1 }), MUDUR)).toContain('1 test adımı');
+    });
+
+    it('birimden beklenen belge varken gözden geçirmeye gönderilmez, belge geri çekilince ya da gelince engel kalkar', () => {
+        expect(engeli('INCELEMEYE_GONDER', baglam({ durum: DENETIM.SAHADA, acikBelgeTalebi: 1 }), MUFETTIS)).toContain('1 belge');
+        expect(engeli('TAMAMLA', baglam({ durum: DENETIM.MUDURDE, acikBelgeTalebi: 1 }), MUDUR)).toContain('1 belge');
     });
 
     it('hiçbir işlem aşama atlayarak tamamlamaya götürmez', () => {
@@ -145,6 +150,7 @@ describe('denetim akışı servisi', () => {
             user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]) },
             independenceDeclaration: { findMany: jest.fn().mockResolvedValue([{ userId: 'mufettis' }, { userId: 'gozetmen' }]) },
             auditProgram: { count: jest.fn(async ({ where }: any) => (where.onayDurumu === 'Onaylandı' ? 1 : 0)) }, finding: sayac(), auditWorkpaper: sayac(), auditTest: sayac(),
+            belgeTalebi: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
             auditExtensionRequest: { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 1 }), create: jest.fn() },
             notification: { createMany: jest.fn() },
         };

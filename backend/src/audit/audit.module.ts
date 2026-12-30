@@ -43,7 +43,9 @@ import { BulguTakibiService } from './bulgu-takibi.service';
 import { DataRetentionService } from './data-retention.service';
 import { CommunicationController } from './communication.controller';
 import { CommunicationService } from './communication.service';
-import { DenetimEpostasiController, DenetimKlasoruController } from './yazisma/yazisma.controller';
+import { DenetimEpostasiController, BelgeTalebiController, DenetimKlasoruController } from './yazisma/yazisma.controller';
+import { BelgeTalebiService } from './yazisma/belge-talebi.service';
+import { KanitAktarimiService } from './yazisma/kanit-aktarimi.service';
 import { DenetimEpostasiService } from './yazisma/denetim-epostasi.service';
 import { DenetimKlasoruService } from './yazisma/denetim-klasoru.service';
 import { NotificationModule } from '../common/notification/notification.module';
@@ -79,6 +81,7 @@ import { CompanyDocumentService } from './company-document.service';
         CommunicationController,
         DenetimEpostasiController,
         DenetimKlasoruController,
+        BelgeTalebiController,
         KvkkController,
         FollowUpController,
         ConciliationNewController,
@@ -113,12 +116,14 @@ import { CompanyDocumentService } from './company-document.service';
         CommunicationService,
         DenetimEpostasiService,
         DenetimKlasoruService,
+        KanitAktarimiService,
+        BelgeTalebiService,
         KvkkService,
         FollowUpService,
         ConciliationService,
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EtikIncelemeService],
+    exports: [BelgeTalebiService, FindingWorkflowService, IndependenceService, AuditService, FindingService, AuditTrashService, EvidenceService, CompanyDocumentService, PanelService, AuditTeamService, EtikIncelemeService],
 })
 export class AuditModule { }

@@ -19,6 +19,7 @@ import { ADIM, PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { BULGU } from './finding-workflow';
 import { tarihYaz } from '../common/tarih';
 import { bildir, NotificationPayload } from '../common/notification/bildir';
+import { ACIK_TALEP, acikTalepleriKapat } from './yazisma/belge-talebi';
 
 type EkipliAudit = Audit & { teamMembers: Array<{ userId: string; rol: string; user: { displayName: string | null } }> };
 
@@ -76,6 +77,7 @@ export class AuditWorkflowService implements OnModuleInit {
             // Denetim tamamlanmıştır; rapor imzaya açılamazsa müdür rapor sekmesinden yeniden açar.
             await this.belgeler.imzayaAc(id, user).catch(e => this.logger.error(`Rapor imzaya açılamadı (${denetim.auditCode ?? id})`, e?.stack));
         }
+        if (islem === 'IPTAL_ET' || islem === 'SILME_ONAY') await acikTalepleriKapat(this.prisma, id, user.id, islem === 'IPTAL_ET' ? 'Denetim iptal edildi.' : 'Denetim silindi.');
         if (islem === 'YENIDEN_AC') await this.imzalar.gecersizKil('Audit', id);
 
         await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, `"${denetim.status}" durumundan "${hedef}" durumuna alındı.${metin ? ` Not: ${metin}` : ''}`);
@@ -122,7 +124,7 @@ export class AuditWorkflowService implements OnModuleInit {
         // İtirazı reddedildiği için birimden yanıt beklenen bulgu onaylı bulgudur.
         const onaysiz = (durumlar: string[]) => bulgu({ status: { in: durumlar }, NOT: { status: BULGU.REVIZYON, notificationDate: { not: null } } });
         const hazirlikta = [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.REVIZYON, BULGU.SILME_ONAYINDA];
-        const [onaylayanlar, silmeOnaylayanlar, beyanlar, onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, sureTalebi] = await Promise.all([
+        const [onaylayanlar, silmeOnaylayanlar, beyanlar, onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, acikBelgeTalebi, sureTalebi] = await Promise.all([
             this.yetkililer('AUDIT:AUDIT_APPROVE'),
             this.yetkililer('AUDIT:DELETE_APPROVE'),
             this.prisma.independenceDeclaration.findMany({ where: { auditId: id, status: BEYAN.GECERLI }, select: { userId: true } }),
@@ -134,6 +136,7 @@ export class AuditWorkflowService implements OnModuleInit {
             onaysiz([...hazirlikta, BULGU.MUDURDE]),
             this.prisma.auditWorkpaper.count({ where: { ...kagitKosulu, auditId: id, status: { not: KAGIT.ONAYLANDI } } }),
             bulgu({ notificationDate: { not: null } }),
+            this.prisma.belgeTalebi.count({ where: { auditId: id, durum: { in: ACIK_TALEP } } }),
             this.prisma.auditExtensionRequest.findFirst({
                 where: { auditId: id, status: 'Beklemede' },
                 select: { id: true, currentEndDate: true, requestedEndDate: true, reason: true, requestedById: true, createdAt: true, requestedBy: { select: { displayName: true } } },
@@ -158,7 +161,7 @@ export class AuditWorkflowService implements OnModuleInit {
                 gozdenGecirenId: denetim.reviewedById,
                 eksikAlanlar: zorunlu.filter(([, deger]) => !deger).map(([ad]) => ad),
                 beyaniEksikler: denetim.teamMembers.filter(u => !beyanlar.some(b => b.userId === u.userId)).map(u => u.user.displayName || 'Kullanıcı'),
-                onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu,
+                onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, acikBelgeTalebi,
                 bekleyenSureTalebi: sureTalebi ? { isteyenId: sureTalebi.requestedById } : null,
             },
         };
