@@ -12,6 +12,8 @@ export class EgitimDto {
     @Tarih('Başlangıç tarihi', { zorunlu: true }) startDate: string;
     @Tarih('Bitiş tarihi', { zorunlu: true }) endDate: string;
     @Sayi('Eğitim saati', { zorunlu: true, enAz: 1, enCok: 500, tam: true }) hours: number;
+    /** Şirketin ödeyeceği ya da ödediği tutar, KDV dahil TL. Ücreti yoksa 0. */
+    @Sayi('Eğitim ücreti', { zorunlu: true, enCok: 100_000_000 }) ucret: number;
     /** Belgesi olmayan katılımın nedeni */
     @Metin('Açıklama', { enFazla: 1000 }) aciklama?: string | null;
 }

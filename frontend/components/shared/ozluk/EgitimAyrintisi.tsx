@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { IzinListesi, isSatirlari } from '@/components/shared/IzinAyrintisi';
+import UcretAlani, { ucretEksik, ucretMetni, ucretSatirlari } from '@/components/shared/ozluk/UcretAlani';
 import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import DateDisplay from '@/components/ui/DateDisplay';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
@@ -15,10 +17,10 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import RadioGroup from '@/components/ui/RadioGroup';
 import WorkflowStepper, { type WorkflowStepItem } from '@/components/ui/WorkflowStepper';
 import { belgeIndir } from '@/lib/belgeler';
-import { BELGE_TURLERI, EGITIM, egitimApi, KATILIM_BEKLIYOR, type EgitimAyrintisi as Ayrinti } from '@/lib/egitim-api';
+import { BELGE_TURLERI, EGITIM, egitimApi, egitimBitti, KATILIM_BEKLIYOR, type EgitimAyrintisi as Ayrinti } from '@/lib/egitim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate, kimNeZaman } from '@/lib/format-utils';
-import { yazin } from '@/lib/kapali';
+import { formatDate, formatMoney, kimNeZaman } from '@/lib/format-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const ya = (adlar: string[]) => adlar.join(' ya da ') || null;
 /** Yönetici kaydı kendisi girdiyse onay, kayıtla aynı andadır. */
@@ -51,9 +53,11 @@ export default function EgitimAyrintisi({ kisi, id, onKapat, onDegisti }: { kisi
     const [metin, setMetin] = useState('');
     const [katildi, setKatildi] = useState('');
     const [belge, setBelge] = useState<File>();
+    const [ucret, setUcret] = useState<string | null>(null);
     const [geriAl, setGeriAl] = useState(false);
+    const [vazgec, setVazgec] = useState(false);
     const [mesgul, setMesgul] = useState(false);
-    useEffect(() => { egitimApi.oku(kisi, id).then(setE).catch(h => { showToast(getUserErrorMessage(h, 'Eğitim okunamadı.'), 'error'); onKapat(); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [kisi, id]);
+    useEffect(() => { egitimApi.oku(kisi, id).then(a => { setE(a); setUcret(a.katilimBildirebilir ? ucretMetni(a.ucret ?? a.tahminiUcret) : null); }).catch(h => { showToast(getUserErrorMessage(h, 'Eğitim okunamadı.'), 'error'); onKapat(); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [kisi, id]);
 
     const yap = async (islem: () => Promise<unknown>, ileti: string) => {
         setMesgul(true);
@@ -75,8 +79,13 @@ export default function EgitimAyrintisi({ kisi, id, onKapat, onDegisti }: { kisi
         </ModalFooter>
     ) : e.katilimBildirebilir ? (
         <ModalFooter
-            onCancel={onKapat} submitText="Bildir" loading={mesgul} disabled={!katildi ? 'Eğitime katılıp katılmadığınızı seçin.' : katildi === 'HAYIR' ? yazin(metin, 'Katılmama nedeninizi') : !belge && uzunluk < 20 && 'Katılım belgesini yükleyin ya da neden belge olmadığını yazın (en az 20 karakter).'}
-            onSubmit={() => yap(() => egitimApi.katilim(id, katildi === 'EVET', metin.trim(), katildi === 'EVET' ? belge : undefined), katildi === 'EVET' ? 'Katılımınız bildirildi.' : 'Eğitime katılmadığınız kaydedildi.')}
+            onCancel={onKapat} submitText="Bildir" loading={mesgul} disabled={!katildi ? 'Eğitime katılıp katılmadığınızı seçin.' : eksikler(katildi === 'HAYIR' ? yazin(metin, 'Katılmama nedeninizi') : !belge && uzunluk < 20 && 'Katılım belgesini yükleyin ya da neden belge olmadığını yazın (en az 20 karakter).', ucretEksik(ucret))}
+            onSubmit={() => yap(() => egitimApi.katilim(id, katildi === 'EVET', metin.trim(), ucret!, katildi === 'EVET' ? belge : undefined), katildi === 'EVET' ? 'Katılımınız bildirildi.' : 'Eğitime katılmadığınız kaydedildi.')}
+        />
+    ) : e.vazgecebilir ? (
+        <ModalFooter
+            onCancel={onKapat} cancelText="Kapat" submitText="Eğitimden Vazgeç" submitVariant={vazgec ? 'danger' : 'secondary'} loading={mesgul} disabled={vazgec && eksikler(yazin(metin, 'Vazgeçme nedeninizi'), ucretEksik(ucret))}
+            onSubmit={() => (vazgec ? yap(() => egitimApi.katilim(id, false, metin.trim(), ucret!), 'Eğitimden vazgeçtiğiniz yöneticinize bildirildi.') : setVazgec(true))}
         />
     ) : e.geriAlabilir ? (
         <ModalFooter onCancel={onKapat} cancelText={geriAl ? undefined : 'Kapat'} submitText="Onayı Geri Al" submitVariant={geriAl ? 'danger' : 'secondary'} disabled={geriAl && yazin(metin, 'Gerekçeyi', 10)} loading={mesgul} onSubmit={() => (geriAl ? karar('REDDET', 'Katılım onayı geri alındı.') : setGeriAl(true))} />
@@ -91,16 +100,26 @@ export default function EgitimAyrintisi({ kisi, id, onKapat, onDegisti }: { kisi
                         { label: 'Eğitimi Veren Kurum', value: e.provider ?? '-' },
                         { label: 'Tarih', value: <DateDisplay value={e.startDate} endDate={e.endDate} className="text-xs" /> },
                         { label: 'Süre', value: e.hours ? `${e.hours} saat` : '-' },
-                        ...(e.toplu && !e.belgeler.length ? [] : [{ label: 'Katılım Belgesi', value: e.belgeler.length ? e.belgeler.map(b => <Button key={b.id} size="sm" variant="ghost" className="-ml-3" leftIcon={<Download size={14} />} onClick={() => belgeIndir.ozluk(kisi, b.id).catch(h => showToast(getUserErrorMessage(h, 'Belge indirilemedi.'), 'error'))}>{b.ad}</Button>) : 'Yok' }]),
+                        ...ucretSatirlari(e),
+                        ...(!e.belgeler.length && (e.toplu || !egitimBitti(e.endDate)) ? [] : [{ label: 'Katılım Belgesi', value: e.belgeler.length ? e.belgeler.map(b => <Button key={b.id} size="sm" variant="ghost" className="-ml-3" leftIcon={<Download size={14} />} onClick={() => belgeIndir.ozluk(kisi, b.id).catch(h => showToast(getUserErrorMessage(h, 'Belge indirilemedi.'), 'error'))}>{b.ad}</Button>) : 'Yok' }]),
                         ...(e.description ? [{ label: e.status === EGITIM.KATILMADI ? 'Katılmama Nedeni' : 'Belge Olmamasının Nedeni', value: <span className="whitespace-pre-wrap">{e.description}</span>, colSpan: 2 as const }] : []),
-                        ...(e.kararNotu ? [{ label: 'Yönetici Notu', value: <span className="whitespace-pre-wrap">{e.kararNotu}</span>, colSpan: 2 as const }] : []),
+                        ...(e.kararNotu ? [{ label: e.status === EGITIM.IPTAL ? (e.kararVeren === e.sahibi ? 'Vazgeçme Nedeni' : 'İptal Gerekçesi') : e.status === EGITIM.RET ? 'Ret Nedeni' : 'Yönetici Notu', value: <span className="whitespace-pre-wrap">{e.kararNotu}</span>, colSpan: 2 as const }] : []),
                     ]} />
                     {talep && <IzinListesi baslik="Bu tarihlerdeki izin ve işleri" bos={e.isler.length ? null : 'İzni ya da işi yok'}>{isSatirlari(e.isler)}</IzinListesi>}
+                    {e.yilUcreti && <p className="text-xs text-slate-600">{e.yilUcreti.yil} yılında {e.sahibi} için {formatMoney(e.yilUcreti.kisi)}, ekibin tamamı için {formatMoney(e.yilUcreti.ekip)} eğitim ücreti onaylandı ya da ödendi. Bu talep bu tutarlara dahil değil.</p>}
+                    {e.kararVerebilir && e.status === EGITIM.KATILIM && !!e.ucret && !e.onayTarihi && <Alert variant="warning" title="Bu eğitimin ücreti için önceden onay alınmamış" />}
+                    {vazgec && (
+                        <>
+                            <FormTextarea label="Vazgeçme Nedeni" required rows={2} maxLength={1000} value={metin} onChange={x => setMetin(x.target.value)} />
+                            <UcretAlani soru="İade alınamayan ücret var mı?" etiket="İade Alınamayan Ücret" aciklama="KDV dahil" deger={ucret} onDegis={setUcret} />
+                        </>
+                    )}
                     {e.katilimBildirebilir && (
                         <>
-                            <RadioGroup name="katilim" label="Eğitime katıldınız mı?" value={katildi} onChange={v => { setKatildi(String(v)); setMetin(''); }} options={[{ value: 'EVET', label: 'Katıldım' }, { value: 'HAYIR', label: 'Katılmadım' }]} />
+                            <RadioGroup required name="katilim" label="Eğitime katıldınız mı?" value={katildi} onChange={v => { setKatildi(String(v)); setMetin(''); }} options={[{ value: 'EVET', label: 'Katıldım' }, { value: 'HAYIR', label: 'Katılmadım' }]} />
                             {katildi === 'EVET' && <FileUpload label="Katılım Belgesi" accept={BELGE_TURLERI} maxSizeMB={10} multiple={false} onFileSelect={d => setBelge(d?.[0])} />}
                             {katildi && !(katildi === 'EVET' && belge) && <FormTextarea label={katildi === 'EVET' ? 'Belge Yoksa Nedeni' : 'Katılmama Nedeni'} required={katildi === 'HAYIR'} helperText={katildi === 'EVET' ? 'En az 20 karakter' : undefined} rows={2} maxLength={1000} value={metin} onChange={x => setMetin(x.target.value)} />}
+                            {katildi && <UcretAlani soru="Şirket ücret ödedi mi?" etiket="Ödenen Ücret" aciklama={katildi === 'HAYIR' ? 'KDV dahil. İade alındıysa kalan tutarı yazın.' : undefined} deger={ucret} onDegis={setUcret} />}
                         </>
                     )}
                     {(e.kararVerebilir || geriAl) && <FormTextarea label={e.kararVerebilir ? 'Not' : 'Gerekçe'} helperText={e.kararVerebilir ? 'Reddederken nedenini en az 10 karakterle yazın.' : 'Eğitim saati kişinin yıllık toplamından düşer. En az 10 karakter yazın.'} rows={2} maxLength={1000} value={metin} onChange={x => setMetin(x.target.value)} />}

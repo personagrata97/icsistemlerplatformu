@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import UcretAlani, { ucretEksik, ucretMetni, ucretSatirlari } from '@/components/shared/ozluk/UcretAlani';
 import { useToast } from '@/components/Toast';
 import Checkbox from '@/components/ui/Checkbox';
 import DateDisplay from '@/components/ui/DateDisplay';
@@ -22,13 +23,14 @@ export default function KatilimPenceresi({ modul, egitim: e, onKapat, onKaydedil
     // Katılım girilmeden önce kimse işaretli gelmez, yönetici katılanları kendisi işaretler.
     const bekliyor = e.status === KATILIM_BEKLIYOR, ilk = bekliyor ? [] : e.katilimcilar.filter(k => k.durum !== EGITIM.KATILMADI).map(k => k.id);
     const [katilan, setKatilan] = useState(ilk);
+    const ilkUcret = ucretMetni(e.ucret ?? e.tahminiUcret), [ucret, setUcret] = useState(ilkUcret);
     const [mesgul, setMesgul] = useState(false);
-    const degisti = katilan.length !== ilk.length || katilan.some(k => !ilk.includes(k));
+    const degisti = ucret !== ilkUcret || katilan.length !== ilk.length || katilan.some(k => !ilk.includes(k));
 
     const kaydet = async () => {
         setMesgul(true);
         try {
-            await ekipApi.egitimKatilimi(modul, e.id, katilan);
+            await ekipApi.egitimKatilimi(modul, e.id, katilan, ucret!);
             showToast('Katılım kaydedildi.', 'success');
             onKapat();
             await onKaydedildi();
@@ -41,7 +43,7 @@ export default function KatilimPenceresi({ modul, egitim: e, onKapat, onKaydedil
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="lg" title="Ekip Eğitimi" altBaslik={e.name}
-            footer={e.katilimGirilebilir ? <ModalFooter onCancel={onKapat} submitText="Katılımı Kaydet" onSubmit={kaydet} loading={mesgul} disabled={!bekliyor && !degisti && DEGISIKLIK_YOK} /> : <ModalFooter onCancel={onKapat} cancelText="Kapat" />}
+            footer={e.katilimGirilebilir ? <ModalFooter onCancel={onKapat} submitText="Katılımı Kaydet" onSubmit={kaydet} loading={mesgul} disabled={ucretEksik(ucret) || (!bekliyor && !degisti && DEGISIKLIK_YOK)} /> : <ModalFooter onCancel={onKapat} cancelText="Kapat" />}
         >
             <div className="space-y-4">
                 {e.status === EGITIM.IPTAL
@@ -50,7 +52,9 @@ export default function KatilimPenceresi({ modul, egitim: e, onKapat, onKaydedil
                 <DetailMetaGrid items={[
                     { label: 'Eğitimi Veren Kurum', value: e.provider ?? '-' }, { label: 'Tarih', value: <DateDisplay value={e.startDate} endDate={e.endDate} className="text-xs" /> },
                     { label: 'Süre', value: e.hours ? `${e.hours} saat` : '-' }, { label: 'Durum', value: <StatusBadge value={e.status} size="sm" /> },
+                    ...ucretSatirlari(e),
                 ]} />
+                {e.katilimGirilebilir && <UcretAlani soru="Şirket ücret ödedi mi?" etiket="Ödenen Toplam Ücret" aciklama="Bütün katılımcılar için, KDV dahil" deger={ucret} onDegis={setUcret} />}
                 <div>
                     <div className="flex items-center justify-between gap-3 text-xs">
                         <p className="font-semibold text-slate-700">{e.katilimGirilebilir ? 'Katılanları işaretleyin' : 'Katılımcılar'}</p>

@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { yetkiliMi } from '../auth/permission.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { PrismaService } from '../common/prisma.service';
-import { EGITIM, EGITIM_KANITI, gorunenDurum, gunSonu, KENDI_SILEBILIR, SERTIFIKA_KANITI } from './egitim';
+import { EGITIM, EGITIM_KANITI, gorunenDurum, gunSonu, KENDI_SILEBILIR, SERTIFIKA_KANITI, tutar, ucretiOnayli } from './egitim';
 import { EkipService } from './ekip.service';
 import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
 import { type DeneyimDto, GECICI_GOREV, type GorevDto, type OgrenimDto, type SertifikaDto } from './ozluk.dto';
@@ -27,7 +27,7 @@ export class OzlukService {
     async oku(kisi: string, user: any) {
         const { id, kendisi } = await this.kimin(kisi, user), kosul = { where: { userId: id, isDeleted: false } }, yil = new Date().getUTCFullYear();
         const [egitimler, sertifikalar, deneyimler, ogrenimler, gorevler] = await Promise.all([
-            this.prisma.userTraining.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, description: true, batchId: true } }),
+            this.prisma.userTraining.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, description: true, batchId: true, tahminiUcret: true, ucret: true, onayTarihi: true } }),
             this.prisma.userCertificate.findMany({ ...kosul, orderBy: { created_at: 'desc' }, select: { id: true, name: true, provider: true, date: true } }),
             this.prisma.userExperience.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, companyName: true, position: true, department: true, startDate: true, endDate: true, isCurrent: true, description: true } }),
             this.prisma.userEducation.findMany({ ...kosul, orderBy: { graduationYear: 'desc' }, select: { id: true, schoolName: true, faculty: true, department: true, degree: true, graduationYear: true } }),
@@ -36,7 +36,7 @@ export class OzlukService {
         const belgeler = new Map((await this.prisma.evidence.findMany({ where: { kaynakTuru: { in: [SERTIFIKA_KANITI, EGITIM_KANITI] }, kaynakId: { in: [...sertifikalar, ...egitimler].map(k => k.id) } }, select: { id: true, ad: true, kaynakId: true } })).map(({ kaynakId, ...b }) => [kaynakId, b]));
         const saat = (durum: string) => egitimler.filter(e => e.status === durum && e.endDate.getUTCFullYear() === yil).reduce((t, e) => t + (e.hours ?? 0), 0);
         return {
-            egitimler: egitimler.map(({ batchId, ...e }) => ({ ...e, status: gorunenDurum(e), kurumAtadi: !!batchId, belge: belgeler.get(e.id) ?? null, degistirilebilir: !batchId && (!kendisi || KENDI_SILEBILIR.includes(e.status)) })), sertifikalar: sertifikalar.map(x => ({ ...x, belge: belgeler.get(x.id) ?? null })), deneyimler, ogrenimler, gorevler,
+            egitimler: egitimler.map(({ batchId, onayTarihi, ...e }) => ({ ...e, tahminiUcret: tutar(e.tahminiUcret), ucret: tutar(e.ucret), silinebilir: !kendisi || !ucretiOnayli({ ...e, onayTarihi }), status: gorunenDurum(e), kurumAtadi: !!batchId, belge: belgeler.get(e.id) ?? null, degistirilebilir: !batchId && (!kendisi || KENDI_SILEBILIR.includes(e.status)) })), sertifikalar: sertifikalar.map(x => ({ ...x, belge: belgeler.get(x.id) ?? null })), deneyimler, ogrenimler, gorevler,
             egitimOzeti: { yil, tamamlanan: saat(EGITIM.TAMAM), planlanan: saat(EGITIM.PLANLANDI), hedef: getActiveGovernanceConfig().samplingAndRisk.annualCpeTargetHours },
         };
     }

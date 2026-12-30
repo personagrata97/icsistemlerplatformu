@@ -3,7 +3,7 @@ import React from 'react';
 import { Trash2, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import { yazin } from '@/lib/kapali';
+import { eksikler, yazin, type KapaliNeden } from '@/lib/kapali';
 
 interface ConfirmModalProps {
     isOpen: boolean;
@@ -24,6 +24,8 @@ interface ConfirmModalProps {
     reason?: string;
     reasonPlaceholder?: string;
     onReasonChange?: (val: string) => void;
+    /** Penceredeki ek alan eksikse nedeni */
+    disabled?: KapaliNeden;
     children?: React.ReactNode;
 }
 
@@ -44,6 +46,7 @@ export default function ConfirmModal({
     reason = '',
     reasonPlaceholder,
     onReasonChange,
+    disabled,
     children
 }: ConfirmModalProps) {
     const modalType = type || variant;
@@ -72,7 +75,7 @@ export default function ConfirmModal({
             isOpen={isOpen}
             onClose={onClose}
             title={title}
-            size="sm"
+            size={children ? 'md' : 'sm'}
             footer={
                 <div className="flex gap-2 w-full">
                     <Button
@@ -89,7 +92,7 @@ export default function ConfirmModal({
                         className="flex-1"
                         onClick={onConfirm}
                         isLoading={isLoading}
-                        disabled={requireReason && yazin(reason, 'Gerekçeyi', 10)}
+                        disabled={eksikler(requireReason && yazin(reason, 'Gerekçeyi', 10), disabled)}
                     >
                         {confirmText}
                     </Button>

@@ -1,3 +1,4 @@
+import { tl } from '../common/tutar';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -11,7 +12,6 @@ import { bosDegilseSayi, ozKaynak, pozisyonaCevir } from './portfoy';
 /** YYYY-MM-DD gününün başı */
 export const gunBasi = (tarih: string) => new Date(`${tarih.slice(0, 10)}T00:00:00.000Z`);
 const yaz = (d: Date) => gunAnahtari(d).split('-').reverse().join('.');
-const tl = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} TL`;
 
 const ileri = (tarih: string) => gunAnahtari(gunBasi(tarih)) > gunAnahtari(new Date());
 

@@ -1,3 +1,4 @@
+import { tl } from '../../../common/tutar';
 import { ContractPeriodParameters, resolveContractPeriodParameters } from '../../savings-finance-rules';
 import { gunAnahtari, isGunuFarki, Tatiller } from '../../../common/is-gunu';
 import { aktifMi, ASGARI_GRUP_DOLULUGU, KONUT_AZAMI_VADE, riskGrubuAnahtari, TASIT_AZAMI_VADE, vadeSiniri } from '../../../common/sozlesme-kurallari';
@@ -111,7 +112,6 @@ const KAPSAM_DISI: KuralSonucu = { durum: 'KAPSAM_DISI' };
 const aykiri = (aciklama: string): KuralSonucu => ({ durum: 'AYKIRI', aciklama });
 const eksik = (...eksikAlanlar: string[]): KuralSonucu => ({ durum: 'VERI_EKSIK', eksikAlanlar });
 
-const tl = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} TL`;
 const yuzde = (n: number) => `%${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
 
 export const KONU_ETIKETLERI: Record<string, string> = { KONUT: 'Konut', CATILI_IS_YERI: 'Çatılı İş Yeri', TASIT: 'Taşıt' };

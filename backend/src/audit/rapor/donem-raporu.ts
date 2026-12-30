@@ -7,6 +7,9 @@ import { DENETIM } from '../denetim-durumu';
 import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
 import { tarihYaz } from '../../common/tarih';
+import { tl } from '../../common/tutar';
+import { EGITIM } from '../../ekip/egitim';
+import { donemEgitimleri, ucretToplami } from '../../ekip/egitim-ucreti';
 import { evreniHesapla } from '../evren/evren-hesabi';
 
 /** Dönem raporlarının içeriği. Çizim belge motorundadır; burada yalnızca hangi verinin hangi sırayla yazılacağı vardır. */
@@ -77,6 +80,19 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
             b.tablo({
                 kolonlar: [{ ad: 'Personel', hiza: 'left' }, 'Saat', 'Pay'],
                 satirlar: [...saat].sort((x, y) => y[1] - x[1]).map(([ad, s]) => [ad, s.toLocaleString('tr-TR', { maximumFractionDigits: 1 }), yuzde(s, toplamSaat)]),
+            });
+        }
+        const egitimler = (await donemEgitimleri(p, 'AUDIT', i.bas, i.son)).filter(e => e.status === EGITIM.TAMAM || e.harcanan), ucret = ucretToplami(egitimler, 'harcanan');
+        if (egitimler.length) {
+            const verilen = egitimler.reduce((t, e) => t + e.katilan * (e.hours ?? 0), 0);
+            b.baslik('Mesleki Eğitim');
+            b.sayilar([
+                { ad: 'Tamamlanan eğitim', deger: egitimler.filter(e => e.katilan).length, renk: 'yesil' }, { ad: 'Eğitim saati', deger: verilen.toLocaleString('tr-TR'), renk: 'mavi' },
+                { ad: 'Katılan personel', deger: new Set(egitimler.flatMap(e => e.katilimcilar.filter(k => k.status === EGITIM.TAMAM).map(k => k.userId))).size, renk: 'mavi' }, { ad: 'Ödenen ücret', deger: tl(ucret), renk: 'gri' },
+            ]);
+            b.tablo({
+                kolonlar: [{ ad: 'Eğitim', hiza: 'left' }, 'Başlangıç', 'Bitiş', 'Katılan', 'Süre (Saat)', DURUM, 'Ücret'],
+                satirlar: egitimler.map(e => [[e.name, e.provider], tarihYaz(e.startDate), tarihYaz(e.endDate), e.katilan, e.hours, e.status, e.ucret === null ? null : tl(Number(e.ucret))]),
             });
         }
     },

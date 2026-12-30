@@ -18,10 +18,10 @@ export interface EkipUyesi {
 export interface EkipKisisi { id: string; displayName: string; title: string | null; department: string | null; photoUrl: string | null; isActive: boolean; roller: string[]; rolKodlari: string[] }
 
 type KisiOzeti = { id: string; displayName: string; title: string | null };
-export interface EgitimDurumu extends KisiOzeti { photoUrl: string | null; sertifikalar: string[]; tamamlanan: number; planlanan: number; oncekiYil: number }
+export interface EgitimDurumu extends KisiOzeti { photoUrl: string | null; sertifikalar: string[]; tamamlanan: number; planlanan: number; oncekiYil: number; ucret: number | null }
 export interface EgitimKatilimcisi extends KisiOzeti { durum: string; egitimId: string }
-export interface EkipEgitimi { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; toplu: boolean; duzenlenebilir: boolean; katilimGirilebilir: boolean; kararBekliyor: boolean; katilimcilar: EgitimKatilimcisi[] }
-export interface EgitimAtamasi { name: string; provider: string; startDate: string; endDate: string; hours: string; katilimcilar: string[] }
+export interface EkipEgitimi { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; tahminiUcret: number | null; ucret: number | null; toplu: boolean; duzenlenebilir: boolean; katilimGirilebilir: boolean; kararBekliyor: boolean; katilimcilar: EgitimKatilimcisi[] }
+export interface EgitimAtamasi { name: string; provider: string; startDate: string; endDate: string; hours: string; ucret: string; katilimcilar: string[] }
 
 export interface EgitimCakismasi extends IzindekiIs { kisi: string }
 
@@ -56,9 +56,9 @@ export const ekipApi = {
     yetkinlikler: (m: YetkinlikModulu) => cagir<{ alanlar: YetkinlikAlani[]; ekip: PersonelYetkinligi[] }>(`ekip/${m}/yetkinlikler`, 'Yetkinlikler okunamadı.'),
     yetkinlikGecmisi: (m: YetkinlikModulu, id: string) => cagir<YetkinlikKaydi[]>(`ekip/${m}/${id}/yetkinlikler`, 'Değerlendirme geçmişi okunamadı.'),
     yetkinlikKaydet: (m: YetkinlikModulu, id: string, puanlar: { alan: string; puan: number }[], gerekce: string) => cagir(`ekip/${m}/${id}/yetkinlikler`, 'Değerlendirme kaydedilemedi.', 'PUT', { puanlar, gerekce }),
-    egitimler: (m: EkipModulu, yil: number) => cagir<{ hedef: number | null; kisiler: EgitimDurumu[]; egitimler: EkipEgitimi[] }>(`ekip/${m}/egitimler?yil=${yil}`, 'Eğitimler okunamadı.'),
+    egitimler: (m: EkipModulu, yil: number) => cagir<{ hedef: number | null; kisiler: EgitimDurumu[]; egitimler: EkipEgitimi[]; ucretler: { harcanan: number; planlanan: number; oncekiYil: number } | null }>(`ekip/${m}/egitimler?yil=${yil}`, 'Eğitimler okunamadı.'),
     egitimKaydet: (m: EkipModulu, egitim: EgitimAtamasi, id?: string) => cagir(`ekip/${m}/egitimler${id ? `/${id}` : ''}`, 'Eğitim kaydedilemedi.', id ? 'PUT' : 'POST', egitim),
     egitimCakismalari: (m: EkipModulu, sorgu: { katilimcilar: string[]; startDate: string; endDate: string; haric?: string }) => cagir<EgitimCakismasi[]>(`ekip/${m}/egitimler/cakismalar`, 'Çakışmalar okunamadı.', 'POST', sorgu),
-    egitimKatilimi: (m: EkipModulu, id: string, katilanlar: string[]) => cagir(`ekip/${m}/egitimler/${id}/katilim`, 'Katılım kaydedilemedi.', 'PUT', { katilanlar }),
-    egitimIptal: (m: EkipModulu, id: string, gerekce: string) => cagir(`ekip/${m}/egitimler/${id}`, 'Eğitim iptal edilemedi.', 'DELETE', { gerekce }),
+    egitimKatilimi: (m: EkipModulu, id: string, katilanlar: string[], ucret: string) => cagir(`ekip/${m}/egitimler/${id}/katilim`, 'Katılım kaydedilemedi.', 'PUT', { katilanlar, ucret }),
+    egitimIptal: (m: EkipModulu, id: string, gerekce: string, ucret?: string) => cagir(`ekip/${m}/egitimler/${id}`, 'Eğitim iptal edilemedi.', 'DELETE', { gerekce, ucret }),
 };

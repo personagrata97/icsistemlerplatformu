@@ -2077,6 +2077,8 @@ model UserTraining {
   kararVeren  String? // Katılıma ya da ret ve iptale karar veren yönetici
   kararTarihi DateTime?
   kararNotu   String?
+  tahminiUcret Decimal? // Onaya sunulan ücret, KDV dahil TL. 0: şirkete ücreti yok, boş: eski kayıt
+  ucret       Decimal? // Ödenen ve iade alınmayan ücret
   isDeleted   Boolean        @default(false)
   deletedAt   DateTime?
   deletedById String?
@@ -2116,6 +2118,8 @@ model TrainingBatch {
   hours             Int?
   status            String         @default("Planlandı")
   cancellationNotes String?
+  tahminiUcret      Decimal? // Bütün katılımcılar için toplam, KDV dahil TL
+  ucret             Decimal?
   modul             String         @default("AUDIT")
   created_at        DateTime       @default(now())
   updated_at        DateTime       @updatedAt

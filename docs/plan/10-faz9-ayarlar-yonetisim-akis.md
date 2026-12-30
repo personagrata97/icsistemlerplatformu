@@ -130,6 +130,7 @@ Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örn
 - [x] Çıkar çatışması bildiren kişi ilgili birimi seçer. Karar verilene kadar yalnızca o birimin denetimleri kapanır. Görev alamaz kararı temiz beyanla ya da yıl değişince kalkmaz.
 - [x] Müdür de beyan verir. Kararını beyan inceleme yetkisi olan başka bir kişi verir, böyle biri yoksa sistem yöneticisi uyarılır.
 - [x] Eğitim akışı aynı ölçüyle elden geçirilir. Gidilecek eğitim önce talep edilir, biten eğitimde katılım belgesiyle bildirilir, ikisine de yönetici karar verir. Ekip eğitiminde katılanları yönetici kaydeder. Yıllık saate yalnızca onaylanan katılım sayılır.
+- [x] Eğitim ücreti: talepte tahmini tutar yazılır, yönetici yılın toplamıyla birlikte görerek onaylar. Eğitim bitince ödenen tutar girilir, tahminden farkı görünür. Ücreti onaylanan eğitim kişi tarafından silinemez, vazgeçilir. İptal edilen ve katılınmayan eğitimin iade alınmayan ücreti harcamada kalır. Ekip eğitiminin ücreti bir kez sayılır. Yılın toplamı ekip ekranında ve Faaliyet Raporunda yer alır.
 
 ### Y-17 Denetim Kuralları: görev yasakları ve beyan (yapıldı, 30.12.2026)
 

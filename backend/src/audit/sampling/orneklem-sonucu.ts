@@ -1,3 +1,4 @@
+import { tl } from '../../common/tutar';
 import { nitelikOrneklemBuyuklugu, nitelikUstSinir, parasalBirimOrneklemBuyuklugu, parasalDegerlendir } from './sampling-math';
 import type { SecimKurali } from './sampling-selection';
 import type { OrneklemeYontemi } from './yontemler';
@@ -49,7 +50,6 @@ export interface OrneklemSonucu {
 
 const adet = (n: number) => n.toLocaleString('tr-TR');
 const yuzde = (oran: number) => `%${(oran * 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
-const tl = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} TL`;
 /** Yuvarlama kararı tersine çevirmesin diye üst sınır yukarı yuvarlanır. */
 const yukari = (oran: number) => Math.ceil(oran * 10000 - 1e-6) / 10000;
 

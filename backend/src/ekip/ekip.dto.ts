@@ -1,7 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { Matches } from 'class-validator';
 import { Eposta, EvetHayir, Kimlik, Kimlikler, Liste, Metin, Sayi, Secenek, Tarih } from '../common/alanlar';
-import { EgitimDto } from './ozluk.dto';
+import { EgitimDto, GerekceDto } from './ozluk.dto';
 
 export const KullaniciAdi = () => applyDecorators(
     Metin('Kullanıcı adı', { zorunlu: true, enAz: 3, enFazla: 60 }),
@@ -37,6 +37,7 @@ export class EgitimAtamasiDto extends EgitimDto {
 }
 export class KatilanlarDto {
     @Kimlikler('Katılanlar') katilanlar: string[];
+    @Sayi('Ödenen ücret', { zorunlu: true, enCok: 100_000_000 }) ucret: number;
 }
 export class EgitimCakismasiDto {
     @Kimlikler('Katılımcılar', { zorunlu: true }) katilimcilar: string[];
@@ -44,9 +45,13 @@ export class EgitimCakismasiDto {
     @Tarih('Bitiş tarihi', { zorunlu: true }) endDate: string;
     @Kimlik('Eğitim') haric?: string;
 }
-/** Kişinin kendi eğitimi için katılım bildirimi */
+export class EgitimIptaliDto extends GerekceDto {
+    @Sayi('Ödenen ücret', { enCok: 100_000_000 }) ucret?: number;
+}
+/** Kişinin kendi eğitimi için katılım bildirimi. Eğitim bitmeden yalnızca vazgeçtiği bildirilir. */
 export class KatilimDto {
     @EvetHayir('Katılım', { zorunlu: true }) katildi: boolean;
+    @Sayi('Ödenen ücret', { zorunlu: true, enCok: 100_000_000 }) ucret: number;
     @Metin('Açıklama', { enFazla: 1000 }) aciklama?: string | null;
 }
 export class EgitimKarariDto {

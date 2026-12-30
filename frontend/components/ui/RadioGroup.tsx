@@ -16,6 +16,7 @@ interface RadioGroupProps {
     value: string;
     onChange: (value: string) => void;
     label?: string;
+    required?: boolean;
     direction?: 'horizontal' | 'vertical';
     /** Her seçenek kendi kutusunda; açıklaması uzun seçenekler için. Sayı, yan yana kaç kutu olduğudur. */
     kart?: boolean | 3;
@@ -28,6 +29,7 @@ export default function RadioGroup({
     value,
     onChange,
     label,
+    required,
     direction = 'vertical',
     kart = false,
     className = ''
@@ -35,7 +37,7 @@ export default function RadioGroup({
     const kimlik = useId();
     return (
         <div className={`space-y-2 ${className}`}>
-            {label && <FieldLabel label={label} />}
+            {label && <FieldLabel label={label} required={required} />}
             <div className={kart ? `grid grid-cols-1 ${kart === 3 ? 'gap-2 sm:grid-cols-3' : 'gap-3 sm:grid-cols-2'}` : `flex ${direction === 'horizontal' ? 'flex-row flex-wrap gap-x-6 gap-y-2' : 'flex-col gap-2'}`}>
                 {options.map((option) => (
                     <label

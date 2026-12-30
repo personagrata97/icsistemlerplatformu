@@ -9,7 +9,7 @@ export const GECICI_GOREV = 'Geçici Görevlendirme';
 export const GOREV_TURLERI = ['Terfi', 'Atama', GECICI_GOREV];
 
 export interface OzlukBelgesi { id: string; ad: string }
-export interface Egitim { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; description: string | null; kurumAtadi: boolean; belge: OzlukBelgesi | null; degistirilebilir: boolean }
+export interface Egitim { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; description: string | null; kurumAtadi: boolean; belge: OzlukBelgesi | null; tahminiUcret: number | null; ucret: number | null; degistirilebilir: boolean; silinebilir: boolean }
 export interface Sertifika { id: string; name: string; provider: string | null; date: string | null; belge: OzlukBelgesi | null }
 export interface Deneyim { id: string; companyName: string; position: string; department: string | null; startDate: string; endDate: string | null; isCurrent: boolean; description: string | null }
 export interface Ogrenim { id: string; schoolName: string; faculty: string | null; department: string; degree: string | null; graduationYear: number | null }

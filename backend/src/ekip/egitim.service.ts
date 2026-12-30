@@ -9,8 +9,9 @@ import { NotificationService } from '../common/notification/notification.service
 import { PrismaService } from '../common/prisma.service';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { donemYaz } from '../common/tarih';
-import { EGITIM, EGITIM_KANITI, egitimBilgisi, egitimBitti, gorunenDurum, KARAR_BEKLEYEN_EGITIM, KENDI_SILEBILIR, SERTIFIKA_KANITI } from './egitim';
-import type { EgitimAtamasiDto, EgitimKarariDto, KatilimDto } from './ekip.dto';
+import { EGITIM, EGITIM_KANITI, egitimBilgisi, egitimBitti, gorunenDurum, KARAR_BEKLEYEN_EGITIM, KENDI_SILEBILIR, SERTIFIKA_KANITI, tutar, ucretBilgisi, ucretiOnayli, ucretYaz } from './egitim';
+import { kisininUcreti, ucretToplami, yilinEgitimleri } from './egitim-ucreti';
+import type { EgitimAtamasiDto, EgitimIptaliDto, EgitimKarariDto, KatilimDto } from './ekip.dto';
 import { type EkipModulu, EkipService } from './ekip.service';
 import { GECERLI_IZIN, IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
 import type { EgitimDto } from './ozluk.dto';
@@ -19,9 +20,11 @@ import { OzlukService } from './ozluk.service';
 const KISI = { select: { id: true, displayName: true, title: true } } as const;
 const KISISEL = {
     id: true, userId: true, batchId: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, description: true, created_at: true,
-    onaylayan: true, onayTarihi: true, katilimTarihi: true, kararVeren: true, kararTarihi: true, kararNotu: true, user: KISI,
+    onaylayan: true, onayTarihi: true, katilimTarihi: true, kararVeren: true, kararTarihi: true, kararNotu: true, tahminiUcret: true, ucret: true, user: KISI,
 } as const satisfies Prisma.UserTrainingSelect;
 type AsamaBilgisi = { status: string; description: string | null; onaylayan?: string | null; onayTarihi?: Date | null; katilimTarihi: Date | null; kararVeren: string | null; kararTarihi: Date | null; kararNotu: string | null };
+/** İletilerde adı geçen eğitim */
+type IletidekiEgitim = Parameters<typeof ucretYaz>[0] & { id: string; name: string; startDate: Date; endDate: Date };
 const HATIRLATMA_GUNU = 2;
 const gunu = (t: Date) => donemYaz(t, t);
 
@@ -50,25 +53,29 @@ export class EgitimService implements OnModuleInit {
         const kayitlar = await this.prisma.userTraining.findMany({
             // Eğitim, bittiği yıla sayılır.
             where: { userId: { in: uyeler.map(u => u.id) }, isDeleted: false, endDate: { gte: new Date(Date.UTC(yil - 1, 0, 1)), lt: new Date(Date.UTC(yil + 1, 0, 1)) } }, orderBy: { startDate: 'desc' },
-            select: { id: true, userId: true, batchId: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, user: KISI, batch: { select: { modul: true, status: true } } },
+            select: { id: true, userId: true, batchId: true, name: true, provider: true, startDate: true, endDate: true, hours: true, status: true, tahminiUcret: true, ucret: true, user: KISI, batch: { select: { modul: true, status: true, tahminiUcret: true, ucret: true } } },
         });
         const saat = (id: string, y: number, durum: string) => kayitlar.filter(k => k.userId === id && k.status === durum && k.endDate.getUTCFullYear() === y).reduce((t, k) => t + (k.hours ?? 0), 0);
+        const [buYil, gecenYil] = yonetici ? await Promise.all([yil, yil - 1].map(y => yilinEgitimleri(this.prisma, modul, y))) : [null, null];
         const egitimler = new Map<string, any>();
         for (const { userId, user: kisi, batch, batchId, ...k } of kayitlar) {
             if (k.endDate.getUTCFullYear() !== yil) continue;
             const id = batchId ?? k.id, mevcut = egitimler.get(id), katilimci = { ...kisi, durum: gorunenDurum(k), egitimId: k.id };
             if (mevcut) { mevcut.katilimcilar.push(katilimci); continue; }
             const status = gorunenDurum({ ...k, status: batch?.status ?? k.status }), bizim = yonetici && batch?.modul === modul && status !== EGITIM.IPTAL;
-            egitimler.set(id, { ...k, id, status, toplu: !!batchId, duzenlenebilir: bizim, katilimGirilebilir: bizim && egitimBitti(k), kararBekliyor: yonetici && !batchId && userId !== user.id && KARAR_BEKLEYEN_EGITIM.includes(k.status), katilimcilar: [katilimci] });
+            // Ekip eğitiminin toplam ücretini yalnızca yönetici görür.
+            const ucretli = batchId ? (yonetici ? batch : null) : k;
+            egitimler.set(id, { ...k, tahminiUcret: tutar(ucretli?.tahminiUcret ?? null), ucret: tutar(ucretli?.ucret ?? null), id, status, toplu: !!batchId, duzenlenebilir: bizim, katilimGirilebilir: bizim && egitimBitti(k), kararBekliyor: yonetici && !batchId && userId !== user.id && KARAR_BEKLEYEN_EGITIM.includes(k.status), katilimcilar: [katilimci] });
         }
         return {
             // Yıllık eğitim saati hedefi yalnızca Teftiş parametrelerinde tanımlıdır.
             hedef: modul !== 'AUDIT' ? null : getActiveGovernanceConfig().samplingAndRisk.annualCpeTargetHours,
             kisiler: uyeler.map(u => ({
                 id: u.id, displayName: u.displayName, title: u.title, photoUrl: u.photoUrl, sertifikalar: u.sertifikalar,
-                tamamlanan: saat(u.id, yil, EGITIM.TAMAM), planlanan: saat(u.id, yil, EGITIM.PLANLANDI), oncekiYil: saat(u.id, yil - 1, EGITIM.TAMAM),
+                tamamlanan: saat(u.id, yil, EGITIM.TAMAM), planlanan: saat(u.id, yil, EGITIM.PLANLANDI), oncekiYil: saat(u.id, yil - 1, EGITIM.TAMAM), ucret: buYil && kisininUcreti(buYil, u.id),
             })),
             egitimler: [...egitimler.values()],
+            ucretler: buYil && { harcanan: ucretToplami(buYil, 'harcanan'), planlanan: ucretToplami(buYil, 'planlanan'), oncekiYil: ucretToplami(gecenYil!, 'harcanan') },
         };
     }
 
@@ -94,7 +101,7 @@ export class EgitimService implements OnModuleInit {
         await this.mukerrerMi(kisiler, bilgi);
         const durumlar = await this.katilimDurumlari(modul, kisiler, kisiler, user);
         const { id } = await this.prisma.trainingBatch.create({
-            data: { ...bilgi, modul, status: bitti ? EGITIM.TAMAM : EGITIM.PLANLANDI, trainings: { create: kisiler.map(userId => ({ ...bilgi, userId, ...(bitti ? durumlar(userId) : { status: EGITIM.PLANLANDI }) })) } }, select: { id: true },
+            data: { ...bilgi, ...ucretBilgisi(dto.ucret, bitti), modul, status: bitti ? EGITIM.TAMAM : EGITIM.PLANLANDI, trainings: { create: kisiler.map(userId => ({ ...bilgi, userId, ...(bitti ? durumlar(userId) : { status: EGITIM.PLANLANDI }) })) } }, select: { id: true },
         });
         await this.duyur(kisiler.filter(k => k !== user.id), modul, bitti ? 'Eğitiminiz kaydedildi' : 'Eğitim atandı', `${bilgi.name}, ${donemYaz(bilgi.startDate, bilgi.endDate)}.`);
         return { id };
@@ -109,7 +116,7 @@ export class EgitimService implements OnModuleInit {
         const yeniden = egitim.status === EGITIM.TAMAM && !egitimBitti(bilgi), status = yeniden ? EGITIM.PLANLANDI : egitim.status, durumlar = await this.katilimDurumlari(modul, eklenen, eklenen, user);
         const tarihDegisti = +egitim.startDate !== +bilgi.startDate || +egitim.endDate !== +bilgi.endDate;
         await this.prisma.$transaction([
-            this.prisma.trainingBatch.update({ where: { id }, data: { ...bilgi, status } }),
+            this.prisma.trainingBatch.update({ where: { id }, data: { ...bilgi, ...ucretBilgisi(dto.ucret, egitimBitti(bilgi)), status } }),
             this.prisma.userTraining.updateMany({ where: { batchId: id, isDeleted: false, userId: { in: cikan } }, data: { isDeleted: true, deletedAt: new Date(), deletedById: user.id, deleteReason: 'Katılımcı listesinden çıkarıldı' } }),
             this.prisma.userTraining.updateMany({ where: { batchId: id, isDeleted: false, userId: { in: kalan } }, data: { ...bilgi, ...(yeniden && { status, kararVeren: null, kararTarihi: null, kararNotu: null }) } }),
             ...eklenen.map(userId => this.prisma.userTraining.create({ data: { ...bilgi, userId, batchId: id, ...(status === EGITIM.TAMAM ? durumlar(userId) : { status }) } })),
@@ -121,11 +128,12 @@ export class EgitimService implements OnModuleInit {
         return { id };
     }
 
-    async iptal(modul: EkipModulu, id: string, gerekce: string | undefined, user: any) {
+    async iptal(modul: EkipModulu, id: string, { gerekce, ucret }: EgitimIptaliDto, user: any) {
         const egitim = await this.bul(modul, id);
         if (!gerekce?.trim()) throw new BadRequestException('İptal gerekçesini yazın.');
+        if (ucret == null && tutar(egitim.ucret ?? egitim.tahminiUcret)) throw new BadRequestException('İade alınmayan ücreti yazın.');
         await this.prisma.$transaction([
-            this.prisma.trainingBatch.update({ where: { id }, data: { status: EGITIM.IPTAL, cancellationNotes: gerekce.trim() } }),
+            this.prisma.trainingBatch.update({ where: { id }, data: { status: EGITIM.IPTAL, cancellationNotes: gerekce.trim(), ucret: ucret ?? 0 } }),
             this.prisma.userTraining.updateMany({ where: { batchId: id, isDeleted: false }, data: { status: EGITIM.IPTAL, kararVeren: user.displayName, kararTarihi: new Date(), kararNotu: gerekce.trim() } }),
         ]);
         await this.duyur(egitim.trainings.map(t => t.userId).filter(k => k !== user.id), modul, 'Eğitim iptal edildi', `${egitim.name}, ${donemYaz(egitim.startDate, egitim.endDate)}. Gerekçe: ${gerekce.trim()}`);
@@ -133,20 +141,20 @@ export class EgitimService implements OnModuleInit {
     }
 
     /** Biten eğitime kimlerin katıldığı. Yanlış girilen katılım aynı pencereden düzeltilir. */
-    async katilimYaz(modul: EkipModulu, id: string, katilanlar: string[], user: any) {
+    async katilimYaz(modul: EkipModulu, id: string, katilanlar: string[], ucret: number, user: any) {
         const egitim = await this.bul(modul, id), kisiler = egitim.trainings.map(t => t.userId);
         if (!egitimBitti(egitim)) throw new BadRequestException(`Katılım, eğitimin son günü olan ${gunu(egitim.endDate)} tarihinden itibaren kaydedilir.`);
         if (katilanlar.some(k => !kisiler.includes(k))) throw new BadRequestException('Katılanları bu eğitimin katılımcılarından seçin.');
         const durumlar = await this.katilimDurumlari(modul, kisiler, katilanlar, user);
         const degisen = egitim.trainings.filter(t => { const yeni = durumlar(t.userId).status; return t.status !== yeni && !(t.status === EGITIM.TAMAM && yeni === EGITIM.KATILIM); });
         await this.prisma.$transaction([
-            this.prisma.trainingBatch.update({ where: { id }, data: { status: EGITIM.TAMAM } }),
+            this.prisma.trainingBatch.update({ where: { id }, data: { status: EGITIM.TAMAM, ucret } }),
             ...degisen.map(t => this.prisma.userTraining.update({ where: { id: t.id }, data: durumlar(t.userId) })),
         ]);
         const donem = `${egitim.name}, ${donemYaz(egitim.startDate, egitim.endDate)}.`, olan = (s: string) => degisen.filter(t => durumlar(t.userId).status === s && t.userId !== user.id).map(t => t.userId);
         await this.duyur(olan(EGITIM.KATILMADI), modul, 'Eğitime katılmadığınız kaydedildi', donem, 'warning');
         const kendisi = degisen.find(t => t.userId === user.id && durumlar(user.id).status === EGITIM.KATILIM);
-        if (kendisi) await this.onayaDuyur(user.id, user.displayName, { ...egitim, id: kendisi.id, status: EGITIM.KATILIM });
+        if (kendisi) await this.onayaDuyur(user.id, user.displayName, { ...egitim, tahminiUcret: null, ucret: null, id: kendisi.id, status: EGITIM.KATILIM });
         return { id };
     }
 
@@ -160,7 +168,7 @@ export class EgitimService implements OnModuleInit {
     }
 
     private async bul(modul: EkipModulu, id: string) {
-        const egitim = await this.prisma.trainingBatch.findFirst({ where: { id, modul }, select: { name: true, status: true, startDate: true, endDate: true, trainings: { where: { isDeleted: false }, select: { id: true, userId: true, status: true } } } });
+        const egitim = await this.prisma.trainingBatch.findFirst({ where: { id, modul }, select: { name: true, status: true, startDate: true, endDate: true, tahminiUcret: true, ucret: true, trainings: { where: { isDeleted: false }, select: { id: true, userId: true, status: true } } } });
         if (!egitim) throw new NotFoundException('Eğitim bulunamadı.');
         if (egitim.status === EGITIM.IPTAL) throw new BadRequestException('İptal edilen eğitim değiştirilemez.');
         return egitim;
@@ -179,7 +187,7 @@ export class EgitimService implements OnModuleInit {
         const { id: userId, kendisi } = await this.ozluk.kimin(kisi, user), bilgi = egitimBilgisi(dto);
         await this.mukerrerMi([userId], bilgi);
         const yoneticileri = await this.yoneticiler(userId), gecis = this.ilkDurum(bilgi, dto, dosya, kendisi, yoneticileri.length > 0, user);
-        const kayit = await this.prisma.userTraining.create({ data: { ...bilgi, ...gecis, userId }, select: KISISEL });
+        const kayit = await this.prisma.userTraining.create({ data: { ...bilgi, ...ucretBilgisi(dto.ucret, egitimBitti(bilgi)), ...gecis, userId }, select: KISISEL });
         if (dosya) {
             try { await this.kanitlar.ekle(EGITIM_KANITI, kayit.id, dosya, {}, user); } catch (e) { await this.prisma.userTraining.delete({ where: { id: kayit.id } }); throw e; }
         }
@@ -197,30 +205,31 @@ export class EgitimService implements OnModuleInit {
         // Yönetici yalnızca bilgileri düzeltir, aşama değişmez. İleri alınan eğitim yeniden planlanmış olur.
         const gecis = kendisi ? this.ilkDurum(bilgi, dto, belgesiVar, true, yoneticileri.length > 0, user) : eski.status === EGITIM.TAMAM && !egitimBitti(bilgi) ? { status: EGITIM.PLANLANDI, kararVeren: null, kararTarihi: null, kararNotu: null } : { status: eski.status };
         if (dosya) await this.belgeyiYaz(EGITIM_KANITI, id, dosya, user);
-        await this.durumYaz(eski, { ...bilgi, ...gecis });
+        await this.durumYaz(eski, { ...bilgi, ...ucretBilgisi(dto.ucret, egitimBitti(bilgi) || eski.status === EGITIM.IPTAL), ...gecis });
         const kayit = await this.kisisel(id, userId);
         if (kendisi) await this.sonrasi(kayit, true, yoneticileri, user, 'Eğitim kaydı değiştirildi');
         return { id, status: kayit.status };
     }
 
-    /** Planlanan eğitim bitince kişi katıldığını belgesiyle bildirir ya da katılmadığını kaydeder. */
-    async katilimBildir(id: string, { katildi, aciklama }: KatilimDto, dosya: Express.Multer.File | undefined, user: any) {
+    /** Planlanan eğitim bitince kişi katıldığını belgesiyle bildirir ya da katılmadığını kaydeder. Ücreti onaylanan eğitimden bitmeden de nedenini ve ödenen ücreti yazarak vazgeçer. */
+    async katilimBildir(id: string, { katildi, aciklama, ucret }: KatilimDto, dosya: Express.Multer.File | undefined, user: any) {
         const kayit = await this.kisisel(id, user.id);
         if (kayit.batchId) throw new BadRequestException('Ekibe atanan eğitimde katılımı yöneticiniz kaydeder.');
         if (kayit.status !== EGITIM.PLANLANDI && kayit.status !== EGITIM.KATILMADI) throw new BadRequestException('Bu eğitim için katılım bildirilemez.');
-        if (!egitimBitti(kayit)) throw new BadRequestException(`Katılımınızı eğitimin son günü olan ${gunu(kayit.endDate)} tarihinden itibaren bildirin.`);
+        const vazgecti = !katildi && !egitimBitti(kayit) && ucretiOnayli(kayit);
+        if (!vazgecti && !egitimBitti(kayit)) throw new BadRequestException(`Katılımınızı eğitimin son günü olan ${gunu(kayit.endDate)} tarihinden itibaren bildirin.`);
         const yoneticileri = await this.yoneticiler(user.id);
         if (katildi) {
             const gecis = this.ilkDurum(kayit, { aciklama }, dosya, true, yoneticileri.length > 0, user);
             if (dosya) await this.belgeyiYaz(EGITIM_KANITI, id, dosya, user);
-            await this.durumYaz(kayit, gecis);
+            await this.durumYaz(kayit, { ...gecis, ucret });
         } else {
             if (kayit.status === EGITIM.KATILMADI) throw new BadRequestException('Katılmadığınız zaten kayıtlı.');
-            if (!aciklama?.trim()) throw new BadRequestException('Neden katılmadığınızı yazın.');
-            await this.durumYaz(kayit, { status: EGITIM.KATILMADI, katilimTarihi: new Date(), description: aciklama.trim() });
+            if (!aciklama?.trim()) throw new BadRequestException(vazgecti ? 'Neden vazgeçtiğinizi yazın.' : 'Neden katılmadığınızı yazın.');
+            await this.durumYaz(kayit, vazgecti ? { status: EGITIM.IPTAL, kararVeren: user.displayName, kararTarihi: new Date(), kararNotu: aciklama.trim(), ucret } : { status: EGITIM.KATILMADI, katilimTarihi: new Date(), description: aciklama.trim(), ucret });
         }
         const yeni = await this.kisisel(id, user.id);
-        await this.sonrasi(yeni, true, yoneticileri, user, katildi ? 'Eğitim katılımı bildirildi' : 'Eğitime katılmadığı bildirildi');
+        await this.sonrasi(yeni, true, yoneticileri, user, katildi ? 'Eğitim katılımı bildirildi' : vazgecti ? 'Eğitimden vazgeçildi' : 'Eğitime katılmadığı bildirildi');
         return { id, status: yeni.status };
     }
 
@@ -241,6 +250,7 @@ export class EgitimService implements OnModuleInit {
         const { id: userId, kendisi } = await this.ozluk.kimin(kisi, user), kayit = await this.kisisel(id, userId);
         if (kayit.batchId) throw new BadRequestException('Ekibe atanan eğitim, Mesleki Eğitim ekranından değiştirilir.');
         if (kendisi && !KENDI_SILEBILIR.includes(kayit.status)) throw new BadRequestException('Bu kaydı yalnızca yöneticiniz silebilir.');
+        if (kendisi && ucretiOnayli(kayit)) throw new BadRequestException('Ücreti onaylanan eğitim silinemez. Gitmeyecekseniz kaydı açıp vazgeçtiğinizi bildirin.');
         if (!kendisi && !gerekce?.trim()) throw new BadRequestException('Silme gerekçesini yazın.');
         await this.durumYaz(kayit, { isDeleted: true, deletedAt: new Date(), deletedById: user.id, deleteReason: gerekce?.trim() || null });
         await this.kaydet(kayit, 'Eğitim kaydı silindi');
@@ -252,14 +262,19 @@ export class EgitimService implements OnModuleInit {
 
     /** Talep eden de yönetici de aynı ayrıntıyı görür. */
     async ayrinti(kisi: string, id: string, user: any) {
-        const { id: userId, kendisi } = await this.ozluk.kimin(kisi, user), k = await this.kisisel(id, userId), modul = await this.modulu(userId), bekliyor = KARAR_BEKLEYEN_EGITIM.includes(k.status);
-        const [yoneticileri, belgeler, isler] = await Promise.all([
+        const { id: userId, kendisi } = await this.ozluk.kimin(kisi, user), k = await this.kisisel(id, userId), modul = await this.modulu(userId), bekliyor = KARAR_BEKLEYEN_EGITIM.includes(k.status), sorulan = tutar(k.ucret ?? k.tahminiUcret);
+        const [yoneticileri, belgeler, isler, yilinki] = await Promise.all([
             this.yoneticiler(userId), this.belgeler(EGITIM_KANITI, id), k.status === EGITIM.ONAYDA && modul ? this.donemi(modul, userId, k.startDate, k.endDate, user, id) : [],
+            !kendisi && k.status === EGITIM.ONAYDA && modul && sorulan ? yilinEgitimleri(this.prisma, modul, k.endDate.getUTCFullYear()) : null,
         ]);
+        const yilToplami = (l: NonNullable<typeof yilinki>, kisi?: string) => (['harcanan', 'planlanan'] as const).reduce((t, a) => t + (kisi ? kisininUcreti(l, kisi, a) : ucretToplami(l, a)), 0);
         const { user: sahibi, batchId, ...bilgi } = k;
         return {
-            ...bilgi, status: gorunenDurum(k), sahibi: sahibi.displayName, toplu: !!batchId, onaylayanlar: yoneticileri.map(y => y.displayName), belgeler, isler,
+            ...bilgi, tahminiUcret: tutar(k.tahminiUcret), ucret: tutar(k.ucret), status: gorunenDurum(k), sahibi: sahibi.displayName, toplu: !!batchId, onaylayanlar: yoneticileri.map(y => y.displayName), belgeler, isler,
             kararVerebilir: !kendisi && bekliyor, geriAlabilir: !kendisi && !batchId && k.status === EGITIM.TAMAM,
+            // Ücretli talebe karar verirken yılın onaylanmış ve ödenmiş toplamı görünür.
+            yilUcreti: yilinki && { yil: k.endDate.getUTCFullYear(), kisi: yilToplami(yilinki, userId), ekip: yilToplami(yilinki) },
+            vazgecebilir: kendisi && !batchId && k.status === EGITIM.PLANLANDI && !egitimBitti(k) && ucretiOnayli(k),
             katilimBildirebilir: kendisi && !batchId && egitimBitti(k) && [EGITIM.PLANLANDI, EGITIM.KATILMADI].includes(k.status as any),
         };
     }
@@ -297,10 +312,10 @@ export class EgitimService implements OnModuleInit {
 
     private async sonrasi(kayit: Awaited<ReturnType<EgitimService['kisisel']>>, kendisi: boolean, yoneticileri: { id: string; modul: EkipModulu }[], user: any, islem: string) {
         const bekliyor = KARAR_BEKLEYEN_EGITIM.includes(kayit.status);
-        await this.kaydet(kayit, islem, kendisi && !bekliyor && kayit.status !== EGITIM.KATILMADI ? 'Karar verecek başka yönetici yok.' : undefined);
+        await this.kaydet(kayit, islem, kendisi && !bekliyor && kayit.status !== EGITIM.KATILMADI && kayit.status !== EGITIM.IPTAL ? 'Karar verecek başka yönetici yok.' : undefined);
         if (!kendisi) await this.duyur([kayit.userId], await this.modulu(kayit.userId), 'Eğitiminiz kaydedildi', `${kayit.name}, ${donemYaz(kayit.startDate, kayit.endDate)}.`, 'info', kayit.id);
         else if (bekliyor) await this.onayaDuyur(kayit.userId, user.displayName, kayit);
-        else if (kayit.status === EGITIM.KATILMADI) await this.yoneticilereDuyur(yoneticileri, user.displayName, kayit, 'Eğitime katılmadı');
+        else if (kayit.status === EGITIM.KATILMADI || kayit.status === EGITIM.IPTAL) await this.yoneticilereDuyur(yoneticileri, user.displayName, kayit, kayit.status === EGITIM.IPTAL ? 'Eğitimden vazgeçildi' : 'Eğitime katılmadı');
     }
 
     /** Aynı eğitim aynı günlerde iki kez kaydedilip saat iki kez sayılamaz. */
@@ -338,13 +353,13 @@ export class EgitimService implements OnModuleInit {
         return [...bulunan.values()];
     }
 
-    private yoneticilereDuyur = (yoneticileri: { id: string; modul: EkipModulu }[], kisi: string, e: { id: string; name: string; startDate: Date; endDate: Date }, title: string, bagli = true) => Promise.all(yoneticileri.map(y =>
+    private yoneticilereDuyur = (yoneticileri: { id: string; modul: EkipModulu }[], kisi: string, e: IletidekiEgitim, title: string, bagli = true) => Promise.all(yoneticileri.map(y =>
         this.bildirimler.create({ userId: y.id, ...this.yoneticiyeIleti(y.modul, kisi, e, title, bagli) })));
-    private yoneticiyeIleti = (modul: EkipModulu, kisi: string, e: { id: string; name: string; startDate: Date; endDate: Date }, title: string, bagli = true) =>
-        ({ title, description: `${kisi}: ${e.name}, ${donemYaz(e.startDate, e.endDate)}.`, type: 'info' as const, category: 'Eğitim', module: modul.toLowerCase(), link: `/${modul.toLowerCase()}/staff/training${bagli ? `?egitim=${e.id}&yil=${e.endDate.getUTCFullYear()}` : ''}` });
+    private yoneticiyeIleti = (modul: EkipModulu, kisi: string, e: IletidekiEgitim, title: string, bagli = true) =>
+        ({ title, description: `${kisi}: ${e.name}, ${donemYaz(e.startDate, e.endDate)}${ucretYaz(e)}.`, type: 'info' as const, category: 'Eğitim', module: modul.toLowerCase(), link: `/${modul.toLowerCase()}/staff/training${bagli ? `?egitim=${e.id}&yil=${e.endDate.getUTCFullYear()}` : ''}` });
 
     /** Karar verecek yönetici hiç yoksa bildirim, yetkisi boşta kalan işler için sistem yöneticisine gider. */
-    private async onayaDuyur(kisiId: string, kisi: string, e: { id: string; name: string; startDate: Date; endDate: Date; status: string }) {
+    private async onayaDuyur(kisiId: string, kisi: string, e: IletidekiEgitim) {
         const title = e.status === EGITIM.ONAYDA ? 'Eğitim talebi onayınızı bekliyor' : 'Eğitim katılımı onayınızı bekliyor', yoneticileri = await this.yoneticiler(kisiId), modul = await this.modulu(kisiId);
         if (yoneticileri.length) await this.yoneticilereDuyur(yoneticileri, kisi, e, title);
         else if (modul) await this.bildirimler.notifyByPermission(IZIN_YONETICISI[modul], this.yoneticiyeIleti(modul, kisi, e, title), [kisiId]);

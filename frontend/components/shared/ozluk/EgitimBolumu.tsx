@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Award, CheckCircle2, Clock, GraduationCap, Plus } from 'lucide-react';
 import EgitimAyrintisi from '@/components/shared/ozluk/EgitimAyrintisi';
+import { ucretYaz } from '@/components/shared/ozluk/UcretAlani';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
@@ -44,6 +45,7 @@ export default function EgitimBolumu({ kanca, hedefli }: { kanca: OzlukKancasi; 
                     { key: 'provider', header: 'Eğitimi Veren Kurum', sortable: true, align: 'left', render: e => e.provider || '-' },
                     { key: 'startDate', header: 'Tarih', sortable: true, render: e => <DateDisplay value={e.startDate} endDate={e.endDate} /> },
                     { key: 'hours', header: 'Süre (Saat)', sortable: true, render: e => e.hours ?? '-' },
+                    { key: 'ucret', header: 'Ücret', sortable: true, align: 'right', sortValue: e => e.ucret ?? e.tahminiUcret ?? 0, render: e => (e.kurumAtadi ? '-' : ucretYaz(e)) },
                     { key: 'status', header: 'Durum', sortable: true, render: e => <StatusBadge value={e.status} size="sm" /> },
                     { key: 'actions', render: e => <TableActions items={[{ islem: kendisi && !e.kurumAtadi && e.status === KATILIM_BEKLIYOR ? 'katilimBildir' : 'incele', onClick: () => setSecili(e.id) }, ...(e.degistirilebilir ? islemler('egitimler', e, e.name) : [])]} /> },
                 ]}

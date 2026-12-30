@@ -46,7 +46,7 @@ export default function useOzluk(kisi: string, kisiAdi?: string, modul?: EkipMod
         ozluk, kisi, yukle, yeni: (tur: OzlukTuru) => setAcik({ tur }),
         islemler: <T extends OzlukTuru>(tur: T, kayit: OzlukKaydi[T], ad: string): TableActionsItem[] => [
             { islem: 'duzenle', onClick: () => setAcik({ tur, kayit } as Acik) },
-            { islem: 'sil', onClick: () => { setGerekce(''); setSilinen({ tur, id: kayit.id, ad }); } },
+            { islem: 'sil', hidden: 'silinebilir' in kayit && !kayit.silinebilir, onClick: () => { setGerekce(''); setSilinen({ tur, id: kayit.id, ad }); } },
         ],
         pencereler: (
             <>
@@ -63,7 +63,7 @@ export default function useOzluk(kisi: string, kisiAdi?: string, modul?: EkipMod
                 )}
                 <ConfirmModal
                     isOpen={!!silinen} onClose={() => setSilinen(null)} onConfirm={sil} isLoading={mesgul} confirmText="Sil" type="danger"
-                    title={silinen ? `${OZLUK_BASLIGI[silinen.tur]} Kaydını Sil` : ''} message={`"${silinen?.ad}" kaydı silinecek.`} requireReason={!kendisi} onReasonChange={setGerekce}
+                    title={silinen ? `${OZLUK_BASLIGI[silinen.tur]} Kaydını Sil` : ''} message={`"${silinen?.ad}" kaydı silinecek.`} requireReason={!kendisi} reason={gerekce} onReasonChange={setGerekce}
                 />
             </>
         ),

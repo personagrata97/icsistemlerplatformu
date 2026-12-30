@@ -78,7 +78,7 @@ function OneriPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
             footer={<ModalFooter onCancel={kapat} submitText="Karara Sun" loading={bekliyor} disabled={eksikler(!o.oneri && 'Önerinizi seçin.', !o.supheTarihi && 'Şüphenin oluştuğu günü seçin.', yazin(o.gerekce, 'Gerekçeyi', 20))} onSubmit={() => calistir('ONER', () => vakaApi.oner(v.id, { ...o, oneri: o.oneri as VakaKarari, gerekce: o.gerekce.trim() }))} />}
         >
             <div className="space-y-4">
-                <RadioGroup name="oneri" label="Öneri" value={o.oneri} onChange={x => setO({ ...o, oneri: x as VakaKarari })} options={kararSecenekleri} />
+                <RadioGroup required name="oneri" label="Öneri" value={o.oneri} onChange={x => setO({ ...o, oneri: x as VakaKarari })} options={kararSecenekleri} />
                 <div>
                     <DatePicker label="Şüphenin Oluştuğu Gün" required value={o.supheTarihi} onChange={supheTarihi => setO({ ...o, supheTarihi })} />
                     <p className="mt-1 text-xs text-slate-500">{v.bildirimSuresi} iş günlük bildirim süresi bu günden sayılır.</p>
@@ -105,7 +105,7 @@ function KararPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
                         <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-line text-sm text-slate-700">{oneri.metin}</p>
                     </div>
                 )}
-                <RadioGroup name="karar" label="Karar" value={k.karar} onChange={x => setK({ ...k, karar: x as VakaKarari })} options={kararSecenekleri} />
+                <RadioGroup required name="karar" label="Karar" value={k.karar} onChange={x => setK({ ...k, karar: x as VakaKarari })} options={kararSecenekleri} />
                 <FormTextarea label="Gerekçe" required rows={6} maxLength={10000} helperText="En az 20 karakter" value={k.gerekce} onChange={e => setK({ ...k, gerekce: e.target.value })} />
             </div>
         </Modal>

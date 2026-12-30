@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { HesapService } from '../auth/hesap.service';
 import { LdapService } from '../auth/ldap.service';
 import { HAZIR_ROLLER, ROL } from '../auth/permission-catalog';
-import { EGITIM, gunSonu, KATILIM_BEKLIYOR, KARAR_BEKLEYEN_EGITIM, TAKVIMDEKI_EGITIM } from './egitim';
+import { EGITIM, gunSonu, KATILIM_BEKLIYOR, KARAR_BEKLEYEN_EGITIM, TAKVIMDEKI_EGITIM, ucretYaz } from './egitim';
 import { gorulebilirDenetim } from '../audit/audit-access.util';
 import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
@@ -56,6 +56,9 @@ export function ekipModulu(user: any, ham: string, yonetim = false): EkipModulu 
     return modul;
 }
 
+/** Modülün ekibi: birim yanıtı dışında modülde yetkisi olan kişiler */
+export const ekipUyesi = (modul: EkipModulu): Prisma.UserWhereInput => ({ isDeleted: false, roles: { some: { role: { isDeleted: false, permissions: { some: { permission: { module: modul, action: { not: BIRIM_YANITI } } } } } } } });
+
 /**
  * İç sistemler modüllerinin ekipleri. Modül yöneticisi yalnızca kendi ekibindeki kişilerin bilgisini değiştirebilir;
  * başka bir modülde ya da sistem yönetiminde de görevi olan kişinin kaydı Ayarlar ekranından yönetilir.
@@ -64,9 +67,7 @@ export function ekipModulu(user: any, ham: string, yonetim = false): EkipModulu 
 export class EkipService {
     constructor(private prisma: PrismaService, private kayitlar: AuditLogService, private ldap: LdapService, private hesaplar: HesapService, private bildirimler: NotificationService) { }
 
-    private uyelik(modul: EkipModulu): Prisma.UserWhereInput {
-        return { isDeleted: false, roles: { some: { role: { isDeleted: false, permissions: { some: { permission: { module: modul, action: { not: BIRIM_YANITI } } } } } } } };
-    }
+    private uyelik = ekipUyesi;
     private baskaGorevi = (modul: EkipModulu, u: Pick<Uye, 'roles'>) => izinler(u).some(i => !EKIPLER[modul].alanlar.includes(i.module) && i.action !== BIRIM_YANITI);
 
     /** Pasife alma gerekçesini yalnızca modül yöneticisi görür. */
@@ -90,14 +91,14 @@ export class EkipService {
         const [izinler, eforlar, egitimler, topluEgitimler] = await Promise.all([
             yonetir ? this.prisma.userLeave.findMany({ where: { isDeleted: false, status: { in: BEKLEYEN_IZIN }, OR: [{ modul }, { modul: null }], user: kimin }, select: { id: true, type: true, startDate: true, endDate: true, created_at: true, user: kisi } }) : [],
             modul in EFOR_YONETICISI && yetkiliMi(user, EFOR_YONETICISI[modul as EforModulu]) ? this.prisma.auditTimesheet.findMany({ where: { modul, status: EFOR.ONAYDA, user: kimin }, orderBy: { date: 'asc' }, select: { date: true, hours: true, updated_at: true, user: kisi } }) : [],
-            yonetir ? this.prisma.userTraining.findMany({ where: { isDeleted: false, status: { in: KARAR_BEKLEYEN_EGITIM }, user: kimin }, select: { id: true, name: true, startDate: true, endDate: true, status: true, updated_at: true, user: kisi } }) : [],
+            yonetir ? this.prisma.userTraining.findMany({ where: { isDeleted: false, status: { in: KARAR_BEKLEYEN_EGITIM }, user: kimin }, select: { id: true, name: true, startDate: true, endDate: true, status: true, tahminiUcret: true, ucret: true, updated_at: true, user: kisi } }) : [],
             yonetir ? this.prisma.trainingBatch.findMany({ where: { modul, status: EGITIM.PLANLANDI, endDate: { lte: gunSonu() } }, select: { id: true, name: true, startDate: true, endDate: true } }) : [],
         ]);
         const kisiler = [...new Set(eforlar.map(e => e.user.id))].map(id => eforlar.filter(e => e.user.id === id));
         return [
             ...izinler.map(i => ({ id: i.id, tur: 'İzin Talebi' as const, kod: null, baslik: i.user.displayName, aciklama: `${i.type}, ${donemYaz(i.startDate, i.endDate)}`, durum: ONAY_BEKLIYOR, yol: `${yol}/profile?tab=leaves&izin=${i.id}`, t: i.created_at })),
             ...kisiler.map(l => ({ id: l[0].user.id, tur: 'Efor' as const, kod: null, baslik: l[0].user.displayName, aciklama: `${l.length} kayıt, ${l.reduce((t, e) => t + Number(e.hours), 0).toLocaleString('tr-TR')} saat`, durum: ONAY_BEKLIYOR, yol: `${yol}/staff/timesheet?ay=${l[0].date.slice(0, 7)}`, t: l[0].updated_at })),
-            ...egitimler.map(e => ({ id: e.id, tur: 'Eğitim' as const, kod: null, baslik: e.user.displayName, aciklama: `${e.name}, ${donemYaz(e.startDate, e.endDate)}`, durum: e.status, yol: `${yol}/staff/training?egitim=${e.id}&yil=${e.endDate.getUTCFullYear()}`, t: e.updated_at })),
+            ...egitimler.map(e => ({ id: e.id, tur: 'Eğitim' as const, kod: null, baslik: e.user.displayName, aciklama: `${e.name}, ${donemYaz(e.startDate, e.endDate)}${ucretYaz(e)}`, durum: e.status, yol: `${yol}/staff/training?egitim=${e.id}&yil=${e.endDate.getUTCFullYear()}`, t: e.updated_at })),
             ...topluEgitimler.map(e => ({ id: e.id, tur: 'Eğitim' as const, kod: null, baslik: e.name, aciklama: `${donemYaz(e.startDate, e.endDate)}, katılanları kaydedin`, durum: KATILIM_BEKLIYOR, yol: `${yol}/staff/training?egitim=${e.id}&yil=${e.endDate.getUTCFullYear()}`, t: e.endDate })),
         ];
     }

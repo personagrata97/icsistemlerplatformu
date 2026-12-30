@@ -466,6 +466,8 @@ export const ALAN_ADLARI: Record<string, string> = {
     supervisorApprovedAt: 'Gözetim onay tarihi',
     reviewedAt: 'Değerlendirme tarihi',
     provider: 'Eğitimi veren',
+    tahminiUcret: 'Tahmini ücret (TL)',
+    ucret: 'Ödenen ücret (TL)',
     duration: 'Süre',
     attendees: 'Katılımcılar',
     participantList: 'Katılımcılar',
