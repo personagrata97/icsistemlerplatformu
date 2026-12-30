@@ -60,7 +60,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
             }
         } else if (status === 403) {
             if (!message || message === 'Forbidden' || message === 'Forbidden resource' || message === 'Sunucu hatası') {
-                message = 'Bu işlem için yetkiniz yok. Yetki için sistem yöneticinize başvurun.';
+                message = 'Bu işlem için yetkiniz yok. Gerekiyorsa sistem yöneticinize başvurun.';
             }
         } else if (status === 404) {
             if (!message || message === 'Not Found' || message.startsWith('Cannot ') || message === 'Sunucu hatası') {
@@ -90,7 +90,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
                 }
             }
         } else if (status === 500) {
-            message = 'İşlem tamamlanamadı. Biraz sonra yeniden deneyin; sürerse sistem yöneticinize bildirin.';
+            message = 'İşlem tamamlanamadı. Biraz sonra yeniden deneyin. Yine olursa sistem yöneticinize bildirin.';
             if (exception instanceof Error) {
                 this.logger.error(`[500] ${request.method} ${request.url} — ${exception.message}`, exception.stack);
             }

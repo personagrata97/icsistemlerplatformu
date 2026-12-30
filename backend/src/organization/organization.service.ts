@@ -126,8 +126,8 @@ export class OrganizationService {
         return this.prisma.$transaction(async tx => {
             const b = this.bul(await tx.orgUnit.findMany(), id);
             const [alt, evren] = await Promise.all([tx.orgUnit.count({ where: { parentId: id } }), tx.auditableUnit.count({ where: { orgUnitId: id } })]);
-            if (alt) throw new ConflictException('Bu birime bağlı birimler var; önce onları taşıyın.');
-            if (evren || ozet((await birimKayitlari(tx)).get(b.name)).toplam) throw new ConflictException('Bu birimin kayıtları var; silinmez, pasife alınır.');
+            if (alt) throw new ConflictException('Bu birime bağlı birimler var. Önce onları başka bir birime bağlayın.');
+            if (evren || ozet((await birimKayitlari(tx)).get(b.name)).toplam) throw new ConflictException('Bu birimin kayıtları olduğu için silinemez. Pasife alabilirsiniz.');
             await tx.orgUnit.delete({ where: { id } });
             return { id };
         }, SURE);
@@ -188,16 +188,16 @@ export class OrganizationService {
         const name = dto.name.replace(/\s+/g, ' '), parentId = dto.parentId || null, ust = parentId ? this.bul(hepsi, parentId) : null;
         if (oteki.some(x => sade(x.name) === sade(name))) throw new ConflictException(`${name} adında bir birim var.`);
         if (id && parentId && altBirimler(id, hepsi).has(parentId)) throw new BadRequestException('Birim kendisine ya da altındaki bir birime bağlanamaz.');
-        if (ust && !ust.isActive && ust.id !== eski?.parentId) throw new BadRequestException(`${ust.name} pasif; aktif bir birim seçin.`);
+        if (ust && !ust.isActive && ust.id !== eski?.parentId) throw new BadRequestException(`${ust.name} pasif. Aktif bir birim seçin.`);
         const code = (dto.code || '').toLocaleUpperCase('tr-TR') || eski?.code || kodUret(name, dto.type, hepsi.map(x => x.code));
-        if (code.length < 2 || !KOD.test(code)) throw new BadRequestException('Birim kodu 2-20 karakter olur; harf, rakam ve kısa çizgi kullanın.');
+        if (code.length < 2 || !KOD.test(code)) throw new BadRequestException('Birim kodu 2-20 karakter olur. Harf, rakam ve kısa çizgi kullanın.');
         const ayni = oteki.find(x => x.code === code);
         if (ayni) throw new ConflictException(`${code} kodu ${ayni.name} biriminde kullanılıyor.`);
         const moduller = [...new Set(dto.moduller ?? [])];
         if (moduller.length && eski && !eski.isActive) throw new BadRequestException('Pasif birim modül yürütemez.');
         for (const m of moduller) {
             const yuruten = oteki.find(x => x.isActive && liste(x.moduller).includes(m));
-            if (yuruten) throw new ConflictException(`Seçtiğiniz modülü ${yuruten.name} yürütüyor; önce o birimden kaldırın.`);
+            if (yuruten) throw new ConflictException(`Seçtiğiniz modülü ${yuruten.name} yürütüyor. Önce o birimden kaldırın.`);
         }
         const sorumluId = dto.sorumluId || null, vekilId = dto.vekilId || null;
         if (vekilId && !sorumluId) throw new BadRequestException('Vekil seçmek için önce birim sorumlusunu seçin.');

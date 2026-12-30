@@ -199,8 +199,8 @@ export function tahsisatlariTara(sozlesmeler: TahsisatliSozlesme[], ayar: AyarDe
         const sonOdeme = (l: { tarih: Date }[]) => new Date(Math.max(...l.map(o => o.tarih.getTime())));
         const kayit = (senaryo: Senaryo, on: string, t: number, tarih: Date, aciklama: string): SenaryoUyarisi => ({ senaryo, anahtar: `${on}-${s.sozlesme_id}`, musteriId: s.musteri_id, tutar: t, tarih, aciklama });
         return [
-            ...(onceki / tutar >= topluOran / 100 ? [kayit('TOPLU_ODEME', 'TOPLU', onceki, sonOdeme(oncekiler), `${s.sozlesme_id} numaralı sözleşmede ${tarihYaz(tahsisat)} ${s.teslim_tarihi_gerceklesen ? 'tarihli tahsisattan' : 'tarihli tahsisat hakkından'} önceki ${once} günde ${tutarYaz(onceki)} yatırıldı; sözleşme tutarının ${yuzde(onceki / tutar)} kadarı.`)] : []),
-            ...(sonraki / tutar >= kapamaOrani / 100 ? [kayit('ERKEN_KAPAMA', 'KAPAMA', sonraki, sonOdeme(sonrakiler), `${s.sozlesme_id} numaralı sözleşmede ${tarihYaz(tahsisat)} tarihli tahsisattan sonraki ${sonra} günde ${tutarYaz(sonraki)} ödendi; sözleşme tutarının ${yuzde(sonraki / tutar)} kadarı.`)] : []),
+            ...(onceki / tutar >= topluOran / 100 ? [kayit('TOPLU_ODEME', 'TOPLU', onceki, sonOdeme(oncekiler), `${s.sozlesme_id} numaralı sözleşmede ${tarihYaz(tahsisat)} ${s.teslim_tarihi_gerceklesen ? 'tarihli tahsisattan' : 'tarihli tahsisat hakkından'} önceki ${once} günde ${tutarYaz(onceki)} yatırıldı. Bu, sözleşme tutarının ${yuzde(onceki / tutar)} kadarı.`)] : []),
+            ...(sonraki / tutar >= kapamaOrani / 100 ? [kayit('ERKEN_KAPAMA', 'KAPAMA', sonraki, sonOdeme(sonrakiler), `${s.sozlesme_id} numaralı sözleşmede ${tarihYaz(tahsisat)} tarihli tahsisattan sonraki ${sonra} günde ${tutarYaz(sonraki)} ödendi. Bu, sözleşme tutarının ${yuzde(sonraki / tutar)} kadarı.`)] : []),
         ];
     });
 }

@@ -50,7 +50,7 @@ export class RaporlarService {
     async hazirla({ tur, donem, ozet }: DonemRaporuDto, user: any) {
         const t = DONEM_RAPORLARI[tur], ad = raporAdi(tur);
         if (t.donem !== 'GUN' && !donem) throw new BadRequestException('Dönem seçin.');
-        if (t.donem === 'YIL' && donem!.includes('-')) throw new BadRequestException('Bu rapor yıllık hazırlanır; yıl seçin.');
+        if (t.donem === 'YIL' && donem!.includes('-')) throw new BadRequestException('Bu rapor yıllık hazırlanır. Bir yıl seçin.');
         const secilen = t.donem === 'GUN' ? null : donem!;
         const { bas, son } = donemAraligi(secilen ?? String(new Date().getFullYear()));
         if (secilen && bas > new Date()) throw new BadRequestException('Henüz başlamamış dönem için rapor hazırlanamaz.');

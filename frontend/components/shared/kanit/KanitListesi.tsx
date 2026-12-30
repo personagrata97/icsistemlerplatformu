@@ -112,10 +112,10 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
                 <Modal
                     isOpen size="md" isBusy={bekliyor} onClose={kapat} title="Kanıtı Geçersiz Kıl"
                     footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={!gerekce.trim()} submitText="Geçersiz Kıl" submitVariant="danger"
-                        onSubmit={() => yap(() => kanitApi.gecersizKil(reddedilen.id, gerekce.trim()), 'Kanıt geçersiz kılındı, yükleyene bildirildi.')} />}
+                        onSubmit={() => yap(() => kanitApi.gecersizKil(reddedilen.id, gerekce.trim()), 'Kanıt geçersiz sayıldı, yükleyen kişiye bildirim gitti.')} />}
                 >
                     <div className="space-y-4">
-                        <p className="text-sm text-slate-600"><b>{reddedilen.ad}</b> silinmez; gerekçesiyle birlikte geçersiz olarak işaretlenir ve yükleyen kişiye bildirilir.</p>
+                        <p className="text-sm text-slate-600"><b>{reddedilen.ad}</b> silinmez, geçersiz olarak işaretlenir. Gerekçenizi yükleyen kişi de görür.</p>
                         <FormTextarea label="Gerekçe" required rows={3} maxLength={2000} value={gerekce} onChange={e => setGerekce(e.target.value)} />
                     </div>
                 </Modal>

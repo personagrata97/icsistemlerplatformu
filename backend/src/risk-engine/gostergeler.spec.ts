@@ -69,7 +69,7 @@ describe('Göstergeler', () => {
             sozlesme({ planlananTeslim: gun(20), tutar: 1000, teslimEdildi: true }), sozlesme({ planlananTeslim: null, tutar: 1000 }),
         ];
         const h = hesapla('TESLIMAT_YUKUMLULUGU', { sozlesmeler });
-        expect([h.deger, h.not]).toEqual([30, '1 sözleşmenin planlanan teslim tarihi girilmemiş; hesaba katılmadı.']);
+        expect([h.deger, h.not]).toEqual([30, '1 sözleşme, planlanan teslim tarihi girilmediği için hesaba katılmadı.']);
         // 70 / (200 nakit + 5 sözleşme × 12 taksit × 1)
         expect(hesapla('TESLIMAT_BASKI', { sozlesmeler, pozisyon }).deger).toBeCloseTo((70 / 260) * 100, 6);
         // Vadesine 3 ay kalan sözleşmeden 3 taksit beklenir; takipteki sözleşmeden beklenmez.
@@ -88,12 +88,12 @@ describe('Göstergeler', () => {
         expect(hesapla('NPL', { sozlesmeler }, { gecikmeArtisi: -0.5 }).deger).toBe(15);
         expect(hesapla('NPL', { sozlesmeler: [sozlesme({ gecikme: null })] }).deger).toBeNull();
         const eksik = hesapla('NPL', { sozlesmeler: [sozlesme(), sozlesme({ gecikme: null })] });
-        expect([eksik.deger, eksik.not]).toEqual([0, '1 sözleşmenin gecikme bilgisi yok; gecikmesiz sayıldı.']);
+        expect([eksik.deger, eksik.not]).toEqual([0, '1 sözleşmede gecikme bilgisi olmadığı için gecikme yok sayıldı.']);
     });
 
     it('iptal oranı: son 30 gün; tarihi girilmemiş iptaller bildirilir', () => {
         const h = hesapla('IPTAL_ORANI', { sozlesmeler: Array.from({ length: 18 }, () => sozlesme()), iptal: { son30Gun: 2, tarihsiz: 3 } });
-        expect([h.deger, h.not]).toEqual([10, '3 iptal kaydının tarihi girilmemiş; hesaba katılmadı.']);
+        expect([h.deger, h.not]).toEqual([10, '3 iptal kaydı, tarihi girilmediği için hesaba katılmadı.']);
     });
 
     it('öz kaynak oranları yalnızca bilançodan hesaplanır; zararla eriyen öz kaynak gizlenmez', () => {
@@ -102,7 +102,7 @@ describe('Göstergeler', () => {
         expect(['OZKAYNAK_YETERLILIK', 'FINANSMAN_LIMITI', 'MALI_YUKUMLULUK_OZKAYNAK'].map(k => hesapla(k, v).deger)).toEqual([5, 160, 40]);
         const eksi = { ...v, bilanco: { ...bilanco, ozKaynak: -5 } };
         expect(hesapla('OZKAYNAK_YETERLILIK', eksi).deger).toBe(-5);
-        expect(hesapla('MALI_YUKUMLULUK_OZKAYNAK', eksi)).toEqual({ deger: null, not: 'Öz kaynak sıfırın altında; oran hesaplanamaz.' });
+        expect(hesapla('MALI_YUKUMLULUK_OZKAYNAK', eksi)).toEqual({ deger: null, not: 'Öz kaynak sıfırın altında olduğu için oran hesaplanamaz.' });
         expect(hesapla('FINANSMAN_LIMITI', { ...v, bilanco: { ...bilanco, fonHavuzu: null } }).deger).toBeNull();
         expect(hesapla('OZKAYNAK_YETERLILIK', { ...v, bilanco: null, pozisyon }).deger).toBeNull();
     });
@@ -114,7 +114,7 @@ describe('Göstergeler', () => {
         ];
         const deger = (k: string) => hesapla(k, { sozlesmeler });
         expect(deger('KONSANTRASYON_TUZEL').deger).toBe(30);
-        expect([deger('KONSANTRASYON_RISK_GRUBU').deger, deger('KONSANTRASYON_RISK_GRUBU').not]).toEqual([60, '1 müşterinin risk grubu kodu girilmemiş; tek başına değerlendirildi.']);
+        expect([deger('KONSANTRASYON_RISK_GRUBU').deger, deger('KONSANTRASYON_RISK_GRUBU').not]).toEqual([60, '1 müşterinin risk grubu kodu yok, her biri tek başına değerlendirildi.']);
         expect(deger('KONSANTRASYON_TEKIL_MUSTERI').deger).toBe(40);
         expect([deger('KONSANTRASYON_BOLGE').deger, deger('KONSANTRASYON_BOLGE').not]).toEqual([30, '1 sözleşmenin müşteri bölgesi girilmemiş.']);
         expect(deger('KONSANTRASYON_VADE').deger).toBe(60);
@@ -127,7 +127,7 @@ describe('Göstergeler', () => {
     it('azami vade: konu ve finansman vadesi bilinmeden "aykırılık yok" denmez', () => {
         const s = (finansmanKonusu: string | null, finansmanVadesi: number | null, vade = 200) => sozlesme({ finansmanKonusu, finansmanVadesi, vade });
         const h = hesapla('VADE_SINIRI_MEVZUAT_UYUM', { sozlesmeler: [s('KONUT', 120), s('KONUT', 121), s('TASIT', 61), s('TASIT', 60), s(null, 90), s(null, null)] });
-        expect([h.deger, h.not]).toEqual([2, '2 sözleşmenin finansman konusu ya da finansman vadesi girilmemiş; değerlendirilemedi.']);
+        expect([h.deger, h.not]).toEqual([2, '2 sözleşme, finansman konusu ya da vadesi girilmediği için değerlendirilemedi.']);
         expect(hesapla('VADE_SINIRI_MEVZUAT_UYUM', { sozlesmeler: [s(null, null)] }).deger).toBeNull();
     });
 

@@ -97,7 +97,7 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
                 <div className="space-y-5">
                     <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xlsx,.xls,.csv" maxSizeMB={50} label="Yüklenecek dosya" description="Excel ya da CSV, en fazla 50 MB." />
                     {inceleniyor && !rapor && <LoadingState message="Dosya inceleniyor..." />}
-                    {is && <Alert variant="info" title={`${is.stage} (%${Math.round(is.percent)})`} description="Pencereyi kapatabilirsiniz; yükleme arka planda sürer." />}
+                    {is && <Alert variant="info" title={`${is.stage} (%${Math.round(is.percent)})`} description="Pencereyi kapatabilirsiniz, yükleme devam eder." />}
                     {rapor && !isNo && <Inceleme rapor={rapor} setler={setler} mesgul={inceleniyor} onTur={t => incele(dosya, { tur: t })} onSutun={sutunSec} onOnayla={onerileriOnayla} />}
 
                     {!rapor && !inceleniyor && setler.length > 0 && (

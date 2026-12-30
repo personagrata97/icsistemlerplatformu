@@ -42,7 +42,7 @@ export function terminKontrolu({ termin, baslangic, risk, cozum, sube }: { termi
     const k = kurallar(), sure = gunFarki(baslangic ?? new Date(), termin), enFazla = enFazlaGun(k, risk || 'Orta', cozum, sube);
     yilSonuKontrolu(termin);
     if (sure > sonGun(k, risk || 'Orta', cozum, sube)) {
-        throw new BadRequestException(enFazla ? `Bu bulgu için en fazla ${enFazla} gün süre verilebilir; seçtiğiniz termin ${sure} gün sonra.` : 'Bu bulgu tebliğ edildiği gün giderilir. Termin olarak aynı günü seçin.');
+        throw new BadRequestException(enFazla ? `Bu bulgu için en fazla ${enFazla} gün süre verilebilir. Seçtiğiniz termin ${sure} gün sonra.` : 'Bu bulgu tebliğ edildiği gün giderilir. Termin olarak aynı günü seçin.');
     }
 }
 

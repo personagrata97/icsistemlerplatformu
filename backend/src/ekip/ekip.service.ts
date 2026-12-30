@@ -115,7 +115,7 @@ export class EkipService {
     }
     private async rolBul(modul: EkipModulu, kod: string) {
         const rol = EKIPLER[modul].roller.includes(kod) ? await this.prisma.role.findFirst({ where: { code: kod, isDeleted: false }, select: { id: true, name: true } }) : null;
-        if (!rol) throw new BadRequestException(`${HAZIR_ROLLER.find(r => r.kod === kod)?.ad ?? 'Bu'} rolünü siz veremezsiniz; sistem yöneticisine başvurun.`);
+        if (!rol) throw new BadRequestException(`${HAZIR_ROLLER.find(r => r.kod === kod)?.ad ?? 'Bu'} rolünü siz veremezsiniz. Sistem yöneticisine başvurun.`);
         return rol;
     }
 
@@ -198,7 +198,7 @@ export class EkipService {
     async uyeBul(modul: EkipModulu, id: string): Promise<Uye> {
         const u = await this.prisma.user.findFirst({ where: { id, ...this.uyelik(modul) }, select: UYE });
         if (!u) throw new NotFoundException('Personel ekibinizde bulunamadı.');
-        if (this.baskaGorevi(modul, u)) throw new ForbiddenException('Bu kişinin başka modülde de görevi var; bilgilerini sistem yöneticisi değiştirebilir.');
+        if (this.baskaGorevi(modul, u)) throw new ForbiddenException('Bu kişinin başka modülde de görevi olduğu için bilgilerini sistem yöneticisi değiştirir.');
         return u;
     }
 

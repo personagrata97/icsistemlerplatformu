@@ -19,11 +19,11 @@ export const EVREN_ISLEMLERI: Record<EvrenIslemi, AkisIslemi<EvrenBaglami, null,
     DUZENLE: { ad: 'Düzenle', kayit: 'Denetim evreni kaydı güncellendi', kaynak: [EVREN.AKTIF], yetki: ['AUDIT:UNIVERSE_MANAGE'], gorunum: 'ikincil', pencere: 'FORM' },
     PASIFE_AL: {
         ad: 'Pasife Al', kayit: 'Birim denetim evreninde pasife alındı', kaynak: [EVREN.AKTIF], yetki: ['AUDIT:UNIVERSE_MANAGE'], gorunum: 'kaldirma', not: { etiket: 'Gerekçe', zorunlu: true, enAz: 10 },
-        bekle: b => (b.acikDenetim ? `Bu birimin ${b.acikDenetim} açık denetimi var; önce onları tamamlayın ya da iptal edin.` : null),
+        bekle: b => (b.acikDenetim ? `Bu birimin ${b.acikDenetim} açık denetimi var. Önce bunları tamamlayın ya da iptal edin.` : null),
     },
     ETKINLESTIR: {
         ad: 'Etkinleştir', kayit: 'Birim denetim evreninde etkinleştirildi', kaynak: [EVREN.PASIF], yetki: ['AUDIT:UNIVERSE_MANAGE'], gorunum: 'birincil',
-        bekle: b => (b.birimPasif ? 'Birim organizasyonda pasif; önce orada etkinleştirilmeli.' : null),
+        bekle: b => (b.birimPasif ? 'Birim organizasyon yapısında pasif. Önce orada etkinleştirin.' : null),
     },
     SIL: {
         ad: 'Sil', kayit: 'Birim denetim evreninden silindi', kaynak: [EVREN.AKTIF, EVREN.PASIF], yetki: ['AUDIT:UNIVERSE_MANAGE'], gorunum: 'kaldirma', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 },

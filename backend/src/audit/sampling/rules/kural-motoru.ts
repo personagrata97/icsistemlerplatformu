@@ -131,7 +131,7 @@ const k01: KuralFonksiyonu = (s, b) => {
     const tasinmazSayisi = grup.filter(tasinmaz).length;
     if (grup.length > 2 || tasit > 1 || tasinmazSayisi > 1) {
         const bilinmeyen = grup.length - tasit - tasinmazSayisi;
-        return aykiri(`Aktif sözleşme sayısı ${grup.length} (${tasinmazSayisi} konut/iş yeri, ${tasit} taşıt${bilinmeyen ? `, ${bilinmeyen} konusu belirtilmemiş` : ''}); sınır 1 konut/iş yeri ve 1 taşıt.`);
+        return aykiri(`Aktif sözleşme sayısı ${grup.length} (${tasinmazSayisi} konut/iş yeri, ${tasit} taşıt${bilinmeyen ? `, ${bilinmeyen} konusu belirtilmemiş` : ''}). En çok 1 konut ya da iş yeri ve 1 taşıt olabilir.`);
     }
     return grup.length === 2 && grup.some(x => !x.finansmanKonusu) ? eksik('Finansman konusu') : UYGUN;
 };
@@ -153,7 +153,7 @@ const k03: KuralFonksiyonu = (s, b) => {
     if (!sonuc || !aktifMi(s)) return KAPSAM_DISI;
     if (b.portfoy.yuksekTutarPayi === null) return eksik('Portföydeki bazı sözleşmelerin finansman konusu');
     return b.portfoy.yuksekTutarPayi > PORTFOY_KOTASI
-        ? aykiri(`Yüksek tutarlı sözleşme (${tl(s.tutar)}); bu sözleşmelerin portföy payı ${yuzde(b.portfoy.yuksekTutarPayi)}, kota ${yuzde(PORTFOY_KOTASI)}.`)
+        ? aykiri(`Yüksek tutarlı sözleşme (${tl(s.tutar)}). Bu sözleşmelerin portföydeki payı ${yuzde(b.portfoy.yuksekTutarPayi)}, kota ${yuzde(PORTFOY_KOTASI)}.`)
         : UYGUN;
 };
 
@@ -175,7 +175,7 @@ const k04: KuralFonksiyonu = (s, b) => {
     if (s.finansmanKonusu === 'KONUT') ihlaller.push('konut sözleşmesi yapılmış');
     if (s.planTuru === 'CEKILISLI') ihlaller.push('çekilişli plan uygulanmış');
     if (b.portfoy.tuzelPayi > PORTFOY_KOTASI) ihlaller.push(`tüzel kişi portföy payı ${yuzde(b.portfoy.tuzelPayi)} (sınır ${yuzde(PORTFOY_KOTASI)})`);
-    if (ihlaller.length > 0) return aykiri(`Tüzel kişi müşteride ${ihlaller.join('; ')}.`);
+    if (ihlaller.length > 0) return aykiri(`Tüzel kişi müşteride ${ihlaller.join(', ')}.`);
     const alanlar = [!s.finansmanKonusu && 'Finansman konusu', !s.planTuru && 'Plan türü'].filter(Boolean) as string[];
     return alanlar.length > 0 ? eksik(...alanlar) : UYGUN;
 };
@@ -208,7 +208,7 @@ const k06: KuralFonksiyonu = (s, b) => {
     // Çekilişte adı okunanlarda bu şart aranmaz; bilinmiyorsa ihlal denemez.
     if (!s.planTuru) return eksik('Plan türü');
     if (s.planTuru === 'CEKILISLI' && s.cekilisteAdiOkundu === null) return eksik('Çekilişte adının okunup okunmadığı');
-    return aykiri(`Tahsisat şartı oluşmadan ödeme: ${ihlaller.join('; ')}.`);
+    return aykiri(`Tahsisat şartı oluşmadan ödeme: ${ihlaller.join(', ')}.`);
 };
 
 const k07: KuralFonksiyonu = (s, b) => {
@@ -220,13 +220,13 @@ const k07: KuralFonksiyonu = (s, b) => {
     const ihlaller: string[] = [];
     if (gun < b.donem.minDeliveryDays) ihlaller.push(`${gun} gün sonra teslim (asgari ${b.donem.minDeliveryDays} gün)`);
     if (taksitler.length > 0 && odenen < b.donem.minPaidInstallments) ihlaller.push(`${odenen} taksit ödenmiş (asgari ${b.donem.minPaidInstallments})`);
-    if (ihlaller.length > 0) return aykiri(`Erken teslim: ${ihlaller.join('; ')}.`);
+    if (ihlaller.length > 0) return aykiri(`Erken teslim: ${ihlaller.join(', ')}.`);
     return taksitler.length === 0 ? eksik('Taksit ödemeleri') : UYGUN;
 };
 
 const k08: KuralFonksiyonu = (s) => {
     if (s.finansmanKonusu && !KONU_ETIKETLERI[s.finansmanKonusu]) {
-        return aykiri(`Finansman konusu "${s.finansmanKonusu}"; yalnızca konut, çatılı iş yeri ve taşıt finanse edilebilir.`);
+        return aykiri(`Finansman konusu "${s.finansmanKonusu}". Yalnızca konut, çatılı iş yeri ve taşıt finanse edilebilir.`);
     }
     switch (vadeSiniri(s)) {
         case 'UYGUN': return UYGUN;
@@ -248,7 +248,7 @@ const k09: KuralFonksiyonu = (s, b) => {
     const ihlaller: string[] = [];
     if (pesinOran < ORGANIZASYON_ASGARI_PESIN - 0.005) ihlaller.push(`ilk tahsilat ${yuzde(pesinOran)} (asgari ${yuzde(ORGANIZASYON_ASGARI_PESIN)})`);
     if (kalanTaksit > ORGANIZASYON_AZAMI_TAKSIT) ihlaller.push(`kalan tutar ${kalanTaksit} taksitte alınmış (azami ${ORGANIZASYON_AZAMI_TAKSIT})`);
-    return ihlaller.length > 0 ? aykiri(`Organizasyon ücreti: ${ihlaller.join('; ')}.`) : UYGUN;
+    return ihlaller.length > 0 ? aykiri(`Organizasyon ücreti: ${ihlaller.join(', ')}.`) : UYGUN;
 };
 
 const k10: KuralFonksiyonu = (s, b) => {
@@ -256,7 +256,7 @@ const k10: KuralFonksiyonu = (s, b) => {
     if (s.enDusukTaksit === null || !s.enYuksekTaksit) return eksik('En düşük ve en yüksek taksit');
     const ortalama = s.tutar / s.vade;
     if (s.enDusukTaksit * 3 < s.enYuksekTaksit - 0.01) {
-        return aykiri(`En düşük taksit ${tl(s.enDusukTaksit)}, en yüksek taksit ${tl(s.enYuksekTaksit)}; oran ${yuzde((s.enDusukTaksit / s.enYuksekTaksit) * 100)} (asgari 1/3).`);
+        return aykiri(`En düşük taksit ${tl(s.enDusukTaksit)}, en yüksek taksit ${tl(s.enYuksekTaksit)}. Oran ${yuzde((s.enDusukTaksit / s.enYuksekTaksit) * 100)} (asgari 1/3).`);
     }
     if (s.planTuru === null && s.enDusukTaksit < ortalama - 0.01) return eksik('Plan türü');
     if (s.planTuru === 'CEKILISLI' && s.enDusukTaksit < ortalama - 0.01) {
@@ -265,7 +265,7 @@ const k10: KuralFonksiyonu = (s, b) => {
         const oncekiler = s.odemeler.filter(o => TAKSIT_TIPLERI.includes(o.tip) && (!teslim || o.tarih <= teslim));
         if (oncekiler.length === 0) return eksik('Taksit ödemeleri');
         const enDusuk = Math.min(...oncekiler.map(o => o.tutar));
-        if (enDusuk < ortalama - 0.01) return aykiri(`Çekilişli planda tahsisat öncesi taksit ${tl(enDusuk)}; toplam tutar / vade ${tl(ortalama)} altında.`);
+        if (enDusuk < ortalama - 0.01) return aykiri(`Çekilişli planda tahsisat öncesi taksit ${tl(enDusuk)}. Sözleşme tutarının vadeye bölünmesiyle bulunan ${tl(ortalama)} tutarından az olamaz.`);
     }
     return UYGUN;
 };
@@ -282,7 +282,7 @@ const k11: KuralFonksiyonu = (s, b) => {
     const uye = b.portfoy.grupUyeSayisi(s.grupNo);
     const doluluk = (uye / s.grupTasarrufAySayisi) * 100;
     return doluluk < ASGARI_GRUP_DOLULUGU
-        ? aykiri(`${s.grupNo} grubunun doluluğu ${yuzde(doluluk)} (${uye} üye / ${s.grupTasarrufAySayisi} ay, asgari ${yuzde(ASGARI_GRUP_DOLULUGU)}); eksik kısım öz kaynakla tamamlanmış mı kontrol edin.`)
+        ? aykiri(`${s.grupNo} grubunun doluluğu ${yuzde(doluluk)} (${uye} üye / ${s.grupTasarrufAySayisi} ay, asgari ${yuzde(ASGARI_GRUP_DOLULUGU)}). Eksik kısmın öz kaynakla tamamlanıp tamamlanmadığını kontrol edin.`)
         : UYGUN;
 };
 
@@ -313,11 +313,11 @@ const k13: KuralFonksiyonu = (s, b) => {
     if (cayma) {
         const odenen = s.odemeler.filter(o => TAHSILAT_TIPLERI.includes(o.tip)).reduce((t, o) => t + o.tutar, 0);
         const iade = iadeler.reduce((t, o) => t + o.tutar, 0);
-        if (odenen - iade > 0.01) ihlaller.push(`${tl(odenen)} tahsilata karşılık ${tl(iade)} iade edilmiş; caymada kesinti yapılamaz`);
+        if (odenen - iade > 0.01) ihlaller.push(`${tl(odenen)} tahsilata karşılık ${tl(iade)} iade edilmiş (caymada kesinti yapılamaz)`);
     } else if (new Set(iadeler.map(o => gunAnahtari(o.tarih))).size > 1) {
-        ihlaller.push(`iade ${iadeler.length} parçada yapılmış; fesih iadesi tek seferde ödenir`);
+        ihlaller.push(`iade ${iadeler.length} parçada yapılmış (fesih iadesi tek seferde ödenir)`);
     }
-    return ihlaller.length > 0 ? aykiri(`${ad}: ${ihlaller.join('; ')}.`) : UYGUN;
+    return ihlaller.length > 0 ? aykiri(`${ad}: ${ihlaller.join(', ')}.`) : UYGUN;
 };
 
 const k14: KuralFonksiyonu = (s, b) => {
@@ -329,7 +329,7 @@ const k14: KuralFonksiyonu = (s, b) => {
         const gun = isGunuFarki(s.tahsisatHakedisTarihi, s.teslimTarihi, b.resmiTatiller);
         if (gun > b.donem.maxPayoutBusinessDays) ihlaller.push(`tahsisat ${gun} iş gününde ödenmiş (azami ${b.donem.maxPayoutBusinessDays} iş günü)`);
     }
-    if (ihlaller.length > 0) return aykiri(`${ihlaller.join('; ')}.`);
+    if (ihlaller.length > 0) return aykiri(`${ihlaller.join(', ')}.`);
     if (s.teslimTarihi && !s.tahsisatHakedisTarihi) return eksik('Tahsisat hak ediş tarihi');
     if (!s.teslimTarihi && s.konuDegisikligiSayisi === null) return KAPSAM_DISI;
     return UYGUN;
@@ -341,7 +341,7 @@ const k15: KuralFonksiyonu = (s, b) => {
     const erken = incelenen.filter(o => TAHSILAT_TIPLERI.includes(o.tip) && gunAnahtari(o.tarih) < gunAnahtari(s.baslangic));
     if (erken.length > 0) ihlaller.push(`sözleşme tarihinden önce ${tl(erken.reduce((t, o) => t + o.tutar, 0))} tahsilat yapılmış`);
     if (incelenen.some(o => o.tip === TAHSISAT_TIPI && o.alacakliTuru === 'MUSTERI')) ihlaller.push('tahsisat satıcı yerine müşteriye ödenmiş');
-    if (ihlaller.length > 0) return aykiri(`${ihlaller.join('; ')}.`);
+    if (ihlaller.length > 0) return aykiri(`${ihlaller.join(', ')}.`);
     return incelenen.some(o => TAHSILAT_TIPLERI.includes(o.tip) || o.tip === TAHSISAT_TIPI) ? UYGUN : KAPSAM_DISI;
 };
 
@@ -356,7 +356,7 @@ const r01: KuralFonksiyonu = (s, b) => {
     if (gun <= CAYMA_SURESI_GUN) return KAPSAM_DISI;
     const birikim = toplami(s, TASARRUF_TIPLERI), iade = toplami(s, IADE_TIPLERI);
     return iade - birikim > 0.01
-        ? aykiri(`Müşteri ${gun} gün sonra ayrılmış; ${tl(birikim)} birikimine karşılık ${tl(iade)} iade edilmiş, ${tl(iade - birikim)} fazla ödenmiş.`)
+        ? aykiri(`Müşteri ${gun} gün sonra ayrılmış, ${tl(birikim)} birikimine karşılık ${tl(iade)} iade edilmiş, ${tl(iade - birikim)} fazla ödenmiş.`)
         : UYGUN;
 };
 
@@ -386,7 +386,7 @@ const r05: KuralFonksiyonu = (s, b) => {
     if (s.organizasyonUcreti === null) return eksik('Organizasyon ücreti');
     const alinan = toplami(s, [ORGANIZASYON_TIPI]);
     return s.organizasyonUcreti - alinan > 0.01
-        ? aykiri(`Organizasyon ücreti ${tl(s.organizasyonUcreti)}, tahsil edilen ${tl(alinan)}; ${tl(s.organizasyonUcreti - alinan)} alınmamış.`)
+        ? aykiri(`Organizasyon ücreti ${tl(s.organizasyonUcreti)}, tahsil edilen ${tl(alinan)}, ${tl(s.organizasyonUcreti - alinan)} alınmamış.`)
         : UYGUN;
 };
 
@@ -419,7 +419,7 @@ const r09: KuralFonksiyonu = (s) => {
     if (toplam - s.tutar > 0.01) ihlaller.push(`sözleşme tutarı ${tl(s.tutar)}, ödenen tahsisat ${tl(toplam)}`);
     const fesih = s.fesihTalepTarihi && gunAnahtari(s.fesihTalepTarihi), sonra = fesih ? tahsisatlar.filter(o => gunAnahtari(o.tarih) > fesih) : [];
     if (sonra.length) ihlaller.push(`fesih talebinden sonra ${tl(sonra.reduce((t, o) => t + o.tutar, 0))} tahsisat ödenmiş`);
-    return ihlaller.length ? aykiri(`Tahsisat: ${ihlaller.join('; ')}.`) : UYGUN;
+    return ihlaller.length ? aykiri(`Tahsisat: ${ihlaller.join(', ')}.`) : UYGUN;
 };
 
 /** Kütüphane kimliği → denetim. null: kural şirket düzeyi oranla ilgilidir, kayıt örneklemesiyle denetlenmez. */

@@ -97,7 +97,7 @@ export default function AuditTeamTab({ auditId, denetim, uyeler, onDegisti, duze
         { key: 'user', header: 'Ad Soyad', align: 'left', render: u => <PersonCell name={u.user.displayName || 'Kullanıcı'} title={u.user.title || undefined} className="!w-auto" /> },
         { key: 'rol', header: 'Ekip Rolü', sortable: true, render: u => <Badge variant={rolu(u.rol).renk} size="sm">{rolu(u.rol).label}</Badge> },
         { key: 'planlananGun', header: 'Planlanan Gün', type: 'number', align: 'center', sortable: true },
-        { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', infoTooltip: 'Onaylanan efordan hesaplanır; 8 saat bir gün sayılır.', sortable: true, render: u => u.gerceklesenGun.toLocaleString('tr-TR') },
+        { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', infoTooltip: 'Onaylanan efordan hesaplanır. 8 saat bir gün sayılır.', sortable: true, render: u => u.gerceklesenGun.toLocaleString('tr-TR') },
         { key: 'atanmaTarihi', header: 'Görevlendirme', type: 'date', sortable: true },
         ...(duzenlenebilir ? [{
             key: 'actions', render: (u: EkipUyesi) => (

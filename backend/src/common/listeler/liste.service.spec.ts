@@ -67,7 +67,7 @@ describe('Seçim listeleri', () => {
     it('kullanılan seçenek silinmez, pasife alınır; listede olmayan ad bağlanır', async () => {
         const mali = await satir('BULGU_KATEGORISI', 'Mali');
         expect(mali.kayit).toBe(1);
-        await expect(servis.sil(mali.id, mudur)).rejects.toThrow('pasife alınır');
+        await expect(servis.sil(mali.id, mudur)).rejects.toThrow('silinemez');
         await servis.durum(mali.id, false, mudur);
         expect(secenekler('BULGU_KATEGORISI').find(s => s.ad === 'Mali')!.aktif).toBe(false);
         expect((await servis.liste('BULGU_KATEGORISI', mudur)).tanimsiz).toEqual([{ ad: 'Finansal Olmayan', kayit: 1 }]);

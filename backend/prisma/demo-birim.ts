@@ -66,7 +66,7 @@ export async function demoBirimVerisi(prisma: PrismaClient) {
         await prisma.uyari.create({
             data: {
                 kpi_kodu: kpi.kpi_kodu, senaryo_kodu: senaryo.senaryo_kodu, esik_deger: 60, gerceklesen_deger: 68.4, risk_seviyesi: 'YELLOW', durum: 'ASSIGNED',
-                birimId: BIRIM, atananId: birim.id, atanmaTarihi: new Date(), mesaj: 'Teslimat Baskısı %68,4 oldu; üst sınır %60.',
+                birimId: BIRIM, atananId: birim.id, atanmaTarihi: new Date(), mesaj: 'Teslimat Baskısı %68,4 oldu, üst sınır %60.',
             },
         });
     }

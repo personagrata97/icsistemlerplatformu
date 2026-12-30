@@ -137,7 +137,7 @@ export default function PlanSayfasi() {
 
             {plan.returnReason && plan.status === PLAN.TASLAK && <Alert variant="warning" title="Plan iade edildi" description={plan.returnReason} />}
             {asim > 0 && !onayli && (
-                <Alert variant="warning" title="Planlanan süre denetim kaynağını aşıyor" description={`Plan ${gunSayisi(toplamGun)} gerektiriyor; ekibin izinler düşüldükten sonra kullanabileceği süre ${gunSayisi(plan.kapasite!.gun)}.`} />
+                <Alert variant="warning" title="Planlanan süre denetim kaynağını aşıyor" description={`Plan ${gunSayisi(toplamGun)} gerektiriyor. Ekibin izinler düşüldükten sonra kalan süresi ${gunSayisi(plan.kapasite!.gun)}.`} />
             )}
 
             <DetailMetaGrid

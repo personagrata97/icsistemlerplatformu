@@ -22,7 +22,7 @@ export default function AuditWorkflowStepper({ denetim, sureTalebi, children }: 
     return (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-4">
             {denetim.status === DENETIM.IPTAL
-                ? <Alert variant="error" size="sm" title="Bu denetim iptal edildi" description="Çalışma yapılamaz; gerekçesi süreç geçmişinde yer alır." />
+                ? <Alert variant="error" size="sm" title="Bu denetim iptal edildi" description="Denetimde artık çalışma yapılamaz. İptal gerekçesi Geçmiş sekmesindedir." />
                 : <WorkflowStepper steps={ASAMALAR} currentIndex={asama === DENETIM.TAMAMLANDI ? ASAMALAR.length : ASAMALAR.indexOf(asama)} />}
             {denetim.status === DENETIM.SILME_ONAYINDA && (
                 <Alert variant="warning" size="sm" title="Silme talebi onay bekliyor" description={denetim.deletionReason ? `Gerekçe: ${denetim.deletionReason}` : undefined} />

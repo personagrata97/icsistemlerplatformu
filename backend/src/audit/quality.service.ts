@@ -709,7 +709,7 @@ export class QualityService {
         // KURAL 3 kontrolü: Herhangi bir madde "Uygun Değil" ise önerisi var mı?
         const invalidItem = review.items.find(i => i.sonuc === 'Uygun Değil' && (!i.oneri || !i.oneri.trim()));
         if (invalidItem) {
-            throw new BadRequestException(`"${invalidItem.kontrolBasligi}" maddesini "Uygun Değil" işaretlediniz; öneri de yazın.`);
+            throw new BadRequestException(`"${invalidItem.kontrolBasligi}" maddesini "Uygun Değil" işaretlediniz. Öneri de yazın.`);
         }
 
         const updated = await this.prisma.qualityReview.update({

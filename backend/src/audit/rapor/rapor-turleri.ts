@@ -7,11 +7,11 @@ interface RaporTuru { icerik: RaporIcerigi; donem: RaporDonemi; aciklama: string
 
 /** Teftişin dönem raporları. */
 export const DONEM_RAPORLARI = {
-    FAALIYET: { icerik: 'FAALIYET', donem: 'DONEM', ad: 'Faaliyet Raporu', aciklama: 'Yürütülen denetimler, yazılan bulgular ve ekibin çalışma süresi' },
+    FAALIYET: { icerik: 'FAALIYET', donem: 'DONEM', ad: 'Faaliyet Raporu', aciklama: 'Yapılan denetimler, yazılan bulgular ve ekibin çalışma süresi' },
     YONETIM_KURULU: { icerik: 'KURUL', donem: 'DONEM', ad: 'Yönetim Kurulu Raporu', aciklama: 'Açık kritik ve yüksek riskli bulgular ile dönemin denetimleri' },
     DENETIM_KOMITESI: { icerik: 'KURUL', donem: 'DONEM', ad: 'Denetim Komitesi Raporu', aciklama: 'Açık kritik ve yüksek riskli bulgular ile dönemin denetimleri' },
     BULGU_OZETI: { icerik: 'BULGU', donem: 'DONEM', ad: 'Bulgu Özeti Raporu', aciklama: 'Dönemde yazılan bulguların riske, duruma ve birime göre dağılımı' },
-    BILGI_SISTEMLERI_DONEM: { icerik: 'DENETIM', donem: 'DONEM', ad: 'Bilgi Sistemleri Denetimleri Raporu', aciklama: 'Dönemde yürütülen bilgi sistemleri denetimleri ve bulguları' },
+    BILGI_SISTEMLERI_DONEM: { icerik: 'DENETIM', donem: 'DONEM', ad: 'Bilgi Sistemleri Denetimleri Raporu', aciklama: 'Dönemde yapılan bilgi sistemleri denetimleri ve bulguları' },
     PLAN_ILERLEME: { icerik: 'PLAN', donem: 'YIL', ad: 'Denetim Planı Gerçekleşme Raporu', aciklama: 'Onaylı yıllık plandaki denetimlerin gerçekleşmesi' },
     BULGU_YASLANDIRMA: { icerik: 'YASLANDIRMA', donem: 'GUN', ad: 'Bulgu Yaşlandırma Raporu', aciklama: 'Bugün açık olan bulguların yaşı ve termin gecikmesi' },
     RISK_DEGERLENDIRME: { icerik: 'RISK', donem: 'GUN', ad: 'Risk Değerlendirme Raporu', aciklama: 'Denetim evrenindeki birimlerin bugünkü risk seviyesi' },

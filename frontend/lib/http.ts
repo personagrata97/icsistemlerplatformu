@@ -12,7 +12,7 @@ export interface IstekAyari extends Omit<RequestInit, 'signal'> {
 
 /** Oturum çerezi yalnızca platformun kendi sunucusuna gider. */
 function adresiDenetle(adres: string) {
-    if (new URL(adres, window.location.origin).origin !== window.location.origin) throw new Error('Bu adres platformun dışında; açılamaz.');
+    if (new URL(adres, window.location.origin).origin !== window.location.origin) throw new Error('Bu adres platformun dışında olduğu için açılamaz.');
 }
 
 /** Tarama ve liste güncelleme gibi uzun süren işlemler */

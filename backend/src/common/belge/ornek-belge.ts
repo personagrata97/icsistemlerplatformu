@@ -10,7 +10,7 @@ export async function ornekBelge(bicim: Bicim): Promise<Buffer> {
         kapak: { konu: 'Örnek Şube', baslik: 'Şube Denetim Raporu', no: 'ŞUB-2026-01', bilgiler: [['Rapor Tarihi', bugun], ['Yazı Tipi', `${bicim.yazi}, ${bicim.punto} punto`]] },
     });
     b.baslik('Denetimin Amacı ve Kapsamı');
-    b.paragraf('Bu metin, seçtiğiniz yazı tipinin, metin boyutunun ve paragraf hizasının belgede nasıl görüneceğini gösterir. Şubede açılan sözleşmeler, kasa sayım tutanakları ve üye ödemeleri örnekleme yoluyla incelendi; inceleme sırasında güncel iç düzenlemeler esas alındı.');
+    b.paragraf('Bu metin, seçtiğiniz yazı tipinin, metin boyutunun ve paragraf hizasının belgede nasıl görüneceğini gösterir. Şubede açılan sözleşmeler, kasa sayım tutanakları ve üye ödemeleri örnekleme yoluyla incelendi. İnceleme sırasında güncel iç düzenlemeler esas alındı.');
     b.paragraf('Türkçe harfler: Ğ ğ Ş ş I ı İ i Ç ç Ö ö Ü ü');
     b.sayilar([{ ad: 'Bulgu', deger: 3, renk: 'mavi' }, { ad: 'Kritik riskli', deger: 1, renk: 'kritik' }, { ad: 'Yüksek riskli', deger: 0, renk: 'yuksek' }]);
     b.baslik('Bulgular');

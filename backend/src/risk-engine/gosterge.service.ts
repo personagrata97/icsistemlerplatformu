@@ -41,7 +41,7 @@ export class GostergeService implements OnModuleInit {
             let h: Hesap;
             try {
                 h = g.hesapla(veri, varsayim);
-                if (h.deger !== null && !Number.isFinite(h.deger)) h = { deger: null, not: 'Kaynak verideki sayılar geçersiz; gösterge hesaplanamadı.' };
+                if (h.deger !== null && !Number.isFinite(h.deger)) h = { deger: null, not: 'Verideki sayılar geçersiz olduğu için gösterge hesaplanamadı.' };
             } catch (e) {
                 this.logger.error(`${g.kod} hesaplanamadı`, e as Error);
                 h = { deger: null, not: 'Gösterge hesaplanamadı.' };
@@ -154,7 +154,7 @@ export class GostergeService implements OnModuleInit {
         if (!degisen.length) throw new BadRequestException('Limitlerde değişiklik yok.');
         await this.prisma.$transaction(degisen.map(l => this.prisma.riskLimit.update({ where: { id: l.id }, data: { esik_deger: l.esik_deger } })));
         const ozet = degisen.map(l => `${l.seviye === 'RED' ? 'Kritik limit' : 'Erken uyarı eşiği'} ${gostergeDegeri(Number(mevcut.find(m => m.id === l.id)!.esik_deger), g.birim)} iken ${gostergeDegeri(l.esik_deger, g.birim)} yapıldı`);
-        await this.kayitlar.createLog({ action: 'Risk limiti değiştirildi', details: `${g.ad}: ${ozet.join('; ')}. Gerekçe: ${dto.gerekce}`, targetType: 'RiskLimit', targetId: kod });
+        await this.kayitlar.createLog({ action: 'Risk limiti değiştirildi', details: `${g.ad}: ${ozet.join(', ')}. Gerekçe: ${dto.gerekce}`, targetType: 'RiskLimit', targetId: kod });
         return this.yenile();
     }
 

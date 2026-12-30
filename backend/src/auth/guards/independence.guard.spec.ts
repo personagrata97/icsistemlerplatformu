@@ -27,7 +27,7 @@ describe('IndependenceGuard', () => {
         beyan = { status: 'Geçerli' };
         await expect(guard().canActivate(istek(ROL.MUFETTIS))).resolves.toBe(true);
     });
-    it.each([['Onay Bekliyor', 'inceleniyor'], ['İnceleme Bekliyor', 'inceleniyor'], ['Görev Alamaz', 'görev alamaz']])('%s durumundaki beyanla geçirmez', async (status, metin) => {
+    it.each([['Onay Bekliyor', 'inceleniyor'], ['İnceleme Bekliyor', 'inceleniyor'], ['Görev Alamaz', 'görev alamayacağınıza']])('%s durumundaki beyanla geçirmez', async (status, metin) => {
         beyan = { status };
         await expect(guard().canActivate(istek(ROL.GOZETIM))).rejects.toThrow(metin);
     });

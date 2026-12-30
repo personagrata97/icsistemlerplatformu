@@ -19,7 +19,7 @@ export class RiskCronService {
         const { hesaplandi } = await this.gostergeler.yenile();
         if (!hesaplandi) {
             await this.bildirimler.notifyByPermission('RISK:CALCULATE', {
-                title: 'Risk göstergeleri hesaplanamadı', description: 'Günlük hesaplama tamamlanamadı. Ana Panel’den yeniden hesaplayın; hata sürerse sistem yöneticisine bildirin.', type: 'error', module: 'risk', link: '/risk',
+                title: 'Risk göstergeleri hesaplanamadı', description: 'Günlük hesaplama tamamlanamadı. Ana Panel’den yeniden hesaplayın. Yine olmazsa sistem yöneticisine bildirin.', type: 'error', module: 'risk', link: '/risk',
             });
         }
     }

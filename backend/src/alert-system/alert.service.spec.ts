@@ -49,7 +49,7 @@ describe('AlertService', () => {
     it('kritik aşımda tek uyarı doğar; Risk Yönetimine ve Teftişe bildirilir', async () => {
         await servis.degerlendir('NPL', 6);
         expect(prisma.uyari.create).toHaveBeenCalledTimes(1);
-        expect(prisma.uyari.create.mock.calls[0][0].data).toMatchObject({ risk_seviyesi: 'RED', durum: 'OPEN', mesaj: 'Takipteki Sözleşme Oranı %6 oldu; üst sınır %5.' });
+        expect(prisma.uyari.create.mock.calls[0][0].data).toMatchObject({ risk_seviyesi: 'RED', durum: 'OPEN', mesaj: 'Takipteki Sözleşme Oranı %6 oldu, üst sınır %5.' });
         expect(bildirim.notifyByPermission.mock.calls.map((c: any[]) => c[0])).toEqual(['RISK:ALERT_CLOSE', 'AUDIT:PLAN_APPROVE']);
     });
 

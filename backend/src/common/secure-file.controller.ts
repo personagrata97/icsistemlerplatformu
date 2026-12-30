@@ -18,7 +18,7 @@ export class SecureFileController {
     private async assertEthicsFileAccess(filename: string, user: any): Promise<void> {
         const dosya = basename(filename.replace(/\\\\/g, '/'));
         const gorur = await this.prisma.ethicsReport.count({ where: { ...gorebilir(user.id), ...(!yetkiliMi(user, 'ETHICS:VIEW_ALL') && { assigneeId: user.id, assigneeConflictDeclared: true }), evidences: { some: { fileUrl: { endsWith: dosya } } } } });
-        if (!gorur) throw new ForbiddenException('Bu eki açma yetkiniz yok.');
+        if (!gorur) throw new ForbiddenException('Bu dosyayı açma yetkiniz yok.');
     }
 
     @Get('ethics/staff/:filename')
@@ -92,7 +92,7 @@ export class SecureFileController {
         }
 
         if (!existsSync(filePath)) {
-            throw new NotFoundException('Dosya bulunamadı veya erişim engellendi');
+            throw new NotFoundException('Dosya bulunamadı.');
         }
 
         const file = createReadStream(filePath);

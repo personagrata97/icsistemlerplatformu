@@ -91,7 +91,7 @@ export class KuralEvreniService {
         if (p.kaynak === 'ODEME') {
             const adet = await this.prisma.odemeHareketi.count({ where: filtre ? { tip: filtre } : {} });
             if (adet > AZAMI_KAYIT) {
-                throw new BadRequestException(`Ödeme kaynağında ${adet.toLocaleString('tr-TR')} kayıt var; tek seferde en fazla ${AZAMI_KAYIT.toLocaleString('tr-TR')} kayıt taranabilir. Ödeme türü seçerek daraltın.`);
+                throw new BadRequestException(`Ödeme kaynağında ${adet.toLocaleString('tr-TR')} kayıt var. Tek seferde en fazla ${AZAMI_KAYIT.toLocaleString('tr-TR')} kayıt taranabilir. Ödeme türü seçerek daraltın.`);
             }
         }
 
@@ -134,7 +134,7 @@ export class KuralEvreniService {
                         'Kural Dönemi': donem.periodLabel,
                         [SONUC_KOLONU]: ihlaller.length > 0 ? 'AYKIRI' : eksikler.length > 0 ? 'VERİ EKSİK' : 'UYGUN',
                         [IHLAL_KOLONU]: ihlaller.join(' ') || '-',
-                        [EKSIK_KOLONU]: eksikler.join('; ') || '-',
+                        [EKSIK_KOLONU]: eksikler.join(', ') || '-',
                     });
                 };
 
@@ -177,7 +177,7 @@ export class KuralEvreniService {
         const kural = DENETIM_KURALLARI.find(k => k.id === kuralId);
         if (!kural) throw new BadRequestException('Seçilen kural bulunamadı.');
         if (!ornekleDenetlenebilir(kural.id)) {
-            throw new BadRequestException(`${kural.code} şirket düzeyindeki oranlarla ilgilidir; sözleşme örneklemiyle değil Risk Yönetimi modülündeki hesaplamayla izlenir.`);
+            throw new BadRequestException(`${kural.code} şirketin bütününe ait oranlarla ilgili, tek tek sözleşmelerden denetlenemez. Bu oranlar Risk Yönetimi modülünde izlenir.`);
         }
         if (!kural.sourceTables.includes(kaynak)) {
             throw new BadRequestException(`${kural.code} seçilen veri kaynağında denetlenemez.`);

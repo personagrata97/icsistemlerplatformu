@@ -61,7 +61,7 @@ describe('İş akışının ekrandan değişmesi', () => {
         expect(kayit.createLog).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'Bölge Gözetim Onayı verildi', targetType: 'Finding', targetId: yeni.id }));
         expect(bildirim.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'gozetmen' }));
         await expect(onaylar.ver('BULGU', yeni.id, { islem: 'GOZETIM_ONAY' }, gozetmen)).rejects.toThrow('beklenen bir ek onay yok');
-        await expect(bulgular.uygula(yeni.id, 'GOZETIM_ONAY', undefined, gozetmen2)).rejects.toThrow('ek onayını siz verdiniz');
+        await expect(bulgular.uygula(yeni.id, 'GOZETIM_ONAY', undefined, gozetmen2)).rejects.toThrow('ek onayını siz verdiğiniz');
         await expect(bulgular.uygula(yeni.id, 'GOZETIM_ONAY', undefined, gozetmen)).resolves.toMatchObject({ durum: BULGU.MUDURDE });
     });
 
@@ -100,7 +100,7 @@ describe('İş akışının ekrandan değişmesi', () => {
     });
 
     it('not kuralı sıkılaşır, gevşemez', async () => {
-        await expect(kaydet({ notlar: { TEBLIGI_GERI_AL: 5 } })).rejects.toThrow('en az 10 karakterdir');
+        await expect(kaydet({ notlar: { TEBLIGI_GERI_AL: 5 } })).rejects.toThrow('en az 10 karakter olur');
         await expect(kaydet({ notlar: { TEBLIG_ET: 20 } })).rejects.toThrow('buradan ayarlanmaz');
         await expect(kaydet({ notlar: { TEBLIGI_GERI_AL: 10 } })).rejects.toThrow('Değiştirilmiş bir kural yok');
         await kaydet({ notlar: { GOZETIM_ONAY: 20 } });

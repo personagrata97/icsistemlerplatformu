@@ -30,10 +30,10 @@ export class PermissionsGuard implements CanActivate {
         const gereken = yer && this.reflector.get<YetkiKodu[]>(PERMISSIONS_KEY, yer);
         if (!gereken?.length) {
             if (yer) return true;
-            throw new ForbiddenException('Bu işlem için yetkiniz bulunmuyor.');
+            throw new ForbiddenException('Bu işlem için yetkiniz yok.');
         }
         if (!yetkiliMi(user, ...gereken)) {
-            throw new ForbiddenException(`Bu işlem için "${yetkiAdi(gereken[0])}" yetkiniz bulunmuyor.`);
+            throw new ForbiddenException(`Bu işlem için "${yetkiAdi(gereken[0])}" yetkisi gerekiyor. Sistem yöneticinize başvurun.`);
         }
         return true;
     }

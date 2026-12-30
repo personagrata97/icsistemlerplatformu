@@ -178,7 +178,7 @@ export class EforService {
         }
         const ayniGun = await this.prisma.auditTimesheet.findMany({ where: { userId: user.id, date, ...(haricId && { id: { not: haricId } }) }, select: { hours: true } });
         const toplam = topla(ayniGun.map(saatli));
-        if (toplam + hours > 24) throw new BadRequestException(`${gunYaz(date)} için ${sureYaz(toplam)} kayıtlı; bir güne 24 saatten fazla yazılamaz.`);
+        if (toplam + hours > 24) throw new BadRequestException(`${gunYaz(date)} için ${sureYaz(toplam)} kayıtlı. Bir güne 24 saatten fazla yazılamaz.`);
         return { modul, date, hours, activityType, auditId: auditId || null, description: description || null };
     }
 
@@ -188,7 +188,7 @@ export class EforService {
             for (const status of new Set(secilen.map(e => e.status))) {
                 const idler = secilen.filter(e => e.status === status).map(e => e.id);
                 const { count } = await tx.auditTimesheet.updateMany({ where: { id: { in: idler }, status }, data });
-                if (count !== idler.length) throw new ConflictException('Kayıt bu sırada değişti; sayfayı yenileyin.');
+                if (count !== idler.length) throw new ConflictException('Kayıt bu sırada değişti. Sayfayı yenileyin.');
             }
         });
     }

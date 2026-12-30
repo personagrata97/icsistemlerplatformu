@@ -132,7 +132,7 @@ export class IsAkisiService {
             // Görevi nedeniyle yapabilen kişi (denetimin gözetim sorumlusu gibi) kaydı görebilen herkes olabilir.
             const yetki = tablo[islem].gorevliYapabilir ? tanim.gorur : tablo[islem].yetki;
             const adimlar = [...ekOnaylar.filter(o => o.islem === islem).map(o => kisiler(r => o.roller.includes(r.kod))), kisiler(r => yetki.some(y => r.yetkiler.includes(y)))];
-            if (!dagitilir(adimlar, [])) throw new BadRequestException(`"${tablo[islem].ad}" işlemi ile ek onaylarını ${adimlar.length} ayrı kişi yapar; seçilen rollerde bu kadar etkin kullanıcı yok.`);
+            if (!dagitilir(adimlar, [])) throw new BadRequestException(`"${tablo[islem].ad}" işlemi ile ek onaylarını ${adimlar.length} ayrı kişi yapar. Seçilen rollerde bu kadar etkin kullanıcı yok.`);
         }
     }
 
@@ -157,7 +157,7 @@ export class IsAkisiService {
         for (const [islem, enAz] of Object.entries(gelen.notlar ?? {})) {
             if (!var_(tablo, islem) || !notuAyarlanir(tablo[islem])) throw new BadRequestException('Bu işlemin notu buradan ayarlanmaz.');
             const { zorunlu, enAz: asil = 1 } = tablo[islem].not!;
-            if (zorunlu === true && enAz < asil) throw new BadRequestException(`"${tablo[islem].ad}" işleminde not en az ${asil} karakterdir; daha kısa olamaz.`);
+            if (zorunlu === true && enAz < asil) throw new BadRequestException(`"${tablo[islem].ad}" işleminde not en az ${asil} karakter olur, daha kısa ayarlanamaz.`);
             if (zorunlu !== true || enAz > asil) notlar[islem] = enAz;
         }
         const beklenen = isBekleyenDurumlar(akis);
@@ -192,7 +192,7 @@ export class IsAkisiService {
         if (await this.prisma.isAkisiSurumu.count({ where: { akis: kod, durum: SURUM.ONAYDA } })) throw new ConflictException('Bu akış için onay bekleyen bir değişiklik var. Önce o sonuçlanır.');
         const simdi = new Date(), bugun = gunAnahtari(simdi), gun = dto.yururluk?.slice(0, 10) ?? bugun;
         if (gun < bugun) throw new BadRequestException('Yürürlük tarihi geçmiş bir gün olamaz.');
-        if (son && gunAnahtari(son.yururluk) > gun) throw new BadRequestException(`${tarihYaz(son.yururluk)} tarihinde yürürlüğe girecek bir sürüm var; yeni değişiklik ondan önce başlamaz.`);
+        if (son && gunAnahtari(son.yururluk) > gun) throw new BadRequestException(`${tarihYaz(son.yururluk)} tarihinde yürürlüğe girecek bir sürüm var. Yeni değişiklik için bu tarihi ya da sonrasını seçin.`);
         const dogrudan = !(await this.onayGerekir(akis, user)), yururluk = gun === bugun ? simdi : gunBasi(gun);
         const surumNo = ((await this.prisma.isAkisiSurumu.aggregate({ where: { akis: kod }, _max: { surumNo: true } }))._max.surumNo ?? 0) + 1;
         const s = await this.prisma.isAkisiSurumu.create({
@@ -201,7 +201,7 @@ export class IsAkisiService {
                 ...(dogrudan && { kararVerenId: user.id, kararTarihi: simdi }),
             },
         }).catch(e => { throw e?.code === 'P2002' ? new ConflictException('Bu akışı az önce başka biri değiştirdi. Sayfayı yenileyin.') : e; });
-        await this.logla(akis, `İş akışı ${dogrudan ? 'değiştirildi' : 'değişikliği onaya gönderildi'}`, `${surumNo}. sürüm. ${farklar.map(f => `${f.ad}: ${f.eski} yerine ${f.yeni}`).join('; ')}. Yürürlük: ${tarihYaz(yururluk)}${dto.acikKayitlar ? ', açık kayıtlar dahil' : ''}. Gerekçe: ${dto.gerekce}`);
+        await this.logla(akis, `İş akışı ${dogrudan ? 'değiştirildi' : 'değişikliği onaya gönderildi'}`, `${surumNo}. sürüm. ${farklar.map(f => `${f.ad}: ${f.eski} yerine ${f.yeni}`).join(', ')}. Yürürlük: ${tarihYaz(yururluk)}${dto.acikKayitlar ? ', açık kayıtlar dahil' : ''}. Gerekçe: ${dto.gerekce}`);
         if (dogrudan) await akisAyarlariniOku(this.prisma);
         else for (const k of await this.digerOnaylayanlar(akis, user)) await this.haberVer(k.id, akis, 'İş akışı değişikliği onayınızı bekliyor', `${akis.tanim.ad}: ${dto.gerekce}`);
         return { id: s.id, dogrudan };

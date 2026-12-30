@@ -53,7 +53,7 @@ describe('Modül ekibi', () => {
     });
 
     it('yönetici yalnızca kendi ekibinin rollerini verir, kendi rolünü değiştiremez', async () => {
-        await expect(servis.ekle('AUDIT', { displayName: 'Ali Can', username: 'ali.can', rol: ROL.TEFTIS_MUDURU }, 'm1')).rejects.toThrow('sistem yöneticisi');
+        await expect(servis.ekle('AUDIT', { displayName: 'Ali Can', username: 'ali.can', rol: ROL.TEFTIS_MUDURU }, 'm1')).rejects.toThrow('siz veremezsiniz');
         await expect(servis.ekle('RISK', { displayName: 'Ali Can', username: 'ali.can', rol: ROL.MUFETTIS }, 'm1')).rejects.toThrow('siz veremezsiniz');
         expect(prisma.user.create).not.toHaveBeenCalled();
         uye.roles = [rol(ROL.MUFETTIS)];

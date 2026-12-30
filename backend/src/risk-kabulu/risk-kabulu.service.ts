@@ -361,10 +361,10 @@ export class RiskKabuluService implements OnModuleInit {
                 await this.kaynagaBildir(k, 'Risk kabulü talebi sonuç bekliyor', `${k.birim}, ${adi(k)}. Bekleyen adım: ${RISK_KABULU_ADI[k.durum]}, ${gecen} iş günü.`);
                 return;
             }
-            const { count } = await this.prisma.riskKabulu.updateMany({ where: { id: k.id, durum: k.durum }, data: { durum: RISK_KABULU.GERI_CEKILDI, sonucNotu: 'İade edilen talep süresinde düzeltilmedi.', sonucTarihi: bugun } });
+            const { count } = await this.prisma.riskKabulu.updateMany({ where: { id: k.id, durum: k.durum }, data: { durum: RISK_KABULU.GERI_CEKILDI, sonucNotu: 'İade edilen talep süresi içinde düzeltilmedi.', sonucTarihi: bugun } });
             if (!count) return;
-            await this.logla(k, 'Risk kabulü talebi düştü', 'İade edilen talep süresinde düzeltilmedi.');
-            await this.birime(k, 'Risk kabulü talebiniz düştü', `${adi(k)}. İade edilen talep süresinde düzeltilmedi. Riski gidermek için aksiyon alın.`, 'warning');
+            await this.logla(k, 'Risk kabulü talebi süresi dolduğu için kapandı', 'İade edilen talep süresi içinde düzeltilmedi.');
+            await this.birime(k, 'Risk kabulü talebiniz kapandı', `${adi(k)}. İade edilen talep süresi içinde düzeltilmedi. Riski gidermek için aksiyon alın.`, 'warning');
         });
     }
 

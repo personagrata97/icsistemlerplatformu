@@ -76,7 +76,7 @@ export default function EforPenceresi({ modul, efor, denetimler, denetim, onKapa
                 )}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <FormField label={efor ? 'Tarih' : 'Başlangıç Tarihi'} required><DatePicker value={form.date} onChange={v => yaz({ date: v, ...(form.endDate && form.endDate < v && { endDate: v }) })} /></FormField>
-                    {!efor && <FormField label="Bitiş Tarihi" tooltip="Seçilirse aradaki her iş gününe aynı süre yazılır; tatil ve onaylı izin günleri atlanır."><DatePicker value={form.endDate} onChange={v => yaz({ endDate: v })} /></FormField>}
+                    {!efor && <FormField label="Bitiş Tarihi" tooltip="Seçerseniz aradaki her iş gününe aynı süre yazılır. Tatil ve onaylı izin günlerine yazılmaz."><DatePicker value={form.endDate} onChange={v => yaz({ endDate: v })} /></FormField>}
                     <FormInput label={efor ? 'Süre (Saat)' : 'Günlük Süre (Saat)'} required type="number" min={0.25} max={24} step={0.25} value={form.hours} onChange={e => yaz({ hours: e.target.value })} />
                 </div>
                 <FormTextarea label="Yapılan İş" rows={3} value={form.description} onChange={e => yaz({ description: e.target.value })} />

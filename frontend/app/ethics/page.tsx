@@ -85,9 +85,9 @@ function BildirimFormu({ onTakip }: { onTakip: (kod: string) => void }) {
         return (
             <div className="kayit-karti space-y-5">
                 <p className="text-lg font-bold text-slate-900">Bildiriminiz alındı</p>
-                <TakipKodu kod={sonuc.kod} aciklama={sonuc.eposta ? 'Bu kodu e-posta adresinize de gönderdik.' : 'Kodu saklayın. Kaybederseniz bildiriminize yeniden ulaşamazsınız.'} />
-                <p className="text-sm leading-relaxed text-slate-700">Size soru sorabiliriz. Bu kodla arada bir sayfaya dönüp mesajları okuyun.</p>
-                {sonuc.eklenmeyen.length > 0 && <Alert variant="warning" title="Bazı dosyalar eklenmedi." description={<><ul className="list-disc space-y-1 pl-4">{sonuc.eklenmeyen.map(x => <li key={x}>{x}</li>)}</ul><p className="mt-2">Bildiriminizi açıp yeniden ekleyebilirsiniz.</p></>} />}
+                <TakipKodu kod={sonuc.kod} aciklama={sonuc.eposta ? 'Bu kodu e-posta adresinize de gönderdik.' : 'Bu kodu bir yere yazın. Kaybolursa bildiriminizi bir daha açamazsınız.'} />
+                <p className="text-sm leading-relaxed text-slate-700">Size sorumuz olabilir. Arada bir bu sayfaya girip kodunuzla mesajlara bakın.</p>
+                {sonuc.eklenmeyen.length > 0 && <Alert variant="warning" title="Bazı dosyalar eklenmedi." description={<><ul className="list-disc space-y-1 pl-4">{sonuc.eklenmeyen.map(x => <li key={x}>{x}</li>)}</ul><p className="mt-2">Bildiriminizi açıp bu dosyaları yeniden ekleyebilirsiniz.</p></>} />}
                 <div className="flex flex-wrap justify-end gap-2">
                     <Button variant="secondary" onClick={() => setSonuc(null)}>Yeni Bildirim Yap</Button>
                     <Button onClick={() => { onTakip(sonuc.kod); setSonuc(null); }}>Bildirimimi Aç</Button>
@@ -101,8 +101,8 @@ function BildirimFormu({ onTakip }: { onTakip: (kod: string) => void }) {
             <RadioGroup
                 kart name="kimlik" label="Bildirimi nasıl yapmak istersiniz?" value={f.kimlik} onChange={kimlik => setF({ ...f, kimlik })}
                 options={[
-                    { value: 'ANONIM', label: 'Adımı vermeden', description: 'Adınız sorulmaz, kimliğiniz kaydedilmez. Sizinle takip kodu üzerinden yazışırız.' },
-                    { value: 'ADLI', label: 'Adımı vererek', description: 'Adınızı yalnızca etik bildirimlere bakan yetkililer görür. Adı geçen kişiye söylenmez.' },
+                    { value: 'ANONIM', label: 'Adımı vermeden', description: 'Adınız sorulmaz. Size verilecek takip koduyla yanıtımızı görür, bize yazabilirsiniz.' },
+                    { value: 'ADLI', label: 'Adımı vererek', description: 'Size doğrudan ulaşabiliriz. Adınızı yalnızca bildirimi inceleyenler görür, şikâyet ettiğiniz kişiye söylenmez.' },
                 ]}
             />
             {adli && (
@@ -117,7 +117,7 @@ function BildirimFormu({ onTakip }: { onTakip: (kod: string) => void }) {
             <div className="space-y-2">
                 <FileUpload label="Dosyalar" accept={ETIK_UZANTILARI} maxSizeMB={EK_SINIRI.sahibi} onFileSelect={d => setDosyalar(Array.from(d ?? []))} />
                 <p className={`text-xs ${dosyalar.length > EN_COK_DOSYA ? 'text-red-600' : 'text-slate-500'}`}>
-                    En fazla {EN_COK_DOSYA} dosya ekleyebilirsiniz. {f.kimlik === 'ANONIM' && 'Dosyanın adında ya da içinde adınız geçmediğinden emin olun.'}
+                    En fazla {EN_COK_DOSYA} dosya ekleyebilirsiniz. {f.kimlik === 'ANONIM' && 'Dosyanın adında ve içinde kendi adınız olup olmadığına bakın.'}
                 </p>
             </div>
             <div className="flex justify-end border-t border-slate-100 pt-5"><Button type="submit" leftIcon={<Send size={16} />} isLoading={bekliyor} disabled={eksik} className="max-sm:w-full">Bildirimi Gönder</Button></div>
@@ -156,7 +156,7 @@ function Takip({ ilkKod }: { ilkKod: string }) {
                 <p className="text-lg font-bold text-slate-900">{b.type}</p>
                 <Button size="sm" variant="secondary" onClick={() => { setB(null); setKod(''); }}>Bildirimden Çık</Button>
             </div>
-            {!acik && <Alert variant="success" title="Bildiriminiz sonuçlandı." description="Yeni bir bilginiz varsa yeni bildirim yapın." />}
+            {!acik && <Alert variant="success" title="Bildiriminiz sonuçlandı." description="Ekleyeceğiniz bir şey varsa yeni bir bildirim yapabilirsiniz." />}
             <SegmentedTabs
                 activeTab={sekme} onChange={setSekme}
                 tabs={[{ id: 'yazisma', label: 'Yazışma', icon: MessageSquare, count: b.messages.length || undefined }, { id: 'dosyalar', label: 'Dosyalar', icon: Paperclip, count: b.evidences.length || undefined }, { id: 'bildirim', label: 'Bildirimim', icon: FileText }]}
@@ -170,7 +170,7 @@ function Takip({ ilkKod }: { ilkKod: string }) {
             {sekme === 'dosyalar' && (
                 <EtikEkleri
                     ekler={b.evidences.map(e => ({ id: e.id, ad: e.fileName, boyut: e.fileSize, yukleyen: '', tarih: e.createdAt, oku: () => etikHatApi.ek(temizKod, e.dosya) }))} bosMetin="Dosya eklemediniz." enBuyuk={EK_SINIRI.sahibi} onEklendi={yenile}
-                    yukle={acik ? d => etikHatApi.dosya(temizKod, d) : undefined} uyari={b.anonymous ? 'Dosyanın adında ya da içinde adınız geçmediğinden emin olun.' : undefined}
+                    yukle={acik ? d => etikHatApi.dosya(temizKod, d) : undefined} uyari={b.anonymous ? 'Dosyanın adında ve içinde kendi adınız olup olmadığına bakın.' : undefined}
                 />
             )}
             {sekme === 'bildirim' && (

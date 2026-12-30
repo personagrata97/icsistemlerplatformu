@@ -101,7 +101,7 @@ export default function YetkiTalebiSayfasi() {
             </section>
             <CakismaUyarisi cakisma={t.cakisma} />
             {hesap
-                ? <p className="text-sm text-slate-600">Kişinin {t.fark.verilen.length} yetkisi olduğu için hesabındaki değişiklik onay ister.{t.tur === 'SIFRE' && t.onaylanir && ' Onayladığınızda geçici şifre size gösterilir; kişinin kendisine iletin.'}</p>
+                ? <p className="text-sm text-slate-600">Kişinin {t.fark.verilen.length} yetkisi olduğu için hesabındaki değişiklik onay ister.{t.tur === 'SIFRE' && t.onaylanir && ' Onayladığınızda geçici şifreyi görürsünüz. Şifreyi kişinin kendisine iletin.'}</p>
                 : <YetkiFarki fark={t.fark} />}
 
             <ConfirmModal

@@ -56,7 +56,7 @@ export default function KullaniciPenceresi({ kisi, onClose, onKaydedildi }: { ki
                     <div className="sm:col-span-2">
                         <RadioGroup
                             direction="horizontal" kart value={hesap.yerel ? 'yerel' : 'sirket'} onChange={v => setHesap(h => ({ ...h, yerel: v === 'yerel' }))}
-                            options={[{ value: 'sirket', label: 'Şirket hesabı', description: 'Bilgisayarını açtığı kullanıcı adı ve şifreyle girer' }, { value: 'yerel', label: 'Yerel hesap', description: 'Şirket hesapları çalışmadığında kullanılır; her girişi bildirilir' }]}
+                            options={[{ value: 'sirket', label: 'Şirket hesabı', description: 'Bilgisayarını açtığı kullanıcı adı ve şifreyle girer' }, { value: 'yerel', label: 'Yerel hesap', description: 'Şirket hesapları çalışmadığında kullanılır. Bu hesapla her girişte sistem yöneticilerine bildirim gider' }]}
                         />
                     </div>
                 )}

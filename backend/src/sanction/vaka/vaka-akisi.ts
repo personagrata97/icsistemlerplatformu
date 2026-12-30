@@ -39,8 +39,8 @@ export const VAKA_ISLEMLERI: Record<VakaIslemi, AkisIslemi<VakaBaglami, null, 'B
     },
     KARAR_VER: {
         ad: 'Karar Ver', kayit: 'Karar verildi', kaynak: [KARARDA], yetki: ['SANCTION:CASE_DECIDE'], gorunum: 'birincil', pencere: 'KARAR',
-        ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Öneriyi siz yaptınız; bu onayı başka bir yetkili verir.' : null) },
-        engel: (b, u) => (b.onerenId === u?.id && b.baskaYetkili ? 'Öneriyi siz yaptınız; kararı başka bir yetkili verir.' : null),
+        ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Öneriyi siz yaptığınız için bu onayı başka bir yetkili verir.' : null) },
+        engel: (b, u) => (b.onerenId === u?.id && b.baskaYetkili ? 'Öneriyi siz yaptığınız için kararı başka bir yetkili verir.' : null),
     },
     TAMAMLA: {
         ad: 'Dosyayı Tamamla', kayit: 'Bildirim dosyası tamamlandı', kaynak: [HAZIRLIK], yetki: ['SANCTION:CASE_WORK'], gorunum: 'birincil',

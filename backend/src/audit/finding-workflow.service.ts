@@ -59,7 +59,7 @@ export class FindingWorkflowService implements OnModuleInit {
 
     /** İşlemi yapar: yetki, dört göz ve zorunlu bilgi denetiminden sonra durumu değiştirir, kaydeder, ilgililere bildirir. */
     async uygula(id: string, islem: BulguIslemi, not: string | undefined, user: any) {
-        if (KENDI_UCU_OLAN.includes(islem)) throw new BadRequestException('Bu işlem bu uçtan yapılamaz.');
+        if (KENDI_UCU_OLAN.includes(islem)) throw new BadRequestException('Bu işlem kendi penceresinden yapılır.');
         return this.yurut(id, islem, not, user);
     }
 
@@ -243,7 +243,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 hedef: bulgu.previousStatus || BULGU.TASLAK,
                 veri: { previousStatus: null, deletionRequestedById: null, deletionReason: null, deletionComment: null },
             };
-            default: throw new BadRequestException('Bu işlem durum değiştirmez.');
+            default: throw new BadRequestException('Bu işlem yapılamadı.');
         }
     }
 

@@ -103,7 +103,7 @@ export default function VakaSayfasi() {
                     <VakaIslemleri vaka={v} dosyayiKaydet={dosyayiKaydet} onDegisti={yukle} />
                 </div>
 
-                {v.sure?.durum === 'GECIKTI' && <Alert variant="error" title={`Bildirim süresi ${formatDate(v.sure.sonGun)} günü doldu.`} description="Bildirilecekse hemen bildirin; gecikmenin nedenini vakaya not olarak yazın." />}
+                {v.sure?.durum === 'GECIKTI' && <Alert variant="error" title={`Bildirim süresi ${formatDate(v.sure.sonGun)} günü doldu.`} description="Bildirilecekse hemen bildirin ve gecikmenin nedenini vakaya not olarak yazın." />}
                 {v.ertelemeSonu && <Alert title={`İşlem ${formatDate(v.ertelemeSonu)} gününe kadar bekletilir.`} description="MASAK bu süre içinde karar bildirmezse işlem olağan akışında sürer." />}
 
                 <SegmentedTabs
@@ -185,13 +185,13 @@ export default function VakaSayfasi() {
                     <div className="space-y-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <p className="max-w-3xl text-sm text-slate-600">
-                                {duzenlenir ? 'Bölümler MASAK.Online’daki sıradadır. Turuncu satırlar giderilmeden dosya tamamlanmaz; gri satırlar biliniyorsa doldurulur.'
-                                    : v.durum === 'HAZIR' ? 'MASAK.Online’da formu bu sırayla doldurun; satırın yanındaki düğme değeri kopyalar. Gönderdikten sonra Bildirimi Kaydet ile alındıyı ekleyin.'
+                                {duzenlenir ? 'Bölümler MASAK.Online’daki sıradadır. Turuncu satırlar giderilmeden dosya tamamlanmaz. Gri satırları biliyorsanız doldurun.'
+                                    : v.durum === 'HAZIR' ? 'MASAK.Online’da formu bu sırayla doldurun. Satırın yanındaki düğme değeri kopyalar. Gönderdikten sonra Bildirimi Kaydet ile alındıyı ekleyin.'
                                         : v.durum === 'BILDIRILDI' ? 'MASAK’a gönderilen bildirimin içeriği. Değiştirilemez.' : null}
                             </p>
                             {['HAZIRLIK', 'HAZIR', 'BILDIRILDI'].includes(v.durum) && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir(() => vakaApi.pdf(v.id))}>PDF İndir</Button>}
                         </div>
-                        {!v.kurulusKodu && ['HAZIRLIK', 'HAZIR'].includes(v.durum) && <Alert title="Kuruluş kodu girilmemiş." description="MASAK’ın kuruma verdiği kodu Uyum Kuralları’ndan girin; bildirim dosyasına yazılır." />}
+                        {!v.kurulusKodu && ['HAZIRLIK', 'HAZIR'].includes(v.durum) && <Alert title="Kuruluş kodu girilmemiş." description="MASAK’ın kuruma verdiği kodu Uyum Kuralları’ndan girin, bildirim dosyasında yazması gerekiyor." />}
                         <BildirimDosyasi tanim={tanim} dosya={dosya} sorunlar={v.sorunlar} olgular={v.olgular} degistir={duzenlenir ? setDosya : undefined} />
                         {degisti && <KaydetCubugu bekliyor={bekliyor} onVazgec={() => setDosya(v.dosya)} onKaydet={kaydet} />}
                     </div>

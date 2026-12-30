@@ -58,7 +58,7 @@ describe('giriş', () => {
         user.isActive = false; await dene();
         user.isActive = true; user.isDeleted = true; await dene();
         user.isDeleted = false; user.passwordHash = null; await dene();
-        expect([...mesajlar]).toEqual(['Kullanıcı adı veya şifre hatalı.']);
+        expect([...mesajlar]).toEqual(['Kullanıcı adı ya da şifre hatalı.']);
     });
 
     it('her başarısız deneme kaydedilir; şifre ve kayıtlı olmayan ad açık yazılmaz', async () => {

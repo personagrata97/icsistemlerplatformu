@@ -126,7 +126,7 @@ export class DenetimBelgeleriService {
 
     async denetimBelgesi(id: string, user: any, { bicim = 'pdf', birim }: { bicim?: BelgeBicimi; birim?: string } = {}): Promise<HazirBelge> {
         const d = await this.denetim(id, user);
-        if (birim && d.isConfidential) throw new BadRequestException('Gizli denetimden birime özel nüsha hazırlanamaz.');
+        if (birim && d.isConfidential) throw new BadRequestException('Gizli denetim için birim raporu hazırlanamaz.');
         const imzali = d.status === DENETIM.TAMAMLANDI ? await this.imzaliRapor(id, user) : null;
         if (imzali && !birim) return this.imzaliRaporuVer(imzali, bicim);
         const { ad, ayar, yaz } = await this.raporTaslagi(d, user, birim), b = this.kur(ayar, bicim);
@@ -154,7 +154,7 @@ export class DenetimBelgeleriService {
 
         const ad = denetimBelgesiAdi(d.status, d.type), raporMu = /Raporu$/.test(ad);
         const ayar: BelgeAyari = {
-            ad: birim ? `${ad} (Birim Nüshası)` : ad, kayit: [d.auditCode, birim ?? d.birim].filter(Boolean).join(' · '), filigran: raporMu && d.status !== DENETIM.TAMAMLANDI && 'TASLAK',
+            ad: birim ? `${ad} (Birim Raporu)` : ad, kayit: [d.auditCode, birim ?? d.birim].filter(Boolean).join(' · '), filigran: raporMu && d.status !== DENETIM.TAMAMLANDI && 'TASLAK',
             kapak: {
                 konu: birim ?? d.birim, baslik: ad, altBaslik: d.title, no: d.auditCode, ...(!raporMu && { noAdi: 'Denetim No' }),
                 bilgiler: [[raporMu ? 'Rapor Tarihi' : 'Tarih', tarihYaz(new Date())], ['Denetim Türü', d.type], ['İncelenen Dönem', d.period], ['Denetim Tarihi', donemYaz(d.actualStartDate ?? d.plannedStartDate, d.actualEndDate ?? d.plannedEndDate)],

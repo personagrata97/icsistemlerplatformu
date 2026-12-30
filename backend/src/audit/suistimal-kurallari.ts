@@ -13,7 +13,7 @@ export const SUISTIMAL_KURALLARI: SavingsFinanceRule[] = [
         bulgu: {
             baslik: 'Cayma süresi geçen müşteriye organizasyon ücretinin iade edilmesi',
             etki: 'Şirket kazandığı geliri kaybeder. İade kişiye göre yapılıyorsa müşteriler arasında ayrım ve çalışana çıkar sağlanması söz konusu olabilir.',
-            oneri: 'Süresi geçen dosyada organizasyon ücreti iadesi sistemde kapatılsın; istisnalar gerekçesiyle birlikte yönetimin onayına gitsin ve her ay listelensin.',
+            oneri: 'Süresi geçen dosyada organizasyon ücreti iadesi sistemde kapatılsın. İstisnalar gerekçesiyle birlikte yönetimin onayına gitsin ve her ay listelensin.',
         },
     },
     {
@@ -24,7 +24,7 @@ export const SUISTIMAL_KURALLARI: SavingsFinanceRule[] = [
         bulgu: {
             baslik: 'Cayma talebinin geriye tarihli kaydedilmesi',
             etki: 'Süresi geçmiş müşteriye, süresinde caymış gibi organizasyon ücreti iade edilir.',
-            oneri: 'Cayma talebinin tarihini sistem versin, elle geriye tarih girilemesin; dilekçe geliş kaydıyla birlikte dosyaya eklensin.',
+            oneri: 'Cayma talebinin tarihini sistem versin, elle geriye tarih girilemesin. Dilekçe geliş kaydıyla birlikte dosyaya eklensin.',
         },
     },
     {
@@ -34,8 +34,8 @@ export const SUISTIMAL_KURALLARI: SavingsFinanceRule[] = [
         aykirilik: 'İadelerin toplamı, müşteriden alınan bütün ödemelerin toplamından fazlaysa.',
         bulgu: {
             baslik: 'Müşteriye ödediğinden fazlasının iade edilmesi',
-            etki: 'Şirketin parası karşılıksız olarak dışarı çıkar; aynı iadenin iki kez ödenmiş olması da mümkündür.',
-            oneri: 'İade tutarı müşterinin ödemelerinden sistemde hesaplansın, elle artırılamasın; ikinci iade kaydı ayrıca onaya gitsin.',
+            etki: 'Şirketin parası karşılıksız olarak dışarı çıkar. Aynı iade iki kez ödenmiş olabilir.',
+            oneri: 'İade tutarı müşterinin ödemelerinden sistemde hesaplansın, elle artırılamasın. İkinci iade kaydı ayrıca onaya gitsin.',
         },
     },
     {
@@ -45,30 +45,30 @@ export const SUISTIMAL_KURALLARI: SavingsFinanceRule[] = [
         aykirilik: 'İadenin alacaklısı müşteri değilse. Hesap sahibinin müşteriyle ve şirket çalışanlarıyla ilişkisini araştırın.',
         bulgu: {
             baslik: 'Cayma ya da fesih iadesinin müşteri dışında birine ödenmesi',
-            etki: 'İade başkasının eline geçebilir; müşteri parasını yeniden isteyebilir.',
-            oneri: 'İade hesabının sahibi ödemeden önce sözleşme sahibiyle eşleştirilsin; eşleşmeyen hesaba ödeme yapılamasın.',
+            etki: 'İade başkasının eline geçer ve müşteri parasını yeniden isteyebilir.',
+            oneri: 'İade hesabının sahibi ödemeden önce sözleşme sahibiyle eşleştirilsin ve eşleşmeyen hesaba ödeme yapılamasın.',
         },
     },
     {
         id: 'RISK_05_EKSIK_UCRET_TAHSILATI', code: 'TFS-RSK-05', tur: 'RISK', title: 'Organizasyon ücretinin eksik tahsil edilmesi', konu: 'Organizasyon Ücreti ve Taksit', sourceTables: ['SOZLESME', 'TESLIMAT'], riskLevel: 'Yüksek',
-        kural: 'Organizasyon ücretinin tamamı ilk aylarda tahsil edilir; ücret borcu bitmeden tahsisat yapılmaz.',
+        kural: 'Organizasyon ücretinin tamamı ilk aylarda tahsil edilir. Ücret borcu bitmeden tahsisat yapılmaz.',
         onceki: null,
         aykirilik: 'Teslimat yapılmış ya da sözleşmenin üzerinden 180 gün geçmiş olmasına karşın ücretin bir kısmı alınmamışsa.',
         bulgu: {
             baslik: 'Organizasyon ücretinin tamamının tahsil edilmemesi',
-            etki: 'Şirketin en önemli geliri eksik toplanır; alınmayan tutar kayıtlardan sessizce silinebilir.',
-            oneri: 'Ödenmemiş ücret her ay listelensin; ücret borcu olan dosyada tahsisat durdurulsun, silinen tutarlar ayrıca onaylansın.',
+            etki: 'Şirketin en önemli geliri eksik toplanır. Alınmayan tutar kimse fark etmeden kayıtlardan silinebilir.',
+            oneri: 'Ödenmemiş ücret her ay listelensin. Ücret borcu olan dosyada tahsisat durdurulsun, silinen tutarlar ayrıca onaylansın.',
         },
     },
     {
         id: 'RISK_06_DUSUK_UCRET', code: 'TFS-RSK-06', tur: 'RISK', title: 'Organizasyon ücretinin benzer sözleşmelerden düşük olması', konu: 'Organizasyon Ücreti ve Taksit', sourceTables: ['SOZLESME'], riskLevel: 'Yüksek',
-        kural: 'Organizasyon ücreti tarifeye göre alınır; indirim, yetki sınırı içinde ve gerekçesiyle yapılır.',
+        kural: 'Organizasyon ücreti tarifeye göre alınır. İndirim, yetki sınırı içinde ve gerekçesiyle yapılır.',
         onceki: null,
         aykirilik: 'Ücretin sözleşme tutarına oranı, konusu ve planı aynı olan sözleşmelerin ortanca oranından %25’ten fazla düşükse. İndirimi yapanı, onayı ve kampanyayı kontrol edin.',
         bulgu: {
             baslik: 'Onaysız ya da yetki sınırını aşan organizasyon ücreti indirimi',
-            etki: 'Gelir kaybı doğar; indirimin tanıdığa ya da çıkar karşılığı yapılması mümkündür.',
-            oneri: 'İndirim oranı kişinin yetkisine göre sistemde sınırlansın; sınırı aşan indirim onaya gitsin, indirimler personel ve şube bazında izlensin.',
+            etki: 'Gelir kaybı doğar. İndirim tanıdığa ya da çıkar karşılığı yapılmış olabilir.',
+            oneri: 'İndirim oranı kişinin yetkisine göre sistemde sınırlansın. Sınırı aşan indirim onaya gitsin, indirimler personel ve şube bazında izlensin.',
         },
     },
     {
@@ -79,7 +79,7 @@ export const SUISTIMAL_KURALLARI: SavingsFinanceRule[] = [
         bulgu: {
             baslik: 'Hak ediş tarihinden önce tahsisat yapılması',
             etki: 'Sırası gelmeyen müşteriye öncelik verilir, bekleyen müşterilerin parası bu iş için kullanılır.',
-            oneri: 'Hak ediş tarihi sistemde hesaplansın ve elle değiştirilemesin; tarihten önce ödeme talimatı oluşturulamasın.',
+            oneri: 'Hak ediş tarihi sistemde hesaplansın ve elle değiştirilemesin. Bu tarihten önce ödeme talimatı oluşturulamasın.',
         },
     },
     {
@@ -89,13 +89,13 @@ export const SUISTIMAL_KURALLARI: SavingsFinanceRule[] = [
         aykirilik: 'Teslimatın üzerinden 90 gün geçtiği halde müşteri hiç taksit ödememişse. Satışın gerçek olup olmadığını, değerlemeyi, kimlik ve gelir belgelerini inceleyin.',
         bulgu: {
             baslik: 'Teslimattan sonra hiç ödeme yapılmayan finansmanlar',
-            etki: 'Gerçek olmayan bir alım ya da sahte belgeyle finansman kullandırılmış olabilir; alacağın tahsili güçleşir.',
-            oneri: 'İlk taksitini ödemeyen dosyalar hemen incelemeye alınsın; satıcı, değerleme ve gelir belgesi ödemeden önce ayrı bir kişi tarafından doğrulansın.',
+            etki: 'Gerçek olmayan bir alım ya da sahte belgeyle finansman kullandırılmış olabilir. Alacağın tahsili güçleşir.',
+            oneri: 'İlk taksitini ödemeyen dosyalar hemen incelemeye alınsın. Satıcı, değerleme ve gelir belgesi ödemeden önce ayrı bir kişi tarafından doğrulansın.',
         },
     },
     {
         id: 'RISK_09_FAZLA_YA_DA_FESIHTEN_SONRA_TAHSISAT', code: 'TFS-RSK-09', tur: 'RISK', title: 'Sözleşme tutarından fazla ya da fesihten sonra tahsisat', konu: 'Tahsisat ve Vade', sourceTables: ['TESLIMAT', 'SOZLESME'], riskLevel: 'Kritik',
-        kural: 'Tahsisat ödemelerinin toplamı sözleşme tutarını geçemez; ayrılan müşteriye tahsisat yapılmaz.',
+        kural: 'Tahsisat ödemelerinin toplamı sözleşme tutarını geçemez. Ayrılan müşteriye tahsisat yapılmaz.',
         onceki: null,
         aykirilik: 'Tahsisat ödemelerinin toplamı sözleşme tutarından fazlaysa ya da fesih talebinden sonra tahsisat ödenmişse.',
         bulgu: {

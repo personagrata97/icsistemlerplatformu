@@ -98,7 +98,7 @@ describe('FindingService', () => {
         it('should block creation if audit is closed (Sealing)', async () => {
             mockPrisma.audit.findFirst.mockResolvedValue({ id: 'a1', status: 'Tamamlandı' });
             await expect(service.createFinding({ auditId: 'a1' }, mockUser))
-                .rejects.toThrow('yeni bulgu eklenemez');
+                .rejects.toThrow('bulgu eklenemez');
         });
 
         it('bulgu numarası denetlenen birimin koduyla istenir', async () => {
@@ -161,7 +161,7 @@ describe('FindingService', () => {
             expect(mockPrisma.finding.update).not.toHaveBeenCalled();
         });
 
-        it('ikinci kez karara bağlanamaz', async () => {
+        it('ikinci kez karar verilemez', async () => {
             mockPrisma.extensionRequest.findUnique.mockResolvedValue(talep);
             mockPrisma.extensionRequest.updateMany.mockResolvedValue({ count: 0 });
             await expect(service.handleExtensionRequest('t1', 'Onaylandı', '', mudur)).rejects.toThrow('daha önce karar verilmiş');

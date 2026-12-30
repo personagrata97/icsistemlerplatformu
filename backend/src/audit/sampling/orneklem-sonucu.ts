@@ -92,7 +92,7 @@ export function orneklemSonucu(o: SonucGirdisi, p: SecimParametreleri, kayitlar:
         return {
             tarama, oneri: !sinir || yetersiz ? null : kabul ? 'Kabul' : 'Red',
             cumle: `${giris}${s.bulunan ? `, bu kayıtlardaki hata ${tl(s.bulunan)}` : ''}. ${yuzde(guven)} güvenle, toplam ${tl(p.evrenTutari)} içindeki hata en çok ${tl(ust)}. ${!sinir ? ''
-                : yetersiz ? `Kabul sınırı ${tl(sinir)}; bu sonucu söylemek için en az ${adet(gerekli)} kayıt incelenmesi gerekir.`
+                : yetersiz ? `Kabul sınırı ${tl(sinir)}. Bu sonucu söylemek için en az ${adet(gerekli)} kayıt incelenmesi gerekir.`
                     : `Kabul sınırı ${tl(sinir)} olduğu için tutarlara ${kabul ? 'güvenilebilir' : 'güvenilemez'}.`}`.trim(),
             satirlar: [
                 bulunanSatir,
@@ -118,7 +118,7 @@ export function orneklemSonucu(o: SonucGirdisi, p: SecimParametreleri, kayitlar:
         tarama, oneri: yetersiz ? null : kabul ? 'Kabul' : 'Red',
         cumle: orneklem === evren ? `${giris}${aykiri ? ` (${yuzde(aykiri / evren)})` : ''}. ${hukum}`
             : `${giris}. ${yuzde(guven)} güvenle, bütün kayıtlar içindeki aykırı kayıt en çok ${adet(Math.round(ust * evren))} (${yuzde(yukari(ust))}). ${yetersiz
-                ? `Kabul sınırı ${yuzde(sinir)}; bu sonucu söylemek için en az ${adet(gerekli)} kayıt incelenmesi gerekir.` : hukum}`,
+                ? `Kabul sınırı ${yuzde(sinir)}. Bu sonucu söylemek için en az ${adet(gerekli)} kayıt incelenmesi gerekir.` : hukum}`,
         satirlar: [
             bulunanSatir,
             ...(orneklem === evren ? [] : [{ ad: 'En Çok Aykırı Kayıt', deger: `${adet(Math.round(ust * evren))} (${yuzde(yukari(ust))})`, aciklama: `Bütün kayıtlar için. Gerçek sayının bundan fazla olma ihtimali en çok ${yuzde(1 - guven)}` }]),

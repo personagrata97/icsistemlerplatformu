@@ -42,7 +42,7 @@ const BASARILI: Record<DenetimIslemi, string> = {
 
 const ACIKLAMA: Partial<Record<DenetimIslemi, string>> = {
     TAMAMLA: 'Tamamlanan denetimin içeriği, bulguları ve belgeleri değiştirilemez. Rapor müfettişlerin imzasına açılır.',
-    YENIDEN_AC: 'Denetim saha çalışmasına döner; gözden geçirme ve müdür onayı yeniden alınır.',
+    YENIDEN_AC: 'Denetim saha çalışmasına döner. Gözden geçirme ve müdür onayı yeniden gerekir.',
     IPTAL_ET: 'İptal edilen denetimde çalışma yapılamaz. Gerekirse denetim yeniden taslağa alınabilir.',
     SILME_ONAY: 'Denetim, bulguları ve belgeleriyle birlikte silinen kayıtlara taşınır.',
 };

@@ -66,7 +66,7 @@ function bekleyenTeslimat(v: RiskVerisi, gun: number) {
     const bekleyen = v.sozlesmeler.filter(s => !s.teslimEdildi);
     const icinde = bekleyen.filter(s => s.planlananTeslim && s.planlananTeslim.getTime() <= sinir);
     const tarihsiz = bekleyen.filter(s => !s.planlananTeslim).length;
-    return { tutar: topla(icinde), sayi: icinde.length, not: tarihsiz ? `${tarihsiz} sözleşmenin planlanan teslim tarihi girilmemiş; hesaba katılmadı.` : undefined };
+    return { tutar: topla(icinde), sayi: icinde.length, not: tarihsiz ? `${tarihsiz} sözleşme, planlanan teslim tarihi girilmediği için hesaba katılmadı.` : undefined };
 }
 
 /** Önümüzdeki dönemde kalan taksit sayısı */
@@ -103,7 +103,7 @@ function takip(v: RiskVerisi, s: Varsayimlar): Hesap {
     const takipteki = gruplar.slice(2).reduce((t, g) => t + g.tutar, 0);
     const eksik = v.sozlesmeler.length - bilinen.length;
     return {
-        deger: yuzde(takipteki, toplam), not: notlar(eksik > 0 && `${eksik} sözleşmenin gecikme bilgisi yok; gecikmesiz sayıldı.`),
+        deger: yuzde(takipteki, toplam), not: notlar(eksik > 0 && `${eksik} sözleşmede gecikme bilgisi olmadığı için gecikme yok sayıldı.`),
         kalemler: [
             tl('90 günü aşan alacak', takipteki), tl('Yürürlükteki sözleşmelerin toplamı', toplam),
             tl('Genel karşılık (1. ve 2. grup)', gruplar.slice(0, 2).reduce((t, g) => t + g.tutar * g.karsilik, 0)),
@@ -122,7 +122,7 @@ export const GOSTERGELER: Gosterge[] = [
         hesaplama: 'Nakit ve likit varlıkların, 30 günlük teslimat yükümlülüğü ile kısa vadeli yükümlülüklerin toplamına oranı. Son günlük pozisyon esas alınır.',
         dayanak: '28.11.2025 tarihli ve 33091 sayılı Resmî Gazete, likidite yeterlilik oranı tebliği, madde 4',
         veri: 'Günlük likidite pozisyonu',
-        onlem: 'Oran %120’nin altına inerse BDDK bildirimi hazırlanır; teslimat takvimi nakit akışına göre yeniden düzenlenir.',
+        onlem: 'Oran %120’nin altına inerse BDDK bildirimi hazırlanır. Teslimat takvimi nakit akışına göre yeniden düzenlenir.',
         // İkinci erken uyarı eşiği: altı hafta üst üste altında kalınırsa gerekçe bildirimi gerekir.
         limitler: [...alt(120, 100), { karsilastirma: 'LT', esik_deger: 200, seviye: 'YELLOW' }],
         hesapla(v, s) {
@@ -176,19 +176,19 @@ export const GOSTERGELER: Gosterge[] = [
         hesaplama: 'Gecikmesi 90 günü aşan sözleşmelerin tutarının, yürürlükteki sözleşmelerin toplam tutarına oranı.',
         dayanak: 'Finansal Kiralama, Faktoring, Finansman ve Tasarruf Finansman Şirketlerinin Muhasebe Uygulamaları ile Finansal Tabloları Hakkında Yönetmelik',
         veri: 'Sözleşme tutarı ve gecikme günü',
-        onlem: 'Gecikmesi 30 günü aşan müşteriler idari takibe alınır, ödeme planı gözden geçirilir; teminatlar yeniden değerlenir.',
+        onlem: 'Gecikmesi 30 günü aşan müşteriler idari takibe alınır, ödeme planı gözden geçirilir ve teminatlar yeniden değerlenir.',
         limitler: ust(3, 5), hesapla: takip,
     },
     {
         kod: 'IPTAL_ORANI', ad: 'Aylık İptal Oranı', birim: 'YUZDE', alan: 'Sözleşme',
         hesaplama: 'Son 30 günde cayma ya da fesihle sona eren sözleşme sayısının, aynı dönemde yürürlükte olan sözleşme sayısına oranı.',
         dayanak: '6361 sayılı Kanun, madde 39/A', veri: 'Sözleşme durumu ve iptal tarihi',
-        onlem: 'Cayma ve fesih nedenleri incelenir; satış öncesi bilgilendirme gözden geçirilir.',
+        onlem: 'Cayma ve fesih nedenleri incelenir. Satış öncesi bilgilendirme gözden geçirilir.',
         limitler: ust(8, 10),
         hesapla(v, s) {
             const n = v.iptal.son30Gun;
             const payda = v.sozlesmeler.length + n;
-            const eksik = v.iptal.tarihsiz ? `${v.iptal.tarihsiz} iptal kaydının tarihi girilmemiş; hesaba katılmadı.` : undefined;
+            const eksik = v.iptal.tarihsiz ? `${v.iptal.tarihsiz} iptal kaydı, tarihi girilmediği için hesaba katılmadı.` : undefined;
             if (!payda) return veriYok(notlar(PORTFOY_YOK, eksik)!);
             return { deger: Math.min(100, oranla(yuzde(n, payda), s.iptalArtisi)), not: eksik, kalemler: [adet('Son 30 günde sona eren sözleşme', n), adet('Dönemde yürürlükte olan sözleşme', payda)] };
         },
@@ -197,7 +197,7 @@ export const GOSTERGELER: Gosterge[] = [
         kod: 'OZKAYNAK_YETERLILIK', ad: 'Öz Kaynak Yeterlilik Oranı', birim: 'YUZDE', alan: 'Sermaye',
         hesaplama: 'Son bilançodaki öz kaynağın, iptal edilenler dışındaki sözleşmelerin toplam tutarına oranı.',
         dayanak: `${FAALIYET_YONETMELIGI}, asgari %3 sınırı`, veri: 'Bilanço ve sözleşme tutarları',
-        onlem: 'Yeni sözleşme artışı öz kaynak artışına göre sınırlandırılır; sınırın altında sermaye artırımı planlanır.',
+        onlem: 'Yeni sözleşme artışı öz kaynak artışına göre sınırlandırılır. Sınırın altında sermaye artırımı planlanır.',
         limitler: alt(4, 3),
         hesapla(v) {
             if (!v.bilanco) return veriYok(BILANCO_YOK);
@@ -217,7 +217,7 @@ export const GOSTERGELER: Gosterge[] = [
             if (v.bilanco.fonHavuzu === null) return veriYok('Bilançoda tasarruf fon havuzu girilmemiş.');
             const saglanan = topla(v.sozlesmeler.filter(s => s.teslimEdildi)) + v.tamamlanan.teslimEdilenTutar;
             const taban = v.bilanco.fonHavuzu + v.bilanco.ozKaynak;
-            if (taban <= 0) return veriYok('Fon havuzu ile öz kaynağın toplamı sıfırın altında; oran hesaplanamaz.');
+            if (taban <= 0) return veriYok('Fon havuzu ile öz kaynağın toplamı sıfırın altında olduğu için oran hesaplanamaz.');
             return { deger: (saglanan / taban) * 100, kalemler: [tl('Sağlanan finansman', saglanan), tl('Tasarruf fon havuzu', v.bilanco.fonHavuzu), tl('Öz kaynak', v.bilanco.ozKaynak)], not: `Bilanço dönemi ${tarihYaz(v.bilanco.donemTarihi)}.` };
         },
     },
@@ -225,12 +225,12 @@ export const GOSTERGELER: Gosterge[] = [
         kod: 'MALI_YUKUMLULUK_OZKAYNAK', ad: 'Mali Yükümlülüklerin Öz Kaynağa Oranı', birim: 'YUZDE', alan: 'Sermaye',
         hesaplama: 'Bankalardan ve dış kaynaklardan sağlanan finansmanın öz kaynağa oranı.',
         dayanak: `${FAALIYET_YONETMELIGI}, madde 6, azami %30 sınırı`, veri: 'Bilanço',
-        onlem: 'Dış kaynak kullanımı durdurulur; ihtiyaç likit varlıklardan karşılanır.',
+        onlem: 'Dış kaynak kullanımı durdurulur. İhtiyaç likit varlıklardan karşılanır.',
         limitler: ust(25, 30),
         hesapla(v) {
             if (!v.bilanco) return veriYok(BILANCO_YOK);
             if (v.bilanco.disMaliYukumluluk === null) return veriYok('Bilançoda banka ve dış mali yükümlülükler girilmemiş.');
-            if (v.bilanco.ozKaynak <= 0) return veriYok('Öz kaynak sıfırın altında; oran hesaplanamaz.');
+            if (v.bilanco.ozKaynak <= 0) return veriYok('Öz kaynak sıfırın altında olduğu için oran hesaplanamaz.');
             return { deger: (v.bilanco.disMaliYukumluluk / v.bilanco.ozKaynak) * 100, kalemler: [tl('Banka ve dış mali yükümlülükler', v.bilanco.disMaliYukumluluk), tl('Öz kaynak', v.bilanco.ozKaynak)], not: `Bilanço dönemi ${tarihYaz(v.bilanco.donemTarihi)}.` };
         },
     },
@@ -271,20 +271,20 @@ export const GOSTERGELER: Gosterge[] = [
     {
         kod: 'KONSANTRASYON_RISK_GRUBU', ad: 'Risk Grubu Yoğunlaşması', birim: 'YUZDE', alan: 'Yoğunlaşma',
         hesaplama: 'Sözleşme tutarı en yüksek risk grubunun, yürürlükteki sözleşmelerin toplam tutarı içindeki payı. Grup, müşterinin risk grubu kodundan belirlenir.',
-        dayanak: `${FAALIYET_YONETMELIGI}, risk grubu sınırları`, veri: 'Risk grubu kodu ve sözleşme tutarı', onlem: 'Yeni sözleşmede risk grubu sorgulanır; grubun toplam tutarı sınırlandırılır.',
+        dayanak: `${FAALIYET_YONETMELIGI}, risk grubu sınırları`, veri: 'Risk grubu kodu ve sözleşme tutarı', onlem: 'Yeni sözleşmede risk grubu sorgulanır. Grubun toplam tutarı sınırlandırılır.',
         limitler: ust(20, 25),
         hesapla(v) {
             if (!v.sozlesmeler.length) return veriYok(PORTFOY_YOK);
             const kodsuz = new Set(v.sozlesmeler.filter(s => !s.riskGrubuKodu).map(s => s.musteriId)).size;
             if (v.sozlesmeler.every(s => !s.riskGrubuKodu)) return veriYok('Müşterilerin risk grubu kodu girilmemiş.');
             const sonuc = yogunlasma(v.sozlesmeler, riskGrubuAnahtari, 'Risk grubu', a => (a.startsWith('G:') ? a.slice(2) : 'Grubu bilinmeyen müşteri'));
-            return { ...sonuc, not: kodsuz ? `${kodsuz} müşterinin risk grubu kodu girilmemiş; tek başına değerlendirildi.` : undefined };
+            return { ...sonuc, not: kodsuz ? `${kodsuz} müşterinin risk grubu kodu yok, her biri tek başına değerlendirildi.` : undefined };
         },
     },
     {
         kod: 'VADE_SINIRI_MEVZUAT_UYUM', ad: 'Azami Vadeyi Aşan Sözleşmeler', birim: 'ADET', alan: 'Sözleşme',
         hesaplama: `Finansman dönemi vadesi konut ve çatılı iş yerinde ${KONUT_AZAMI_VADE} ayı, taşıtta ${TASIT_AZAMI_VADE} ayı aşan yürürlükteki sözleşme sayısı.`,
-        dayanak: `${FAALIYET_YONETMELIGI}, azami vade sınırları`, veri: 'Finansman konusu ve finansman vadesi', onlem: 'Aşan sözleşmeler tek tek incelenir; yeni sözleşmede vade sınırı sistemde denetlenir.',
+        dayanak: `${FAALIYET_YONETMELIGI}, azami vade sınırları`, veri: 'Finansman konusu ve finansman vadesi', onlem: 'Aşan sözleşmeler tek tek incelenir. Yeni sözleşmede vade sınırı sistemde denetlenir.',
         limitler: [{ karsilastirma: 'GT', esik_deger: 0, seviye: 'RED' }],
         hesapla(v) {
             if (!v.sozlesmeler.length) return veriYok(PORTFOY_YOK);
@@ -295,7 +295,7 @@ export const GOSTERGELER: Gosterge[] = [
                 if (durum === 'ASIYOR') asan[s.finansmanKonusu === 'TASIT' ? 'tasit' : 'konut']++;
                 else if (durum !== 'UYGUN') eksik++;
             }
-            const not = eksik ? `${eksik} sözleşmenin finansman konusu ya da finansman vadesi girilmemiş; değerlendirilemedi.` : undefined;
+            const not = eksik ? `${eksik} sözleşme, finansman konusu ya da vadesi girilmediği için değerlendirilemedi.` : undefined;
             if (eksik === v.sozlesmeler.length) return veriYok(not!);
             return { deger: asan.konut + asan.tasit, not, kalemler: [adet(`Konut ve iş yerinde ${KONUT_AZAMI_VADE} ayı aşan`, asan.konut), adet(`Taşıtta ${TASIT_AZAMI_VADE} ayı aşan`, asan.tasit)] };
         },

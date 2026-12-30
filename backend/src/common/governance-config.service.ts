@@ -88,7 +88,7 @@ export class GovernanceConfigService implements OnModuleInit {
         kimligiDenetle(identity);
         this.riskiDenetle(r);
         const kategoriler = f.solutionCategories.map(k => k.trim());
-        if (!kategoriler.length || kategoriler.some(k => !k)) throw new BadRequestException('En az bir çözüm kategorisi yazın; boş satır bırakmayın.');
+        if (!kategoriler.length || kategoriler.some(k => !k)) throw new BadRequestException('En az bir çözüm kategorisi yazın ve boş satır bırakmayın.');
         if (new Set(kategoriler.map(k => k.toLocaleLowerCase('tr-TR'))).size !== kategoriler.length) throw new BadRequestException('Aynı çözüm kategorisi iki kez yazılmış.');
         for (const risk of RISKLER) {
             const eksik = f.solutionCategories.find(k => f.maxDaysMatrix[risk]?.[k] === undefined);
@@ -97,7 +97,7 @@ export class GovernanceConfigService implements OnModuleInit {
         if (f.escalations.some(k => k.alici === 'BIRIM' && !k.birimId)) throw new BadRequestException('Gecikmenin bildirileceği birimi seçin.');
         if (new Set(f.escalations.map(k => `${k.alici}:${k.birimId ?? ''}`)).size !== f.escalations.length) throw new BadRequestException('Gecikmenin bildirileceği yer iki kez yazılmış.');
         for (const [gun, ay] of [[f.yearEndBlackoutStartDay, f.yearEndBlackoutStartMonth], [f.yearEndBlackoutEndDay, f.yearEndBlackoutEndMonth]]) {
-            if (gun > AYIN_SON_GUNU(ay)) throw new BadRequestException('Yıl sonu döneminin tarihini düzeltin; seçilen ayda bu gün yok.');
+            if (gun > AYIN_SON_GUNU(ay)) throw new BadRequestException('Yıl sonu dönemi için seçtiğiniz ayda bu gün yok. Tarihi düzeltin.');
         }
     }
 
@@ -113,7 +113,7 @@ export class GovernanceConfigService implements OnModuleInit {
         if (!kapsam) throw new BadRequestException('Değiştirilmiş bir değer yok.');
         const dogrudan = !(await this.onayGerekir(kapsam, user));
         const surum = await this.surumAc(yeni, dogrudan ? 'ACTIVE' : 'DRAFT', { kapsam, gerekce, sourceDocumentId, user });
-        await this.logla(surum, `${ADLAR[kapsam]} ${dogrudan ? 'değiştirildi' : 'değişikliği onaya gönderildi'}`, `${farklar.map(f => `${f.ad}: ${f.eski} yerine ${f.yeni}`).join('; ')}. Gerekçe: ${gerekce}`);
+        await this.logla(surum, `${ADLAR[kapsam]} ${dogrudan ? 'değiştirildi' : 'değişikliği onaya gönderildi'}`, `${farklar.map(f => `${f.ad}: ${f.eski} yerine ${f.yeni}`).join(', ')}. Gerekçe: ${gerekce}`);
         if (dogrudan) this.uygula(yeni);
         else await this.onaycilaraBildir(surum, user);
         return { versionNumber: surum.versionNumber, dogrudan };

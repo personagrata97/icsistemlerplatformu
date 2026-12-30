@@ -140,7 +140,7 @@ function SozlesmePenceresi({ no, onClose }: { no: string; onClose: () => void })
                             { key: 'tip', header: 'Hareket', grow: true, align: 'left', render: h => <span className="text-sm text-slate-700">{HAREKET_TURU[h.tip] ?? h.tip}</span> },
                             { key: 'tutar', header: 'Tutar', width: '180px', align: 'right', render: h => <MoneyText value={h.tutar} /> },
                         ]}
-                        emptyTitle="Hareket kaydı yok" emptyDescription="Bu sözleşme için aktarılmış ödeme hareketi bulunmuyor."
+                        emptyTitle="Hareket kaydı yok" emptyDescription="Bu sözleşmenin ödeme hareketi yüklenmemiş."
                     />
                 </div>
             )}

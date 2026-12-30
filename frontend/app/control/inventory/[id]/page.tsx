@@ -95,7 +95,7 @@ export default function KontrolDetaySayfasi() {
                             kayit={`${k.code} ${k.title}`} surum={JSON.stringify([k.id, k.status, k.islemler])} oku={async () => k} basarili={BASARILI} silmeAciklamasi=""
                             uygula={(islem, not) => kontrolApi.kontrolIslemi(id, islem, not).then(() => { silindi.current = islem === 'SIL'; })}
                             onDegisti={() => (silindi.current ? router.replace('/control/inventory') : yukle())}
-                            aciklama={islem => (islem === 'YURURLUKTEN_KALDIR' ? 'Kontrol artık test ve değerlendirme istemez; geçmiş testleri ve eksiklikleri saklanır.' : null)}
+                            aciklama={islem => (islem === 'YURURLUKTEN_KALDIR' ? 'Kontrol bundan sonra test edilmez ve birimden değerlendirmesi istenmez. Geçmiş testleri ve eksiklikleri saklanır.' : null)}
                             pencere={({ bekliyor: b, kapat, calistir }) => <KontrolPenceresi altBaslik={k.code} ilk={kontrolBilgisi(k)} bekliyor={b} onClose={kapat} onKaydet={y => calistir('DUZENLE', () => kontrolApi.kontrolGuncelle(id, y))} />}
                         />
                         {testEdebilir && <Button leftIcon={<ClipboardCheck size={16} />} onClick={() => setYeniTest(true)}>Test Başlat</Button>}

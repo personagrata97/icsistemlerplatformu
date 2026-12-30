@@ -169,7 +169,7 @@ export class DegerlendirmeService implements OnModuleInit {
         const sonrasi = d.items.map(i => ({ ...i, ...yeni.get(i.id) }));
         if (gonder) {
             const eksik = sonrasi.filter(i => !i.rating || !i.likelihood || !i.impact || (i.rating !== SONUC.ETKIN && !i.justification?.trim()));
-            if (eksik.length) throw new BadRequestException(`Eksik bırakılan kontroller: ${eksik.map(i => i.control.code).join(', ')}. Her kontrol için değerlendirme, olasılık ve etki seçin; etkin olmayanları açıklayın.`);
+            if (eksik.length) throw new BadRequestException(`Eksik bırakılan kontroller: ${eksik.map(i => i.control.code).join(', ')}. Her kontrol için değerlendirme, olasılık ve etki seçin. Etkin olmayanları açıklayın.`);
         }
         await this.yaz(d, gonder ? 'Birim öz değerlendirmeyi gönderdi' : 'Birim öz değerlendirmeyi kaydetti', gonder ? { status: DEGERLENDIRME.YANITLANDI, respondedById: userId, respondedAt: new Date(), returnReason: null } : { updated_at: new Date() });
         await this.prisma.$transaction(satirlar.map(({ id: satir, rating, justification, likelihood, impact }) => this.prisma.controlAssessmentItem.update({

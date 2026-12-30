@@ -395,9 +395,9 @@ export class VakaService implements OnModuleInit {
     async dosyaKaydet(id: string, { dosya, surum }: DosyaDto, user: any) {
         const v = await this.bul(id);
         if (v.durum !== VAKA.HAZIRLIK) throw new ConflictException('Bildirim dosyası yalnızca hazırlanırken değişir.');
-        if (v.updated_at.getTime() !== new Date(surum).getTime()) throw new ConflictException('Dosyayı bu sırada başka biri kaydetti. Sayfayı yenileyin; yazdıklarınızı önce kopyalayın.');
+        if (v.updated_at.getTime() !== new Date(surum).getTime()) throw new ConflictException('Dosyayı bu sırada başka biri kaydetti. Yazdıklarınızı kopyalayıp sayfayı yenileyin.');
         const { count } = await this.prisma.masakVaka.updateMany({ where: { id, durum: v.durum, updated_at: v.updated_at }, data: { dosya: sifrele(JSON.stringify(dosyayiTemizle(dosya))) } });
-        if (!count) throw new ConflictException('Dosyayı bu sırada başka biri kaydetti. Sayfayı yenileyin; yazdıklarınızı önce kopyalayın.');
+        if (!count) throw new ConflictException('Dosyayı bu sırada başka biri kaydetti. Yazdıklarınızı kopyalayıp sayfayı yenileyin.');
         await this.kayitlar.createLog({ action: 'Bildirim dosyası kaydedildi', details: v.no, targetType: 'MasakVaka', targetId: id });
         return this.getir(id, user);
     }

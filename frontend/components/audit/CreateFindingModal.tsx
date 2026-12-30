@@ -439,7 +439,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     />
                     <FileUpload
                         label={editFindingId ? 'Yeni Kanıtlar' : 'Kanıtlar'}
-                        description="Kanıt dosyalarını buraya bırakın veya tıklayarak seçin"
+                        description="Kanıt dosyalarını buraya bırakın ya da tıklayıp seçin"
                         onFileSelect={files => setInspectorFiles(Array.from(files ?? []))}
                     />
                 </div>

@@ -22,7 +22,7 @@ export default function EkOnayPenceresi({ onay, islemAdi, roller, onKapat, onTam
                     label="Onayı Verecek Rol" required isMulti value={form.roller} onChange={v => setForm({ ...form, roller: [v].flat() })}
                     options={roller.map(r => ({ value: r.kod, label: r.ad, subtitle: r.kisiSayisi ? `${r.kisiSayisi} kişi` : 'Bu rolde kimse yok', disabled: !r.kisiSayisi }))}
                 />
-                <p className="text-sm text-slate-600">Birden çok rol seçilirse birinin onayı yeterlidir. Kaydı hazırlayan bu onayı veremez; onayı veren kişi de &quot;{islemAdi}&quot; işlemini yapamaz.</p>
+                <p className="text-sm text-slate-600">Birden çok rol seçilirse birinin onayı yeterlidir. Kaydı hazırlayan bu onayı veremez. Onayı veren kişi de &quot;{islemAdi}&quot; işlemini yapamaz.</p>
                 {kisi === 1 && <Alert size="sm" variant="warning" title="Bu onayı tek kişi verebilir" description="Aynı kaydın sonraki onayını veremez, izinli olduğu günlerde kayıtlar bekler. Mümkünse ikinci bir rol seçin." />}
                 {secilen.length > 0 && !secilen.some(r => r.gizliGorur) && <Alert size="sm" title="Gizli denetimler" description="Seçilen rol, gizli bir denetimi yalnızca o denetimde görevliyse açabilir ve onaylayabilir." />}
             </div>

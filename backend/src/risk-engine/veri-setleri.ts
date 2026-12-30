@@ -47,7 +47,7 @@ const KIMLIK_ADLARI = ['TC Kimlik / VKN', 'TCKN', 'VKN', 'TC Kimlik No', 'Kimlik
 
 const MUSTERI: VeriSeti = {
     tur: 'MUSTERI', ad: 'Müşteri Bilgileri', anahtar: ['kimlikNo'],
-    aciklama: 'Müşteri kimlik numarasıyla bulunur; kayıtlıysa güncellenir, değilse eklenir. Boş hücre eski bilgiyi silmez.',
+    aciklama: 'Müşteri kimlik numarasıyla aranır. Kayıtlıysa güncellenir, değilse eklenir. Boş hücre eski bilgiyi silmez.',
     sutunlar: [
         { alan: 'kimlikNo', ad: 'TCKN / VKN', tur: 'kimlik', zorunlu, ornek: '10000000146', aciklama: 'Sıfırla başlayan numaralar için hücreyi metin yapın', esAdlar: KIMLIK_ADLARI },
         { alan: 'adSoyad', ad: 'Müşteri Adı / Ünvanı', tur: 'metin', zorunlu, enCok: 200, ornek: 'Örnek Müşteri', aciklama: '', esAdlar: AD_ADLARI },
@@ -109,7 +109,7 @@ const SOZLESME: VeriSeti = {
 
 const DEVIR: VeriSeti = {
     tur: 'DEVIR', ad: 'Sözleşme Devirleri', anahtar: ['sozlesmeNo', 'tarih'],
-    aciklama: 'Önce sözleşme portföyünü yükleyin. Her devir ayrı satırdır; aynı sözleşmenin aynı günkü devri yeniden yüklenirse eski kaydın yerine geçer.',
+    aciklama: 'Önce sözleşme portföyünü yükleyin. Her devir ayrı satırdır. Aynı sözleşmenin aynı günkü devri yeniden yüklenirse eski kaydın yerine geçer.',
     sutunlar: [
         { alan: 'sozlesmeNo', ad: 'Sözleşme No', tur: 'metin', zorunlu, enCok: 60, ornek: 'SZ-2026-0001', aciklama: '', esAdlar: ['Sözleşme Numarası'] },
         tarih('tarih', 'Devir Tarihi', '15.02.2026', '', { zorunlu }),
@@ -134,7 +134,7 @@ const ODEME: VeriSeti = {
         tutar('tutar', 'İşlem Tutarı (TL)', 20833.33, 'İadeler de artı yazılır', { zorunlu, esAdlar: ['Tutar', 'Hareket Tutarı', 'Ödeme Tutarı'] }),
         { alan: 'tip', ad: 'Hareket Türü', tur: 'secenek', zorunlu, ornek: 'Taksit Ödemesi', aciklama: 'Taksit Ödemesi, Peşinat, Organizasyon Ücreti, Tahsisat Ödemesi, Cayma İadesi, Fesih İadesi', esAdlar: ['Ödeme Türü', 'İşlem Türü'], secenekler: { 'Taksit Ödemesi': 'TAKSIT_ODEMESI', Peşinat: 'PESINAT', 'Organizasyon Ücreti': 'ORGANIZASYON_UCRETI', 'Tahsisat Ödemesi': 'TAHSISAT_ODEMESI', 'Cayma İadesi': 'CAYMA_IADESI', 'Fesih İadesi': 'FESIH_IADESI' } },
         { alan: 'kanal', ad: 'Ödeme Kanalı', tur: 'secenek', ornek: 'Havale / EFT', aciklama: 'Nakit, Havale / EFT, Kart, Diğer', esAdlar: ['Ödeme Şekli', 'Tahsilat Türü'], secenekler: { Nakit: 'NAKIT', 'Havale / EFT': 'HAVALE_EFT', Kart: 'KART', Diğer: 'DIGER' }, secenekEsleri: { Havale: 'HAVALE_EFT', EFT: 'HAVALE_EFT', FAST: 'HAVALE_EFT', 'Kredi Kartı': 'KART', 'Banka Kartı': 'KART', Kasa: 'NAKIT' } },
-        { alan: 'odeyenAd', ad: 'Ödeyen Adı / Ünvanı', tur: 'metin', enCok: 200, ornek: 'Örnek Müşteri', aciklama: 'Parayı yatıran; müşterinin kendisi de olabilir', esAdlar: ['Ödeyen', 'Ödeyen Adı', 'Ödeyen Ad Soyad', 'Gönderen', 'Gönderen Adı', 'Yatıran'] },
+        { alan: 'odeyenAd', ad: 'Ödeyen Adı / Ünvanı', tur: 'metin', enCok: 200, ornek: 'Örnek Müşteri', aciklama: 'Parayı yatıran kişi, müşterinin kendisi de olabilir', esAdlar: ['Ödeyen', 'Ödeyen Adı', 'Ödeyen Ad Soyad', 'Gönderen', 'Gönderen Adı', 'Yatıran'] },
         { alan: 'odeyenKimlik', ad: 'Ödeyen TCKN / VKN', tur: 'kimlik', ornek: '10000000146', aciklama: '', esAdlar: ['Ödeyen TCKN', 'Ödeyen Kimlik No', 'Gönderen TCKN / VKN', 'Gönderen TCKN'] },
         { alan: 'alacakliTuru', ad: 'Alacaklı Türü', tur: 'secenek', ornek: '', aciklama: 'Tahsisat ve iadede zorunlu: Müşteri, Satıcı, Gerçek Kişi, Üçüncü Taraf', secenekler: { Müşteri: 'MUSTERI', Satıcı: 'SATICI', 'Gerçek Kişi': 'GERCEK_KISI', 'Üçüncü Taraf': 'UCUNCU_TARAF' } },
         { alan: 'alacakliAd', ad: 'Alacaklı Adı / Ünvanı', tur: 'metin', enCok: 200, ornek: '', aciklama: 'Alacaklı müşteri değilse zorunlu', esAdlar: ['Alacaklı', 'Alacaklı Adı'] },
@@ -235,7 +235,7 @@ function hucre(s: Sutun, ham: unknown): { deger?: any; hata?: string } {
         case 'metin': return metin.length > (s.enCok ?? 300) ? { hata: `${s.ad} en fazla ${s.enCok ?? 300} karakter olabilir.` } : { deger: metin };
         case 'kimlik': {
             const no = metin.replace(/\s/g, '');
-            if (!/^\d{10,11}$/.test(no)) return { hata: `${s.ad} 10 ya da 11 haneli değil; baştaki sıfır silinmiş olabilir.` };
+            if (!/^\d{10,11}$/.test(no)) return { hata: `${s.ad} 10 ya da 11 haneli değil. Excel baştaki sıfırı silmiş olabilir.` };
             return kimlikGecerli(no) ? { deger: no } : { hata: `${s.ad} geçerli bir numara değil.` };
         }
         case 'iban': {
@@ -252,7 +252,7 @@ function hucre(s: Sutun, ham: unknown): { deger?: any; hata?: string } {
         }
         case 'tarih': {
             const d = tarihCoz(metin);
-            return d && d.getFullYear() >= (s.enEskiYil ?? 1990) && d.getFullYear() <= 2100 ? { deger: gunMetni(d) } : { hata: `${s.ad} tarih değil; GG.AA.YYYY biçiminde yazın.` };
+            return d && d.getFullYear() >= (s.enEskiYil ?? 1990) && d.getFullYear() <= 2100 ? { deger: gunMetni(d) } : { hata: `${s.ad} geçerli bir tarih değil. GG.AA.YYYY biçiminde yazın.` };
         }
         case 'evetHayir': {
             const v = sade(metin);

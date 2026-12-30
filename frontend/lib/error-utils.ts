@@ -41,28 +41,28 @@ const GENERIC_RAW_MESSAGES = new Set([
 export function getDefaultMessageForStatus(status?: number, fallback?: string): string {
     switch (status) {
         case 400:
-            return fallback || 'Girilen bilgiler eksik veya geçersiz. Alanları kontrol edip tekrar deneyin.';
+            return fallback || 'Girdiğiniz bilgilerde eksik ya da hata var. Alanları kontrol edip yeniden deneyin.';
         case 401:
-            return 'Oturum süreniz doldu veya giriş yapmanız gerekiyor. Yeniden giriş yapın.';
+            return 'Oturumunuz kapandı. Yeniden giriş yapın.';
         case 403:
-            return 'Bu işlem için yetkiniz yok. Yetki için sistem yöneticinize başvurun.';
+            return 'Bu işlem için yetkiniz yok. Gerekiyorsa sistem yöneticinize başvurun.';
         case 404:
-            return fallback || 'İstenen kayıt veya kaynak bulunamadı. Sayfayı yenileyip tekrar kontrol edin.';
+            return fallback || 'Aradığınız kayıt bulunamadı. Silinmiş olabilir.';
         case 409:
-            return 'İşlem mevcut bir kayıt veya durumla çakışıyor. Güncel bilgileri kontrol edin.';
+            return 'Kayıt bu sırada değişmiş olabilir. Sayfayı yenileyip yeniden deneyin.';
         case 413:
-            return 'Yüklemeye çalıştığınız dosya izin verilen boyut sınırını aşıyor. Daha küçük bir dosya seçin.';
+            return 'Dosya çok büyük. Daha küçük bir dosya seçin.';
         case 422:
-            return fallback || 'Gönderilen veriler doğrulanamadı. Zorunlu alanları kontrol edin.';
+            return fallback || 'Girdiğiniz bilgilerde eksik ya da hata var. Alanları kontrol edip yeniden deneyin.';
         case 429:
-            return 'Üst üste çok fazla istek gönderdiniz. Güvenlik sınırına ulaşıldı; 1 dakika bekleyip tekrar deneyin.';
+            return 'Kısa sürede çok işlem yaptınız. Bir dakika sonra yeniden deneyin.';
         case 500:
         case 502:
         case 503:
         case 504:
-            return 'Sunucu tarafında geçici bir sorun oluştu. Biraz sonra tekrar deneyin; sorun sürerse teknik ekibe bildirin.';
+            return 'Şu anda işlem yapılamıyor. Biraz sonra yeniden deneyin. Yine olursa sistem yöneticinize bildirin.';
         default:
-            return fallback || 'İşlem sırasında beklenmeyen bir hata oluştu. Tekrar deneyin.';
+            return fallback || 'İşlem tamamlanamadı. Yeniden deneyin.';
     }
 }
 
@@ -87,15 +87,15 @@ function normalizeRawMessage(raw: string, status?: number, fallback?: string): s
     }
 
     if (lower === 'failed to fetch' || lower.includes('networkerror') || lower.includes('err_connection_refused')) {
-        return 'Sunucuya erişilemiyor. Ağ bağlantınızı kontrol edip tekrar deneyin.';
+        return 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.';
     }
 
     if (lower.includes('loading chunk') || lower.includes('chunkloaderror') || lower.includes('dynamically imported module')) {
-        return 'Uygulama kaynakları güncellendi. Sayfayı yenileyip (F5) tekrar deneyin.';
+        return 'Platform güncellendi. Sayfayı yenileyin.';
     }
 
     if (lower.includes('aborterror') || lower.includes('the user aborted a request')) {
-        return 'Sunucu yanıt vermedi (zaman aşımı). Tekrar deneyin.';
+        return 'Sunucu zamanında yanıt vermedi. Yeniden deneyin.';
     }
 
     if (GENERIC_RAW_MESSAGES.has(lower) || /^cannot (get|post|put|patch|delete) /i.test(trimmed)) {
@@ -145,7 +145,7 @@ export async function parseApiError(res: Response, fallback?: string): Promise<A
  * Herhangi bir `catch (error)` bloğunda kullanıcıya gösterilecek net Türkçe toast mesajını döndürür.
  * Backend iş kuralı veya HTTP durum mesajı varsa onu korur; yoksa bağlamsal `fallback` mesajını kullanır.
  */
-export function getUserErrorMessage(error: unknown, fallback: string = 'İşlem sırasında bir hata oluştu.'): string {
+export function getUserErrorMessage(error: unknown, fallback: string = 'İşlem tamamlanamadı.'): string {
     if (!error) return fallback;
 
     if (error instanceof ApiError) {
@@ -161,7 +161,7 @@ export function getUserErrorMessage(error: unknown, fallback: string = 'İşlem 
                 : undefined;
 
         if (error.name === 'AbortError') {
-            return 'Sunucu yanıt vermedi (zaman aşımı). Tekrar deneyin.';
+            return 'Sunucu zamanında yanıt vermedi. Yeniden deneyin.';
         }
 
         const normalized = normalizeRawMessage(error.message, status, fallback);

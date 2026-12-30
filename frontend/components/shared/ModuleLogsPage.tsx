@@ -87,7 +87,7 @@ export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
             setButunluk(sonuc);
             if (sonuc.valid) showToast(`${sonuc.totalChecked.toLocaleString('tr-TR')} kayıt kontrol edildi, değiştirilmiş ya da silinmiş kayıt yok.`, 'success');
             else if (!sonuc.brokenAt) showToast('Son kayıtlardan bir bölümü veritabanında yok. Bilgi teknolojileri birimine bildirin.', 'error');
-            else showToast(`${sonuc.brokenAt?.sequence}. kayıtta (${formatDateTime(sonuc.brokenAt?.date)}) tutarsızlık bulundu. Kayıt sonradan değiştirilmiş ya da silinmiş olabilir; bilgi teknolojileri birimine bildirin.`, 'error');
+            else showToast(`${sonuc.brokenAt?.sequence}. kayıtta (${formatDateTime(sonuc.brokenAt?.date)}) tutarsızlık bulundu. Kayıt sonradan değiştirilmiş ya da silinmiş olabilir. Bilgi teknolojileri birimine bildirin.`, 'error');
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Kayıt bütünlüğü doğrulanamadı.'), 'error');
         } finally {

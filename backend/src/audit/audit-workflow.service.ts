@@ -188,7 +188,7 @@ export class AuditWorkflowService implements OnModuleInit {
             case 'SILME_GERI_CEK':
             case 'SILME_RED': return { hedef: d.previousStatus || DENETIM.PLANLANDI, veri: silmeyiTemizle };
             case 'SILME_ONAY': return { hedef: DENETIM.SILINDI, veri: { isDeleted: true, deletedAt: simdi, deletedById: user.id } };
-            default: throw new BadRequestException('Bu işlem durum değiştirmez.');
+            default: throw new BadRequestException('Bu işlem yapılamadı.');
         }
     }
 

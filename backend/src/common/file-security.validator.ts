@@ -11,7 +11,7 @@ export function validateUploadedFileSecurity(
     allowedExtensions: string[]
 ): void {
     if (!file || !file.originalname) {
-        throw new BadRequestException('Yüklenen dosya bilgisi eksik veya okunamadı.');
+        throw new BadRequestException('Dosya okunamadı. Yeniden seçin.');
     }
 
     const originalName = path.basename(file.originalname.trim());
@@ -31,7 +31,7 @@ export function validateUploadedFileSecurity(
 
     if (!ext || BLOCKED_EXECUTABLE_EXTENSIONS.has(ext) || !allowedExtensions.includes(ext)) {
         throw new BadRequestException(
-            `Desteklenmeyen veya güvenli olmayan dosya uzantısı (${ext || 'yok'}). İzin verilenler: ${allowedExtensions.join(', ')}`
+            `Bu dosya türü yüklenemez${ext ? ` (${ext})` : ''}. Yükleyebileceğiniz türler: ${allowedExtensions.join(', ')}`
         );
     }
 

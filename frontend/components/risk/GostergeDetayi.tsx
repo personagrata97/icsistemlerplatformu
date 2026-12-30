@@ -73,7 +73,7 @@ export default function GostergeDetayi({ kod, onClose, onDegisti }: { kod: strin
                             action={<Button size="sm" variant="secondary" onClick={() => router.push(`/risk/alerts/${g.acikUyari!.uyari_id}`)}>Uyarıya Git</Button>}
                         />
                     )}
-                    {g.not && <Alert size="sm" variant="info" title={g.deger === null ? 'Gösterge hesaplanamadı' : 'Hesaba ilişkin not'} description={g.not} />}
+                    {g.not && <Alert size="sm" variant="info" title={g.deger === null ? 'Gösterge hesaplanamadı' : 'Hesapla ilgili not'} description={g.not} />}
 
                     {g.gecmis.length > 1 && <SectionCard compact title="Son Bir Yıl"><GostergeGrafigi gosterge={g} /></SectionCard>}
 

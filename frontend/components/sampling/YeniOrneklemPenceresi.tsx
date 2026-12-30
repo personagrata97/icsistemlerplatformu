@@ -211,7 +211,7 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
                             helperText={yontem === 'Küme' ? 'Seçilen grupların bütün kayıtları alındığı için sayı biraz değişebilir.' : yontem === 'Yargısal' && sistem && !kurallar.some(k => k.type === 'sort') ? 'Yüksek tutarlı kayıtlardan başlanır.' : undefined}
                         />
                     </div>
-                    {yontem === 'Yargısal' && !sirali && Number(form.buyukluk) < kalan && <p className="text-sm text-amber-700">Filtreye uyan kayıtların hepsini almayacaksanız Filtre adımında bir sıralama ekleyin; listenin başındaki kayıtlar alınır.</p>}
+                    {yontem === 'Yargısal' && !sirali && Number(form.buyukluk) < kalan && <p className="text-sm text-amber-700">Filtreye uyan kayıtların hepsini almayacaksanız Filtre adımında bir sıralama ekleyin. Kayıtlar listenin başından alınır.</p>}
                 </div>
             )}
         </Modal>

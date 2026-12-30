@@ -101,7 +101,7 @@ export class FinansalVeriService {
             ...kalemler, tasarrufFonHavuzu: dto.tasarrufFonHavuzu ?? null, disMaliYukumluluk: dto.disMaliYukumluluk ?? null, kaydedenId: kullaniciId,
         };
         const b = await this.prisma.riskBilanco.upsert({ where: { donemTarihi }, update: veri, create: { ...(veri as Prisma.RiskBilancoUncheckedCreateInput), donemTarihi } });
-        await this.kayitlar.createLog({ action: 'Bilanço kaydedildi', details: `${yaz(donemTarihi)} dönemi; öz kaynak ${tl(ozKaynak(kalemler))}.`, targetType: 'RiskBilanco', targetId: b.id });
+        await this.kayitlar.createLog({ action: 'Bilanço kaydedildi', details: `${yaz(donemTarihi)} dönemi, öz kaynak ${tl(ozKaynak(kalemler))}.`, targetType: 'RiskBilanco', targetId: b.id });
     }
 
     async bilancoKaydet(dto: BilancoDto, kullaniciId: string) {
@@ -113,7 +113,7 @@ export class FinansalVeriService {
         const b = await this.prisma.riskBilanco.findUnique({ where: { id } });
         if (!b) throw new NotFoundException('Bilanço bulunamadı.');
         await this.prisma.riskBilanco.delete({ where: { id } });
-        await this.kayitlar.createLog({ action: 'Bilanço silindi', details: `${yaz(b.donemTarihi)} dönemi; öz kaynak ${tl(ozKaynak(b))}. Gerekçe: ${gerekce}`, targetType: 'RiskBilanco', targetId: id });
+        await this.kayitlar.createLog({ action: 'Bilanço silindi', details: `${yaz(b.donemTarihi)} dönemi, öz kaynak ${tl(ozKaynak(b))}. Gerekçe: ${gerekce}`, targetType: 'RiskBilanco', targetId: id });
         return this.gostergeler.yenile();
     }
 }

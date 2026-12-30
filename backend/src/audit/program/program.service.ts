@@ -315,7 +315,7 @@ export class ProgramService implements OnModuleInit {
         this.calismaDenetle(denetim, user);
         if (programDuzenlenebilir(program.onayDurumu)) return;
         throw new BadRequestException(program.onayDurumu === PROGRAM.ONAYLANDI
-            ? 'Onaylı çalışma programı değiştirilemez. Değişiklik için programı revizyona alın.' : 'Onay bekleyen çalışma programı değiştirilemez; önce geri çekin.');
+            ? 'Onaylı çalışma programı değiştirilemez. Değişiklik için programı revizyona alın.' : 'Çalışma programı onayda. Değiştirmek için önce geri çekin.');
     }
 
     private async duzenlenecekProgram(id: string, user: any) {

@@ -23,7 +23,7 @@ export default function EvrenRiskiFormu({ risk: r, siklik: s, onRisk, onSiklik }
     return (
         <>
             <SectionCard title="1. Değerlendirme Ölçütleri" icon={<ClipboardList size={16} />} compact>
-                <Aciklama>Ağırlığı büyük olan ölçüt puanı daha çok etkiler; ağırlığı 0 olan hesaba girmez.</Aciklama>
+                <Aciklama>Ağırlığı büyük olan ölçüt puanı daha çok etkiler. Bir ölçütü hesaptan çıkarmak için 0 yazın.</Aciklama>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                     {OLCUTLER.map(([alan, ad]) => <SayiAlani key={alan} ad={ad} enAz={0} enCok={10} deger={r.agirliklar[alan]} onDegis={n => onRisk({ agirliklar: { ...r.agirliklar, [alan]: n } })} />)}
                 </div>

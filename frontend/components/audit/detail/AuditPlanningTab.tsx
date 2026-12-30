@@ -16,7 +16,7 @@ export default function AuditPlanningTab({ auditData, onYaziHazirla }: AuditPlan
         <div className="flex flex-col gap-5">
             <SectionCard
                 title="Görevlendirme ve Başlangıç Belgeleri"
-                subtitle="Görevlendirme yazısı denetim ekibi, başlangıç yazısı denetlenen birim için hazırlanır; kayıtları İletişim sekmesindedir."
+                subtitle="Görevlendirme yazısı denetim ekibi, başlangıç yazısı denetlenen birim için hazırlanır. İkisi de İletişim sekmesinde saklanır."
                 icon={<FileText />}
                 actions={onYaziHazirla && (
                     <>

@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { BulguAdayiService } from './bulgu-adayi.service';
 
 describe('Bulgu adayları', () => {
-    const uyari = { uyari_id: 'u1', mesaj: 'Takipteki Sözleşme Oranı %6 oldu; üst sınır %5.', tarih: new Date('2026-12-01'), birimId: 'Risk İzleme', gerceklesen_deger: 6, esik_deger: 5, kpi: { aciklama: 'Takipteki Sözleşme Oranı', birim: 'YUZDE' } };
+    const uyari = { uyari_id: 'u1', mesaj: 'Takipteki Sözleşme Oranı %6 oldu, üst sınır %5.', tarih: new Date('2026-12-01'), birimId: 'Risk İzleme', gerceklesen_deger: 6, esik_deger: 5, kpi: { aciklama: 'Takipteki Sözleşme Oranı', birim: 'YUZDE' } };
     const eksiklik = { id: 'e1', code: 'KE-1', title: 'Teslimat onayı eksik', description: 'İki dosyada onay yok.', severity: 'Yüksek', responsibleUnit: 'Operasyon', created_at: new Date('2026-12-05'), control: null };
     const kullanici = { id: 'k1' };
     let kararlar: any[];

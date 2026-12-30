@@ -85,9 +85,9 @@ export default function ListeYuklemePenceresi({ onClose, onYuklendi }: { onClose
                 </div>
             ) : (
                 <div className="space-y-5">
-                    <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xml,.json,.xlsx,.xls,.csv" maxSizeMB={100} label="Liste dosyası" description="XML, Excel, CSV ya da JSON; en fazla 100 MB" />
+                    <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xml,.json,.xlsx,.xls,.csv" maxSizeMB={100} label="Liste dosyası" description="XML, Excel, CSV ya da JSON, en fazla 100 MB" />
                     {inceleniyor && <LoadingState message="Dosya yüklü listeyle karşılaştırılıyor..." />}
-                    {is && <Alert variant="info" title={`${is.stage} (%${Math.round(is.percent)})`} description="Pencereyi kapatabilirsiniz; yükleme arka planda sürer." />}
+                    {is && <Alert variant="info" title={`${is.stage} (%${Math.round(is.percent)})`} description="Pencereyi kapatabilirsiniz, yükleme devam eder." />}
                     {rapor && !isNo && (
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

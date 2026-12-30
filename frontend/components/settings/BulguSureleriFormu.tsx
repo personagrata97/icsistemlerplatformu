@@ -49,7 +49,7 @@ export default function BulguSureleriFormu({ deger: f, onDegis }: { deger: Bulgu
     return (
         <>
             <SectionCard
-                title="Bulguyu Giderme Süreleri" subtitle="Tebliğden itibaren verilebilecek en uzun süre (gün); 0, aynı gün demektir" icon={<Clock size={16} />} compact
+                title="Bulguyu Giderme Süreleri" subtitle="Tebliğden itibaren verilebilecek en uzun süre (gün). Aynı gün giderilecekse 0 yazın" icon={<Clock size={16} />} compact
                 actions={<Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} disabled={f.solutionCategories.length >= 15} onClick={ekle}>Kategori Ekle</Button>}
             >
                 <DataTable className="hidden md:block"

@@ -19,7 +19,7 @@ export const ESLESME_ISLEMLERI: Record<EslesmeIslemi, AkisIslemi<EslesmeBaglami,
     KARAR: { ad: 'Sonucu Kaydet', kayit: 'Eşleşme sonuçlandırıldı', kaynak: ESLESME_BEKLEYEN, yetki: ['SANCTION:MATCH_DECIDE'], gorunum: 'birincil', pencere: 'KARAR', not: gerekce('Gerekçe') },
     GERI_CEK: { ad: 'Geri Çek', kayit: 'Eşleşme önerisi geri çekildi', kaynak: [ESLESME.ONAYDA], yetki: ['SANCTION:MATCH_DECIDE'], gorunum: 'ikincil', kosul: (b, u) => b.onerenId === u?.id },
     IADE_ET: { ad: 'İade Et', kayit: 'Eşleşme incelemeye iade edildi', kaynak: [ESLESME.ONAYDA], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'ikincil', not: gerekce('Gerekçe'), kosul: (b, u) => b.onerenId !== u?.id },
-    ONAYLA: { ad: 'Onayla', kayit: 'Eşleşme sonucu onaylandı', kaynak: [ESLESME.ONAYDA], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'birincil', kosul: (b, u) => b.onerenId !== u?.id, ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Sonucu siz yazdınız; bu onayı başka bir yetkili verir.' : null) } },
+    ONAYLA: { ad: 'Onayla', kayit: 'Eşleşme sonucu onaylandı', kaynak: [ESLESME.ONAYDA], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'birincil', kosul: (b, u) => b.onerenId !== u?.id, ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Sonucu siz yazdığınız için bu onayı başka bir yetkili verir.' : null) } },
     YENIDEN_AC: { ad: 'Yeniden İncele', kayit: 'Eşleşme yeniden incelemeye alındı', kaynak: [ESLESME.DOGRULANDI, ESLESME.YANLIS], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'ikincil', not: gerekce('Gerekçe') },
 };
 export const eslesmeAkisi = akisKur(ESLESME_ISLEMLERI, {

@@ -96,7 +96,7 @@ export function gozetimGerekli(b: Pick<BulguBaglami, 'gozetimSorumlulari' | 'haz
 }
 
 const onaylayabilenVar = (b: BulguBaglami) => b.onaylayanlar.some(id => !ayniKisiMi([...b.hazirlayanlar, b.gozetimiOnaylayanId], id));
-const BASKA_ONAYLAYAN_YOK = 'Bu bulgu için onay verebilecek başka yetkili bulunmuyor.';
+const BASKA_ONAYLAYAN_YOK = 'Bu bulguyu onaylayabilecek başka yetkili yok.';
 
 function gondermeEngeli(b: BulguBaglami): string | null {
     if (b.eksikAlanlar.length) return `Onaya göndermeden önce doldurun: ${b.eksikAlanlar.join(', ')}.`;
@@ -125,7 +125,7 @@ const raporEngeli = (b: BulguBaglami) => (b.denetimTamam ? 'Denetim tamamlandı,
 
 const ekOnayEngeli = (b: BulguBaglami, k: any) => {
     if (ayniKisiMi(b.hazirlayanlar, k.id)) return 'Kendi hazırladığınız bulguya onay veremezsiniz.';
-    return b.durum === BULGU.MUDURDE && ayniKisiMi([b.gozetimiOnaylayanId], k.id) ? 'Gözetim onayını siz verdiniz; bu onayı başka bir yetkili verir.' : null;
+    return b.durum === BULGU.MUDURDE && ayniKisiMi([b.gozetimiOnaylayanId], k.id) ? 'Gözetim onayını siz verdiğiniz için bu onayı başka bir yetkili verir.' : null;
 };
 
 export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, BulguAyarlari, BulguPenceresi>> = {
@@ -166,7 +166,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         not: { etiket: 'Değerlendirme notu', zorunlu: false }, ekOnay: { iade: 'MUDUR_IADE', engel: ekOnayEngeli },
         engel: (b, k) => {
             if (!ayniKisiMi([...b.hazirlayanlar, b.gozetimiOnaylayanId], k.id)) return null;
-            return onaylayabilenVar(b) ? 'Hazırladığınız veya gözetim onayı verdiğiniz bulguyu yönetici olarak onaylayamazsınız.' : BASKA_ONAYLAYAN_YOK;
+            return onaylayabilenVar(b) ? 'Hazırladığınız ya da gözetim onayını verdiğiniz bulguyu siz onaylayamazsınız.' : BASKA_ONAYLAYAN_YOK;
         },
     },
     REVIZYONA_AL: {
@@ -219,7 +219,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     SILME_TALEBI: {
         ad: 'Silme Talebi', kayit: 'Bulgu için silme talebi oluşturuldu', kaynak: TEBLIG_ONCESI, yetki: ['AUDIT:DELETE'], gorunum: 'kaldirma', pencere: 'SIL',
         not: { etiket: 'Silme gerekçesi', zorunlu: true }, kosul: b => !b.tebligEdildi,
-        bekle: (b, k) => (b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili bulunmuyor.'),
+        bekle: (b, k) => (b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili yok.'),
     },
     SILME_GERI_CEK: {
         ad: 'Silme Talebini Geri Çek', kayit: 'Bulgu silme talebi geri çekildi', kaynak: [BULGU.SILME_ONAYINDA], yetki: ['AUDIT:DELETE'], gorunum: 'ikincil',

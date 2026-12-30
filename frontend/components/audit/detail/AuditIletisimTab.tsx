@@ -140,7 +140,7 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
             <ConfirmModal
                 isOpen={!!geriAlinacak} onClose={() => setGeriAlinacak(null)} onConfirm={geriAl} isLoading={bekliyor} type="warning" confirmText="Geri Çek"
                 requireReason reason={gerekce} onReasonChange={setGerekce} title="Gönderilen Yazıyı Geri Çek"
-                message={`"${geriAlinacak?.ad ?? ''}" taslağa alınır ve düzeltilebilir. ${geriAlinacak?.yazi?.alicilar ? 'Gönderilen e-posta geri alınamaz; düzelttikten sonra yeniden gönderin.' : 'Yazıyı sistem dışından ilettiyseniz düzeltmeyi de ayrıca iletin.'}`}
+                message={`"${geriAlinacak?.ad ?? ''}" taslağa alınır ve düzeltilebilir. ${geriAlinacak?.yazi?.alicilar ? 'Gönderilen e-posta geri alınamaz. Yazıyı düzelttikten sonra yeniden gönderin.' : 'Yazıyı sistem dışından ilettiyseniz düzeltmeyi de ayrıca iletin.'}`}
             />
         </>
     );

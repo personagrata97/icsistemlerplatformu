@@ -17,7 +17,7 @@ export default function EvrenHaritasi({ evren, yol }: { evren: Evren; yol?: stri
     const eksik = aktif.filter(b => !b.dogalDuzey).length;
 
     return (
-        <DashboardWidget widgetType="heatmap" title="Risk Haritası" infoTooltip="Hücredeki seviye yaklaşıktır; birimin kendi seviyesi puanına göre belirlenir" actionHref={yol} actionLabel={yol && 'Denetim Evreni'}>
+        <DashboardWidget widgetType="heatmap" title="Risk Haritası" infoTooltip="Hücreler yaklaşık seviyeyi gösterir. Birimin asıl seviyesi risk puanından gelir" actionHref={yol} actionLabel={yol && 'Denetim Evreni'}>
             <div className="grid flex-1 grid-cols-[auto_repeat(3,minmax(0,1fr))] grid-rows-[repeat(3,minmax(72px,1fr))_auto] gap-2 text-xs text-slate-500">
                 {[...DUZEYLER].reverse().map(dogal => (
                     <React.Fragment key={dogal}>

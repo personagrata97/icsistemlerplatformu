@@ -43,7 +43,7 @@ const riskDagilimi = (b: BelgeYazici, bulgular: { risk: string }[], baslik?: str
 const denetimTablosu = (b: BelgeYazici, l: Denetim[]) => b.tablo({
     kolonlar: ['Denetim No', { ad: 'Denetim', hiza: 'left' }, 'Başlangıç', 'Bitiş', DURUM, 'Bulgu'],
     satirlar: l.map(d => [d.auditCode, [d.title, d.AuditableUnit?.name ?? d.type], tarihYaz(d.actualStartDate ?? d.plannedStartDate), tarihYaz(d.actualEndDate ?? d.plannedEndDate), d.status, d.findings.length]),
-    bos: 'Bu dönemde yürütülen denetim yok.',
+    bos: 'Bu dönemde yapılan denetim yok.',
 });
 const bulguTablosu = (b: BelgeYazici, l: Bulgu[], bos = 'Bu dönemde yazılan bulgu yok.') => b.tablo({
     kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'],
@@ -62,7 +62,7 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
         const biten = denetimler.filter(d => d.status === DENETIM.TAMAMLANDI).length;
         b.baslik('Dönemin Özeti');
         b.sayilar([
-            { ad: 'Yürütülen denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Tamamlanan denetim', deger: biten, renk: 'yesil' },
+            { ad: 'Yapılan denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Tamamlanan denetim', deger: biten, renk: 'yesil' },
             { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' }, { ad: 'Sonuçlanan bulgu', deger: bulgular.filter(f => SONUCLANMIS.includes(f.status)).length, renk: 'yesil' },
         ]);
         b.dagilim([...say(denetimler, d => d.status)].map(([ad, sayi]) => ({ ad, sayi, renk: durumRengi(ad) })), 'Denetimlerin durumu');
@@ -85,13 +85,13 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
         const oncelikli = bulgular.filter(f => acik(f) && ['Kritik', 'Yüksek'].includes(f.risk));
         b.baslik('Öne Çıkanlar');
         b.sayilar([
-            { ad: 'Yürütülen denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' },
+            { ad: 'Yapılan denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' },
             { ad: 'Açık kritik ve yüksek bulgu', deger: oncelikli.length, renk: 'yuksek' }, { ad: 'Termini geçen bulgu', deger: bulgular.filter(geciken).length, renk: 'kirmizi' },
         ]);
         riskDagilimi(b, bulgular);
         b.baslik('Açık Kritik ve Yüksek Riskli Bulgular');
         bulguTablosu(b, oncelikli, 'Açık kritik ya da yüksek riskli bulgu yok.');
-        b.baslik('Dönemde Yürütülen Denetimler');
+        b.baslik('Dönemde Yapılan Denetimler');
         denetimTablosu(b, denetimler);
     },
     async BULGU(b, p, i) {
@@ -166,7 +166,7 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
         const { denetimler, bulgular } = await veriler(p, i);
         b.baslik('Dönemin Özeti');
         b.sayilar([
-            { ad: 'Yürütülen denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' },
+            { ad: 'Yapılan denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' },
             { ad: 'Açık bulgu', deger: bulgular.filter(acik).length, renk: 'turuncu' }, { ad: 'Termini geçen bulgu', deger: bulgular.filter(geciken).length, renk: 'kirmizi' },
         ]);
         riskDagilimi(b, bulgular);

@@ -89,7 +89,7 @@ export function kurallariUygula(satirlar: TabloSatiri[], kurallar: SecimKurali[]
 export function rastgeleSec<T>(evren: T[], n: number, rng: Rng): SecimSonucu<T> {
     return {
         secilen: karistir(evren, rng).slice(0, n),
-        aciklama: `${adet(evren.length)} kayıttan ${adet(n)} kayıt kurayla seçildi; her kaydın seçilme şansı eşitti.`,
+        aciklama: `${adet(evren.length)} kayıttan ${adet(n)} kayıt kurayla seçildi. Her kaydın seçilme şansı eşitti.`,
     };
 }
 
@@ -131,7 +131,7 @@ export function tabakaliSec(evren: TabloSatiri[], n: number, kolon: string | und
     return {
         secilen: paylar.flatMap(p => karistir(p.satirlar, rng).slice(0, p.pay)),
         aciklama: `Kayıtlar "${kolon}" sütununa göre ${paylar.length} gruba ayrıldı, ${adet(n)} kayıt grupların payına göre dağıtılıp kurayla seçildi.`
-            + (temsilsiz > 0 ? ` ${temsilsiz} grup küçük olduğu için örnekleme girmedi; onlardan da kayıt istiyorsanız örneklemi büyütün.` : ''),
+            + (temsilsiz > 0 ? ` ${temsilsiz} küçük gruptan kayıt seçilmedi. Onlardan da kayıt istiyorsanız örneklemi büyütün.` : ''),
     };
 }
 
@@ -187,7 +187,7 @@ export function parasalBirimSec(evren: TabloSatiri[], n: number, kolon: string |
     return {
         secilen: [...kesin, ...secilen], kesin: kesin.length, aralik,
         aciklama: `Kayıtlar "${kolon}" sütunundaki tutara göre seçildi. En yüksek tutarlı ${adet(kesin.length)} kayıt doğrudan, ${adet(secilen.length)} kayıt her ${adet(Math.round(aralik))} TL'de bir alındı.`
-            + (disarida > 0 ? ` Tutarı sıfır, eksi ya da okunamayan ${adet(disarida)} kayıt seçime girmedi; bunları ayrıca inceleyin.` : ''),
+            + (disarida > 0 ? ` Tutarı sıfır, eksi ya da okunamayan ${adet(disarida)} kayıt seçime girmedi. Bunları ayrıca inceleyin.` : ''),
     };
 }
 

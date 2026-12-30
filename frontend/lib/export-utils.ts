@@ -148,7 +148,7 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
     owner: 'Sorumlu',
     assignee: 'Atanan Kişi',
     reviewer: 'Gözden Geçiren',
-    leadAuditor: 'Başdenetçi / Ekip Lideri',
+    leadAuditor: 'Ekip Lideri',
 };
 
 const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;

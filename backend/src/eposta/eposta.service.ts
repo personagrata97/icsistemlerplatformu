@@ -50,7 +50,7 @@ export class EpostaService {
     async metniKaydet(kod: string, { konu, metin, acik }: MetinDto, user: any) {
         const t = this.bul(kod, user), hata = metniDenetle(kod as MetinKodu, konu, metin);
         if (hata) throw new BadRequestException(hata);
-        if (!acik && (t.kapanmaz || t.tur)) throw new BadRequestException('Bu metin kapatılamaz; işin yürümesi için gereklidir.');
+        if (!acik && (t.kapanmaz || t.tur)) throw new BadRequestException('Bu e-posta kapatılamaz.');
         const once = await metniOku(this.prisma, kod as MetinKodu), veri = { konu: konu.trim(), metin: metin.trim(), acik };
         if (once.konu === veri.konu && once.metin === veri.metin && once.acik === acik) return { success: true };
         // Varsayılana dönen metin için satır tutulmaz.

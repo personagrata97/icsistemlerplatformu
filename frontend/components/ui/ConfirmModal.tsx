@@ -32,7 +32,7 @@ export default function ConfirmModal({
     onCancel = onClose,
     onConfirm,
     title = 'Onay Gerekli',
-    message = 'Bu işlemi gerçekleştirmek istediğinize emin misiniz?',
+    message = 'Bu işlem yapılsın mı?',
     confirmText = 'Onayla',
     cancelText = 'Vazgeç',
     type,

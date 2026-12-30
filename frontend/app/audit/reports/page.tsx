@@ -94,7 +94,7 @@ export default function RaporlarSayfasi() {
             <PageToolbar
                 cubuk={liste.cubuk} showAddButton={!silinenler} addYetki="AUDIT:PERIOD_REPORT" onAddClick={() => setPencere('rapor')} addButtonText="Yeni Rapor"
                 rightActions={!silinenler && <>
-                    <Button variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Layers size={16} />} onClick={() => setPencere('nusha')}>Birim Nüshası</Button>
+                    <Button variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Layers size={16} />} onClick={() => setPencere('nusha')}>Birim Raporu</Button>
                     <Button variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<FileText size={16} />} onClick={() => setPencere('bilgiNotu')}>Yeni Bilgi Notu</Button>
                 </>}
             />

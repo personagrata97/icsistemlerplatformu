@@ -12,7 +12,7 @@ export const KONTROL_KUTUPHANESI: KutuphaneKontrolu[] = [
     },
     {
         kod: 'TFS-02', title: 'Tasarruf fon havuzu ile şirket hesaplarının ayrılması', processName: 'Fon havuzu ve hazine muhasebesi', riskTitle: 'Tasarruf sahiplerinin parasının şirket parasına karışması', dayanak: 'Tasarruf Finansman Şirketleri Yönetmeliği, madde 20',
-        description: 'Tasarruf sahiplerinin birikimleri şirketin öz varlığından ve organizasyon ücreti gelirinden ayrı hesaplarda izlenir; her gün banka hesaplarıyla karşılaştırılır.',
+        description: 'Tasarruf sahiplerinin birikimleri şirketin öz varlığından ve organizasyon ücreti gelirinden ayrı hesaplarda izlenir. Her gün banka hesaplarıyla karşılaştırılır.',
         type: 'Tespit Edici', method: 'Otomatik', frequency: 'Günlük', component: 'Kontrol Faaliyetleri', likelihood: 4, impact: 5, keyControl: true, testAraligi: 6,
     },
     {
@@ -37,7 +37,7 @@ export const KONTROL_KUTUPHANESI: KutuphaneKontrolu[] = [
     },
     {
         kod: 'TFS-07', title: 'Müşteri kabulünde yaptırım taraması', processName: 'Müşteri kabulü', riskTitle: 'Yaptırım listesindeki kişiyle işlem yapılması', dayanak: '5549 sayılı Kanun',
-        description: 'Yeni müşteri, sözleşme imzalanmadan önce yaptırım listelerinde taranır; eşleşme çözülmeden sözleşme açılamaz.',
+        description: 'Yeni müşteri, sözleşme imzalanmadan önce yaptırım listelerinde taranır. Eşleşme çözülmeden sözleşme açılamaz.',
         type: 'Önleyici', method: 'Otomatik', frequency: 'Sürekli', component: 'Kontrol Faaliyetleri', likelihood: 3, impact: 5, keyControl: true, testAraligi: 6,
     },
     {
@@ -57,12 +57,12 @@ export const KONTROL_KUTUPHANESI: KutuphaneKontrolu[] = [
     },
     {
         kod: 'TFS-11', title: 'Tahsisat tarihi değişikliklerinin incelenmesi', processName: 'Sözleşme açılışı ve tahsisat planlama', riskTitle: 'Tahsisat sırasının tanıdık müşteri için öne alınması', dayanak: null,
-        description: 'Tahsisat tarihi öne alınan sözleşmeler her hafta listelenir; değişikliği yapan kişi, gerekçe ve onay kontrol edilir.',
+        description: 'Tahsisat tarihi öne alınan sözleşmeler her hafta listelenir. Değişikliği yapan kişi, gerekçe ve onay kontrol edilir.',
         type: 'Tespit Edici', method: 'Yarı Otomatik', frequency: 'Haftalık', component: 'Kontrol Faaliyetleri', likelihood: 4, impact: 5, keyControl: true, testAraligi: 6,
     },
     {
         kod: 'TFS-12', title: 'Organizasyon ücreti indirimlerinde yetki sınırı', processName: 'Ürün tasarımı ve sözleşme girişi', riskTitle: 'Onaysız indirimle gelir kaybı', dayanak: null,
-        description: 'İndirim oranı kişinin yetkisine göre sistemde sınırlanır; sınırı aşan indirim ikinci bir yetkilinin onayına gider.',
+        description: 'İndirim oranı kişinin yetkisine göre sistemde sınırlanır. Sınırı aşan indirim ikinci bir yetkilinin onayına gider.',
         type: 'Önleyici', method: 'Otomatik', frequency: 'Sürekli', component: 'Kontrol Faaliyetleri', likelihood: 4, impact: 4, keyControl: true, testAraligi: 6,
     },
     {
@@ -77,7 +77,7 @@ export const KONTROL_KUTUPHANESI: KutuphaneKontrolu[] = [
     },
     {
         kod: 'TFS-15', title: 'Cayma ve fesih iadelerinin süresinde ödenmesi', processName: 'Sözleşme cayma ve fesih', riskTitle: 'İadenin geç ya da eksik ödenmesi', dayanak: '6361 sayılı Kanun, madde 39/A',
-        description: 'Açık iade talepleri kalan süreleriyle izlenir; süresi yaklaşan talep için sorumluya uyarı gider.',
+        description: 'Açık iade talepleri kalan süreleriyle izlenir. Süresi yaklaşan talep için sorumluya uyarı gider.',
         type: 'Önleyici', method: 'Yarı Otomatik', frequency: 'Günlük', component: 'Kontrol Faaliyetleri', likelihood: 2, impact: 3, keyControl: false, testAraligi: 12,
     },
 ];

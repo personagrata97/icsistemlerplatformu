@@ -105,8 +105,8 @@ export class AuditTeamService {
         const eski = satirlar.find(s => s.userId === eskiId && s.aktif), yeni = satirlar.find(s => s.userId === yeniId);
         if (!eski) throw new ConflictException('Kişi artık bu denetimin ekibinde değil.');
         const gozetim = eski.rol === EKIP_ROLU.GOZETIM;
-        if (yeni?.aktif && gozetim) throw new BadRequestException('Seçilen kişi bu denetimin ekibinde; aynı denetimin gözetimini üstlenemez.');
-        if (yeni?.aktif && yeni.rol === EKIP_ROLU.GOZETIM) throw new BadRequestException('Seçilen kişi bu denetimin gözetim sorumlusu; çalışmasını devralamaz.');
+        if (yeni?.aktif && gozetim) throw new BadRequestException('Seçilen kişi bu denetimin ekibinde olduğu için gözetim sorumlusu olamaz.');
+        if (yeni?.aktif && yeni.rol === EKIP_ROLU.GOZETIM) throw new BadRequestException('Seçilen kişi bu denetimin gözetim sorumlusu olduğu için çalışmayı devralamaz.');
         if (!yeni?.aktif) await this.atanabilir([yeniId], this.hedef(denetim), cakismaKabul);
 
         await this.prisma.$transaction(async tx => {
@@ -168,7 +168,7 @@ export class AuditTeamService {
         const uygun = await this.prisma.user.findMany({ where: { AND: [etkinYetkili('AUDIT:EDIT'), { id: { in: kimlikler } }] }, select: { id: true, displayName: true } });
         if (uygun.length !== kimlikler.length) throw new BadRequestException('Seçilen kişilerden biri denetimde görev alamaz: hesabı kapalı ya da teftiş yetkisi yok.');
         const engeller = await this.bagimsizlik.engeller(kimlikler, h);
-        if (engeller.size) throw new ForbiddenException(`Görevlendirilemeyenler: ${uygun.filter(k => engeller.has(k.id)).map(k => `${k.displayName} (${engeller.get(k.id)})`).join('; ')}.`);
+        if (engeller.size) throw new ForbiddenException(`Görevlendirilemeyenler: ${uygun.filter(k => engeller.has(k.id)).map(k => `${k.displayName} (${engeller.get(k.id)})`).join(', ')}.`);
         if (!cakismaKabul) await this.takvimUygunMu(uygun, h);
     }
 
@@ -203,7 +203,7 @@ export class AuditTeamService {
             const isler = [...new Set(gorevler.filter(g => g.userId === k.id).map(g => g.audit.auditCode || g.audit.title))];
             return { ad: k.displayName, nedenler: [...isler.map(i => `${i} denetiminde görevli`), ...izinler.filter(i => i.userId === k.id).map(i => `${gun(i.startDate)} - ${gun(i.endDate)} izinli`)] };
         }).filter(k => k.nedenler.length).map(k => `${k.ad} (${k.nedenler.join(', ')})`);
-        if (satirlar.length) throw new ConflictException({ code: 'TAKVIM_CAKISMASI', message: `Denetim tarihlerinde uygun olmayanlar: ${satirlar.join('; ')}.` });
+        if (satirlar.length) throw new ConflictException({ code: 'TAKVIM_CAKISMASI', message: `Denetim tarihlerinde uygun olmayanlar: ${satirlar.join(', ')}.` });
     }
 
     private async tekRol(auditId: string, rol: EkipRolu, haricId?: string) {

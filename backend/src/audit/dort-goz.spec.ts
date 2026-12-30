@@ -55,7 +55,7 @@ describe('bulgu iş akışı servisi', () => {
 
     it('tebliğ ve süre uzatma genel uçtan yapılamaz', async () => {
         for (const islem of ['TEBLIG_ET', 'SURE_UZAT'] as const) {
-            await expect(servis.uygula('f1', islem, 'x', MUDUR)).rejects.toThrow('bu uçtan yapılamaz');
+            await expect(servis.uygula('f1', islem, 'x', MUDUR)).rejects.toThrow('kendi penceresinden yapılır');
         }
     });
 

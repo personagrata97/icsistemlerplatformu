@@ -124,7 +124,7 @@ export function nitelikOrneklemBuyuklugu(g: NitelikBuyuklukGirdisi): NitelikBuyu
         return { orneklem: N, izinVerilenSapma: Math.floor(N * g.tolereEdilebilirOran + EPS) };
     }
     throw new BadRequestException(
-        'Girilen değerlerle örneklem büyüklüğü 5.000\'i aşıyor. Tolere edilebilir oranı artırın veya beklenen oranı düşürün.',
+        'Girilen değerlerle örneklem büyüklüğü 5.000\'i aşıyor. Kabul edilebilir oranı artırın ya da beklenen oranı düşürün.',
     );
 }
 

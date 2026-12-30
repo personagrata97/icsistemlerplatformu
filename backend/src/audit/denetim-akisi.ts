@@ -137,7 +137,7 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
         not: { etiket: 'Değerlendirme notu', zorunlu: false },
         ekOnay: {
             iade: 'MUDUR_IADE',
-            engel: (b, k, ayar) => (ayniKisiMi(b.ekip, k.id) ? EKIPTE : ayniKisiMi([b.gozdenGecirenId], k.id) ? 'Gözden geçirmeyi siz yaptınız; bu onayı başka bir yetkili verir.' : kapanisEksigi(b, ayar)),
+            engel: (b, k, ayar) => (ayniKisiMi(b.ekip, k.id) ? EKIPTE : ayniKisiMi([b.gozdenGecirenId], k.id) ? 'Gözden geçirmeyi siz yaptığınız için bu onayı başka bir yetkili verir.' : kapanisEksigi(b, ayar)),
         },
         engel: (b, k, ayar) => {
             if (ayniKisiMi(b.ekip, k.id)) return 'Ekibinde yer aldığınız denetimi onaylayamazsınız.';
@@ -181,7 +181,7 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
         yetki: ['AUDIT:DELETE'], gorunum: 'kaldirma', pencere: 'SIL', not: { etiket: 'Silme gerekçesi', zorunlu: true },
         bekle: (b, k) => {
             if (b.tebligliBulgu) return 'Birime tebliğ edilmiş bulgusu olan denetim silinemez.';
-            return b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili bulunmuyor.';
+            return b.silmeOnaylayanlar.some(id => id !== k.id) ? null : 'Silme talebini onaylayabilecek başka yetkili yok.';
         },
     },
     SILME_GERI_CEK: {

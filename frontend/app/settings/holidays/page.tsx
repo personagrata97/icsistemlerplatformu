@@ -71,7 +71,7 @@ export default function ResmiTatillerSayfasi() {
                 <Alert
                     variant="info"
                     title={`${yil} yılının dini bayram günleri sistem tarafından hesaplandı`}
-                    description="Süre hesapları bu günlere göre yapılıyor. Diyanet takvimi yayımlanınca karşılaştırın; aynıysa onaylayın, farklıysa doğru günleri Yeni Tatil ile ekleyin."
+                    description="Süre hesapları bu günlere göre yapılıyor. Diyanet takvimi yayımlanınca karşılaştırın. Aynıysa onaylayın, farklıysa doğru günleri Yeni Tatil ile ekleyin."
                     action={<Button size="sm" variant="secondary" isLoading={isleniyor} onClick={() => uygula(() => takvimApi.onayla(yil), `${yil} yılının bayram günleri onaylandı.`)}>Onayla</Button>}
                     className="mb-6"
                 />

@@ -83,7 +83,7 @@ export class ListeService implements OnModuleInit {
 
     async sil(id: string, user: any) {
         const s = await this.bul(id, user), kod = s.liste as ListeKodu;
-        if ((await this.kullanim(kod)).sayi.get(s.ad)) throw new ConflictException('Bu seçenek kayıtlarda kullanılıyor; silinmez, pasife alınır.');
+        if ((await this.kullanim(kod)).sayi.get(s.ad)) throw new ConflictException('Bu seçenek kayıtlarda kullanıldığı için silinemez. Pasife alabilirsiniz.');
         if (s.isActive && !(await this.prisma.listeSecenegi.count({ where: { liste: kod, isActive: true, id: { not: id } } }))) throw new ConflictException('Listede en az bir etkin seçenek kalır.');
         await this.prisma.$transaction(async tx => {
             await tx.listeSecenegi.delete({ where: { id } });

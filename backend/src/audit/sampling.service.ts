@@ -236,7 +236,7 @@ export class SamplingService implements OnModuleInit {
         });
         const ad = (s?: string | null) => (s ? INCELEME_SONUCU[s as IncelemeSonucu] : 'İncelenmedi');
         const satir = (k: IncelemeDto['kayitlar'][number]) => `${kayitAdi(secilen[k.sira - 1])}: ${onceki.has(k.sira) ? `${ad(onceki.get(k.sira))} → ` : ''}${ad(k.sonuc)}${k.aciklama ? ` (${k.aciklama.slice(0, 200)})` : ''}`;
-        await this.yaz('Örneklem kayıtları incelendi', kayitlar.length > 20 ? `${kayitlar.length} kayıt işaretlendi.` : kayitlar.map(satir).join('; '), id, o.auditId);
+        await this.yaz('Örneklem kayıtları incelendi', kayitlar.length > 20 ? `${kayitlar.length} kayıt işaretlendi.` : kayitlar.map(satir).join(', '), id, o.auditId);
         return this.getById(id, user);
     }
 

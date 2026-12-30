@@ -20,7 +20,7 @@ export default function SecenekPenceresi({ liste, secenek: s, ad, onClose, onKay
         setSuruyor(true);
         try {
             const { degisen } = await listeApi.kaydet(liste.kod, s?.id ?? null, { ad: yeniAd, aciklama: form.aciklama.trim() || undefined, ozellik: form.ozellik || undefined, kisaltma: kisaltmaGerekli ? form.kisaltma.trim() : undefined });
-            showToast(!s ? 'Seçenek eklendi.' : degisen ? `Seçenek güncellendi; ad ${degisen.toLocaleString('tr-TR')} kayıtta da değişti.` : 'Seçenek güncellendi.', 'success');
+            showToast(!s ? 'Seçenek eklendi.' : degisen ? `Seçenek güncellendi, ad ${degisen.toLocaleString('tr-TR')} kayıtta da değişti.` : 'Seçenek güncellendi.', 'success');
             onKaydedildi();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Seçenek kaydedilemedi.'), 'error');

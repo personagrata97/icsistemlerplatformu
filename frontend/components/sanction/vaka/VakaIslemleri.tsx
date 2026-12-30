@@ -23,7 +23,7 @@ const BASARILI: Record<VakaIslemi, string> = {
     DUZELTMEYE_AL: 'Bildirim dosyası yeniden düzenlenebilir.', KARARI_GERI_AL: 'Karar geri alındı, vaka yeniden inceleniyor.', BILDIRIMI_KAYDET: 'Bildirim kaydedildi.', BILDIRIMI_DUZELT: 'Bildirim bilgileri düzeltildi.', EK_BILDIRIM: 'Ek bildirim için yeni vaka açıldı.', YENIDEN_AC: 'Vaka yeniden açıldı.',
 };
 const ACIKLAMA: Partial<Record<VakaIslemi, string>> = {
-    IADE_ET: 'Vaka inceleyene döner; gerekçeniz vakanın notlarında görünür.',
+    IADE_ET: 'Vaka inceleyen kişiye döner. Gerekçenizi vakanın notlarında görür.',
     KARARI_GERI_AL: 'Vaka yeniden incelemeye döner. Hazırlanan bildirim dosyası silinmez, yeniden bildirim kararı verilirse kaldığı yerden sürer.',
     EK_BILDIRIM: 'Gönderilen bildirim değişmez. Yeni bilgi için bu vakaya bağlı yeni bir vaka açılır. Vaka incelenip onaylanınca ek bildirim olarak gönderilir.',
     YENIDEN_AC: 'Vaka incelemeye döner ve bildirim süresi bugünden yeniden başlar.',
@@ -144,7 +144,7 @@ function BildirimPenceresi({ v, duzeltme = false, bekliyor, kapat, calistir }: P
                     <DatePicker label="Bildirim Tarihi" required value={b.tarih} onChange={tarih => setB({ ...b, tarih })} />
                     <FormInput label="MASAK Kayıt No" required maxLength={60} value={b.bildirimNo} onChange={e => setB({ ...b, bildirimNo: e.target.value })} />
                 </div>
-                <FileUpload label={duzeltme ? 'Yeni Alındı Belgesi' : 'Alındı Belgesi *'} description={duzeltme ? 'Değişmeyecekse boş bırakın; eskisi vakanın belgelerinde saklanır' : 'PDF ya da görsel; en fazla 25 MB'} accept=".pdf,.png,.jpg,.jpeg" maxSizeMB={25} multiple={false} onFileSelect={d => setAlindi(d?.[0] ?? null)} />
+                <FileUpload label={duzeltme ? 'Yeni Alındı Belgesi' : 'Alındı Belgesi *'} description={duzeltme ? 'Değişmeyecekse boş bırakın. Yenisini yüklerseniz eskisi vakanın belgelerinde saklanır' : 'PDF ya da görsel, en fazla 25 MB'} accept=".pdf,.png,.jpg,.jpeg" maxSizeMB={25} multiple={false} onFileSelect={d => setAlindi(d?.[0] ?? null)} />
                 {duzeltme && <FormTextarea label="Düzeltme Gerekçesi" required rows={3} maxLength={1000} helperText="En az 10 karakter" value={b.gerekce} onChange={e => setB({ ...b, gerekce: e.target.value })} />}
             </div>
         </Modal>

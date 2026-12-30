@@ -110,7 +110,7 @@ export class AlertService implements OnModuleInit {
         if (asimdaKapanan && !dahaAgir(limit, { seviye: asimdaKapanan.risk_seviyesi, esik_deger: asimdaKapanan.esik_deger })) return;
         const esik = Number(limit.esik_deger);
         const yon = altSinir(limit) ? 'alt sınır' : 'üst sınır';
-        const mesaj = `${kpi.aciklama} ${gostergeDegeri(deger, kpi.birim)} oldu; ${yon} ${gostergeDegeri(esik, kpi.birim)}.`;
+        const mesaj = `${kpi.aciklama} ${gostergeDegeri(deger, kpi.birim)} oldu, ${yon} ${gostergeDegeri(esik, kpi.birim)}.`;
         const olcum = { esik_deger: esik, gerceklesen_deger: deger, risk_seviyesi: limit.seviye, mesaj, sonOlcumTarihi: simdi };
         if (acik) {
             await this.prisma.uyari.update({ where: { uyari_id: acik.uyari_id }, data: { ...olcum, normaleDonme: null } });

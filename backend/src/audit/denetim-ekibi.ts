@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 export const EKIP_ROLU = { BASKAN: 'EKIP_BASKANI', UYE: 'EKIP_UYESI', GOZETIM: 'GOZETIM' } as const;
 export type EkipRolu = typeof EKIP_ROLU[keyof typeof EKIP_ROLU];
 export const EKIP_ROLU_ADI: Record<string, string> = {
-    [EKIP_ROLU.BASKAN]: 'Ekip Başkanı', [EKIP_ROLU.UYE]: 'Ekip Üyesi', [EKIP_ROLU.GOZETIM]: 'Gözetim Sorumlusu',
+    [EKIP_ROLU.BASKAN]: 'Ekip Lideri', [EKIP_ROLU.UYE]: 'Ekip Üyesi', [EKIP_ROLU.GOZETIM]: 'Gözetim Sorumlusu',
 };
 
 /** Denetimi ekibiyle birlikte okuyan sorgularda kullanılır; sonucu ekipGorunumu ile ekrana hazırlanır. */

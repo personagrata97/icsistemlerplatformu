@@ -49,7 +49,7 @@ export function gorseliDenetle(tur: GorselTuru, icerik: Buffer) {
         if (b.en < 48) throw new BadRequestException(`Simge en az 48 x 48 piksel olur. Yüklediğiniz görsel ${b.en} x ${b.boy} piksel.`);
         return;
     }
-    if (b.boy < 60 || b.en < 60) throw new BadRequestException(`Logo bu boyutta bulanık görünür. Kenarları en az 60 piksel olur; yüklediğiniz görsel ${b.en} x ${b.boy} piksel.`);
+    if (b.boy < 60 || b.en < 60) throw new BadRequestException(`Logo bu boyutta bulanık görünür. Kenarları en az 60 piksel olur. Yüklediğiniz görsel ${b.en} x ${b.boy} piksel.`);
     if (oran < 0.5 || oran > 10) throw new BadRequestException('Logo menüye ve belge kapağına sığmayacak kadar uzun. Yatay ya da kare bir logo yükleyin.');
 }
 
@@ -57,7 +57,7 @@ const UZANTI_DESENI = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 /** Kurum kimliğindeki değerlerin birbiriyle ve dosyalarla tutarlılığı */
 export function kimligiDenetle(k: GovernanceIdentityConfig) {
     if (!RENK_DESENI.test(k.primaryColor)) throw new BadRequestException('Kurum rengini #009c45 biçiminde girin.');
-    if (karsitlik(k.primaryColor, '#ffffff') < 3) throw new BadRequestException('Bu renk çok açık; düğmelerdeki beyaz yazı okunmaz. Daha koyu bir ton seçin.');
+    if (karsitlik(k.primaryColor, '#ffffff') < 3) throw new BadRequestException('Bu renk çok açık, düğmelerdeki beyaz yazı okunmaz. Daha koyu bir ton seçin.');
     for (const [ad, dosya] of [['logo', k.logoFile], ['simge', k.iconFile]] as const) {
         if (dosya && !saklananDosya(KURUM_KLASORU, dosya)) throw new BadRequestException(`Seçilen ${ad} dosyası sunucuda yok. Yeniden yükleyin.`);
     }

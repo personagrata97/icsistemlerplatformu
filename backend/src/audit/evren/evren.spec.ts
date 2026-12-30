@@ -150,7 +150,7 @@ describe('Denetim evreni', () => {
         await servis.islem(sube, { islem: 'PASIFE_AL', not: 'Şube kapatılıyor' }, MUDUR);
         await expect(servis.surecKaydet(null, sube, { name: 'Yeni' })).rejects.toThrow('pasif');
         await db.orgUnit.update({ where: { id: orgSube }, data: { isActive: false } });
-        await expect(servis.islem(sube, { islem: 'ETKINLESTIR' }, MUDUR)).rejects.toThrow('organizasyonda pasif');
+        await expect(servis.islem(sube, { islem: 'ETKINLESTIR' }, MUDUR)).rejects.toThrow('organizasyon yapısında pasif');
         await db.orgUnit.update({ where: { id: orgSube }, data: { isActive: true } });
         await servis.islem(sube, { islem: 'ETKINLESTIR' }, MUDUR);
         expect((await oku()).status).toBe('Aktif');

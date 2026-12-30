@@ -38,7 +38,7 @@ export const METINLER = tanimla({
         metin: 'Aşağıdaki denetim bulgusu biriminize tebliğ edildi. Yanıtınızı ve aksiyon planınızı {Yanıt Son Tarihi} tarihine kadar sisteme girmenizi rica ederiz.\n\nBulgu No: {Bulgu No}\nBulgu: {Bulgu Başlığı}\nRisk Seviyesi: {Risk Seviyesi}\nDenetim: {Denetim}\nBirim: {Birim}',
     },
     BULGU_HATIRLATMA: {
-        ad: 'Bulgu Hatırlatması', modul: 'audit', aciklama: 'Yanıt ya da termin tarihi yaklaşan veya geçen bulgular için birime gider. Aynı günün bulguları tek e-postada toplanır.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo }, dugme: 'Bulguları Aç',
+        ad: 'Bulgu Hatırlatması', modul: 'audit', aciklama: 'Bulgunun yanıt ya da termin tarihi yaklaşınca ve geçince birime gider. Aynı günün bulguları tek e-postada toplanır.', alanlar: { Birim: 'Operasyon Müdürlüğü', Kayıtlar: ornekTablo }, dugme: 'Bulguları Aç',
         konu: 'Denetim bulguları hatırlatması: {Birim}',
         metin: 'Biriminizin yanıt ya da termin tarihi yaklaşan veya geçen bulguları aşağıdadır. Bulguları yanıtlamanızı ve tamamladığınız aksiyonların belgelerini sisteme eklemenizi rica ederiz.\n\n{Kayıtlar}',
     },
@@ -64,20 +64,20 @@ export const METINLER = tanimla({
     YAZI_BASLANGIC: {
         ad: 'Denetim Başlangıç Yazısı', modul: 'audit', aciklama: 'Denetlenen birime denetimin başladığını, kapsamını ve ekibini bildirir.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Denetim Başlangıç Yazısı: {Denetim Adı}',
-        metin: `{Birime Hitap}\n\n{Biriminiz}, {Teftiş Birimi} tarafından denetlenecektir. Denetime ilişkin bilgiler aşağıdadır.\n\n${yaziBilgileri}\n\nDenetim süresince müfettişlerimizin isteyeceği bilgi ve belgelerin zamanında iletilmesini, gerekli sistem erişimlerinin sağlanmasını rica ederiz. Denetimde tespit edilen hususlar, rapor kesinleşmeden önce mutabakat için sizinle paylaşılacaktır.\n\n{Teftiş Birimi}`,
+        metin: `{Birime Hitap}\n\n{Biriminiz}, {Teftiş Birimi} tarafından denetlenecektir. Denetimin bilgileri aşağıdadır.\n\n${yaziBilgileri}\n\nDenetim süresince müfettişlerimizin isteyeceği bilgi ve belgelerin zamanında iletilmesini, gerekli sistem erişimlerinin sağlanmasını rica ederiz. Bulgular, rapor kesinleşmeden önce görüşünüz alınmak üzere size iletilecektir.\n\n{Teftiş Birimi}`,
     },
     YAZI_TASLAK_RAPOR: {
         ad: 'Taslak Rapor Yazısı', modul: 'audit', aciklama: 'Taslak denetim raporuyla birlikte denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Taslak Rapor: {Denetim Adı}',
-        metin: '{Birime Hitap}\n\n"{Denetim Adı}" sonucunda hazırlanan taslak rapor görüşünüze sunulur.\n\nBulgulara ilişkin görüşlerinizi, mutabakat durumunuzu ve aksiyon planlarınızı sisteme girmenizi rica ederiz.\n\n{Teftiş Birimi}',
+        metin: '{Birime Hitap}\n\n"{Denetim Adı}" sonucunda hazırlanan taslak raporu görüşünüze sunarız.\n\nBulgularla ilgili görüşünüzü ve aksiyon planlarınızı sisteme girmenizi rica ederiz.\n\n{Teftiş Birimi}',
     },
     YAZI_KESIN_RAPOR: {
         ad: 'Kesin Rapor Yazısı', modul: 'audit', aciklama: 'Kesinleşen denetim raporuyla birlikte denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: 'Kesin Rapor: {Denetim Adı}',
-        metin: '{Birime Hitap}\n\n"{Denetim Adı}" raporu kesinleşti ve bilginize sunulur.\n\nRaporda yer alan aksiyonların termin tarihlerine kadar tamamlanmasını rica ederiz.\n\n{Teftiş Birimi}',
+        metin: '{Birime Hitap}\n\n"{Denetim Adı}" raporu kesinleşti, bilginize sunarız.\n\nRaporda yer alan aksiyonların termin tarihlerine kadar tamamlanmasını rica ederiz.\n\n{Teftiş Birimi}',
     },
     YAZI_DIGER: {
-        ad: 'Diğer Yazı', modul: 'audit', aciklama: 'Türü belli olmayan yazılar için boş taslak; denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
+        ad: 'Diğer Yazı', modul: 'audit', aciklama: 'Diğer yazı türlerine uymayan yazılar için boş taslaktır, denetlenen birime yazılır.', alanlar: yazi, tur: 'YAZI', dugme: 'Denetimi Aç',
         konu: '{Denetim Adı}', metin: '{Birime Hitap}\n\n\n\nBilginize sunarız.\n{Teftiş Birimi}',
     },
     EKSIKLIK_BIRIME: {
@@ -93,15 +93,15 @@ export const METINLER = tanimla({
         konu: '{Konu}: {Birim}', metin: 'Aşağıdaki kayıt için biriminizden işlem bekleniyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
     },
     UYARI_BIRIME: {
-        ad: 'Risk Uyarısı Bildirimi', modul: 'risk', aciklama: 'Limit aşımı ya da erken uyarı için birimden açıklama istenince birimin adresine ve sorumlusuna gider.', alanlar: { Konu: 'Risk uyarısı için açıklamanız bekleniyor', Açıklama: 'Likidite yeterlilik oranı %104 oldu; alt sınır %110.', Birim: 'Hazine Müdürlüğü' }, dugme: 'Uyarıyı Aç', kapanmaz: true,
+        ad: 'Risk Uyarısı Bildirimi', modul: 'risk', aciklama: 'Limit aşımı ya da erken uyarı için birimden açıklama istenince birimin adresine ve sorumlusuna gider.', alanlar: { Konu: 'Risk uyarısı için açıklamanız bekleniyor', Açıklama: 'Likidite yeterlilik oranı %104 oldu, alt sınır %110.', Birim: 'Hazine Müdürlüğü' }, dugme: 'Uyarıyı Aç', kapanmaz: true,
         konu: '{Konu}', metin: 'Aşağıdaki risk uyarısı için biriminizin açıklaması bekleniyor.\n\nBirim: {Birim}\nAçıklama: {Açıklama}',
     },
     ETIK_ALINDI: {
         ad: 'Etik Bildirim Alındı Yazısı', modul: 'ethics', aciklama: 'Adresini yazan ya da e-postayla bildirimde bulunan kişiye gider. İçinde bildirimin konusu yazmaz.', alanlar: { 'Takip Kodu': 'K7P2-9XQM-4TRA' }, dugme: 'Bildirimi İzle', kapanmaz: true,
-        konu: 'Bildiriminiz alındı', metin: 'Bildiriminiz bize ulaştı ve yalnızca yetkili kişiler tarafından incelenecek.\n\nTakip Kodu: {Takip Kodu}\n\nTakip kodunu saklayın. Bildiriminizin durumunu bu kodla izleyebilir, bize yazabilirsiniz. Kod yeniden verilemez.',
+        konu: 'Bildiriminiz alındı', metin: 'Bildiriminiz bize ulaştı. Yalnızca etik bildirimlere bakan yetkililer inceler.\n\nTakip Kodu: {Takip Kodu}\n\nBu kodla bildiriminizin durumunu görebilir ve bize yazabilirsiniz. Kodu kaybederseniz yenisini veremiyoruz, bir yere not edin.',
     },
     ETIK_YANIT: {
-        ad: 'Etik Bildirim Sahibine Yanıt', modul: 'ethics', aciklama: 'İncelemeyi yürüten kişi bildirim sahibine yazınca gider.', alanlar: { Yanıt: 'Olayın hangi tarihte yaşandığını yazabilir misiniz?' }, dugme: 'Yanıtla', kapanmaz: true,
+        ad: 'Etik Bildirim Sahibine Yanıt', modul: 'ethics', aciklama: 'İnceleyen kişi bildirim sahibine yazınca gider.', alanlar: { Yanıt: 'Olayın hangi tarihte yaşandığını yazabilir misiniz?' }, dugme: 'Yanıtla', kapanmaz: true,
         konu: 'Bildiriminiz hakkında', metin: '{Yanıt}\n\nTakip kodunuzla Etik Hat sayfasından ya da bu e-postayı yanıtlayarak bize yazabilirsiniz.',
     },
     BILDIRIM: {

@@ -85,7 +85,7 @@ describe('HttpExceptionFilter', () => {
     filter.catch(exception, mockArgumentsHost);
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Bu işlem için yetkiniz yok. Yetki için sistem yöneticinize başvurun.',
+        message: 'Bu işlem için yetkiniz yok. Gerekiyorsa sistem yöneticinize başvurun.',
       })
     );
   });

@@ -182,7 +182,7 @@ export class IncelemeService implements OnModuleInit {
             where: { id, durum: i.durum, updated_at: new Date(dto.surum) },
             data: { neden: dto.neden, sorumluId: dto.sorumluId || null, bilgiler: JSON.stringify(dto.bilgiler), kaynaklar: JSON.stringify(dto.kaynaklar.map(k => ({ kod: k.kod, sonuc: k.sonuc ?? null, not: k.not ?? '' }))) },
         });
-        if (!count) throw new ConflictException('İncelemeyi bu sırada başka biri kaydetti. Sayfayı yenileyin; yazdıklarınızı önce kopyalayın.');
+        if (!count) throw new ConflictException('İncelemeyi bu sırada başka biri kaydetti. Yazdıklarınızı kopyalayıp sayfayı yenileyin.');
         await this.kayitlar.createLog({ action: 'Müşteri incelemesi güncellendi', details: i.no, targetType: 'MusteriIncelemesi', targetId: id });
         if (dto.sorumluId && dto.sorumluId !== i.sorumluId && dto.sorumluId !== user.id) await this.bildir(dto.sorumluId, i, 'Müşteri incelemesi size atandı', '');
         return this.getir(id, user);

@@ -43,7 +43,7 @@ export default function BirimNushasiPenceresi({ denetim, onClose }: { denetim?: 
             await belgeIndir.denetim(denetimId, { birim, bicim });
             onClose();
         } catch (e) {
-            showToast(getUserErrorMessage(e, 'Birim nüshası indirilemedi.'), 'error');
+            showToast(getUserErrorMessage(e, 'Birim raporu indirilemedi.'), 'error');
         } finally {
             setBekliyor(false);
         }
@@ -51,7 +51,7 @@ export default function BirimNushasiPenceresi({ denetim, onClose }: { denetim?: 
 
     return (
         <Modal
-            isOpen onClose={onClose} title="Birim Nüshası" altBaslik={denetim?.title} size="md" isBusy={bekliyor}
+            isOpen onClose={onClose} title="Birim Raporu" altBaslik={denetim?.title} size="md" isBusy={bekliyor}
             footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="İndir" loading={bekliyor} disabled={!birim} />}
         >
             <div className="space-y-5">
@@ -61,7 +61,7 @@ export default function BirimNushasiPenceresi({ denetim, onClose }: { denetim?: 
                     placeholder={!denetimId ? 'Önce denetim seçin' : !birimler ? 'Yükleniyor...' : birimler.length ? 'Birim seçin' : 'Tebliğ edilmiş bulgusu olan birim yok'}
                 />
                 <CustomSelect label="Dosya Biçimi" value={bicim} onChange={v => setBicim(v as BelgeBicimi)} options={[{ value: 'pdf', label: 'PDF' }, { value: 'docx', label: 'Word' }]} />
-                <p className="text-xs text-slate-500">Nüshada yalnızca seçilen birime tebliğ edilmiş bulgular yer alır; gizli bulgular ve denetim görüşü yer almaz.</p>
+                <p className="text-xs text-slate-500">Raporda yalnızca bu birime tebliğ edilen bulgular yer alır. Gizli bulgular ve denetim görüşü yazılmaz.</p>
             </div>
         </Modal>
     );

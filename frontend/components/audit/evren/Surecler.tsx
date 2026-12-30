@@ -89,7 +89,7 @@ export default function Surecler({ birim, duzenlenebilir, onDegisti }: { birim: 
                 )}
             </div>
 
-            {!gorunen(birim.surecler).length && <EmptyState icon={GitBranch} title="Süreç yok" description="Birimin süreçlerini, risklerini ve kontrollerini ekleyin; denetim programı buradan hazırlanır." />}
+            {!gorunen(birim.surecler).length && <EmptyState icon={GitBranch} title="Süreç yok" description="Birimin süreçlerini, risklerini ve kontrollerini ekleyin. Denetim programını bunlardan hazırlarsınız." />}
             {gorunen(birim.surecler).map(s => (
                 <SectionCard
                     key={s.id} title={s.name} subtitle={[s.owner, s.description].filter(Boolean).join(' · ') || undefined} icon={<GitBranch size={16} />} collapsible compact noPadding
@@ -141,7 +141,7 @@ export default function Surecler({ birim, duzenlenebilir, onDegisti }: { birim: 
             {hazir && <KontrolAlPenceresi birimId={birim.id} altBaslik={birim.name} onClose={() => setHazir(false)} onEklendi={onDegisti} />}
             <ConfirmModal
                 isOpen={!!cikarilan} onClose={() => setCikarilan(null)} onConfirm={cikar} isLoading={bekliyor} title={cikarilan ? `${OGE_ADI[cikarilan.oge]}${{ surec: 'i', risk: 'i', kontrol: 'ü' }[cikarilan.oge]} Çıkar` : ''} confirmText="Çıkar"
-                message={`"${cikarilan?.ad ?? ''}"${cikarilan?.oge === 'surec' ? ', riskleri ve kontrolleriyle birlikte' : cikarilan?.oge === 'risk' ? ', kontrolleriyle birlikte' : ''} listeden çıkarılacak. Bir denetimde ya da bulguda kullanıldıysa orada görünmeye devam eder ve geri yüklenebilir; hiç kullanılmadıysa silinir.`}
+                message={`"${cikarilan?.ad ?? ''}"${cikarilan?.oge === 'surec' ? ', riskleri ve kontrolleriyle birlikte' : cikarilan?.oge === 'risk' ? ', kontrolleriyle birlikte' : ''} listeden çıkarılacak. Bir denetimde ya da bulguda kullanıldıysa orada görünmeye devam eder ve geri yüklenebilir. Hiç kullanılmadıysa silinir.`}
             />
         </div>
     );

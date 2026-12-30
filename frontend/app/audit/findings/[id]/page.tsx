@@ -54,7 +54,7 @@ export default function FindingDetailPage() {
     if (!bulgu) {
         return (
             <div className="space-y-6">
-                <EmptyState icon={AlertCircle} title="Bulgu bulunamadı" description="Kayıt silinmiş olabilir ya da görüntüleme yetkiniz yoktur." />
+                <EmptyState icon={AlertCircle} title="Bulgu bulunamadı" description="Silinmiş olabilir ya da görme yetkiniz yok." />
             </div>
         );
     }

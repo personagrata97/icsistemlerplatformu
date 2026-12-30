@@ -13,7 +13,7 @@ export default function PuanDokumu({ hesap, elleSeviye }: { hesap: RiskPuani; el
                 <StatusBadge type="risk" value={elleSeviye ?? hesap.seviye} />
             </div>
             {elleSeviye && elleSeviye !== hesap.seviye && (
-                <p className="flex items-center gap-1.5 text-xs text-slate-600"><UserCheck size={14} className="shrink-0" />Seviye elle seçildi; puana göre {hesap.seviye}.</p>
+                <p className="flex items-center gap-1.5 text-xs text-slate-600"><UserCheck size={14} className="shrink-0" />Seviye elle seçildi. Puana göre {hesap.seviye}.</p>
             )}
             <dl className="divide-y divide-slate-100 text-sm">
                 {hesap.dokum.map(s => (

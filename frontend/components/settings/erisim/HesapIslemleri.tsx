@@ -34,7 +34,7 @@ export default function HesapIslemleri({ kisi, onDegisti, onSilindi }: { kisi: K
         sirketeBagla: { baslik: 'Şirket Hesabına Bağla', ileti: `${kisi.displayName} bundan sonra bilgisayarını açtığı kullanıcı adı ve şifreyle girer. Platformdaki şifresi silinir. Kullanıcı adının şirketteki adıyla aynı olduğundan emin olun: ${kisi.username}`, dugme: 'Bağla', ton: 'warning', bitti: 'Hesap şirket hesabına bağlandı.', yap: () => kullaniciApi.islem(kisi.id, 'sirket-hesabi') },
         oturumKapat: { baslik: 'Oturumları Kapat', ileti: `${kisi.displayName} adına açık ${kisi.acikOturum} oturum kapanır. Kaydetmediği değişiklikler kaybolabilir.`, dugme: 'Kapat', ton: 'warning', bitti: 'Açık oturumlar kapatıldı.', yap: () => kullaniciApi.islem(kisi.id, 'oturum-kapat') },
         etkin: { baslik: 'Kullanıcıyı Etkinleştir', ileti: `${kisi.displayName} önceki rolleriyle yeniden giriş yapabilir.`, dugme: 'Etkinleştir', ton: 'info', gerekceli: true, bitti: 'Kullanıcı etkinleştirildi.', yap: () => kullaniciApi.islem(kisi.id, 'etkin', gerekce.trim()) },
-        pasif: { baslik: 'Kullanıcıyı Pasife Al', ileti: `${kisi.displayName} giriş yapamaz, açık oturumu kapanır. Kayıtları korunur.${isler ? ` Üzerinde ${isler} var; ilgili yöneticilere devretmeleri için bildirim gider.` : ''}`, dugme: 'Pasife Al', ton: 'danger', gerekceli: true, bitti: 'Kullanıcı pasife alındı.', yap: () => kullaniciApi.islem(kisi.id, 'pasif', gerekce.trim()) },
+        pasif: { baslik: 'Kullanıcıyı Pasife Al', ileti: `${kisi.displayName} giriş yapamaz, açık oturumu kapanır. Kayıtları korunur.${isler ? ` Üzerinde ${isler} var. Başkasına devretmeleri için yöneticilerine bildirim gider.` : ''}`, dugme: 'Pasife Al', ton: 'danger', gerekceli: true, bitti: 'Kullanıcı pasife alındı.', yap: () => kullaniciApi.islem(kisi.id, 'pasif', gerekce.trim()) },
         sil: { baslik: 'Kullanıcıyı Sil', ileti: `${kisi.displayName} hiç giriş yapmadı ve adı hiçbir kayda geçmedi. Hesap silinecek.`, dugme: 'Sil', ton: 'danger', gerekceli: true, bitti: 'Kullanıcı silindi.', yap: () => kullaniciApi.sil(kisi.id, gerekce.trim()) },
     };
     const onay = pencere && pencere in onaylar ? onaylar[pencere as Onay] : null;
@@ -102,7 +102,7 @@ function HesapDegisikligi({ tur, kisi, onClose, onBitti }: { tur: 'SIFRE' | 'KUL
         >
             <div className="space-y-4">
                 {sifre
-                    ? <p className="text-sm text-slate-600">Kişinin şifresi değişir, açık oturumları kapanır. 72 saat geçerli geçici şifre bir kez ekranda gösterilir{etki?.onay.length ? '; şifreyi onaylayan kişi görür ve iletir' : ''}.</p>
+                    ? <p className="text-sm text-slate-600">Kişinin şifresi değişir, açık oturumları kapanır. 72 saat geçerli geçici şifre bir kez ekranda gösterilir{etki?.onay.length ? ', bu şifreyi talebi onaylayan kişi görüp iletir' : ''}.</p>
                     : <FormInput label="Kullanıcı Adı" required maxLength={60} helperText="Kişinin açık oturumları kapanır, yeni adıyla girer" value={ad} onChange={e => setAd(e.target.value)} />}
                 <DegisiklikOnayi etki={etki} gerekce={gerekce} onGerekce={setGerekce} />
             </div>

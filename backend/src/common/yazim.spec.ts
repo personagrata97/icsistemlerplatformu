@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
+import * as ts from 'typescript';
 
 /** Kullanıcının gördüğü metinlerde yanlış yazımlar. Kod adları (unvan, setUnvan) sayılmaz. */
 const YANLISLAR: [string, RegExp][] = [
@@ -19,6 +20,9 @@ const YANLISLAR: [string, RegExp][] = [
     ['zorunlu olmayan alan yalnızca yıldızsızdır', /\((Opsiyonel|opsiyonel|İsteğe Bağlı|isteğe bağlı)\)/],
     ['Gösterge', /(?<![\w.])Metri[kğ]/],
     ['yabancı kısaltma ve terim', /['"> (]SLA['"<) ]|Heat Matrix|CPE Saat|\(KPI\)/],
+    ['Ekip Lideri', /ekip başkanı/i],
+    ['karar verilir', /karara bağla/i],
+    ['Birim Raporu', /[Nn]üsha/],
     ['belgeler sistemde imzalanır, "İmza ve Tarih" yeri açılmaz', /İmza (ve|\/) ?Tarih/i],
 ];
 /** Yanlış yazımı bilerek tanıyan yerler: eski dosyaların sütun adları, dış listelerdeki ünvan kısaltmaları */
@@ -46,6 +50,26 @@ describe('Metin yazımı', () => {
             const yer = `${relative(KOK, yol)}:${i + 1}`;
             return /^\s*(\/\/|\*|\/\*)/.test(satir) || IZINLI.test(yol) || IZINLI.test(satir) ? [] : YANLISLAR.filter(([, desen]) => desen.test(satir)).map(([dogru]) => `${yer} → ${dogru}`);
         }));
+        expect(hatalar).toEqual([]);
+    });
+
+    /** Şüpheli işlem kodlarının açıklamaları MASAK rehberindeki halleriyle durur. */
+    it('cümleler noktalı virgülle uzatılmaz, "makam" denmez', () => {
+        const PARCA = [ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail];
+        const hatalar = [...DIZINLER, 'backend/prisma'].flatMap(d => dosyalar(join(KOK, d))).filter(yol => !/\.spec\.ts$|\.d\.ts$|masak-kodlari|file-disposition|eposta\/tasarim/.test(yol)).flatMap(yol => {
+            const metin = readFileSync(yol, 'utf8'), bulunan: string[] = [];
+            if (!/[^\s]; ?[^\s]/.test(metin)) return bulunan;
+            const kaynak = ts.createSourceFile(yol, metin, ts.ScriptTarget.Latest, true);
+            const gez = (n: ts.Node) => {
+                if (ts.isStringLiteralLike(n) || ts.isJsxText(n) || PARCA.includes(n.kind)) {
+                    const yazi = metin.slice(ts.isJsxText(n) ? n.pos : n.getStart(), n.end).replace(/&#?\w+;/g, '');
+                    if (/(?<![\w./-])makam/i.test(yazi) || /; [\wçğıöşüÇĞİÖŞÜ]|; ?['"`]$|^[}`]; [^`]/.test(yazi) && !/\\\\;|[a-z-]+: ?[^;çğıöşü ]{1,40};/.test(yazi)) bulunan.push(`${relative(KOK, yol)}:${kaynak.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${yazi.slice(0, 90)}`);
+                }
+                ts.forEachChild(n, gez);
+            };
+            gez(kaynak);
+            return bulunan;
+        });
         expect(hatalar).toEqual([]);
     });
 });

@@ -52,7 +52,7 @@ export default function KurumKimligiFormu({ kimlik, onDegis }: { kimlik: KurumKi
     };
 
     const kanallar = renkKanallari(kimlik.primaryColor);
-    const hata = !kanallar ? '# ile başlayan altı haneli kodu girin' : beyazlaKarsitlik(kimlik.primaryColor) < 3 ? 'Çok açık; beyaz yazı okunmaz' : undefined;
+    const hata = !kanallar ? '# ile başlayan altı haneli kodu girin' : beyazlaKarsitlik(kimlik.primaryColor) < 3 ? 'Çok açık bir renk, beyaz yazı okunmaz' : undefined;
     const renkler = kanallar ? { '--kurum': kanallar.join(' '), '--kurum-yazi': kanallar.join(' '), '--kurum-koyu': kanallar.map(d => Math.round(d * 0.78)).join(' ') } as React.CSSProperties : undefined;
 
     return (

@@ -72,7 +72,7 @@ export default function BildirimDosyasi({ tanim, dosya, sorunlar, olgular, degis
                 {degistir
                     ? <FormTextarea
                         label="Açıklama" required rows={14} maxLength={tanim.aciklama.enCok} value={dosya.aciklama} onChange={e => degistir({ ...dosya, aciklama: e.target.value })}
-                        helperText={`${dosya.aciklama.trim().length.toLocaleString('tr-TR')} karakter; en az ${tanim.aciklama.enAz}. Kim, neyi, ne zaman, nerede ve nasıl yaptı; neden şüphelendiniz?`}
+                        helperText={`${dosya.aciklama.trim().length.toLocaleString('tr-TR')} karakter, en az ${tanim.aciklama.enAz}. Kim, neyi, ne zaman, nerede ve nasıl yaptı? Neden şüphelendiniz?`}
                     />
                     : <Deger ad="Açıklama" deger={dosya.aciklama} />}
             </Bolum>

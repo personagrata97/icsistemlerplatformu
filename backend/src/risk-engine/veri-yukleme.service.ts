@@ -119,7 +119,7 @@ export class VeriYuklemeService implements OnModuleInit {
     // ------------------------------------------------------------ Yükleme
 
     async yukle(file: Express.Multer.File | undefined, secim: DosyaEslesmesiDto, kullanici: Kullanici, isNo?: string): Promise<YuklemeSonucu> {
-        if (this.suren) throw new ConflictException('Başka bir veri yüklemesi sürüyor; bitince yeniden deneyin.');
+        if (this.suren) throw new ConflictException('Şu anda başka bir veri yükleniyor. Bitince yeniden deneyin.');
         this.suren = true;
         const { ad, rapor, kayitlar } = await this.oku(file, secim).catch(e => { this.suren = false; throw e; });
         const adim = (percent: number, stage: string, processedItems?: number) => this.isler.update(isNo, { percent, stage, processedItems });
@@ -146,7 +146,7 @@ export class VeriYuklemeService implements OnModuleInit {
                     tarama = { musteri: t.tarananKayitSayisi, eslesme: t.eslesmeSayisi };
                 } catch (e) {
                     this.logger.error('Yükleme sonrası yaptırım taraması tamamlanamadı', e as Error);
-                    uyarilar.push(e instanceof BadRequestException ? e.message : 'Yaptırım taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
+                    uyarilar.push(e instanceof BadRequestException ? e.message : 'Yaptırım taraması tamamlanamadı. MASAK Uyum ekranından yeniden başlatın.');
                 }
             }
             if (['MUSTERI', 'SOZLESME', 'DEVIR', 'ODEME'].includes(rapor.tur)) {
@@ -163,11 +163,11 @@ export class VeriYuklemeService implements OnModuleInit {
                     await this.incelemeler.puanlariYenile();
                 } catch (e) {
                     this.logger.error('Yükleme sonrası müşteri risk puanları hesaplanamadı', e as Error);
-                    uyarilar.push('Müşteri risk puanları hesaplanamadı; gece yeniden hesaplanır.');
+                    uyarilar.push('Müşteri risk puanları hesaplanamadı. Bu gece yeniden hesaplanacak.');
                 }
             }
             adim(90, 'Göstergeler hesaplanıyor');
-            if (!(await this.gostergeler.yenile()).hesaplandi) uyarilar.push('Göstergeler yeniden hesaplanamadı; Ana Panel’den yeniden deneyin.');
+            if (!(await this.gostergeler.yenile()).hesaplandi) uyarilar.push('Göstergeler yeniden hesaplanamadı. Ana Panel’den yeniden deneyin.');
 
             const ileti = `${kayitlar.length.toLocaleString('tr-TR')} kayıt yüklendi${rapor.ret ? `, ${rapor.ret.toLocaleString('tr-TR')} satır reddedildi` : ''}.`;
             this.isler.complete(isNo, ileti);
@@ -215,7 +215,7 @@ export class VeriYuklemeService implements OnModuleInit {
                 }, { timeout: 60000, maxWait: 10000 });
             } catch (e) {
                 this.logger.error(`${rapor.ad} verisi yazılamadı`, e as Error);
-                throw new BadRequestException(`İlk ${i.toLocaleString('tr-TR')} kayıt yazıldı, sonrası yazılamadı. Dosyayı yeniden yükleyebilirsiniz; yazılan kayıtlar yinelenmez.`);
+                throw new BadRequestException(`İlk ${i.toLocaleString('tr-TR')} kayıt yazıldı, sonrası yazılamadı. Dosyayı yeniden yükleyin, yazılmış kayıtlar ikinci kez eklenmez.`);
             }
             ilerleme(i + parca.length);
         }

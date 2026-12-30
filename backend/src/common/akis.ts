@@ -78,7 +78,7 @@ export function akisKur<I extends string, B extends { durum: string; ek?: EkDuru
         const sonrakiVar = b.ek!.adaylar.some(k => k.id !== kullanici.id && yetkisiVar(islem, b, k) && (t.kosul?.(b, k) ?? true) && !t.engel?.(b, k, ayar) && !verdikleri(b, k).length);
         return {
             adim, engel: t.bekle?.(b, kullanici) ?? t.ekOnay!.engel?.(b, kullanici, ayar)
-                ?? (verdikleri(b, kullanici).length ? 'Bu kaydın önceki onayını siz verdiniz; sıradakini başka bir yetkili verir.' : null)
+                ?? (verdikleri(b, kullanici).length ? 'Bu kaydın önceki onayını siz verdiğiniz için sıradakini başka bir yetkili verir.' : null)
                 ?? (sonrakiVar ? null : `Bu onayı verirseniz "${t.ad}" işlemini yapabilecek başka yetkili kalmıyor. Modül yöneticisi iş akışını ya da rolleri düzenleyebilir.`),
         };
     };
@@ -99,7 +99,7 @@ export function akisKur<I extends string, B extends { durum: string; ek?: EkDuru
     const engel = (islem: I, b: B, kullanici: any, ayar: A): string | null => {
         if (b.ek && ekOnaydaIade(islem, b, kullanici, ayar)) return null;
         return bekle(islem, b, kullanici) ?? tablo[islem].engel?.(b, kullanici, ayar)
-            ?? (tablo[islem].ekOnay && verdikleri(b, kullanici).some(v => v.islem === islem) ? 'Bu kaydın ek onayını siz verdiniz; bu işlemi başka bir yetkili yapar.' : null);
+            ?? (tablo[islem].ekOnay && verdikleri(b, kullanici).some(v => v.islem === islem) ? 'Bu kaydın ek onayını siz verdiğiniz için bu işlemi başka bir yetkili yapar.' : null);
     };
     const akis = {
         gecerli,

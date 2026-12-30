@@ -39,7 +39,7 @@ describe('İş devri', () => {
         const d = await denetim('D1');
         const p = await db.auditProgram.create({ data: { auditId: d.id, baslik: 'P', sorumluId: 'ayrilan', steps: { create: [{ title: 'A', assigneeId: 'ayrilan', status: 'Planlandı' }, { title: 'B', assigneeId: 'ayrilan', status: 'Onay Bekliyor' }] as any } }, include: { steps: true } });
         const { gruplar } = await servis.oku('AUDIT', 'ayrilan', mudur);
-        expect(gruplar[0].kayitlar[0]).toMatchObject({ kod: 'D1', ayrinti: 'Ekip Başkanı · 1 test adımı' });
+        expect(gruplar[0].kayitlar[0]).toMatchObject({ kod: 'D1', ayrinti: 'Ekip Lideri · 1 test adımı' });
         expect(gruplar[0].adaylar.map(a => a.id)).toEqual(expect.arrayContaining(['yeni', 'gozetmen', 'mudur']));
         expect(gruplar[0].adaylar.map(a => a.id)).not.toEqual(expect.arrayContaining(['pasif']));
 

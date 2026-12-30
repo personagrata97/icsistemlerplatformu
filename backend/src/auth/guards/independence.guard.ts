@@ -51,7 +51,7 @@ export class IndependenceGuard implements CanActivate {
         this.logger.warn(`Yıllık beyanı yürürlükte olmayan kullanıcı denetim verisine erişemedi: ${user.username || userId}`);
         if (!beyan) throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınızı henüz vermediniz. Çalışma Alanım sayfasından beyanınızı verip devam edin.`);
         if (beyan.status === BEYAN.GOREV_ALAMAZ) {
-            throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız için görev alamaz kararı verildi. Denetim kayıtlarını göremezsiniz.`);
+            throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız incelendi, denetimlerde görev alamayacağınıza karar verildi. Denetim kayıtlarını göremezsiniz.`);
         }
         throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız inceleniyor. İnceleme bitince denetim kayıtlarını görebilirsiniz.`);
     }

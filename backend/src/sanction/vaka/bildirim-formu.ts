@@ -44,7 +44,7 @@ export const FORM: FormBolumu[] = [
             metin('uyruk', 'Uyruğu', { zorunlu }),
             metin('tckn', 'T.C. Kimlik No', { tur: 'tckn', enFazla: 11 }), metin('vkn', 'Vergi Kimlik No', { tur: 'vkn', enFazla: 10 }),
             metin('yabanciKimlikNo', 'Yabancı Kimlik No / Pasaport No'),
-            metin('kimlikBelgesi', 'Kimlik Belgeleri', { tur: 'uzun', enFazla: 1000, ipucu: 'Belgenin türü, seri numarası ve geçerlilik tarihi; birden çoksa her biri ayrı satırda.' }),
+            metin('kimlikBelgesi', 'Kimlik Belgeleri', { tur: 'uzun', enFazla: 1000, ipucu: 'Belgenin türü, seri numarası ve geçerlilik tarihi. Birden çoksa her birini ayrı satıra yazın.' }),
             metin('anneAdi', 'Anne Adı'), metin('babaAdi', 'Baba Adı'),
             metin('dogumTarihi', 'Doğum Tarihi', { tur: 'tarih', beklenen }), metin('dogumYeri', 'Doğum Yeri', { beklenen }),
             metin('telefon', 'Telefon Numarası', { tur: 'telefon', beklenen, ipucu: 'Ülke koduyla: +90 532 000 00 00' }), metin('eposta', 'E-posta Adresi', { tur: 'eposta' }),
@@ -148,7 +148,7 @@ export function dosyaSorunlari(d: BildirimDosyasi, { ayniMetin, belgeVar, bugun 
     if (!secilen.length) yaz('kategoriler', 'Şüphe kategorisi seçilmemiş.');
     else if (kategori === TEROR && !secilen.some(k => ['SK-23', 'SK-35'].includes(k))) yaz('kategoriler', 'Terörizmin finansmanı bildiriminde SK-23 ya da SK-35 seçilir.');
     else if (kategori === KIS && !secilen.includes('SK-36')) yaz('kategoriler', 'Kitle imha silahları bildiriminde SK-36 seçilir.');
-    if (d.aciklama.length < ACIKLAMA_SINIRI.enAz) yaz('aciklama', `Açıklama en az ${ACIKLAMA_SINIRI.enAz} karakter olur; şu an ${d.aciklama.length}.`);
+    if (d.aciklama.length < ACIKLAMA_SINIRI.enAz) yaz('aciklama', `Açıklama en az ${ACIKLAMA_SINIRI.enAz} karakter olur, şu an ${d.aciklama.length}.`);
     if (ayniMetin) yaz('aciklama', `Açıklama ${ayniMetin} numaralı bildirimle aynı. Her bildirimin açıklaması kendi olayını anlatır.`);
     if (!d.islemler.length) yaz('islemler', 'İşlem eklenmedi. Şüphe parasal bir işlemle ilgiliyse ekleyin.', false);
     return s;

@@ -21,7 +21,7 @@ export const INCELEME_ISLEMLERI: Record<IncelemeIslemi, AkisIslemi<IncelemeBagla
     },
     GERI_CEK: { ad: 'Geri Çek', kayit: 'Müşteri incelemesi geri çekildi', kaynak: [INCELEME.ONAYDA], yetki: ['SANCTION:MATCH_DECIDE'], gorunum: 'ikincil', kosul: (b, u) => b.onerenId === u?.id },
     IADE_ET: { ad: 'İade Et', kayit: 'Müşteri incelemesi iade edildi', kaynak: [INCELEME.ONAYDA], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'ikincil', not: gerekce, kosul: (b, u) => b.onerenId !== u?.id },
-    ONAYLA: { ad: 'Onayla', kayit: 'Müşteri incelemesi onaylandı', kaynak: [INCELEME.ONAYDA], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'birincil', kosul: (b, u) => b.onerenId !== u?.id, ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Sonucu siz yazdınız; bu onayı başka bir yetkili verir.' : null) } },
+    ONAYLA: { ad: 'Onayla', kayit: 'Müşteri incelemesi onaylandı', kaynak: [INCELEME.ONAYDA], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'birincil', kosul: (b, u) => b.onerenId !== u?.id, ekOnay: { iade: 'IADE_ET', engel: (b, u) => (b.onerenId === u?.id ? 'Sonucu siz yazdığınız için bu onayı başka bir yetkili verir.' : null) } },
     YENIDEN_AC: { ad: 'Yeniden Aç', kayit: 'Müşteri incelemesi yeniden açıldı', kaynak: [INCELEME.SONUCLANDI], yetki: ['SANCTION:MATCH_APPROVE'], gorunum: 'ikincil', not: gerekce },
 };
 export const incelemeAkisi = akisKur(INCELEME_ISLEMLERI, {

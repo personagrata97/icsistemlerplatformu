@@ -161,7 +161,7 @@ export class PlanService implements OnModuleInit {
         }
         this.ayniBirimTekrari(plan, [...await this.prisma.auditPlanItem.findMany({ where: { planId: id } }), ...veri]);
         await this.prisma.auditPlanItem.createMany({ data: veri });
-        await this.kaydet(plan, 'Plana denetim eklendi', veri.map(s => s.title).join('; '));
+        await this.kaydet(plan, 'Plana denetim eklendi', veri.map(s => s.title).join(', '));
         return { eklenen: veri.length };
     }
 
@@ -169,7 +169,7 @@ export class PlanService implements OnModuleInit {
         const plan = await this.taslak(id, user);
         const satir = await this.satir(id, satirId);
         if (dto.auditableUnitId && dto.auditableUnitId !== satir.auditableUnitId && satir.auditId) {
-            throw new BadRequestException('Bu satırdan denetim açılmış; denetlenecek birim değiştirilemez.');
+            throw new BadRequestException('Bu satırdan denetim açıldığı için denetlenecek birim değiştirilemez.');
         }
         const birim = dto.auditableUnitId && dto.auditableUnitId !== satir.auditableUnitId ? await this.birim(dto.auditableUnitId) : null;
         const alanlar = this.satirAlanlari(plan, {
@@ -330,7 +330,7 @@ export class PlanService implements OnModuleInit {
     private async taslak(id: string, user: any): Promise<AuditPlan> {
         const plan = await this.bul(id, user);
         if (plan.status !== PLAN.TASLAK) {
-            throw new BadRequestException(plan.status === PLAN.ONAYDA ? 'Onay bekleyen plan değiştirilemez; önce geri çekin.' : 'Onaylanmış plan değiştirilemez. Değişiklik için plan revizyonu açın.');
+            throw new BadRequestException(plan.status === PLAN.ONAYDA ? 'Plan onayda. Değiştirmek için önce geri çekin.' : 'Onaylanmış plan değiştirilemez. Değişiklik için plan revizyonu açın.');
         }
         return plan;
     }
@@ -344,7 +344,7 @@ export class PlanService implements OnModuleInit {
     private async birim(id: string) {
         const [birim] = await evreniHesapla(this.prisma, { id });
         if (!birim) throw new BadRequestException('Denetlenecek birim denetim evreninde bulunamadı.');
-        if (birim.status !== AKTIF) throw new BadRequestException(`${birim.name} denetim evreninde pasif; plana alınamaz.`);
+        if (birim.status !== AKTIF) throw new BadRequestException(`${birim.name} denetim evreninde pasif olduğu için plana alınamaz.`);
         return birim;
     }
 

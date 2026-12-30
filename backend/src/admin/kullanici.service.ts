@@ -128,7 +128,7 @@ export class KullaniciService {
 
     async ekle(dto: YeniKullaniciDto, user: any) {
         const { username: ad, yerel = !this.ldap.etkin, roller = [], gerekce, ...bilgi } = dto, username = ad.toLowerCase();
-        if (!yerel && !this.ldap.etkin) throw new BadRequestException('Şirket hesabıyla giriş açık değil; yerel hesap seçin.');
+        if (!yerel && !this.ldap.etkin) throw new BadRequestException('Şirket hesabıyla giriş kapalı. Yerel hesap seçin.');
         if (yerel && this.ldap.etkin && (gerekce?.length ?? 0) < 10) throw new BadRequestException('Yerel hesap yalnızca acil durum içindir. Gerekçesini en az 10 karakterle yazın.');
         if (roller.length && !yetkiliMi(user, 'ADMIN:USER_MANAGE')) throw new ForbiddenException('Rol verme yetkiniz yok.');
         if (await this.prisma.user.count({ where: { username } })) throw new ConflictException('Bu kullanıcı adı kayıtlı.');
@@ -218,7 +218,7 @@ export class KullaniciService {
     async sil(id: string, gerekce: string, user: any) {
         if (id === user.id) throw new ForbiddenException('Kendi hesabınızı silemezsiniz.');
         const u = await this.bul(id);
-        if (u.lastLoginAt || await this.bagSayisi(id)) throw new ConflictException('Bu hesap kullanılmış; silinmez, pasife alınır.');
+        if (u.lastLoginAt || await this.bagSayisi(id)) throw new ConflictException('Bu hesapla daha önce giriş yapılmış, silinemez. Pasife alabilirsiniz.');
         await this.talepler.kapat({ hedefKullaniciId: id }, 'Hesap silindi.', user.id);
         await this.prisma.user.delete({ where: { id } });
         await this.gunluk('Kullanıcı silindi', `${u.displayName} (${u.username}). Gerekçe: ${gerekce}`, id);

@@ -91,8 +91,8 @@ export default function YaziModal({ audit, yazi, tur, onClose, onKaydedildi }: {
                         <FormTextarea label="Metin" required rows={15} maxLength={20000} value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} />
                     </>
                 )}
-                {kisiler && <GonderimBilgisi alicilar={kisiler} acik={epostayla} onDegis={setEpostayla} kapaliyken="Yazı gönderildi olarak kaydedilir; e-posta çıkmaz." />}
-                <p className="text-xs text-slate-500">Gönderilen yazı değiştirilemez ve silinemez; gerekçeyle taslağa alınabilir.</p>
+                {kisiler && <GonderimBilgisi alicilar={kisiler} acik={epostayla} onDegis={setEpostayla} kapaliyken="Yazı yalnızca gönderildi olarak kaydedilir, e-posta gitmez." />}
+                <p className="text-xs text-slate-500">Gönderdikten sonra yazıyı değiştirmek için gerekçeyle taslağa almanız gerekir.</p>
             </div>
         </Modal>
     );

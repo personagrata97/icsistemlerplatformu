@@ -66,14 +66,14 @@ export default function OgePenceresi({ oge, birimId, ustId, altBaslik, ilk, onCl
                             label="İç Kontrol Envanterindeki Kontrol" isSearchable value={b.controlItemId ?? ''} options={[{ value: '', label: 'Envantere bağlı değil' }, ...envanter.map(k => ({ value: k.anahtar, label: `${k.kod} ${k.kontrol}` }))]}
                             onChange={v => { const k = envanter.find(x => x.anahtar === v); yaz({ controlItemId: k?.anahtar ?? null, ...(k && { name: k.kontrol }) }); }}
                         />
-                        {bagli && <p className="text-sm text-slate-600">Kontrolün bilgileri İç Kontrol envanterinden gelir; orada değişince burada da değişir.</p>}
+                        {bagli && <p className="text-sm text-slate-600">Kontrolün bilgileri İç Kontrol envanterinden gelir. Orada değişirse burada da değişir.</p>}
                     </>
                 )}
                 {!bagli && (
                     <>
                         <FormInput label={{ surec: 'Sürecin Adı', risk: 'Riskin Adı', kontrol: 'Kontrolün Adı' }[oge]} required maxLength={{ surec: 200, risk: 300, kontrol: 250 }[oge]} {...metin('name')} />
                         <FormTextarea label={oge === 'kontrol' ? 'Nasıl Uygulanır?' : 'Açıklama'} rows={3} maxLength={oge === 'kontrol' ? 4000 : 2000} {...metin('description')} />
-                        {oge === 'surec' && <FormInput label="Süreç Sahibi" maxLength={200} placeholder="Sürecin yürütülmesinden sorumlu kişi ya da görev" {...metin('owner')} />}
+                        {oge === 'surec' && <FormInput label="Süreç Sahibi" maxLength={200} placeholder="Süreçten sorumlu kişi ya da görev" {...metin('owner')} />}
                         {oge === 'risk' && (
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <CustomSelect label="Olasılık" {...puan('olasilik')} />

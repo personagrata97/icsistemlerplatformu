@@ -10,7 +10,7 @@ export default function SayfaHatasi({ error }: { error: Error & { digest?: strin
         <div className="min-h-[60vh] flex items-center justify-center p-6">
             <ErrorState
                 title="Sayfa açılamadı"
-                message="Beklenmeyen bir hata oluştu. Sorun sürerse sistem yöneticinize bildirin."
+                message="Sayfayı yenileyin. Yine olursa sistem yöneticinize bildirin."
                 onRetry={() => window.location.reload()}
             />
         </div>

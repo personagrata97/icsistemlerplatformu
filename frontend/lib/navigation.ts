@@ -123,7 +123,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Raporlama ve Kalite',
                 ogeler: [
-                    { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Dönem raporları, bilgi notları ve birim nüshaları', yetki: ['AUDIT:EXPORT'] },
+                    { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Dönem raporları, bilgi notları ve birim raporları', yetki: ['AUDIT:EXPORT'] },
                     { href: '/audit/quality', ad: 'Kalite Güvence', simge: ShieldCheck, aciklama: 'Dosya gözden geçirmeleri ve kalite değerlendirmeleri', yetki: ['AUDIT:QUALITY_MANAGE', 'AUDIT:FINDING_SUPERVISE'] },
                 ],
             },

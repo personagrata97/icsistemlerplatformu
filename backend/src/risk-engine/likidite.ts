@@ -16,7 +16,7 @@ export const LYO_DURUMU: Record<LyoDurumu, { ad: string; seviye: 'GREEN' | 'YELL
     UYUMLU: { ad: 'Uyumlu', seviye: 'GREEN', aciklama: 'Oran %200 ve üzerinde.' },
     ERKEN_UYARI: { ad: 'Erken Uyarı', seviye: 'YELLOW', aciklama: 'Oran %200’ün altında. Altı hafta üst üste sürerse gerekçesi BDDK’ya bildirilir.' },
     BILDIRIM: { ad: 'BDDK’ya Bildirilecek', seviye: 'YELLOW', aciklama: 'Oran %120’nin altında. Alınacak önlemlerle birlikte gecikmeden BDDK’ya bildirilir.' },
-    IHLAL: { ad: 'Asgari Sınırın Altında', seviye: 'RED', aciklama: 'Oran %100’ün altında. İki hafta içinde giderilir; bir yılda en çok altı kez aşılabilir.' },
+    IHLAL: { ad: 'Asgari Sınırın Altında', seviye: 'RED', aciklama: 'Oran %100’ün altında. İki hafta içinde giderilir. Bir yılda en çok altı kez aşılabilir.' },
 };
 
 export function lyoDurumu(oran: number): LyoDurumu {

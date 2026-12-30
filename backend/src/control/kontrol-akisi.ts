@@ -17,7 +17,7 @@ export const KONTROL_ISLEMLERI: Record<KontrolIslemi, AkisIslemi<KontrolBaglami,
     YURURLUKTEN_KALDIR: {
         ad: 'Yürürlükten Kaldır', kayit: 'Kontrol yürürlükten kaldırıldı', kaynak: [AKTIF], yetki: ['CONTROL:EDIT'], gorunum: 'kaldirma',
         not: { etiket: 'Gerekçe', zorunlu: true, enAz: 10 },
-        bekle: b => (b.acikEksiklik ? `Bu kontrolün ${b.acikEksiklik} açık eksikliği var; önce eksiklikleri sonuçlandırın.` : null),
+        bekle: b => (b.acikEksiklik ? `Bu kontrolün ${b.acikEksiklik} açık eksikliği var. Önce bunları kapatın.` : null),
     },
     YURURLUGE_AL: { ad: 'Yürürlüğe Al', kayit: 'Kontrol yürürlüğe alındı', kaynak: [PASIF], yetki: ['CONTROL:EDIT'], gorunum: 'birincil' },
     SIL: {

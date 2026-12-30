@@ -47,7 +47,7 @@ export default function BeyanKontrolu({ children }: { children: React.ReactNode 
             icon={ShieldAlert}
             title={!durum.durum
                 ? `${durum.yil} yılı bağımsızlık beyanınızı henüz vermediniz`
-                : kisitli ? 'Bağımsızlık beyanınız için görev alamaz kararı verildi' : 'Bağımsızlık beyanınız inceleniyor'}
+                : kisitli ? 'Beyanınız incelendi, denetimlerde görev alamayacağınıza karar verildi' : 'Bağımsızlık beyanınız inceleniyor'}
             description={!durum.durum
                 ? 'Denetim kayıtlarını görebilmek için önce yıllık beyanınızı verin.'
                 : kisitli

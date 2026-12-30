@@ -80,7 +80,7 @@ describe('Organizasyon', () => {
         await birimler.etkinlestir(ust); await birimler.etkinlestir(alt);
         await expect(birimler.sil(ust)).rejects.toThrow('bağlı birimler var');
         await kontrol('K-1', 'Alt Birim', 'Yürürlükten Kalktı');
-        await expect(birimler.sil(alt)).rejects.toThrow('silinmez, pasife alınır');
+        await expect(birimler.sil(alt)).rejects.toThrow('silinemez');
         await db.controlItem.deleteMany();
         await birimler.sil(alt);
         expect(await db.orgUnit.count()).toBe(1);
@@ -117,7 +117,7 @@ describe('Organizasyon', () => {
         expect(await kadro.guncelle(a.id, { name: 'Kıdemli Denetçi', module: 'control' })).toEqual({ id: a.id, degisen: 1 });
         await kadro.sirala(a.id, 'yukari');
         expect((await kadro.secilebilir('control')).map(u => u.name)).toEqual(['Başdenetçi', 'Kıdemli Denetçi', 'Uzman']);
-        await expect(kadro.sil(a.id)).rejects.toThrow('pasife alınır');
+        await expect(kadro.sil(a.id)).rejects.toThrow('silinemez');
         await kadro.durum(b.id, false); await kadro.sil(g.id);
         expect((await kadro.secilebilir('control')).map(u => u.name)).toEqual(['Kıdemli Denetçi']);
         expect((await kadro.yonetim()).tanimsiz).toEqual([{ ad: 'Denetci Yrd.', kisi: 1 }]);

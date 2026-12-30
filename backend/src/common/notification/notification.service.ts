@@ -31,7 +31,7 @@ export class NotificationService {
         const kisiler = await this.prisma.user.findMany({ where: etkinYetkili(yetki), select: { id: true } });
         const alicilar = kisiler.map(k => k.id).filter(id => !haric.includes(id));
         if (!alicilar.length) {
-            this.logger.warn(`"${yetkiAdi(yetki)}" yetkisine sahip etkin kullanıcı yok; bildirim gönderilmedi: ${data.title}`);
+            this.logger.warn(`"${yetkiAdi(yetki)}" yetkisi hiçbir etkin kullanıcıda yok, bildirim gönderilmedi: ${data.title}`);
             return this.yetkilisiYok(yetki, kisiler.length > 0);
         }
         await bildir(this.prisma, alicilar, data);

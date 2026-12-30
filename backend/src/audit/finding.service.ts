@@ -184,7 +184,7 @@ export class FindingService {
             if (!audit) throw new NotFoundException('Denetim bulunamadı ya da bu denetimde görevli değilsiniz.');
 
             if (denetimKapali(audit.status)) {
-                throw new BadRequestException('Tamamlanmış, raporlanmış veya iptal edilmiş denetime yeni bulgu eklenemez.');
+                throw new BadRequestException('Tamamlanan ya da iptal edilen denetime bulgu eklenemez.');
             }
 
             const kodOneki = audit.AuditableUnit?.code;
@@ -480,7 +480,7 @@ export class FindingService {
         });
         await this.auditLogService.createLog({ action: 'Birime mesaj yazıldı', details: metin, targetType: 'Finding', targetId: findingId });
         await bildir(this.prisma, await birimiYanitlayanlar(this.prisma, 'AUDIT:UNIT_RESPOND', finding.department), {
-            title: 'Bulguya ilişkin mesaj', description: `${finding.code || finding.title}: ${metin.slice(0, 140)}`, type: 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${findingId}`,
+            title: 'Bulguyla ilgili mesaj', description: `${finding.code || finding.title}: ${metin.slice(0, 140)}`, type: 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${findingId}`,
         });
         return message;
     }

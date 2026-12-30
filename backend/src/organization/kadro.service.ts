@@ -51,7 +51,7 @@ export class KadroService {
 
     async sil(id: string) {
         const u = await this.bul(this.prisma, id);
-        if (await this.prisma.user.count({ where: { title: u.name } })) throw new ConflictException('Bu ünvanı taşıyan kişiler var; silinmez, pasife alınır.');
+        if (await this.prisma.user.count({ where: { title: u.name } })) throw new ConflictException('Bu ünvanda çalışanlar olduğu için silinemez. Pasife alabilirsiniz.');
         await this.prisma.jobTitle.delete({ where: { id } });
         return { id };
     }

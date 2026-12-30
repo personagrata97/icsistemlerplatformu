@@ -247,7 +247,7 @@ export class EvrenService implements OnModuleInit {
                 : oge === 'risk' ? (await tx.risk.findUnique({ where: { id }, select: { process: { select: { unit: { select: secim } } } } }))?.process.unit
                     : (await tx.control.findUnique({ where: { id }, select: { risk: { select: { process: { select: { unit: { select: secim } } } } } } }))?.risk.process.unit;
         if (!unit) throw new NotFoundException(oge === 'birim' ? 'Birim denetim evreninde bulunamadı.' : `${OGE_ADI[oge]} bulunamadı.`);
-        if (unit.status !== EVREN.AKTIF) throw new ConflictException(`${unit.name} denetim evreninde pasif; önce etkinleştirin.`);
+        if (unit.status !== EVREN.AKTIF) throw new ConflictException(`${unit.name} denetim evreninde pasif. Önce etkinleştirin.`);
         return unit;
     }
 

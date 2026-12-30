@@ -30,7 +30,7 @@ export default function UyariIslemleri({ uyari, onDegisti }: { uyari: RiskUyaris
             basarili={BASARILI}
             onDegisti={onDegisti}
             aciklama={islem => {
-                if (islem === 'YANITI_IADE_ET') return 'Uyarı birime geri döner; birim gerekçenizi görür ve yeniden yanıtlar.';
+                if (islem === 'YANITI_IADE_ET') return 'Uyarı birime geri döner. Birim gerekçenizi görür ve yeniden yanıtlar.';
                 if (islem === 'BIRIMDEN_GERI_AL') return 'Uyarı birimin portalından kalkar ve başka bir birime atanabilir.';
                 if (islem === 'YENIDEN_AC') return 'Uyarı kapanmadan önceki aşamasına döner.';
                 return uyari.normaleDonme ? null : 'Gösterge hâlâ limitin dışında. Kapattığınızda, gösterge limitin içine dönüp yeniden aşmadıkça ya da aşım ağırlaşmadıkça yeni uyarı açılmaz.';

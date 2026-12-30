@@ -40,7 +40,7 @@ export default function AuditReportSection({ denetim, surum, onDegisti }: { dene
         ...(yetkili('AUDIT:EXPORT') ? [
             { ad: 'PDF', aciklama: 'Raporun son hali', simge: <FileText size={18} />, dugme: <Button variant="secondary" size="sm" isLoading={inen === 'pdf'} leftIcon={<Download size={14} />} onClick={() => indir('pdf')}>PDF İndir</Button> },
             { ad: 'Word', aciklama: 'Üzerinde düzenleme yapılabilen rapor', simge: <FileType size={18} />, dugme: <Button variant="secondary" size="sm" isLoading={inen === 'docx'} leftIcon={<Download size={14} />} onClick={() => indir('docx')}>Word İndir</Button> },
-            { ad: 'Birim Nüshası', aciklama: 'Tek birimin bulgularını içeren rapor', simge: <Building2 size={18} />, dugme: <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => setNusha(true)}>Birim Seç</Button> },
+            { ad: 'Birim Raporu', aciklama: 'Tek birimin bulgularını içeren rapor', simge: <Building2 size={18} />, dugme: <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => setNusha(true)}>Birim Seç</Button> },
         ] : []),
         ...(disaridaImza || imzaliRaporlar.length ? [{ ad: 'İmzalı Rapor', aciklama: imzaliRaporlar.length ? `${imzaliRaporlar.length} dosya yüklendi` : 'Yüklenmedi', simge: <PenTool size={18} />, dugme: ekler.eklenebilir && <Button yetki="AUDIT:EDIT" variant="secondary" size="sm" leftIcon={<Upload size={14} />} onClick={() => setYukle(true)}>Yükle</Button> }] : []),
     ];

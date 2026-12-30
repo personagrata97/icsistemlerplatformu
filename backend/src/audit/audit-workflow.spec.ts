@@ -92,7 +92,7 @@ describe('denetim akışı', () => {
     it('tebliğ edilmiş bulgusu olan denetim iptal edilemez ve silinemez; talebi açan silmeyi ve süreyi onaylayamaz', () => {
         expect(engeli('IPTAL_ET', baglam({ tebligliBulgu: 1 }), MUDUR)).toContain('iptal edilemez');
         expect(engeli('SILME_TALEBI', baglam({ tebligliBulgu: 1 }), MUFETTIS)).toContain('silinemez');
-        expect(engeli('SILME_TALEBI', baglam(), MUDUR)).toContain('başka yetkili bulunmuyor');
+        expect(engeli('SILME_TALEBI', baglam(), MUDUR)).toContain('başka yetkili yok');
         expect(engeli('SILME_ONAY', baglam({ durum: DENETIM.SILME_ONAYINDA, silmeTalepEdenId: 'mudur' }), MUDUR)).toContain('Kendi silme talebinizi');
         expect(engeli('SURE_ONAY', baglam({ durum: DENETIM.SAHADA, bekleyenSureTalebi: { isteyenId: 'mudur' } }), MUDUR)).toContain('Kendi süre uzatma');
         expect(engeli('SURE_UZAT', baglam({ durum: DENETIM.SAHADA, bekleyenSureTalebi: { isteyenId: 'mudur' } }), MUFETTIS)).toBe('SUNULMUYOR');
@@ -241,7 +241,7 @@ describe('denetim kaydı ve ekibi', () => {
         await expect(servis.updateAudit('a1', { auditors: ['mufettis', 'baska'] }, MUFETTIS)).rejects.toThrow('yalnızca gözetim sorumlusu ya da müdür');
         await expect(servis.updateAudit('a1', { plannedEndDate: '2026-05-01' }, MUDUR)).rejects.toThrow('süre uzatma talebi');
         await expect(servis.updateAudit('a1', { plannedEndDate: '2026-02-05', title: 'Yeni ad' }, MUDUR)).resolves.toBeDefined();
-        await expect(servis.updateAudit('a1', { supervisorId: null }, MUDUR)).rejects.toThrow('boş bırakılamaz');
+        await expect(servis.updateAudit('a1', { supervisorId: null }, MUDUR)).rejects.toThrow('yerine geçecek kişiyi');
         for (const status of [DENETIM.MUDURDE, DENETIM.TAMAMLANDI, DENETIM.IPTAL, DENETIM.SILME_ONAYINDA]) {
             prisma.audit.findFirst.mockResolvedValue(kayit({ status }));
             await expect(servis.updateAudit('a1', { scope: 'x' }, MUDUR)).rejects.toMatchObject({ status: 400 });

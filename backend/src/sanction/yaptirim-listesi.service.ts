@@ -168,7 +168,7 @@ export class YaptirimListesiService {
 
     /** Listeyi tek işlemde değiştirir, sonra yalnızca yeni ve kimliği değişen kayıtları bütün müşterilere karşı tarar. */
     private async isle(kaynak: YaptirimKaynagi, icerik: Buffer, dosyaAdi: string, yukleyen: string, onay: boolean, isNo?: string): Promise<ListeYuklemeSonucu> {
-        if (this.suren) throw new ConflictException('Başka bir liste yüklemesi sürüyor; bitince yeniden deneyin.');
+        if (this.suren) throw new ConflictException('Şu anda başka bir liste yükleniyor. Bitince yeniden deneyin.');
         this.suren = true;
         try {
             const { rapor, liste, ozet, yeniler, degisenler, cikanlar } = await this.karsilastir(kaynak, icerik, dosyaAdi);
@@ -193,12 +193,12 @@ export class YaptirimListesiService {
             }, { timeout: 300000, maxWait: 10000 });
             await this.kayitlar.createLog({
                 user: yukleyen, action: 'Yaptırım listesi yüklendi', targetType: 'SanctionList', targetId: liste.id,
-                details: `${liste.ad}, "${dosyaAdi}": ${adet(rapor.kayitSayisi)} kayıt; ${adet(rapor.eklenen)} eklendi, ${adet(rapor.cikan)} çıktı, ${adet(rapor.degisen)} değişti.${rapor.uyarilar.length ? ` Onaylanan uyarı: ${rapor.uyarilar.join(' ')}` : ''}`,
+                details: `${liste.ad}, "${dosyaAdi}": ${adet(rapor.kayitSayisi)} kayıt, ${adet(rapor.eklenen)} eklendi, ${adet(rapor.cikan)} çıktı, ${adet(rapor.degisen)} değişti.${rapor.uyarilar.length ? ` Onaylanan uyarı: ${rapor.uyarilar.join(' ')}` : ''}`,
             });
             if (kalkan) {
                 await this.bildirimler.notifyByPermission('SANCTION:MATCH_DECIDE', {
                     title: 'Eşleşen kayıt listeden çıktı', type: 'warning', module: 'sanction', link: '/sanction/results',
-                    description: `${liste.ad} güncellendi; ${adet(kalkan)} eşleşmenin dayandığı kayıt artık listede yok.`,
+                    description: `${liste.ad} güncellendi. ${adet(kalkan)} eşleşmenin dayandığı kayıt artık listede yok.`,
                 });
             }
             this.isler.update(isNo, { percent: 70, stage: 'Müşteriler yeni kayıtlara karşı taranıyor' });

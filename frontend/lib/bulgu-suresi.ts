@@ -35,5 +35,5 @@ export function terminHatasi(k: BulguSureleri, termin: string, risk: string, coz
     if (yilSonundaMi(k, termin)) return 'Yıl sonu dönemine termin verilemez.';
     const enFazla = enFazlaGun(k, risk, cozum, sube), sure = Math.round((Date.parse(termin.slice(0, 10)) - Date.parse(gunYaz(bugun))) / 86400000);
     if (sure <= sonGun(k, risk, cozum, sube)) return null;
-    return enFazla ? `En fazla ${enFazla} gün süre verilebilir; seçtiğiniz termin ${sure} gün sonra.` : 'Bu bulgu tebliğ edildiği gün giderilir.';
+    return enFazla ? `En fazla ${enFazla} gün süre verilebilir. Seçtiğiniz termin ${sure} gün sonra.` : 'Bu bulgu tebliğ edildiği gün giderilir.';
 }

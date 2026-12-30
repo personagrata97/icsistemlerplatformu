@@ -125,7 +125,7 @@ describe('Kullanıcı, rol ve yetki talepleri', () => {
         expect(await db.userSession.count()).toBe(0);
         expect(await db.yetkiTalebi.count({ where: { durum: 'Onay Bekliyor' } })).toBe(0);
         await db.user.update({ where: { id: 'selim' }, data: { lastLoginAt: new Date() } });
-        await expect(kullanicilar.sil('selim', gerekce, admin)).rejects.toThrow('kullanılmış');
+        await expect(kullanicilar.sil('selim', gerekce, admin)).rejects.toThrow('silinemez');
         await ekle('yanlis');
         await kullanicilar.sil('yanlis', gerekce, admin);
         expect(await db.user.count({ where: { id: 'yanlis' } })).toBe(0);

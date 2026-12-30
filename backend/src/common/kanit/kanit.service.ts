@@ -88,7 +88,7 @@ export class KanitService {
 
     async dogrula(id: string, user: any) {
         const kanit = await this.kararaUygun(id, user, 'Kendi yüklediğiniz kanıtı doğrulayamazsınız.');
-        if (kanit.gecersizMi) throw new BadRequestException('Geçersiz kılınmış bir kanıt doğrulanamaz.');
+        if (kanit.gecersizMi) throw new BadRequestException('Geçersiz sayılan kanıt doğrulanamaz.');
         return this.karar(kanit, { dogrulandiMi: true, dogrulayanId: user.id, dogrulamaTarihi: new Date() }, { dogrulandiMi: false, gecersizMi: false }, null);
     }
 

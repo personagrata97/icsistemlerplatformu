@@ -60,7 +60,7 @@ export default function PlanIslemleri({ plan, onDegisti, onDuzenle }: { plan: Pl
                     }
                 >
                     <div className="space-y-4">
-                        <p className="text-sm text-slate-600">Planı onaylayan Yönetim Kurulu kararını girin. Onaylanan plan değiştirilemez; değişiklik için plan revizyonu açılır.</p>
+                        <p className="text-sm text-slate-600">Planı onaylayan Yönetim Kurulu kararını girin. Onaylanan plan değiştirilemez. Değişiklik için plan revizyonu açılır.</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FormInput label="Karar No" required maxLength={60} value={kararNo} onChange={e => setKararNo(e.target.value)} />
                             <DatePicker label="Karar Tarihi" required value={kararTarihi} onChange={setKararTarihi} />

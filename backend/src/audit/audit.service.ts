@@ -215,7 +215,7 @@ export class AuditService {
         if (denetim.status !== DENETIM.TASLAK) {
             if (!yeniUyeler.length) throw new BadRequestException('Ekipte müfettiş kalmıyor.');
             if (!start || !end) throw new BadRequestException('Planlanan başlangıç ve bitiş tarihi zorunludur.');
-            if (denetim.supervisorId && !gozetimId) throw new BadRequestException('Gözetim sorumlusu boş bırakılamaz; yerine geçecek kişiyi seçin.');
+            if (denetim.supervisorId && !gozetimId) throw new BadRequestException('Gözetim sorumlusunun yerine geçecek kişiyi seçin.');
         }
         if (kod !== denetim.auditCode) await this.denetimNumarasi(kod ?? undefined, sabitlenen.type, id);
         if (sabitlenen.type !== denetim.type && !secenekler('DENETIM_TURU').some(t => t.ad === sabitlenen.type && t.aktif)) throw new BadRequestException('Denetim türü geçersiz.');
@@ -274,7 +274,7 @@ export class AuditService {
     private async denetlenecekBirim(id: string) {
         const birim = await this.prisma.auditableUnit.findUnique({ where: { id }, select: { id: true, name: true, status: true } });
         if (!birim) throw new BadRequestException('Denetlenecek birim denetim evreninde bulunamadı.');
-        if (birim.status !== EVREN.AKTIF) throw new BadRequestException(`${birim.name} denetim evreninde pasif; yeni denetim açılamaz.`);
+        if (birim.status !== EVREN.AKTIF) throw new BadRequestException(`${birim.name} denetim evreninde pasif olduğu için denetim açılamaz.`);
         return birim;
     }
 

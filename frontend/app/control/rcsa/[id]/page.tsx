@@ -79,7 +79,7 @@ export default function DegerlendirmeDetaySayfasi() {
                     </div>
                     <AkisIslemleri<DegerlendirmeIslemi, DegerlendirmeDetayi>
                         kayit={ad} surum={JSON.stringify([d.id, d.status, d.islemler])} oku={async () => d} uygula={(islem, not) => kontrolApi.degerlendirmeIslemi(id, islem, not)} basarili={BASARILI} silmeAciklamasi="" onDegisti={yukle}
-                        aciklama={islem => (islem === 'IADE_ET' ? 'Değerlendirme birime geri döner; birim gerekçenizi görür ve düzeltip yeniden gönderir.' : islem === 'YENIDEN_AC' ? 'Onay kalkar ve değerlendirme birime döner; birim cevaplarını düzeltip yeniden gönderir.' : null)}
+                        aciklama={islem => (islem === 'IADE_ET' ? 'Değerlendirme birime geri döner. Birim gerekçenizi görür, düzeltip yeniden gönderir.' : islem === 'YENIDEN_AC' ? 'Onay kalkar ve değerlendirme birime döner. Birim cevaplarını düzeltip yeniden gönderir.' : null)}
                         pencere={({ secilen, bekliyor: b, kapat, calistir }) => <SurePenceresi baslik={secilen.ad} altBaslik={ad} tarih={d.sonTarih} bekliyor={b} onClose={kapat} onKaydet={s => calistir('SURE_DEGISTIR', () => kontrolApi.degerlendirmeSuresi(id, s))} />}
                     />
                 </div>

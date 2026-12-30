@@ -72,4 +72,4 @@ export const GECIKME_ARALIKLARI = [
 export const LIMIT_ADI: Record<Seviye, string> = { RED: 'Limit', YELLOW: 'Erken uyarı eşiği', GREEN: 'Hedef' };
 
 export const hesapIletisi = (kayit: string, { hesaplandi }: HesapSonucu): [string, 'success' | 'warning'] =>
-    hesaplandi ? [`${kayit} Göstergeler yeniden hesaplandı.`, 'success'] : [`${kayit} Göstergeler yeniden hesaplanamadı; Ana Panel'den yeniden deneyin.`, 'warning'];
+    hesaplandi ? [`${kayit} Göstergeler yeniden hesaplandı.`, 'success'] : [`${kayit} Göstergeler yeniden hesaplanamadı. Ana Panel'den yeniden deneyin.`, 'warning'];

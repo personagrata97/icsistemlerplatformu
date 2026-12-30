@@ -28,7 +28,7 @@ function metniCoz(buffer: Buffer): string {
  */
 export function tabloSatirlariniOku(buffer: Buffer, dosyaAdi = '', baslikPuani?: (hucreler: string[]) => number): TabloSatiri[] {
     if (!buffer || buffer.length === 0) {
-        throw new BadRequestException('Yüklenen dosya boş veya okunamadı.');
+        throw new BadRequestException('Dosya boş ya da okunamadı.');
     }
     const csv = /\.(csv|txt)$/i.test(dosyaAdi);
     const kitap = csv

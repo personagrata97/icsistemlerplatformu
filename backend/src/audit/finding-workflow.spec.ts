@@ -47,7 +47,7 @@ describe('bulgu akışı', () => {
 
     it('eksik bilgiyle ya da başka onaylayan yokken onaya gönderilemez', () => {
         expect(engeli('GOZETIME_GONDER', baglam({ eksikAlanlar: ['kök neden'] }), MUFETTIS)).toContain('kök neden');
-        expect(engeli('MUDURE_GONDER', baglam({ gozetimSorumlulari: [], hazirlayanlar: ['mudur'] }), MUDUR)).toBe('Bu bulgu için onay verebilecek başka yetkili bulunmuyor.');
+        expect(engeli('MUDURE_GONDER', baglam({ gozetimSorumlulari: [], hazirlayanlar: ['mudur'] }), MUDUR)).toBe('Bu bulguyu onaylayabilecek başka yetkili yok.');
     });
 
     it('gözetim onayını hazırlayan veremez', () => {
@@ -66,7 +66,7 @@ describe('bulgu akışı', () => {
 
     it('müdür onayını hazırlayan ya da gözetim onayını veren veremez', () => {
         const b = baglam({ durum: BULGU.MUDURDE, onaylayanlar: ['mudur', 'mudur2'] });
-        const mesaj = 'Hazırladığınız veya gözetim onayı verdiğiniz bulguyu yönetici olarak onaylayamazsınız.';
+        const mesaj = 'Hazırladığınız ya da gözetim onayını verdiğiniz bulguyu siz onaylayamazsınız.';
         expect(engeli('MUDUR_ONAY', b, MUDUR)).toBeNull();
         expect(engeli('MUDUR_ONAY', { ...b, hazirlayanlar: ['mudur'] }, MUDUR)).toBe(mesaj);
         expect(engeli('MUDUR_ONAY', { ...b, gozetimiOnaylayanId: 'mudur' }, MUDUR)).toBe(mesaj);

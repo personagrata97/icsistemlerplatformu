@@ -150,7 +150,7 @@ export class EthicsService implements OnModuleInit {
     }
     private async kodlaAcik(trackingCode: string) {
         const b = await this.kodla(trackingCode);
-        if (b.status === ETIK.KAPANDI) throw new ConflictException('Bildiriminiz sonuçlandı. Yeni bir bilginiz varsa yeni bildirim yapın.');
+        if (b.status === ETIK.KAPANDI) throw new ConflictException('Bildiriminiz sonuçlandı. Ekleyeceğiniz bir şey varsa yeni bir bildirim yapabilirsiniz.');
         return b.id;
     }
 
