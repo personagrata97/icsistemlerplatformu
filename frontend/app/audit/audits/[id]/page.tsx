@@ -229,14 +229,14 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 <SegmentedTabs
                     tabs={[
                         { id: 'overview', label: 'Genel Bakış', icon: Activity },
-                        { id: 'planning', label: 'Planlama', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'planning', label: 'Planlama', icon: ClipboardCheck, disabled: isSensitiveTabBlocked && blockedReason },
                         { id: 'team', label: 'Ekip', icon: Users },
-                        { id: 'audit_program', label: 'Çalışma Programı', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                        { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                        { id: 'findings', label: 'Bulgular', icon: AlertCircle, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'audit_program', label: 'Çalışma Programı', icon: ClipboardCheck, disabled: isSensitiveTabBlocked && blockedReason },
+                        { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked && blockedReason },
+                        { id: 'findings', label: 'Bulgular', icon: AlertCircle, disabled: isSensitiveTabBlocked && blockedReason },
                         { id: 'communications', label: 'İletişim', icon: MessageSquare },
-                        { id: 'report', label: 'Sonuç ve Rapor', icon: FileText, disabled: restrictConfidentiality, disabledTooltip: blockedReason },
-                        { id: 'history', label: 'Süreç Geçmişi', icon: HistoryIcon, disabled: restrictConfidentiality, disabledTooltip: blockedReason },
+                        { id: 'report', label: 'Sonuç ve Rapor', icon: FileText, disabled: restrictConfidentiality && blockedReason },
+                        { id: 'history', label: 'Süreç Geçmişi', icon: HistoryIcon, disabled: restrictConfidentiality && blockedReason },
                     ]}
                     activeTab={effectiveTab}
                     onChange={(tab) => {

@@ -75,7 +75,7 @@ export default function NotificationDropdown({ textColor = 'text-slate-400', bad
             {acik && (
                 <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0 max-sm:w-auto sm:w-96">
                     <DropdownHeader title="Bildirimler">
-                        <Button variant="ghost" size="sm" disabled={!okunmamis} onClick={() => bildirimApi.hepsiniOku(modul).catch(e => showToast(getUserErrorMessage(e), 'error'))}>Tümünü Okundu İşaretle</Button>
+                        <Button variant="ghost" size="sm" disabled={!okunmamis && 'Okunmamış bildiriminiz yok.'} onClick={() => bildirimApi.hepsiniOku(modul).catch(e => showToast(getUserErrorMessage(e), 'error'))}>Tümünü Okundu İşaretle</Button>
                     </DropdownHeader>
                     <div className="max-h-[min(26rem,60vh)] overflow-y-auto">
                         {!liste ? <LoadingState message="Bildirimler yükleniyor..." />

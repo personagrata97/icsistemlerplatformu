@@ -14,6 +14,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { devirApi, type DevirGrubu, type DevirListesi, type DevirSonucu } from '@/lib/devir-api';
 import type { EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const GEREKCE_EN_AZ = 10;
 const anahtar = (g: DevirGrubu) => `${g.tur}|${g.birim ?? ''}`;
@@ -59,7 +60,7 @@ export default function IsDevriPenceresi({ modul, kisiId, onKapat, onDevredildi 
     return (
         <Modal
             isOpen onClose={onKapat} size="xl" title="İşleri Devret" altBaslik={liste?.kisi.displayName} isBusy={mesgul} kaydedilmemis={!!gerekce}
-            footer={gruplar.length ? <ModalFooter onCancel={onKapat} submitText="Devret" loading={mesgul} disabled={!isler.length || gerekce.trim().length < GEREKCE_EN_AZ} onSubmit={devret} /> : <ModalFooter onCancel={onKapat} />}
+            footer={gruplar.length ? <ModalFooter onCancel={onKapat} submitText="Devret" loading={mesgul} disabled={eksikler(!isler.length && 'Devredilecek işleri ve devralacak kişileri seçin.', yazin(gerekce, 'Gerekçeyi', GEREKCE_EN_AZ))} onSubmit={devret} /> : <ModalFooter onCancel={onKapat} />}
         >
             {!liste ? <LoadingState /> : !gruplar.length ? <EmptyState variant="minimal" title="Devredilecek açık iş yok" /> : (
                 <div className="space-y-5">
@@ -74,7 +75,7 @@ export default function IsDevriPenceresi({ modul, kisiId, onKapat, onDevredildi 
                                     />
                                     <CustomSelect
                                         ariaLabel={`${g.ad}: devralacak kişi`} showSearch value={devralan[anahtar(g)] ?? ''} onChange={v => setDevralan(d => ({ ...d, [anahtar(g)]: String(v) }))}
-                                        placeholder={g.adaylar.length ? 'Devralacak kişi' : g.birim ? `${g.birim} biriminde devralabilecek kişi yok` : 'Devralabilecek kişi yok'} disabled={!g.adaylar.length || !secili}
+                                        placeholder={g.adaylar.length ? 'Devralacak kişi' : g.birim ? `${g.birim} biriminde devralabilecek kişi yok` : 'Devralabilecek kişi yok'} disabled={!g.adaylar.length ? 'Bu işi devralabilecek kişi yok.' : !secili && 'Önce soldan işi seçin.'}
                                         options={g.adaylar.map(a => ({ value: a.id, label: a.ad, subtitle: a.unvan ?? undefined }))}
                                     />
                                 </div>

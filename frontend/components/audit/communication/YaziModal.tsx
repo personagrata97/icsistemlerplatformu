@@ -15,6 +15,7 @@ import { auditApi, type DenetimYazisi, type YaziTaslagi } from '@/lib/audit-api'
 import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { YAZI_TURLERI, yaziTuruAdi } from '@/lib/yazi-turleri';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Resmî yazı: hazır metin türüne göre gelir, değiştirilebilir; e-postada ve PDF'te penceredeki metin yer alır. */
 export default function YaziModal({ audit, yazi, tur, onClose, onKaydedildi }: { audit: any; yazi?: DenetimYazisi; tur: string; onClose: () => void; onKaydedildi: () => void }) {
@@ -68,7 +69,7 @@ export default function YaziModal({ audit, yazi, tur, onClose, onKaydedildi }: {
             setPdf(false);
         }
     };
-    const eksik = !form.subject.trim() || !form.content.trim();
+    const eksik = eksikler(yazin(form.subject, 'Konuyu'), yazin(form.content, 'Yazının metnini'));
     const kisiler: Alicilar | null = taslak;
 
     return (
@@ -76,10 +77,10 @@ export default function YaziModal({ audit, yazi, tur, onClose, onKaydedildi }: {
             isOpen size="lg" isBusy={!!bekliyor} onClose={onClose} title={yazi ? 'Yazıyı Düzenle' : 'Yeni Yazı'} altBaslik={audit.title}
             footer={
                 <ModalFooter
-                    onCancel={onClose} onSubmit={() => kaydet(true)} submitText={epostayla && !taslak?.eksik ? 'E-postayla Gönder' : 'Gönderildi Olarak Kaydet'} loading={bekliyor === 'gonder'} disabled={eksik || !taslak || !!bekliyor}
+                    onCancel={onClose} onSubmit={() => kaydet(true)} submitText={epostayla && !taslak?.eksik ? 'E-postayla Gönder' : 'Gönderildi Olarak Kaydet'} loading={bekliyor === 'gonder'} bekle={!!bekliyor || !taslak} disabled={eksik}
                     extraLeft={<Button variant="secondary" isLoading={pdf} disabled={eksik} leftIcon={<Download size={16} />} onClick={pdfIndir}>PDF İndir</Button>}
                 >
-                    <Button variant="secondary" isLoading={bekliyor === 'taslak'} disabled={eksik || !!bekliyor} onClick={() => kaydet(false)}>Taslağı Kaydet</Button>
+                    <Button variant="secondary" isLoading={bekliyor === 'taslak'} bekle={!!bekliyor} disabled={eksik} onClick={() => kaydet(false)}>Taslağı Kaydet</Button>
                 </ModalFooter>
             }
         >

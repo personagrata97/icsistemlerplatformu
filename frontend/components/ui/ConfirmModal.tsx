@@ -3,6 +3,7 @@ import React from 'react';
 import { Trash2, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
+import { yazin } from '@/lib/kapali';
 
 interface ConfirmModalProps {
     isOpen: boolean;
@@ -79,7 +80,7 @@ export default function ConfirmModal({
                         type="button"
                         className="flex-1"
                         onClick={onCancel}
-                        disabled={isLoading}
+                        bekle={isLoading}
                     >
                         {cancelText}
                     </Button>
@@ -88,7 +89,7 @@ export default function ConfirmModal({
                         className="flex-1"
                         onClick={onConfirm}
                         isLoading={isLoading}
-                        disabled={requireReason && reason.trim().length < 10}
+                        disabled={requireReason && yazin(reason, 'Gerekçeyi', 10)}
                     >
                         {confirmText}
                     </Button>

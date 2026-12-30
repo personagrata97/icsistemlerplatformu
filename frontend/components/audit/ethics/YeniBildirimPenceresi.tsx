@@ -18,6 +18,7 @@ import { EK_SINIRI, ELLE_KAYIT_KAYNAKLARI, ETIK_UZANTILARI, etikApi, type ElleKa
 import { dosyaBoyutu } from '@/lib/format-utils';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
 import TakipKodu from './TakipKodu';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Etik Hat dışından gelen bildirimin kaydı. E-posta dosyası bırakılırsa form ondan dolar. */
 export default function YeniBildirimPenceresi({ onClose, onKaydedildi }: { onClose: () => void; onKaydedildi: () => void }) {
@@ -84,7 +85,7 @@ export default function YeniBildirimPenceresi({ onClose, onKaydedildi }: { onClo
     return (
         <Modal
             isOpen onClose={kapat} title="Yeni Bildirim" size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} onSubmit={kaydet} loading={bekliyor} disabled={!f.source || !f.gelisTarihi || !f.type || f.description.trim().length < 20 || !!okunan?.kayitli} />}
+            footer={<ModalFooter onCancel={kapat} onSubmit={kaydet} loading={bekliyor} disabled={okunan?.kayitli ? 'Bu e-posta daha önce kaydedilmiş.' : eksikler(!f.source && 'Geliş yolunu seçin.', !f.gelisTarihi && 'Geliş tarihini seçin.', !f.type && 'Konu seçin.', yazin(f.description, 'Bildirimin içeriğini', 20))} />}
         >
             <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

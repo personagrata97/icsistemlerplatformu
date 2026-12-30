@@ -14,6 +14,7 @@ import { auditApi, type Itiraz } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { ITIRAZ_DURUMU, itirazBekliyor } from '@/lib/finding-status';
 import { kimNeZaman } from '@/lib/format-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const EN_AZ = 10;
 
@@ -46,7 +47,7 @@ export default function ItirazPenceresi({ itiraz, bulgu, onClose, onKaydedildi }
             footer={kararVerir || gorusYazar ? (
                 <ModalFooter
                     onCancel={onClose} onSubmit={kaydet} loading={kaydediliyor} submitText={kararVerir ? 'Kararı Kaydet' : 'Görüşü Kaydet'}
-                    disabled={kararVerir ? !karar || metin.trim().length < EN_AZ : !metin.trim()}
+                    disabled={kararVerir ? eksikler(!karar && 'Kararınızı seçin.', yazin(metin, 'Karar gerekçesini', EN_AZ)) : yazin(metin, 'Görüşünüzü')}
                 />
             ) : <ModalFooter onCancel={onClose} cancelText="Kapat" />}
         >

@@ -42,9 +42,9 @@ export default function DosyaYuklePenceresi({ denetimId, tur, onClose, onYuklend
 
     return (
         <Modal isOpen onClose={onClose} title={BASLIK[tur]} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Yükle" loading={bekliyor} disabled={!dosya} onSubmit={yukle} />}>
+            footer={<ModalFooter onCancel={onClose} submitText="Yükle" loading={bekliyor} disabled={!dosya && 'Dosya seçin.'} onSubmit={yukle} />}>
             <div className="space-y-5">
-                <FileUpload label={tur === 'imzali' ? 'İmzalı Rapor (PDF)' : 'Dosya'} multiple={false} maxSizeMB={50} accept={tur === 'imzali' ? '.pdf' : KAGIT_DOSYALARI} onFileSelect={d => sec(d?.[0] ?? null)} />
+                <FileUpload label={tur === 'imzali' ? 'İmzalı Rapor (PDF)' : 'Dosya'} required multiple={false} maxSizeMB={50} accept={tur === 'imzali' ? '.pdf' : KAGIT_DOSYALARI} onFileSelect={d => sec(d?.[0] ?? null)} />
                 {tur !== 'imzali' && (
                     <>
                         {tur === 'ek' && <CustomSelect label="Türü" value={ekTuru} onChange={v => setEkTuru(v as string)} options={EK_TURLERI.map(t => ({ value: t, label: ekTuruAdi(t) }))} />}

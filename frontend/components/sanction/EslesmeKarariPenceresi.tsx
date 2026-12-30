@@ -17,6 +17,7 @@ import { ekOnayVer } from '@/lib/is-akisi-api';
 import { sanctionApi } from '@/lib/sanction-api';
 import { dogumYaz, ESLESME_DURUMU, ESLESME_TURU, KAYIT_TURU, type EslesmeDetayi, type EslesmeIslemi, type EslesmeSonucu } from '@/lib/yaptirim';
 import NotListesi from './NotListesi';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BASARILI: Record<EslesmeIslemi, string> = { KARAR: 'Sonuç kaydedildi.', GERI_CEK: 'Eşleşme yeniden incelemenizde.', IADE_ET: 'Eşleşme inceleyene iade edildi.', ONAYLA: 'Eşleşmenin sonucu onaylandı.', YENIDEN_AC: 'Eşleşme yeniden incelemeye alındı.' };
 
@@ -53,7 +54,7 @@ export default function EslesmeKarariPenceresi({ id, onClose, onKaydedildi }: { 
     const islemler = e?.islemler ?? [];
     const karar = islemler.some(i => i.islem === 'KARAR');
     const birincil = islemler.find(i => i.gorunum === 'birincil') ?? islemler[0];
-    const kapali = (i: typeof birincil) => !!suren || !!i.engel || (i.islem === 'KARAR' && !sonuc) || (!!i.not?.zorunlu && gerekce.trim().length < (i.not.enAz ?? 1));
+    const kapali = (i: typeof birincil) => i.engel || eksikler(i.islem === 'KARAR' && !sonuc && 'Sonuç seçin.', !!i.not?.zorunlu && yazin(gerekce, 'Gerekçeyi', i.not.enAz ?? 1));
     const sonuclandi = birincil?.islem === 'YENIDEN_AC' && !yeniden;
     const notIster = sonuclandi ? undefined : islemler.find(i => i.not && !i.ekOnay);
 
@@ -73,8 +74,8 @@ export default function EslesmeKarariPenceresi({ id, onClose, onKaydedildi }: { 
             footer={sonuclandi ? (
                 <ModalFooter onCancel={onClose} cancelText="Kapat"><Button variant="secondary" onClick={() => setYeniden(true)}>{birincil.ad}</Button></ModalFooter>
             ) : birincil ? (
-                <ModalFooter onCancel={onClose} submitText={birincil.islem === 'KARAR' && onayaGider ? 'Onaya Gönder' : birincil.ad} loading={suren === birincil.islem} disabled={kapali(birincil)} onSubmit={() => uygula(birincil)}>
-                    {islemler.filter(i => i !== birincil).map(i => <Button key={i.islem} variant="secondary" isLoading={suren === i.islem} disabled={kapali(i)} onClick={() => uygula(i)}>{i.ad}</Button>)}
+                <ModalFooter onCancel={onClose} submitText={birincil.islem === 'KARAR' && onayaGider ? 'Onaya Gönder' : birincil.ad} loading={suren === birincil.islem} disabled={kapali(birincil)} bekle={!!suren} onSubmit={() => uygula(birincil)}>
+                    {islemler.filter(i => i !== birincil).map(i => <Button key={i.islem} variant="secondary" isLoading={suren === i.islem} disabled={kapali(i)} bekle={!!suren} onClick={() => uygula(i)}>{i.ad}</Button>)}
                 </ModalFooter>
             ) : <ModalFooter onCancel={onClose} cancelText="Kapat" />}
         >

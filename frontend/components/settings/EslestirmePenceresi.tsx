@@ -25,7 +25,7 @@ export default function EslestirmePenceresi({ baslik, ad, aciklama, alan, secene
         }
     };
     return (
-        <Modal isOpen onClose={onClose} size="md" title={baslik} altBaslik={ad} isBusy={suruyor} footer={<ModalFooter onCancel={onClose} submitText="Bağla" loading={suruyor} disabled={!secim} onSubmit={kaydet} />}>
+        <Modal isOpen onClose={onClose} size="md" title={baslik} altBaslik={ad} isBusy={suruyor} footer={<ModalFooter onCancel={onClose} submitText="Bağla" loading={suruyor} disabled={!secim && `${alan} seçin.`} onSubmit={kaydet} />}>
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">{aciklama}</p>
                 <CustomSelect label={alan} required showSearch value={secim} onChange={v => setSecim(String(v))} options={secenekler} />

@@ -23,6 +23,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { EK_SINIRI, ETIK_UZANTILARI, etikHatApi, type SahibininBildirimi } from '@/lib/etik-api';
 import { formatDateTime } from '@/lib/format-utils';
 import { listeApi } from '@/lib/listeler-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const EN_COK_DOSYA = 10;
 
@@ -95,7 +96,10 @@ function BildirimFormu({ onTakip }: { onTakip: (kod: string) => void }) {
             </div>
         );
     }
-    const eksik = !f.kimlik || !f.type || f.description.trim().length < 20 || (adli && f.name.trim().length < 2) || dosyalar.length > EN_COK_DOSYA;
+    const eksik = eksikler(
+        !f.kimlik && 'Bildirimi adınızı vererek mi, vermeden mi yapacağınızı seçin.', adli && yazin(f.name, 'Adınızı ve soyadınızı', 2), !f.type && 'Konu seçin.',
+        yazin(f.description, 'Ne olduğunu', 20), dosyalar.length > EN_COK_DOSYA && `En çok ${EN_COK_DOSYA} dosya ekleyebilirsiniz.`,
+    );
     return (
         <form onSubmit={gonder} className="kayit-karti space-y-6">
             <RadioGroup
@@ -143,7 +147,7 @@ function Takip({ ilkKod }: { ilkKod: string }) {
         return (
             <form onSubmit={e => { e.preventDefault(); oku(kod); }} className="kayit-karti space-y-5">
                 <FormInput label="Takip Kodu" required autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" helperText="Bildirimi yaptığınızda verilen kod" value={kod} onChange={e => setKod(e.target.value)} />
-                <div className="flex justify-end"><Button type="submit" leftIcon={<Search size={16} />} isLoading={bekliyor} disabled={kod.trim().length < 8} className="max-sm:w-full">Bildirimi Aç</Button></div>
+                <div className="flex justify-end"><Button type="submit" leftIcon={<Search size={16} />} isLoading={bekliyor} disabled={kod.trim().length < 8 && 'Bildirim yaparken size verilen takip kodunu yazın.'} className="max-sm:w-full">Bildirimi Aç</Button></div>
             </form>
         );
     }

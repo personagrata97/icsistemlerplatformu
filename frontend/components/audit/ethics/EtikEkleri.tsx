@@ -60,9 +60,9 @@ export default function EtikEkleri({ ekler, bosMetin, altBaslik, yukle, enBuyuk,
                 </ul>
             )}
             {acik && (
-                <Modal isOpen onClose={() => { setAcik(false); setDosyalar([]); }} title="Dosya Ekle" altBaslik={altBaslik} size="md" isBusy={bekliyor} footer={<ModalFooter onCancel={() => { setAcik(false); setDosyalar([]); }} submitText="Ekle" loading={bekliyor} disabled={!dosyalar.length} onSubmit={ekle} />}>
+                <Modal isOpen onClose={() => { setAcik(false); setDosyalar([]); }} title="Dosya Ekle" altBaslik={altBaslik} size="md" isBusy={bekliyor} footer={<ModalFooter onCancel={() => { setAcik(false); setDosyalar([]); }} submitText="Ekle" loading={bekliyor} disabled={!dosyalar.length && 'Dosya seçin.'} onSubmit={ekle} />}>
                     <div className="space-y-3">
-                        <FileUpload label="Dosyalar" accept={ETIK_UZANTILARI} maxSizeMB={enBuyuk} onFileSelect={d => setDosyalar(Array.from(d ?? []))} />
+                        <FileUpload label="Dosyalar" required accept={ETIK_UZANTILARI} maxSizeMB={enBuyuk} onFileSelect={d => setDosyalar(Array.from(d ?? []))} />
                         {uyari && <p className="text-xs text-slate-500">{uyari}</p>}
                     </div>
                 </Modal>

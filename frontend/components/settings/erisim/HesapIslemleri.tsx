@@ -14,6 +14,7 @@ import DegisiklikOnayi, { GEREKCE_EN_AZ, onayDugmesi } from './DegisiklikOnayi';
 import GeciciSifrePenceresi from './GeciciSifrePenceresi';
 import KullaniciPenceresi from './KullaniciPenceresi';
 import RolAtamaPenceresi from './RolAtamaPenceresi';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const MENU: [HesapIslemi, IslemKodu][] = [['kullaniciAdi', 'adDegistir'], ['sifre', 'sifreSifirla'], ['kilitAc', 'kilitAc'], ['sirketeBagla', 'sirketeBagla'], ['oturumKapat', 'oturumKapat'], ['etkin', 'etkinlestir'], ['pasif', 'pasifeAl'], ['sil', 'sil']];
 type Onay = 'kilitAc' | 'sirketeBagla' | 'oturumKapat' | 'etkin' | 'pasif' | 'sil';
@@ -98,7 +99,7 @@ function HesapDegisikligi({ tur, kisi, onClose, onBitti }: { tur: 'SIFRE' | 'KUL
     return (
         <Modal
             isOpen onClose={onClose} size="md" title={sifre ? 'Şifre Sıfırla' : 'Kullanıcı Adını Değiştir'} altBaslik={kisi.displayName} isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText={onayDugmesi(etki, sifre ? 'Sıfırla' : 'Kaydet')} loading={bekliyor} disabled={!etki || adBozuk || gerekce.trim().length < GEREKCE_EN_AZ} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText={onayDugmesi(etki, sifre ? 'Sıfırla' : 'Kaydet')} loading={bekliyor} disabled={eksikler(adBozuk && 'Kullanıcı adını yazın.', yazin(gerekce, 'Gerekçeyi', GEREKCE_EN_AZ))} bekle={!etki} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 {sifre

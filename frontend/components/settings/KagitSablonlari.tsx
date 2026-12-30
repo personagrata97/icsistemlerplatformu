@@ -14,6 +14,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { sablonApi, type Sablon } from '@/lib/kagit-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const DUZENLEYEN = ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] as const;
 
@@ -36,11 +37,11 @@ function SablonPenceresi({ sablon, onClose, onKaydedildi }: { sablon: Sablon | n
     };
     return (
         <Modal isOpen onClose={onClose} title={sablon ? 'Şablonu Düzenle' : 'Yeni Şablon'} altBaslik={sablon?.ad} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={!ad.trim() || (!sablon && !dosya)} submitText="Kaydet" onSubmit={kaydet} />}>
+            footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={eksikler(yazin(ad, 'Şablonun adını'), !sablon && !dosya && 'Dosya seçin.')} submitText="Kaydet" onSubmit={kaydet} />}>
             <div className="space-y-5">
                 <FormInput label="Şablonun Adı" required maxLength={150} value={ad} onChange={e => setAd(e.target.value)} />
                 <FormTextarea label="Açıklama" rows={2} maxLength={500} value={aciklama} onChange={e => setAciklama(e.target.value)} />
-                <FileUpload label={sablon ? 'Yeni Dosya (Word ya da Excel)' : 'Dosya (Word ya da Excel)'} multiple={false} maxSizeMB={50} accept=".docx,.xlsx,.doc,.xls" onFileSelect={d => setDosya(d?.[0] ?? null)} />
+                <FileUpload label={sablon ? 'Yeni Dosya (Word ya da Excel)' : 'Dosya (Word ya da Excel)'} required={!sablon} multiple={false} maxSizeMB={50} accept=".docx,.xlsx,.doc,.xls" onFileSelect={d => setDosya(d?.[0] ?? null)} />
             </div>
         </Modal>
     );

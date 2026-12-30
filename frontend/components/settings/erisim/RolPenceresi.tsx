@@ -7,6 +7,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { rolApi, type RolSatiri } from '@/lib/erisim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { yazin } from '@/lib/kapali';
 
 /** Yeni rol, istenirse var olan bir rolün yetkileriyle başlar; ya da kuruma özel rolün adı ve açıklaması düzenlenir. */
 export default function RolPenceresi({ rol, roller = [], kaynakId = '', onClose, onKaydedildi }: { rol?: { id: string; name: string; description: string | null }; roller?: RolSatiri[]; kaynakId?: string; onClose: () => void; onKaydedildi: (id: string) => void }) {
@@ -25,7 +26,7 @@ export default function RolPenceresi({ rol, roller = [], kaynakId = '', onClose,
         }
     };
     return (
-        <Modal isOpen onClose={onClose} size="md" title={rol ? 'Rolü Düzenle' : 'Yeni Rol'} altBaslik={rol?.name} isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={form.name.trim().length < 3} onSubmit={kaydet} />}>
+        <Modal isOpen onClose={onClose} size="md" title={rol ? 'Rolü Düzenle' : 'Yeni Rol'} altBaslik={rol?.name} isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={yazin(form.name, 'Rol adını', 3)} onSubmit={kaydet} />}>
             <div className="space-y-4">
                 <FormInput label="Rol Adı" required maxLength={100} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
                 <FormTextarea label="Açıklama" rows={2} maxLength={500} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />

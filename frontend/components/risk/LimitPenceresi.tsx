@@ -12,6 +12,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { riskApi } from '@/lib/risk-api';
 import { hesapIletisi, LIMIT_ADI, type Gosterge } from '@/lib/risk-gosterge';
 import { gostergeDegeri } from '@/lib/risk-uyari';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Göstergenin erken uyarı eşiği ve kritik limiti */
 export default function LimitPenceresi({ gosterge, onClose, onKaydedildi }: { gosterge: Gosterge; onClose: () => void; onKaydedildi: () => void }) {
@@ -38,7 +39,7 @@ export default function LimitPenceresi({ gosterge, onClose, onKaydedildi }: { go
     return (
         <Modal
             isOpen onClose={onClose} title="Limitleri Düzenle" altBaslik={gosterge.ad} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:LIMIT_EDIT" loading={bekliyor} disabled={!degisen.length || eksik || gerekce.trim().length < 10} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:LIMIT_EDIT" loading={bekliyor} disabled={eksikler(eksik ? 'Limitlerin hepsini yazın.' : !degisen.length && 'Limitlerde değişiklik yapmadınız.', yazin(gerekce, 'Değişikliğin gerekçesini', 10))} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">

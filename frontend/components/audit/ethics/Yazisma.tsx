@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import FormTextarea from '@/components/ui/FormTextarea';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
+import { yazin } from '@/lib/kapali';
 
 export interface YazismaMesaji { id: string; metin: string; /** Ekrana bakan taraf mı yazdı? */ benden: boolean; yazan: string; tarih: string }
 
@@ -46,7 +47,7 @@ export default function Yazisma({ mesajlar, bosMetin, gonder, yardim, onGonderil
             {gonder && (
                 <div className="space-y-3 border-t border-slate-100 pt-5">
                     <FormTextarea label="Yeni Mesaj" rows={4} maxLength={2000} helperText={yardim} value={metin} onChange={e => setMetin(e.target.value)} />
-                    <div className="flex justify-end"><Button leftIcon={<Send size={16} />} isLoading={bekliyor} disabled={metin.trim().length < 2} onClick={yolla}>Gönder</Button></div>
+                    <div className="flex justify-end"><Button leftIcon={<Send size={16} />} isLoading={bekliyor} disabled={yazin(metin, 'Mesajınızı', 2)} onClick={yolla}>Gönder</Button></div>
                 </div>
             )}
         </div>

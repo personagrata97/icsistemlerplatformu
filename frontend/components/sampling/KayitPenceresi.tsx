@@ -13,6 +13,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
 import { orneklemApi, type InceleSonucu, type OrneklemDetayi } from '@/lib/orneklem-api';
 import { adet, hucre, INCELEME_SONUCU, kayitAdi, TARAMA_SUTUNLARI, taramaSonucu } from '@/lib/sampling';
+import { ONCE_KAYDEDIN, eksikler, yazin } from '@/lib/kapali';
 
 interface Props { orneklem: OrneklemDetayi; sira: number; onSec: (sira: number) => void; onKaydedildi: (o: OrneklemDetayi) => void; onClose: () => void }
 
@@ -30,7 +31,7 @@ export default function KayitPenceresi({ orneklem: o, sira, onSec, onKaydedildi,
     const parasal = o.method === 'Parasal Birim', tutarSutunu = o.parametreler.tutarKolonu;
     const degisti = sonuc !== ilkSonuc || aciklama !== ilkAciklama || hatali !== (kayit.hataliTutar === null ? '' : String(kayit.hataliTutar));
     const aciklamali = Boolean(sonuc) && (sonuc !== 'UYGUN' || tarama?.sonuc === 'AYKIRI');
-    const eksik = !sonuc || (aciklamali && aciklama.trim().length < 5) || (parasal && sonuc === 'AYKIRI' && !Number(hatali));
+    const eksik = eksikler(!sonuc && 'Sonuç seçin.', parasal && sonuc === 'AYKIRI' && !Number(hatali) && 'Hatalı tutarı yazın.', aciklamali && yazin(aciklama, 'Açıklamayı', 5));
 
     const kaydet = async (yeni: InceleSonucu | null) => {
         setBekliyor(true);
@@ -53,9 +54,9 @@ export default function KayitPenceresi({ orneklem: o, sira, onSec, onKaydedildi,
                     onCancel={onClose} onSubmit={o.incelenebilir ? () => kaydet(sonuc as InceleSonucu) : undefined} submitText={o.incelenebilir ? (o.kayitlar.some(k => !k.sonuc && k.sira !== sira) ? 'Kaydet ve İlerle' : 'Kaydet') : undefined} loading={bekliyor} disabled={eksik}
                     extraLeft={
                         <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="sm" aria-label="Önceki kayıt" disabled={sira === 1 || bekliyor || degisti} onClick={() => onSec(sira - 1)}><ChevronLeft size={18} /></Button>
+                            <Button variant="ghost" size="sm" aria-label="Önceki kayıt" disabled={sira === 1 ? 'İlk kayıttasınız.' : degisti && ONCE_KAYDEDIN} bekle={bekliyor} onClick={() => onSec(sira - 1)}><ChevronLeft size={18} /></Button>
                             <span className="text-sm tabular-nums text-slate-600">{adet(sira)} / {adet(o.kayitlar.length)}</span>
-                            <Button variant="ghost" size="sm" aria-label="Sonraki kayıt" disabled={sira === o.kayitlar.length || bekliyor || degisti} onClick={() => onSec(sira + 1)}><ChevronRight size={18} /></Button>
+                            <Button variant="ghost" size="sm" aria-label="Sonraki kayıt" disabled={sira === o.kayitlar.length ? 'Son kayıttasınız.' : degisti && ONCE_KAYDEDIN} bekle={bekliyor} onClick={() => onSec(sira + 1)}><ChevronRight size={18} /></Button>
                         </div>
                     }
                 />
@@ -79,7 +80,7 @@ export default function KayitPenceresi({ orneklem: o, sira, onSec, onKaydedildi,
                         {kayit.sonuc && (
                             <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
                                 <span>{kimNeZaman(kayit.inceleyen, kayit.incelemeAni)}</span>
-                                <Button variant="ghost" size="sm" disabled={bekliyor} onClick={() => kaydet(null)}>İşareti Kaldır</Button>
+                                <Button variant="ghost" size="sm" bekle={bekliyor} onClick={() => kaydet(null)}>İşareti Kaldır</Button>
                             </div>
                         )}
                     </>

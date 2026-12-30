@@ -11,6 +11,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { ekipApi, type EgitimAtamasi, type EgitimCakismasi, type EkipEgitimi, type EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { takvimApi } from '@/lib/takvim-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Bir ya da birden çok kişiye eğitim atama */
 export default function EgitimAtamaPenceresi({ modul, egitim, onKapat, onKaydedildi }: { modul: EkipModulu; egitim?: EkipEgitimi; onKapat: () => void; onKaydedildi: () => Promise<unknown> }) {
@@ -57,7 +58,7 @@ export default function EgitimAtamaPenceresi({ modul, egitim, onKapat, onKaydedi
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="lg" title={egitim ? 'Eğitimi Düzenle' : 'Eğitim Ata'}
-            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} submitText={egitim ? 'Kaydet' : 'Ata'} loading={mesgul} disabled={!form.name.trim() || !form.startDate || !form.endDate || !Number(form.hours) || !form.katilimcilar.length} />}
+            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} submitText={egitim ? 'Kaydet' : 'Ata'} loading={mesgul} disabled={eksikler(yazin(form.name, 'Eğitimin adını'), !form.startDate && 'Başlangıç tarihini seçin.', !form.endDate && 'Bitiş tarihini seçin.', !Number(form.hours) && 'Süreyi saat olarak yazın.', !form.katilimcilar.length && 'En az bir katılımcı seçin.')} />}
         >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2"><FormInput label="Eğitim Adı" required value={form.name} onChange={e => yaz({ name: e.target.value })} /></div>

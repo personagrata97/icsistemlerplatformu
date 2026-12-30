@@ -21,6 +21,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
 import { hesapIletisi, type Bilanco, type BilancoGirisi } from '@/lib/risk-gosterge';
+import { eksikler } from '@/lib/kapali';
 
 /** Bilançolar ve öz kaynak */
 export default function BilancoSekmesi() {
@@ -142,7 +143,7 @@ function BilancoPenceresi({ bilanco, kayitli, onClose, onKaydedildi }: { bilanco
     return (
         <Modal
             isOpen onClose={onClose} title={bilanco ? 'Bilançoyu Düzenle' : 'Yeni Bilanço'} altBaslik={bilanco ? `${formatDate(bilanco.donemTarihi)} dönemi` : undefined} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:DATA_UPLOAD" loading={bekliyor} disabled={!donem || n('odenmisSermaye') <= 0} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:DATA_UPLOAD" loading={bekliyor} disabled={eksikler(!donem && 'Bilanço dönemini seçin.', n('odenmisSermaye') <= 0 && 'Ödenmiş sermayeyi yazın.')} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 {!bilanco && <div className="sm:w-1/2 sm:pr-2"><DatePicker label="Bilanço Dönemi" required value={donem} onChange={setDonem} /></div>}

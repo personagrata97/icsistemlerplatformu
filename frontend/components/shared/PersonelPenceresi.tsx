@@ -12,6 +12,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { useAuth } from '@/context/AuthContext';
 import { EKIP_YONETICISI, ekipApi, type EkipModulu, type EkipUyesi, type EkipUyesiGirisi } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Personelin kimlik ve iletişim bilgileri. Eğitim, sertifika ve özgeçmiş personel sayfasından girilir. */
 export default function PersonelPenceresi({ modul, uye, onKapat, onKaydedildi }: { modul: EkipModulu; uye: EkipUyesi | null; onKapat: () => void; onKaydedildi: () => Promise<unknown> }) {
@@ -49,11 +50,11 @@ export default function PersonelPenceresi({ modul, uye, onKapat, onKaydedildi }:
     return (
         <Modal
             isOpen onClose={onKapat} title={uye ? 'Personeli Düzenle' : 'Yeni Personel'} altBaslik={uye?.displayName} size="lg" isBusy={mesgul}
-            footer={<ModalFooter onCancel={onKapat} submitText="Kaydet" submitYetki={EKIP_YONETICISI[modul]} loading={mesgul} disabled={form.displayName.trim().length < 3 || (!uye && kullaniciAdi.trim().length < 3)} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onKapat} submitText="Kaydet" submitYetki={EKIP_YONETICISI[modul]} loading={mesgul} disabled={eksikler(yazin(form.displayName, 'Ad soyadı', 3), !uye && yazin(kullaniciAdi, 'Kullanıcı adını', 3))} onSubmit={kaydet} />}
         >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormInput label="Ad Soyad" required maxLength={150} value={form.displayName} onChange={yaz('displayName')} />
-                {uye ? <FormInput label="Kullanıcı Adı" value={uye.username} disabled /> : <FormInput label="Kullanıcı Adı" required maxLength={60} helperText="Kişinin bilgisayarını açarken kullandığı ad" value={kullaniciAdi} onChange={e => setKullaniciAdi(e.target.value)} />}
+                {uye ? <FormInput label="Kullanıcı Adı" value={uye.username} disabled="Kullanıcı adı Ayarlar modülünden değiştirilir." /> : <FormInput label="Kullanıcı Adı" required maxLength={60} helperText="Kişinin bilgisayarını açarken kullandığı ad" value={kullaniciAdi} onChange={e => setKullaniciAdi(e.target.value)} />}
                 <KadroUnvani modul={modul} value={form.title} onChange={title => setForm(f => ({ ...f, title }))} />
                 {rolSecilir && <CustomSelect label="Rol" required value={form.rol ?? ''} onChange={v => setForm(f => ({ ...f, rol: String(v) }))} options={roller.map(r => ({ value: r.code, label: r.name }))} />}
                 <FormInput label="Sicil No" maxLength={40} value={form.registerNumber} onChange={yaz('registerNumber')} />

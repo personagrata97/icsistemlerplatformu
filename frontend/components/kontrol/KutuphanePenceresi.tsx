@@ -10,6 +10,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { KutuphaneKontrolu } from '@/lib/kontrol';
+import { eksikler } from '@/lib/kapali';
 
 /** Hazır kontrollerden seçilenleri bir birimin envanterine ekler */
 export default function KutuphanePenceresi({ onClose, onEklendi }: { onClose: () => void; onEklendi: () => void }) {
@@ -43,7 +44,7 @@ export default function KutuphanePenceresi({ onClose, onEklendi }: { onClose: ()
     return (
         <Modal
             isOpen onClose={onClose} title="Kütüphaneden Ekle" size="2xl" isBusy={bekliyor} sabitYukseklik
-            footer={<ModalFooter onCancel={onClose} submitText={eklenecek.length ? `${eklenecek.length} Kontrolü Ekle` : 'Ekle'} loading={bekliyor} disabled={!birim || !eklenecek.length} onSubmit={ekle} />}
+            footer={<ModalFooter onCancel={onClose} submitText={eklenecek.length ? `${eklenecek.length} Kontrolü Ekle` : 'Ekle'} loading={bekliyor} disabled={eksikler(!birim && 'Birim seçin.', !eklenecek.length && 'En az bir kontrol seçin.')} onSubmit={ekle} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Tasarruf finansman şirketleri için hazırlanmış kontrollerdir. Eklediğiniz kontrolü envanterde kendi uygulamanıza göre düzenleyebilirsiniz.</p>

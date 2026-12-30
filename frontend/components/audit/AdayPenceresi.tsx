@@ -16,6 +16,7 @@ import { auditApi } from '@/lib/audit-api';
 import { ADAY_DURUMU, ADAY_KAYNAGI, type BulguAdayi } from '@/lib/bulgu-adayi';
 import { DENETIM_ETKIN } from '@/lib/denetim-durumu';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'].map(r => ({ value: r, label: r }));
 
@@ -63,7 +64,7 @@ export default function AdayPenceresi({ aday, onClose, onSaved }: { aday: BulguA
         <Modal sabitYukseklik
             isOpen onClose={onClose} title="Bulgu Adayı" altBaslik={aday.baslik} size="lg" isBusy={bekliyor}
             footer={acik
-                ? <ModalFooter onCancel={onClose} submitText={bulguSecili ? 'Bulgu Aç' : 'Kaydet'} loading={bekliyor} disabled={bulguSecili ? !denetimId || !risk : gerekce.trim().length < 20} onSubmit={kaydet} />
+                ? <ModalFooter onCancel={onClose} submitText={bulguSecili ? 'Bulgu Aç' : 'Kaydet'} loading={bekliyor} disabled={bulguSecili ? eksikler(!denetimId && 'Bulgunun ekleneceği denetimi seçin.', !risk && 'Risk seviyesini seçin.') : yazin(gerekce, 'Gerekçeyi', 20)} onSubmit={kaydet} />
                 : <ModalFooter onCancel={onClose} />}
         >
             <div className="space-y-5">
@@ -90,7 +91,7 @@ export default function AdayPenceresi({ aday, onClose, onSaved }: { aday: BulguA
                                 <div className="sm:col-span-2">
                                     <CustomSelect
                                         label="Denetim" required showSearch value={denetimId} onChange={v => setDenetimId(String(v))} options={denetimler ?? []}
-                                        placeholder={!denetimler ? 'Yükleniyor...' : denetimler.length ? 'Seçin' : 'Görevli olduğunuz açık denetim yok'} disabled={!denetimler?.length}
+                                        placeholder={!denetimler ? 'Yükleniyor...' : denetimler.length ? 'Seçin' : 'Görevli olduğunuz açık denetim yok'} disabled={!!denetimler && !denetimler.length && 'Görevli olduğunuz açık bir denetim yok.'} bekle={!denetimler}
                                     />
                                 </div>
                                 <CustomSelect label="Risk Seviyesi" required value={risk} onChange={v => setRisk(String(v))} options={RISKLER} placeholder="Seçin" />

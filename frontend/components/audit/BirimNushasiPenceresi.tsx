@@ -52,12 +52,12 @@ export default function BirimNushasiPenceresi({ denetim, onClose }: { denetim?: 
     return (
         <Modal
             isOpen onClose={onClose} title="Birim Raporu" altBaslik={denetim?.title} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="İndir" loading={bekliyor} disabled={!birim} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="İndir" loading={bekliyor} disabled={!birim && 'Birim seçin.'} />}
         >
             <div className="space-y-5">
                 {!denetim && <CustomSelect label="Denetim" required value={denetimId} onChange={v => setDenetimId(v as string)} options={denetimler ?? []} placeholder={denetimler ? 'Denetim seçin' : 'Yükleniyor...'} />}
                 <CustomSelect
-                    label="Birim" required value={birim} onChange={v => setBirim(v as string)} options={(birimler ?? []).map(b => ({ value: b, label: b }))} disabled={!birimler?.length}
+                    label="Birim" required value={birim} onChange={v => setBirim(v as string)} options={(birimler ?? []).map(b => ({ value: b, label: b }))} disabled={!!birimler && !birimler.length && 'Bu denetimde birim raporu alınabilecek bulgu yok.'} bekle={!birimler}
                     placeholder={!denetimId ? 'Önce denetim seçin' : !birimler ? 'Yükleniyor...' : birimler.length ? 'Birim seçin' : 'Tebliğ edilmiş bulgusu olan birim yok'}
                 />
                 <CustomSelect label="Dosya Biçimi" value={bicim} onChange={v => setBicim(v as BelgeBicimi)} options={[{ value: 'pdf', label: 'PDF' }, { value: 'docx', label: 'Word' }]} />

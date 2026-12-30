@@ -13,6 +13,7 @@ import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { akisApi, type AkisAyari, type AkisDetayi, type AkisSurumu, SURUM } from '@/lib/is-akisi-api';
+import { yazin } from '@/lib/kapali';
 
 const EN_AZ_GEREKCE = 10;
 
@@ -64,14 +65,14 @@ export default function AkisSurumleri({ akis, onDegisti, onDon }: { akis: AkisDe
                     isOpen onClose={kapat} title="Sürüm Detayı" altBaslik={`${akis.ad}, ${s.surumNo}. sürüm`} size="lg" isBusy={isleniyor} kaydedilmemis={!!gerekce.trim()}
                     footer={kapatiyor ? (
                         <ModalFooter
-                            onCancel={() => setKapatiyor(false)} submitText={kapatAdi} submitVariant="danger" loading={isleniyor} disabled={gerekce.trim().length < EN_AZ_GEREKCE}
+                            onCancel={() => setKapatiyor(false)} submitText={kapatAdi} submitVariant="danger" loading={isleniyor} disabled={yazin(gerekce, 'Gerekçeyi', EN_AZ_GEREKCE)}
                             onSubmit={() => yap(() => akisApi.geriCevir(s.id, gerekce.trim()), s.geriCekebilir ? 'Değişiklik geri çekildi.' : 'Değişiklik geri çevrildi.')}
                         />
                     ) : (
                         <ModalFooter
                             onCancel={kapat} cancelText="Kapat" loading={isleniyor} submitText={s.onaylayabilir ? 'Onayla' : undefined} onSubmit={s.onaylayabilir ? () => yap(() => akisApi.onayla(s.id), 'İş akışı değişikliği onaylandı.') : undefined}
                             extraRight={<>
-                                {(s.onaylayabilir || s.geriCekebilir) && <Button variant="secondary" disabled={isleniyor} onClick={() => setKapatiyor(true)}>{kapatAdi}</Button>}
+                                {(s.onaylayabilir || s.geriCekebilir) && <Button variant="secondary" bekle={isleniyor} onClick={() => setKapatiyor(true)}>{kapatAdi}</Button>}
                                 {donulebilir && <Button variant="secondary" onClick={() => { kapat(); onDon(s.ayar); }}>Bu Sürüme Dön</Button>}
                             </>}
                         />

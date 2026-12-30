@@ -14,6 +14,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
 import { kanitApi, type Kanit } from '@/lib/kanit-api';
 import type { YetkiKodu } from '@/lib/permission-codes';
+import { yazin } from '@/lib/kapali';
 
 const TUR_SIMGESI: Record<string, LucideIcon> = {
     'Ekran Görüntüsü': ImageIcon, 'Sistem Çıktısı': FileSpreadsheet, 'Mülakat Notu': MessageSquare, 'Fotoğraf': Camera, 'Video': Video,
@@ -88,13 +89,13 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
                                 {degerlendirebilir(k) && !k.gecersizMi && !kendi && (
                                     <>
                                         {!k.dogrulandiMi && (
-                                            <Button size="sm" leftIcon={<CheckCircle size={14} />} disabled={bekliyor} onClick={() => yap(() => kanitApi.dogrula(k.id), 'Kanıt doğrulandı.')}>Doğrula</Button>
+                                            <Button size="sm" leftIcon={<CheckCircle size={14} />} bekle={bekliyor} onClick={() => yap(() => kanitApi.dogrula(k.id), 'Kanıt doğrulandı.')}>Doğrula</Button>
                                         )}
-                                        <Button size="sm" variant="secondary" disabled={bekliyor} onClick={() => setReddedilen(k)}>Geçersiz Kıl</Button>
+                                        <Button size="sm" variant="secondary" bekle={bekliyor} onClick={() => setReddedilen(k)}>Geçersiz Kıl</Button>
                                     </>
                                 )}
                                 {silinebilir && kendi && !k.dogrulandiMi && !k.gecersizMi && (
-                                    <Button size="sm" variant="danger-outline" disabled={bekliyor} onClick={() => setSilinen(k)}>Sil</Button>
+                                    <Button size="sm" variant="danger-outline" bekle={bekliyor} onClick={() => setSilinen(k)}>Sil</Button>
                                 )}
                                 {degerlendirebilir(k) && kendi && !k.dogrulandiMi && !k.gecersizMi && <span className="text-xs text-slate-500">Kendi kaydınız, başka bir yetkili doğrular.</span>}
                             </div>
@@ -111,7 +112,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
             {reddedilen && (
                 <Modal
                     isOpen size="md" isBusy={bekliyor} onClose={kapat} title="Kanıtı Geçersiz Kıl"
-                    footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={!gerekce.trim()} submitText="Geçersiz Kıl" submitVariant="danger"
+                    footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={yazin(gerekce, 'Gerekçeyi', 1)} submitText="Geçersiz Kıl" submitVariant="danger"
                         onSubmit={() => yap(() => kanitApi.gecersizKil(reddedilen.id, gerekce.trim()), 'Kanıt geçersiz sayıldı, yükleyen kişiye bildirim gitti.')} />}
                 >
                     <div className="space-y-4">

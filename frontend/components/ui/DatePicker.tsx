@@ -6,6 +6,8 @@ import { clsx } from 'clsx';
 import { createPortal } from 'react-dom';
 import { acilirKonum } from '@/lib/acilir-konum';
 import FieldLabel from './FieldLabel';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 
 export interface DatePickerProps {
     /** YYYY-MM-DD */
@@ -15,7 +17,10 @@ export interface DatePickerProps {
     placeholder?: string;
     className?: string;
     error?: boolean;
-    disabled?: boolean;
+    /** Alan kapalıysa nedeni, üzerine gelince görünür */
+    disabled?: KapaliNeden;
+    /** Başka bir işlem sürerken kapalı */
+    bekle?: boolean;
     id?: string;
     required?: boolean;
 }
@@ -38,7 +43,8 @@ const hucre = (secili: boolean, bugun: boolean, soluk = false) => clsx(
 );
 
 /** Sistemdeki tek tarih seçici. Üstteki ay adına tıklanınca aylar, yıla tıklanınca yıllar açılır. */
-export default function DatePicker({ value, onChange, label, placeholder = 'Tarih seçin', className, error, disabled, id, required }: DatePickerProps) {
+export default function DatePicker({ value, onChange, label, placeholder = 'Tarih seçin', className, error, disabled: neden, bekle = false, id, required }: DatePickerProps) {
+    const disabled = !!neden || bekle;
     const [acik, setAcik] = useState(false);
     const [gorunum, setGorunum] = useState<'gun' | 'ay' | 'yil'>('gun');
     const secili = okunan(value);
@@ -83,13 +89,13 @@ export default function DatePicker({ value, onChange, label, placeholder = 'Tari
     while (gunler.length < 42) gunler.push(new Date(ilkGun.getFullYear(), ilkGun.getMonth(), ilkGun.getDate() + gunler.length));
 
     return (
-        <div className="relative flex w-full flex-col" ref={kap}>
+        <KapaliIpucu neden={!bekle && neden}><div className="relative flex w-full flex-col" ref={kap}>
             {label && <FieldLabel htmlFor={id} label={label} required={required} error={!!error} />}
             {/* Zorunlu alan denetimini tarayıcı yapabilsin diye gizli giriş */}
             <input type="text" id={id} value={value || ''} readOnly required={required} className="sr-only pointer-events-none" tabIndex={-1} aria-hidden="true" />
 
             <div
-                ref={alan} role="button" tabIndex={disabled ? -1 : 0} aria-haspopup="dialog" aria-expanded={acik} aria-disabled={disabled} aria-label={label ? `${label}: ${secili ? format(secili, 'dd.MM.yyyy') : 'seçilmedi'}` : undefined}
+                ref={alan} role="button" tabIndex={bekle ? -1 : 0} aria-haspopup="dialog" aria-expanded={acik} aria-disabled={disabled || undefined} aria-label={label ? `${label}: ${secili ? format(secili, 'dd.MM.yyyy') : 'seçilmedi'}` : undefined}
                 onClick={e => { e.stopPropagation(); ac(); }}
                 onKeyDown={e => {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ac(); }
@@ -97,7 +103,7 @@ export default function DatePicker({ value, onChange, label, placeholder = 'Tari
                 }}
                 className={clsx(
                     'flex h-[42px] w-full select-none items-center rounded-xl border px-3.5 text-sm font-medium outline-none transition-all duration-200',
-                    disabled ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400' : 'cursor-pointer bg-white',
+                    disabled ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500' : 'cursor-pointer bg-white',
                     error ? 'border-red-300 text-red-900 hover:border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10' : !disabled && 'border-slate-200 text-slate-800 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10',
                     acik && !error && !disabled && 'border-primary ring-4 ring-primary/10',
                     className,
@@ -153,6 +159,6 @@ export default function DatePicker({ value, onChange, label, placeholder = 'Tari
                 </div>,
                 document.body,
             )}
-        </div>
+        </div></KapaliIpucu>
     );
 }

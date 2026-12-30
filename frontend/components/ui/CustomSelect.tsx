@@ -6,13 +6,16 @@ import { createPortal } from 'react-dom';
 import { ChevronDown, Check, CheckCircle, X, Search } from 'lucide-react';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import FieldLabel from './FieldLabel';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 import { acilirKonum } from '@/lib/acilir-konum';
 
 interface Option {
     value: string;
     label: string;
     subtitle?: string;
-    disabled?: boolean;
+    /** Seçenek kapalıysa nedeni, adının altında yazar */
+    disabled?: KapaliNeden;
     className?: string; // Color styling for the option
 }
 
@@ -27,7 +30,10 @@ interface CustomSelectProps {
     required?: boolean;
     isMulti?: boolean;
     isCreatable?: boolean;
-    disabled?: boolean;
+    /** Alan kapalıysa nedeni, üzerine gelince görünür */
+    disabled?: KapaliNeden;
+    /** Başka bir işlem sürerken ya da liste okunurken kapalı */
+    bekle?: boolean;
     showSearch?: boolean;
     isSearchable?: boolean;
     error?: boolean;
@@ -48,7 +54,8 @@ export default function CustomSelect({
     required = false,
     isMulti = false,
     isCreatable = false,
-    disabled = false,
+    disabled: neden,
+    bekle = false,
     showSearch = false,
     isSearchable = false,
     error = false,
@@ -58,6 +65,7 @@ export default function CustomSelect({
     checkAllOption = false,
     readOnlyView = false
 }: CustomSelectProps) {
+    const disabled = !!neden || bekle;
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -213,7 +221,7 @@ export default function CustomSelect({
             const option = displayOptions[activeIndex];
             e.preventDefault();
             if (option) {
-                handleSelect(option.value, option.disabled);
+                handleSelect(option.value, !!option.disabled);
                 if (!isMulti) triggerRef.current?.focus();
             }
         }
@@ -241,7 +249,7 @@ export default function CustomSelect({
     const sizeClass = variant !== 'default' ? sizes[size] : '';
 
     return (
-        <div className={`relative flex flex-col w-full ${disabled ? 'opacity-60 pointer-events-none' : ''} ${className}`} ref={dropdownRef}>
+        <KapaliIpucu neden={!bekle && neden}><div className={`relative flex flex-col w-full ${bekle ? 'pointer-events-none' : ''} ${className}`} ref={dropdownRef}>
             {label && (
                 <FieldLabel label={label} required={required} />
             )}
@@ -261,8 +269,8 @@ export default function CustomSelect({
             ) : (
                 <div
                     className={`
-                        w-full flex items-center justify-between cursor-pointer transition-all gap-2 select-none outline-none focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20
-                        ${variantClass} ${sizeClass} ${variant !== 'default' ? '' : isMulti ? 'min-h-[42px] py-2' : 'h-[42px] min-h-[42px]'}
+                        w-full flex items-center justify-between ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'} transition-all gap-2 select-none outline-none focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20
+                        ${disabled && variant === 'default' ? variantClass.replace('bg-white', 'bg-slate-50').replace('hover:border-slate-300', '') : variantClass} ${disabled ? (variant === 'default' ? '[&_span]:!text-slate-500' : 'opacity-60') : ''} ${sizeClass} ${variant !== 'default' ? '' : isMulti ? 'min-h-[42px] py-2' : 'h-[42px] min-h-[42px]'}
                         ${isOpen && variant === 'default' ? 'border-primary ring-4 ring-primary/10' : ''}
                         ${isOpen && variant !== 'default' ? 'ring-2 ring-primary/20 border-primary' : ''}
                         ${error ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : ''}
@@ -272,7 +280,7 @@ export default function CustomSelect({
                     onClick={toggleDropdown}
                     onKeyDown={handleKeyDown}
                     ref={triggerRef}
-                    tabIndex={disabled ? -1 : 0}
+                    tabIndex={bekle ? -1 : 0}
                     role="combobox"
                     aria-label={ariaLabel || label || placeholder}
                     aria-haspopup="listbox"
@@ -390,16 +398,16 @@ export default function CustomSelect({
                                             id={`${listId}-${index}`}
                                             role="option"
                                             aria-selected={selected}
-                                            aria-disabled={option.disabled || undefined}
+                                            aria-disabled={!!option.disabled || undefined}
                                             className={`
                                             ${index === activeIndex ? 'ring-1 ring-inset ring-primary/40' : ''}
                                             flex items-center justify-between px-3 py-2.5 text-sm rounded-lg transition-all duration-200 mb-0.5 last:mb-0
-                                            ${option.disabled ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'cursor-pointer'}
+                                            ${option.disabled ? 'opacity-70 cursor-not-allowed bg-slate-50' : 'cursor-pointer'}
                                             ${selected && !option.disabled ? 'bg-primary/10 text-primary font-bold shadow-sm' : ''}
                                             ${!selected && !option.disabled ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : ''}
                                             ${option.className && !selected ? option.className.replace('bg-', 'hover:bg-').replace('border-', 'hover:border-') : ''}  
                                         `}
-                                            onClick={() => handleSelect(option.value, option.disabled)}
+                                            onClick={() => handleSelect(option.value, !!option.disabled)}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <div className={`
@@ -413,7 +421,7 @@ export default function CustomSelect({
                                                     <span className={option.className ? option.className.split(' ').filter(c => c.startsWith('text-')).join(' ') : ''}>
                                                         {option.label}
                                                     </span>
-                                                    {option.subtitle && <span className="text-2xs text-slate-400 font-normal">{option.subtitle}</span>}
+                                                    {(option.disabled || option.subtitle) && <span className={`text-2xs font-normal ${option.disabled ? 'text-slate-600' : 'text-slate-400'}`}>{option.disabled || option.subtitle}</span>}
                                                 </div>
                                             </div>
                                         </div>
@@ -426,6 +434,6 @@ export default function CustomSelect({
                     document.body
                 )
             }
-        </div >
+        </div></KapaliIpucu>
     );
 }

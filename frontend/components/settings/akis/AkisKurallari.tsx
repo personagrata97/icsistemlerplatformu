@@ -11,7 +11,7 @@ import TableActions from '@/components/ui/TableActions';
 import type { AkisAdimi, AkisAyari, AkisDetayi, EkOnay } from '@/lib/is-akisi-api';
 import EkOnayPenceresi from './EkOnayPenceresi';
 
-const EN_COK_EK_ONAY = 3;
+const EN_COK_EK_ONAY = 3, ONAY_BEKLIYOR = 'Bu akışta onay bekleyen bir değişiklik var.';
 const NOT_VARSAYILANI = 10, GUN_VARSAYILANI = 3;
 
 /** Kaydın baştan sona geçtiği aşamalar; eklenen onaylar aralarında görünür */
@@ -60,7 +60,7 @@ export default function AkisKurallari({ akis, ayar, onDegis, kilitli }: { akis: 
                     <div className="divide-y divide-slate-100">
                         {akis.kurallar.map(k => {
                             const deger = ayar.kurallar[k.kod] ?? k.varsayilan, yaz = (n: number) => kural('kurallar', k.kod, n === k.varsayilan ? null : n);
-                            return k.acKapa ? <AyarSatiri key={k.kod} ad={k.ad} acik={!!deger} disabled={kilitli} onDegis={acik => yaz(acik ? 1 : 0)} /> : (
+                            return k.acKapa ? <AyarSatiri key={k.kod} ad={k.ad} acik={!!deger} disabled={kilitli && ONAY_BEKLIYOR} onDegis={acik => yaz(acik ? 1 : 0)} /> : (
                                 <div key={k.kod} className="flex items-center justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0">
                                     <span className="font-medium text-slate-800">{k.ad}</span>
                                     <span className="flex shrink-0 items-center gap-2 text-slate-600">{kilitli ? deger : <SayiAlani ad={k.ad} gizliAd enAz={k.enAz} enCok={k.enCok} className="w-20" deger={deger} onDegis={yaz} />}{k.birim}</span>
@@ -122,7 +122,7 @@ export default function AkisKurallari({ akis, ayar, onDegis, kilitli }: { akis: 
                             { key: 'etiket', header: 'Not', sortable: false, align: 'left', width: '220px', render: i => i.not!.etiket },
                             {
                                 key: 'zorunlu', header: 'Zorunlu', sortable: false, width: '130px', infoTooltip: 'Baştan zorunlu olan notlar kapatılmaz',
-                                render: i => (i.not!.zorunlu ? 'Her zaman' : <div className="flex justify-center"><Switch ariaLabel={`${i.ad}, not zorunlu`} disabled={kilitli} checked={i.islem in ayar.notlar} onChange={acik => kural('notlar', i.islem, acik ? Math.max(NOT_VARSAYILANI, i.not!.enAz) : null)} /></div>),
+                                render: i => (i.not!.zorunlu ? 'Her zaman' : <div className="flex justify-center"><Switch ariaLabel={`${i.ad}, not zorunlu`} disabled={kilitli && ONAY_BEKLIYOR} checked={i.islem in ayar.notlar} onChange={acik => kural('notlar', i.islem, acik ? Math.max(NOT_VARSAYILANI, i.not!.enAz) : null)} /></div>),
                             },
                             {
                                 key: 'enAz', header: 'En Az Karakter', sortable: false, width: '150px',
@@ -143,7 +143,7 @@ export default function AkisKurallari({ akis, ayar, onDegis, kilitli }: { akis: 
                         data={beklenenler} rowKey="kod"
                         columns={[
                             { key: 'ad', header: 'Durum', sortable: false, align: 'left', grow: true, render: d => <span className="cell-title">{d.ad}</span> },
-                            { key: 'acik', header: 'Hatırlat', sortable: false, width: '130px', infoTooltip: 'Sırası gelen işlemi yapabilecek kişilere, süre dolunca ve aynı aralıkla yeniden bildirim gider', render: d => <div className="flex justify-center"><Switch ariaLabel={`${d.ad}, hatırlat`} disabled={kilitli} checked={d.kod in ayar.hatirlatmalar} onChange={acik => kural('hatirlatmalar', d.kod, acik ? GUN_VARSAYILANI : null)} /></div> },
+                            { key: 'acik', header: 'Hatırlat', sortable: false, width: '130px', infoTooltip: 'Sırası gelen işlemi yapabilecek kişilere, süre dolunca ve aynı aralıkla yeniden bildirim gider', render: d => <div className="flex justify-center"><Switch ariaLabel={`${d.ad}, hatırlat`} disabled={kilitli && ONAY_BEKLIYOR} checked={d.kod in ayar.hatirlatmalar} onChange={acik => kural('hatirlatmalar', d.kod, acik ? GUN_VARSAYILANI : null)} /></div> },
                             { key: 'gun', header: 'Kaç İş Günü Sonra', sortable: false, width: '170px', render: d => (!(d.kod in ayar.hatirlatmalar) ? '-' : kilitli ? ayar.hatirlatmalar[d.kod] : <SayiAlani ad={`${d.ad}, iş günü`} gizliAd enAz={1} enCok={60} className="mx-auto w-24" deger={ayar.hatirlatmalar[d.kod]} onDegis={n => kural('hatirlatmalar', d.kod, n)} />) },
                         ]}
                     />

@@ -7,6 +7,7 @@ import { rolApi, type RolDetayi, type RolYetkisi, type YetkiEtkisi } from '@/lib
 import { getUserErrorMessage } from '@/lib/error-utils';
 import DegisiklikOnayi, { GEREKCE_EN_AZ, onayDugmesi } from './DegisiklikOnayi';
 import YetkiFarki, { CakismaUyarisi } from './YetkiFarki';
+import { yazin } from '@/lib/kapali';
 
 /** Rolün yetki değişikliği kaydedilmeden önceki özet */
 export default function YetkiKaydi({ rol, yetkiler, onClose, onDegisti }: { rol: RolDetayi; yetkiler: RolYetkisi[]; onClose: () => void; onDegisti: () => void }) {
@@ -34,7 +35,7 @@ export default function YetkiKaydi({ rol, yetkiler, onClose, onDegisti }: { rol:
     return (
         <Modal
             isOpen onClose={onClose} size="lg" title="Yetki Değişikliği" altBaslik={rol.name} isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText={onayDugmesi(etki, 'Kaydet')} loading={bekliyor} disabled={!etki || gerekce.trim().length < GEREKCE_EN_AZ} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText={onayDugmesi(etki, 'Kaydet')} loading={bekliyor} disabled={yazin(gerekce, 'Gerekçeyi', GEREKCE_EN_AZ)} bekle={!etki} onSubmit={kaydet} />}
         >
             {!etki ? <LoadingState message="Değişiklik hesaplanıyor..." /> : (
                 <div className="space-y-5">

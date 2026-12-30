@@ -25,6 +25,7 @@ import { riskApi } from '@/lib/risk-api';
 import { hesapIletisi, type HaftalikLyo, type LikiditeVerisi, type LyoDurumu, type Pozisyon, type PozisyonGirisi, type Seviye } from '@/lib/risk-gosterge';
 import { lyoRaporuIndir } from '@/lib/risk-rapor';
 import { gostergeDegeri } from '@/lib/risk-uyari';
+import { eksikler } from '@/lib/kapali';
 
 const RENK: Record<Seviye, 'success' | 'warning' | 'danger'> = { GREEN: 'success', YELLOW: 'warning', RED: 'danger' };
 const KART: Record<Seviye, Anlam> = { GREEN: 'success', YELLOW: 'warning', RED: 'danger' };
@@ -99,7 +100,7 @@ export default function LikiditeSekmesi() {
                 noSearch leftActions={<p className="text-sm text-slate-500">Oran, nakit ve likit varlıkların kısa vadeli yükümlülükler ile 30 günlük teslimat toplamına bölümüdür.</p>}
                 rightActions={
                     <>
-                        <Button variant="secondary" yetki="RISK:EXPORT" leftIcon={<Download size={16} />} isLoading={indiriliyor} disabled={!son} onClick={raporIndir}>Haftalık Rapor</Button>
+                        <Button variant="secondary" yetki="RISK:EXPORT" leftIcon={<Download size={16} />} isLoading={indiriliyor} disabled={!son && 'Henüz likidite verisi girilmedi.'} onClick={raporIndir}>Haftalık Rapor</Button>
                         <Button variant="secondary" yetki="RISK:DATA_UPLOAD" leftIcon={<FileUp size={16} />} onClick={() => setYuklemeAcik(true)}>Dosyadan Yükle</Button>
                     </>
                 }
@@ -176,7 +177,7 @@ function PozisyonPenceresi({ pozisyon, kayitli, onClose, onKaydedildi }: { pozis
     return (
         <Modal
             isOpen onClose={onClose} title={pozisyon ? 'Pozisyonu Düzenle' : 'Yeni Pozisyon'} altBaslik={pozisyon ? formatDate(pozisyon.tarih) : undefined} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:DATA_UPLOAD" loading={bekliyor} disabled={!tarih || cikis <= 0 || TUTARLAR.some(([a]) => tutar[a] === '')} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:DATA_UPLOAD" loading={bekliyor} disabled={eksikler(!tarih && 'Pozisyon tarihini seçin.', TUTARLAR.some(([a]) => tutar[a] === '') ? 'Tutarların hepsini yazın, olmayanlara 0 yazın.' : cikis <= 0 && 'Toplam çıkış sıfırdan büyük olmalı.')} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 {!pozisyon && <div className="sm:w-1/2 sm:pr-2"><DatePicker label="Pozisyon Tarihi" required value={tarih} onChange={setTarih} /></div>}

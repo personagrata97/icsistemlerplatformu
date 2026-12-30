@@ -5,13 +5,13 @@ import { Ban, Edit2, Trash2, Undo2 } from 'lucide-react';
 import SifreAlani from '@/components/shared/SifreAlani';
 import Button from '@/components/ui/Button';
 import IslemMenusu from '@/components/ui/IslemMenusu';
-import Tooltip from '@/components/ui/Tooltip';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import FormTextarea from '@/components/ui/FormTextarea';
 import DeleteRequestModal from '@/components/audit/DeleteRequestModal';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler } from '@/lib/kapali';
 import { ekOnayVer, type EkOnayHedefi } from '@/lib/is-akisi-api';
 
 /** Sunucunun kullanıcıya sunduğu akış işlemi */
@@ -135,16 +135,13 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
                     {menude.length > 0 && (
                         <IslemMenusu
                             gorunum="dugme"
-                            satirlar={menude.map(i => ({ anahtar: i.islem, ad: i.ad, simge: simgesi(i.islem), ton: 'danger', disabled: bekliyor || !!i.engel, neden: i.engel, onClick: () => sec(i) }))}
+                            satirlar={menude.map(i => ({ anahtar: i.islem, ad: i.ad, simge: simgesi(i.islem), ton: 'danger', neden: i.engel, bekle: bekliyor, onClick: () => sec(i) }))}
                         />
                     )}
                     {oncekiler}
-                    {islemler.map(i => {
-                        const dugme = <Button variant={GORUNUM[i.gorunum]} leftIcon={i.islem === 'DUZENLE' ? <Edit2 size={16} /> : undefined} disabled={bekliyor || !!i.engel} onClick={() => sec(i)}>{i.ad}</Button>;
-                        return i.engel && i.gorunum !== 'birincil'
-                            ? <Tooltip key={i.islem} content={i.engel}><span>{dugme}</span></Tooltip>
-                            : <React.Fragment key={i.islem}>{dugme}</React.Fragment>;
-                    })}
+                    {islemler.map(i => (
+                        <Button key={i.islem} variant={GORUNUM[i.gorunum]} leftIcon={i.islem === 'DUZENLE' ? <Edit2 size={16} /> : undefined} disabled={i.engel} bekle={bekliyor} onClick={() => sec(i)}>{i.ad}</Button>
+                    ))}
                 </div>
                 {engeller.map(e => <p key={e} className="text-xs text-amber-700 text-right">{e}</p>)}
             </div>
@@ -155,7 +152,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
                     footer={
                         <ModalFooter
                             onCancel={kapat} submitText={secilen.ad} submitVariant={yikici(secilen) ? 'danger' : 'primary'}
-                            loading={bekliyor} disabled={metin.trim().length < enAz || (!!secilen.sifre && !sifre)} extraLeft={secilen.sifre && belge} onSubmit={() => yap(secilen, metin)}
+                            loading={bekliyor} disabled={eksikler(metin.trim().length < enAz && `"${secilen.not!.etiket}" alanını doldurun${enAz > 3 ? ` (en az ${enAz} karakter)` : ''}.`, secilen.sifre && !sifre && 'Şifrenizi yazın.')} extraLeft={secilen.sifre && belge} onSubmit={() => yap(secilen, metin)}
                         />
                     }
                 >

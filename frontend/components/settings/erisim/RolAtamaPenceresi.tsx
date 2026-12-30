@@ -7,6 +7,7 @@ import { kullaniciApi, type HesapSecenekleri, type KullaniciDetayi, type YetkiEt
 import { getUserErrorMessage } from '@/lib/error-utils';
 import DegisiklikOnayi, { GEREKCE_EN_AZ, onayDugmesi } from './DegisiklikOnayi';
 import YetkiFarki, { CakismaUyarisi } from './YetkiFarki';
+import { yazin } from '@/lib/kapali';
 
 const ayni = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
@@ -46,7 +47,7 @@ export default function RolAtamaPenceresi({ kisi, onClose, onDegisti }: { kisi: 
     return (
         <Modal
             isOpen onClose={onClose} size="lg" title="Rolleri Değiştir" altBaslik={kisi.displayName} isBusy={bekliyor} kaydedilmemis={degisti}
-            footer={<ModalFooter onCancel={onClose} submitText={onayDugmesi(etki, 'Kaydet')} loading={bekliyor} disabled={!etki || gerekce.trim().length < GEREKCE_EN_AZ} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText={onayDugmesi(etki, 'Kaydet')} loading={bekliyor} disabled={yazin(gerekce, 'Gerekçeyi', GEREKCE_EN_AZ)} bekle={!etki} onSubmit={kaydet} />}
         >
             <div className="space-y-5">
                 <CustomSelect

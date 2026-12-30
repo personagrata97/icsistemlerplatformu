@@ -10,6 +10,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { riskKabuluApi, type RiskKabuluHazirligi, type RiskKabuluKaynagi, type RiskKabuluTalebi } from '@/lib/risk-kabulu-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 interface Props {
     baslik: string;
@@ -40,11 +41,11 @@ export default function RiskKabuluTalebiPenceresi({ baslik, altBaslik, kayit, il
     const engel = hata ?? hazirlik?.engel;
     const okunuyor = !!kayit && !hazirlik && !hata;
     const gec = !!hazirlik && !!talep.bitisTarihi && talep.bitisTarihi > hazirlik.enGec;
-    const eksik = talep.gerekce.trim().length < 50 || talep.onlem.trim().length < 20 || !talep.bitisTarihi || gec;
+    const eksik = eksikler(yazin(talep.gerekce, 'Riski neden kabul etmek istediğinizi', 50), yazin(talep.onlem, 'Alacağınız önlemi', 20), !talep.bitisTarihi && 'Kabulün bitiş tarihini seçin.', gec && 'Seçtiğiniz bitiş tarihi izin verilen en uzun süreyi aşıyor.');
     return (
         <Modal
             key={engel ? 'engel' : 'talep'} isOpen onClose={onClose} title={baslik} altBaslik={altBaslik} size="lg" isBusy={bekliyor} kaydedilmemis={!!(talep.gerekce || talep.onlem) && !ilk}
-            footer={<ModalFooter onCancel={onClose} cancelText={engel ? 'Kapat' : undefined} submitText={engel ? undefined : 'Gönder'} loading={bekliyor} disabled={eksik || okunuyor || !!engel} onSubmit={engel ? undefined : () => onGonder(talep)} />}
+            footer={<ModalFooter onCancel={onClose} cancelText={engel ? 'Kapat' : undefined} submitText={engel ? undefined : 'Gönder'} loading={bekliyor} disabled={engel || eksik} bekle={okunuyor} onSubmit={engel ? undefined : () => onGonder(talep)} />}
         >
             {okunuyor ? <LoadingState message="Yükleniyor..." /> : engel ? <Alert variant="warning" title="Risk kabulü istenemiyor" description={engel} /> : (
                 <div className="space-y-4">

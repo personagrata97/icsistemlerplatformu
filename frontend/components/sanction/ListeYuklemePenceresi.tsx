@@ -70,7 +70,7 @@ export default function ListeYuklemePenceresi({ onClose, onYuklendi }: { onClose
         <Modal
             isOpen onClose={onClose} title="Yaptırım Listesi Yükle" altBaslik={sonuc?.ad ?? rapor?.ad} size="xl"
             footer={sonuc ? <ModalFooter onCancel={onClose} cancelText="Kapat" /> : (
-                <ModalFooter onCancel={onClose} cancelText={isNo ? 'Arka Planda Sürdür' : undefined} submitText="Listeyi Yükle" submitYetki="SANCTION:LIST_UPDATE" disabled={!!isNo || !rapor || (rapor.uyarilar.length > 0 && !onay)} onSubmit={yukle} />
+                <ModalFooter onCancel={onClose} cancelText={isNo ? 'Arka Planda Sürdür' : undefined} submitText="Listeyi Yükle" submitYetki="SANCTION:LIST_UPDATE" bekle={!!isNo} disabled={!rapor ? 'Liste dosyasını seçin.' : rapor.uyarilar.length > 0 && !onay && 'Uyarıları okuyup dosyayı kontrol ettiğinizi işaretleyin.'} onSubmit={yukle} />
             )}
         >
             {sonuc ? (
@@ -85,7 +85,7 @@ export default function ListeYuklemePenceresi({ onClose, onYuklendi }: { onClose
                 </div>
             ) : (
                 <div className="space-y-5">
-                    <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xml,.json,.xlsx,.xls,.csv" maxSizeMB={100} label="Liste dosyası" description="XML, Excel, CSV ya da JSON, en fazla 100 MB" />
+                    <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xml,.json,.xlsx,.xls,.csv" maxSizeMB={100} label="Liste dosyası" required description="XML, Excel, CSV ya da JSON, en fazla 100 MB" />
                     {inceleniyor && <LoadingState message="Dosya yüklü listeyle karşılaştırılıyor..." />}
                     {is && <Alert variant="info" title={`${is.stage} (%${Math.round(is.percent)})`} description="Pencereyi kapatabilirsiniz, yükleme devam eder." />}
                     {rapor && !isNo && (

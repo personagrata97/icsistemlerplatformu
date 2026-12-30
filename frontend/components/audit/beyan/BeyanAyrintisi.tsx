@@ -17,6 +17,7 @@ import { belgeIndir } from '@/lib/belgeler';
 import { BEKLEYEN_BEYAN, BEYAN, beyanApi, beyanKapsami, CATISMA_NEDENLERI, NEDENLER, type Beyan, type BeyanAyrinti } from '@/lib/beyan-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDateTime, kimNeZaman } from '@/lib/format-utils';
+import { yazin } from '@/lib/kapali';
 
 const EN_AZ = 20;
 const nedenleri = (b: Beyan) => NEDENLER.filter(n => b[n]).map(n => `${CATISMA_NEDENLERI[n]}.`).join('\n');
@@ -47,8 +48,8 @@ export default function BeyanAyrintisi({ id, onKapat, onDegisti, onDegisiklikBil
             onKapat();
         } catch (e) { hatayiYaz(e, 'Karar kaydedilemedi.'); setMesgul(false); }
     };
-    const kisa = gerekce.trim().length < EN_AZ, temiz = b?.status === BEYAN.ONAYDA;
-    const indir = b?.belgeVar && <Button variant="secondary" leftIcon={<Download size={16} />} disabled={mesgul} onClick={() => belgeIndir.beyan(id).catch(e => hatayiYaz(e, 'Belge indirilemedi.'))}>PDF İndir</Button>;
+    const gerekceYok = yazin(gerekce, 'Gerekçeyi', EN_AZ), temiz = b?.status === BEYAN.ONAYDA;
+    const indir = b?.belgeVar && <Button variant="secondary" leftIcon={<Download size={16} />} bekle={mesgul} onClick={() => belgeIndir.beyan(id).catch(e => hatayiYaz(e, 'Belge indirilemedi.'))}>PDF İndir</Button>;
     const { adimlar, sira } = b ? asamalar(b) : { adimlar: [], sira: 0 };
 
     return (
@@ -57,9 +58,9 @@ export default function BeyanAyrintisi({ id, onKapat, onDegisti, onDegisiklikBil
             footer={b?.kararVerebilir ? (
                 <ModalFooter
                     onCancel={onKapat} extraLeft={indir} loading={mesgul}
-                    {...(b.status !== BEYAN.GECERLI && { submitText: 'Görev Alabilir', onSubmit: () => kararVer('GOREV_ALABILIR'), disabled: !temiz && kisa })}
+                    {...(b.status !== BEYAN.GECERLI && { submitText: 'Görev Alabilir', onSubmit: () => kararVer('GOREV_ALABILIR'), disabled: !temiz && gerekceYok })}
                 >
-                    {b.status !== BEYAN.GOREV_ALAMAZ && <Button variant="danger" disabled={mesgul || kisa} onClick={() => kararVer('GOREV_ALAMAZ')}>Görev Alamaz</Button>}
+                    {b.status !== BEYAN.GOREV_ALAMAZ && <Button variant="danger" bekle={mesgul} disabled={gerekceYok} onClick={() => kararVer('GOREV_ALAMAZ')}>Görev Alamaz</Button>}
                 </ModalFooter>
             ) : (
                 <ModalFooter onCancel={onKapat} cancelText="Kapat" extraLeft={indir}>

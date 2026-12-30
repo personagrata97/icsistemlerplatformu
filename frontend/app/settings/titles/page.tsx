@@ -18,6 +18,7 @@ import useListe from '@/hooks/useListe';
 import useUrlTab from '@/hooks/useUrlTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { modulAdi, kadroApi, YURUTULEN_MODULLER, type KadroSatiri } from '@/lib/organization-api';
+import { yazin } from '@/lib/kapali';
 
 const GRUPLAR = [...YURUTULEN_MODULLER, 'genel'] as const;
 type Grup = (typeof GRUPLAR)[number];
@@ -110,7 +111,7 @@ function Icerik() {
             {form && (
                 <Modal
                     isOpen size="md" onClose={() => setForm(null)} title={form.id ? 'Ünvanı Düzenle' : 'Yeni Ünvan'} altBaslik={form.ilkAd || undefined} isBusy={suruyor}
-                    footer={<ModalFooter onCancel={() => setForm(null)} submitText="Kaydet" loading={suruyor} disabled={form.name.trim().length < 2} onSubmit={() => uygula(() => kadroApi.kaydet(form.id, { name: form.name.trim(), module: form.module }), form.id ? 'Ünvan güncellendi.' : 'Ünvan en üst kademeye eklendi.')} />}
+                    footer={<ModalFooter onCancel={() => setForm(null)} submitText="Kaydet" loading={suruyor} disabled={yazin(form.name, 'Ünvanı', 2)} onSubmit={() => uygula(() => kadroApi.kaydet(form.id, { name: form.name.trim(), module: form.module }), form.id ? 'Ünvan güncellendi.' : 'Ünvan en üst kademeye eklendi.')} />}
                 >
                     <div className="space-y-4">
                         <FormInput label="Ünvan" required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Örnek: Kıdemli Müfettiş" helperText={form.id && form.kisi && form.name.trim() !== form.ilkAd ? `Bu ünvanı taşıyan ${form.kisi.toLocaleString('tr-TR')} kişide de değişir.` : undefined} />

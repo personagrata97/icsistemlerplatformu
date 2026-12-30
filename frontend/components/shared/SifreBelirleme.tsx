@@ -10,6 +10,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { useAuth } from '@/context/AuthContext';
 import { sifreDegistir } from '@/lib/erisim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler } from '@/lib/kapali';
 
 /** Kural sunucuda da aranır: backend/src/auth/hesap.service.ts */
 const EN_AZ = 12;
@@ -33,7 +34,7 @@ function useSifre(bitti: () => Promise<void> | void) {
     };
     const yaz = (alan: keyof typeof s) => (e: React.ChangeEvent<HTMLInputElement>) => setS(x => ({ ...x, [alan]: e.target.value }));
     return {
-        bekliyor, kaydet, eksik: !s.eski || s.yeni.length < EN_AZ || s.tekrar !== s.yeni,
+        bekliyor, kaydet, eksik: eksikler(!s.eski && 'Şu anki şifrenizi yazın.', s.yeni.length < EN_AZ ? `En az ${EN_AZ} karakterli yeni bir şifre yazın.` : s.tekrar !== s.yeni && 'Yeni şifreyi tekrar alanına aynı şekilde yazın.'),
         alanlar: (eskiAdi: string) => (
             <div className="space-y-4">
                 <FormInput label={eskiAdi} type="password" name="eski" autoComplete="current-password" required autoFocus value={s.eski} onChange={yaz('eski')} />

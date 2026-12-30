@@ -17,6 +17,7 @@ import { AKSIYON_BITTI } from '@/lib/aksiyon';
 import { KANIT_DOSYALARI } from '@/lib/kanit-api';
 import { portalApi, PortalDetayi } from '@/lib/portal-api';
 import { riskKabuluApi, type RiskKabuluKaynagi, type RiskKabuluTalebi } from '@/lib/risk-kabulu-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 interface Props {
     kayit: PortalDetayi;
@@ -59,7 +60,7 @@ export function PortalEvidenceModal({ kayit, onClose, onSaved }: Props) {
     return (
         <Modal
             isOpen onClose={onClose} title="Kanıt Ekle" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Ekle" loading={bekliyor} disabled={!dosya || (aksiyonlar.length > 0 && !aksiyonId)}
+            footer={<ModalFooter onCancel={onClose} submitText="Ekle" loading={bekliyor} disabled={eksikler(aksiyonlar.length > 0 && !aksiyonId && 'Belgenin ait olduğu aksiyonu seçin.', !dosya && 'Dosya seçin.')}
                 onSubmit={() => dosya && gonder(() => portalApi.addEvidence(kayit.kaynak, kayit.id, dosya, aciklama, aksiyonId || undefined), 'Belge eklendi.')} />}
         >
             <div className="space-y-4">
@@ -93,7 +94,7 @@ export function PortalCompleteModal({ kayit, onClose, onSaved }: Props) {
     return (
         <Modal
             isOpen onClose={onClose} title="Doğrulamaya Gönder" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Gönder" loading={bekliyor} disabled={!belgeVar || aciklama.trim().length < 10}
+            footer={<ModalFooter onCancel={onClose} submitText="Gönder" loading={bekliyor} disabled={eksikler(!belgeVar && 'İşin tamamlandığını gösteren belgeleri ekleyin.', yazin(aciklama, 'Yapılan işi', 10))}
                 onSubmit={() => gonder(() => portalApi.complete(kayit.id, aciklama), 'Bulgu doğrulamaya gönderildi.')} />}
         >
             <div className="space-y-4">

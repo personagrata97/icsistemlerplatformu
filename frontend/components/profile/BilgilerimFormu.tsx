@@ -9,6 +9,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import SectionCard from '@/components/ui/SectionCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { profileApi, type Bilgilerim } from '@/lib/profile-api';
+import { DEGISIKLIK_YOK } from '@/lib/kapali';
 
 interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim Portalı'nda mesleki bilgiler ve doğum günü sorulmaz */ yalnizIletisim?: boolean; actions?: React.ReactNode }
 
@@ -59,7 +60,7 @@ export default function BilgilerimFormu({ kisi, onKaydedildi, yalnizIletisim, ac
                     {!yalnizIletisim && <AyarSatiri ad="Doğum günümü, kıdem yılımı ve terfimi ekip arkadaşlarım görsün" acik={form.gorunsun} onDegis={gorunsun => setForm({ ...form, gorunsun })} />}
                     <AyarSatiri ad="Okumadığım iş bildirimleri e-postayla da gelsin" acik={form.eposta} onDegis={eposta => setForm({ ...form, eposta })} />
                 </div>
-                <div className="flex justify-end"><Button size="sm" disabled={!degisti || yarimTarih} isLoading={mesgul} onClick={kaydet}>Kaydet</Button></div>
+                <div className="flex justify-end"><Button size="sm" disabled={!degisti ? DEGISIKLIK_YOK : yarimTarih && 'Doğum gününün gününü ve ayını birlikte seçin.'} isLoading={mesgul} onClick={kaydet}>Kaydet</Button></div>
             </div>
         </SectionCard>
     );

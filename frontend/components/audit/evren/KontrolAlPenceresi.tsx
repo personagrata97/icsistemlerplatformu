@@ -47,7 +47,7 @@ export default function KontrolAlPenceresi({ birimId, altBaslik, onClose, onEkle
     return (
         <Modal
             isOpen onClose={onClose} title="Hazır Kayıtlardan Ekle" altBaslik={altBaslik} size="2xl" isBusy={bekliyor} sabitYukseklik
-            footer={<ModalFooter onCancel={onClose} submitText={eklenecek.length ? `${eklenecek.length} Kontrolü Ekle` : 'Ekle'} loading={bekliyor} disabled={!eklenecek.length} onSubmit={ekle} />}
+            footer={<ModalFooter onCancel={onClose} submitText={eklenecek.length ? `${eklenecek.length} Kontrolü Ekle` : 'Ekle'} loading={bekliyor} disabled={!eklenecek.length && 'En az bir kontrol seçin.'} onSubmit={ekle} />}
         >
             <div className="space-y-4">
                 <SegmentedTabs

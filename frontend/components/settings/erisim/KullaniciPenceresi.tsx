@@ -11,6 +11,7 @@ import { kullaniciApi, type HesapSecenekleri, type KisiBilgisi, type KullaniciDe
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { GEREKCE_EN_AZ } from './DegisiklikOnayi';
 import GeciciSifrePenceresi from './GeciciSifrePenceresi';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Yeni kullanıcı ya da kullanıcının kimlik ve iletişim bilgileri */
 export default function KullaniciPenceresi({ kisi, onClose, onKaydedildi }: { kisi?: KullaniciDetayi; onClose: () => void; onKaydedildi: (id: string) => void }) {
@@ -45,11 +46,11 @@ export default function KullaniciPenceresi({ kisi, onClose, onKaydedildi }: { ki
     };
     if (acilan) return <GeciciSifrePenceresi kisi={form.displayName} sifre={acilan.sifre} onClose={() => onKaydedildi(acilan.id)} />;
 
-    const eksik = !secenekler || form.displayName.trim().length < 3 || (!kisi && hesap.username.trim().length < 3) || (acilDurum && hesap.gerekce.trim().length < GEREKCE_EN_AZ);
+    const eksik = eksikler(yazin(form.displayName, 'Ad soyadı', 3), !kisi && yazin(hesap.username, 'Kullanıcı adını', 3), acilDurum && yazin(hesap.gerekce, 'Gerekçeyi', GEREKCE_EN_AZ));
     return (
         <Modal
             isOpen onClose={onClose} size="lg" title={kisi ? 'Kullanıcıyı Düzenle' : 'Yeni Kullanıcı'} altBaslik={kisi?.displayName} isBusy={bekliyor} kaydedilmemis={JSON.stringify(form) !== JSON.stringify(ilk) || !!hesap.username}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={eksik} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={eksik} bekle={!secenekler} onSubmit={kaydet} />}
         >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {!kisi && secenekler?.sirketHesabi && (

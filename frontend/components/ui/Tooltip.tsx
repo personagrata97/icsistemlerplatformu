@@ -1,6 +1,7 @@
 
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
+import type { KapaliNeden } from '@/lib/kapali';
 
 /**
  * Sistemdeki tek ipucu. Tarayıcının title özelliği kullanılmaz (merkezilik.spec.ts denetler).
@@ -14,6 +15,8 @@ interface TooltipProps {
     position?: 'top' | 'bottom' | 'left' | 'right';
     delay?: number;
     disabled?: boolean;
+    /** Kapalı düğmede tıklayınca (dokunmatik ekranda) da görünür */
+    tiklayinca?: boolean;
 }
 
 const Tooltip: React.FC<TooltipProps> = ({
@@ -21,7 +24,8 @@ const Tooltip: React.FC<TooltipProps> = ({
     children,
     position = 'top',
     delay = 100,
-    disabled = false
+    disabled = false,
+    tiklayinca = false
 }) => {
     const kimlik = useId();
     const [isVisible, setIsVisible] = useState(false);
@@ -136,7 +140,7 @@ const Tooltip: React.FC<TooltipProps> = ({
             children.props.onBlur?.(e);
         },
         onMouseDown: (e: React.MouseEvent) => {
-            handleMouseLeave();
+            if (tiklayinca && !disabled) setIsVisible(true); else handleMouseLeave();
             children.props.onMouseDown?.(e);
         },
         'aria-describedby': isVisible && !disabled ? kimlik : children.props['aria-describedby'],
@@ -160,7 +164,7 @@ const Tooltip: React.FC<TooltipProps> = ({
                     }}
                     className="tooltip-container z-[100010] pointer-events-none"
                 >
-                    <div className="relative bg-white/95 text-slate-700 text-xs font-medium py-1.5 px-3 rounded-lg shadow-xl border border-slate-200/80 backdrop-blur-md animate-tooltip-in w-max max-w-[320px] whitespace-normal break-words leading-relaxed">
+                    <div className="relative bg-white/95 text-slate-700 text-xs font-medium py-1.5 px-3 rounded-lg shadow-xl border border-slate-200/80 backdrop-blur-md animate-tooltip-in w-max max-w-[320px] whitespace-pre-line break-words leading-relaxed">
                         {content}
                         {/* Arrow */}
                         <div className={`absolute w-2 h-2 bg-white border-slate-200/80 transform rotate-45 ${activePosition === 'top' ? 'bottom-[-5px] left-1/2 -translate-x-1/2 border-r border-b' :
@@ -177,3 +181,6 @@ const Tooltip: React.FC<TooltipProps> = ({
 };
 
 export default Tooltip;
+
+/** Kapalı düğme ya da alanın üzerine gelince nedenini gösterir. */
+export const KapaliIpucu = ({ neden, children }: { neden: KapaliNeden; children: React.ReactElement }) => <Tooltip content={neden || ''} disabled={!neden} tiklayinca>{children}</Tooltip>;

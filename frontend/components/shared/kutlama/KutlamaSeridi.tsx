@@ -11,6 +11,7 @@ import { Avatar } from '@/components/ui/PersonCell';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { getPhotoUrl } from '@/lib/format-utils';
 import { kutlamaApi, type EkipKutlamasi, type KutlamaTuru } from '@/lib/kutlama-api';
+import { yazin } from '@/lib/kapali';
 
 /** Yazacak söz bulamayana başlangıç; gönderen değiştirebilir. */
 const HAZIR: Record<KutlamaTuru, string[]> = {
@@ -52,14 +53,14 @@ export default function KutlamaSeridi({ modul }: { modul: string }) {
                     <li key={k.anahtar} className="flex flex-wrap items-center gap-3">
                         <Avatar ad={k.kisi.displayName} foto={getPhotoUrl(k.kisi.photoUrl ?? undefined) || undefined} />
                         <p className="min-w-0 flex-1 text-sm font-medium text-slate-800">{k.cumle}</p>
-                        <Button size="sm" variant="secondary" disabled={k.tebrikEdildi} onClick={() => { setMesaj(''); setSecilen(k); }}>{k.tebrikEdildi ? 'Kutladınız' : 'Kutla'}</Button>
+                        <Button size="sm" variant="secondary" disabled={k.tebrikEdildi && 'Mesajınızı gönderdiniz.'} onClick={() => { setMesaj(''); setSecilen(k); }}>{k.tebrikEdildi ? 'Kutladınız' : 'Kutla'}</Button>
                     </li>
                 ))}
             </ul>
             {secilen && (
                 <Modal
                     isOpen onClose={() => setSecilen(null)} title="Kutla" altBaslik={secilen.cumle} size="md" isBusy={mesgul}
-                    footer={<ModalFooter onCancel={() => setSecilen(null)} submitText="Gönder" onSubmit={gonder} loading={mesgul} disabled={!mesaj.trim()} />}
+                    footer={<ModalFooter onCancel={() => setSecilen(null)} submitText="Gönder" onSubmit={gonder} loading={mesgul} disabled={yazin(mesaj, 'Mesajınızı')} />}
                 >
                     <div className="space-y-4">
                         <FormTextarea label="Mesajınız" rows={3} maxLength={300} value={mesaj} onChange={e => setMesaj(e.target.value)} />

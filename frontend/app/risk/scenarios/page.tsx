@@ -19,6 +19,7 @@ import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
 import { hesapIletisi, type Senaryo, type SenaryoKarsilastirmasi, type Varsayim } from '@/lib/risk-gosterge';
 import { gostergeDegeri } from '@/lib/risk-uyari';
+import { eksikler, yazin } from '@/lib/kapali';
 
 type Satir = SenaryoKarsilastirmasi['gostergeler'][number];
 const BOS: Satir[] = [];
@@ -145,7 +146,7 @@ function SenaryoPenceresi({ senaryo, onClose, onKaydedildi }: { senaryo: Senaryo
     return (
         <Modal
             isOpen onClose={onClose} title={senaryo ? 'Senaryoyu Düzenle' : 'Yeni Senaryo'} altBaslik={senaryo?.ad} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:LIMIT_EDIT" loading={bekliyor} disabled={ad.trim().length < 3 || !VARSAYIMLAR.some(v => deger(v.alan))} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:LIMIT_EDIT" loading={bekliyor} disabled={eksikler(yazin(ad, 'Senaryo adını', 3), !VARSAYIMLAR.some(v => deger(v.alan)) && 'En az bir varsayıma sıfırdan farklı bir değer yazın.')} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 <FormInput label="Senaryo adı" required maxLength={80} value={ad} onChange={e => setAd(e.target.value)} />

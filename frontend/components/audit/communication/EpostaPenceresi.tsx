@@ -46,7 +46,7 @@ export default function EpostaPenceresi({ denetimId, id, konu, onClose, onDegist
         return (
             <Modal
                 key="kanit" isOpen size="lg" isBusy={bekliyor} onClose={() => setKanit(null)} title="Bulguya Kanıt Ekle" altBaslik={konu}
-                footer={<ModalFooter onCancel={() => setKanit(null)} onSubmit={kanitEkle} submitText="Kanıt Ekle" loading={bekliyor} disabled={!kanit.bulguId} />}
+                footer={<ModalFooter onCancel={() => setKanit(null)} onSubmit={kanitEkle} submitText="Kanıt Ekle" loading={bekliyor} disabled={!kanit.bulguId && 'Kanıtın ekleneceği bulguyu seçin.'} />}
             >
                 <div className="space-y-4">
                     <CustomSelect label="Bulgu" required showSearch placeholder="Bulgu seçin" value={kanit.bulguId} onChange={v => setKanit({ ...kanit, bulguId: v as string })} options={e.bulgular.map(b => ({ value: b.id, label: b.title, subtitle: b.code ?? undefined }))} />

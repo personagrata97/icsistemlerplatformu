@@ -24,7 +24,7 @@ export default function FiltreAlanlari({ kurallar, sutunlar, onChange }: { kural
                 <p className="text-sm text-slate-600">Yalnız belirli kayıtlar arasından seçmek istiyorsanız filtre ekleyin.</p>
                 <div className="flex gap-2">
                     <Button variant="secondary" size="sm" onClick={() => ekle('filter')}>Filtre Ekle</Button>
-                    <Button variant="secondary" size="sm" onClick={() => ekle('sort')} disabled={kurallar.some(k => k.type === 'sort')}>Sıralama Ekle</Button>
+                    <Button variant="secondary" size="sm" onClick={() => ekle('sort')} disabled={kurallar.some(k => k.type === 'sort') && 'Sıralama eklediniz. Yukarıdaki satırdan değiştirebilirsiniz.'}>Sıralama Ekle</Button>
                 </div>
             </div>
             {!kurallar.length && <EmptyState icon={Filter} title="Filtre yok" description="Örneklem bütün kayıtlar arasından seçilir." />}

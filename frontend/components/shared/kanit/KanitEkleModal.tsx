@@ -41,11 +41,11 @@ export default function KanitEkleModal({ altBaslik, onClose, yukle, onEklendi }:
     return (
         <Modal
             isOpen size="md" isBusy={bekliyor} onClose={onClose} title="Kanıt Ekle" altBaslik={altBaslik}
-            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText="Kaydet" loading={bekliyor} disabled={!dosya} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText="Kaydet" loading={bekliyor} disabled={!dosya && 'Dosya seçin.'} />}
         >
             <div className="space-y-4">
                 <FileUpload
-                    label="Dosya *" description="PDF, Word, Excel, görsel, metin, e-posta ya da ZIP, en fazla 25 MB"
+                    label="Dosya" required description="PDF, Word, Excel, görsel, metin, e-posta ya da ZIP, en fazla 25 MB"
                     accept={KANIT_DOSYALARI} maxSizeMB={25} multiple={false} onFileSelect={d => setDosya(d?.[0] || null)}
                 />
                 <FormInput label="Kanıt Adı" helperText="Boş bırakılırsa dosya adı kullanılır" maxLength={200} {...alan('ad')} />

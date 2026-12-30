@@ -13,6 +13,7 @@ import { BELGE_TURLERI, EGITIM, egitimApi, egitimBitti, type EgitimGirisi } from
 import { EKIP_YONETICISI, type EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { Egitim } from '@/lib/ozluk-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const SONUC: Record<string, string> = { [EGITIM.ONAYDA]: 'Eğitim talebiniz yöneticinize gönderildi.', [EGITIM.KATILIM]: 'Katılımınız yöneticinizin onayına gönderildi.' };
 
@@ -26,7 +27,10 @@ export default function EgitimPenceresi({ kisi, kisiAdi, modul, egitim, onKapat,
     const [mesgul, setMesgul] = useState(false);
     const yaz = (alan: Partial<EgitimGirisi>) => setForm(f => ({ ...f, ...alan }));
     const bitti = egitimBitti(form.endDate), belgeli = !!belge || !!egitim?.belge, nedenGerekli = kendisi && bitti && !belgeli;
-    const eksik = !form.name.trim() || !form.startDate || !form.endDate || !Number(form.hours) || (nedenGerekli && form.aciklama.trim().length < 20);
+    const eksik = eksikler(
+        yazin(form.name, 'Eğitimin adını'), !form.startDate && 'Başlangıç tarihini seçin.', !form.endDate && 'Bitiş tarihini seçin.', !Number(form.hours) && 'Süreyi saat olarak yazın.',
+        nedenGerekli && form.aciklama.trim().length < 20 && 'Katılım belgesini yükleyin ya da neden belge olmadığını yazın (en az 20 karakter).',
+    );
 
     const kaydet = async () => {
         setMesgul(true);

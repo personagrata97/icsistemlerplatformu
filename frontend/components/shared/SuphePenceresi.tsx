@@ -10,6 +10,7 @@ import { MoneyInput } from '@/components/ui/MoneyInput';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { vakaApi } from '@/lib/vaka-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /**
  * Şüpheli işlemin yazıldığı pencere. Kullanıcı menüsünden her çalışan açar; MASAK Uyum aynı pencereyle vaka açar.
@@ -40,7 +41,7 @@ export default function SuphePenceresi({ vaka = false, onClose, onAcildi }: { va
     return (
         <Modal
             isOpen onClose={onClose} title={vaka ? 'Yeni Vaka' : 'Şüpheli İşlem Bildir'} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText={vaka ? 'Vakayı Aç' : 'Gönder'} loading={bekliyor} disabled={b.konu.trim().length < 3 || b.aciklama.trim().length < 20} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText={vaka ? 'Vakayı Aç' : 'Gönder'} loading={bekliyor} disabled={eksikler(yazin(b.konu, 'Kişiyi ya da kuruluşu', 3), yazin(b.aciklama, 'Şüphenin nedenini', 20))} />}
         >
             <div className="space-y-4">
                 {!vaka && <p className="text-sm text-slate-600">Bildiriminizi yalnızca MASAK Uyum birimi görür. Müşteriye ve çalışma arkadaşlarınıza bu bildirimden söz etmeyin.</p>}

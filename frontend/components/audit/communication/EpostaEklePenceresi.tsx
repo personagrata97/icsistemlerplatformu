@@ -33,11 +33,11 @@ export default function EpostaEklePenceresi({ denetim, onClose, onEklendi }: { d
     return (
         <Modal
             isOpen size="md" isBusy={bekliyor} onClose={onClose} title="E-posta Ekle" altBaslik={denetim.title}
-            footer={<ModalFooter onCancel={onClose} cancelText={eklenmeyen.length ? 'Kapat' : undefined} onSubmit={ekle} submitText="Ekle" loading={bekliyor} disabled={!dosyalar.length} />}
+            footer={<ModalFooter onCancel={onClose} cancelText={eklenmeyen.length ? 'Kapat' : undefined} onSubmit={ekle} submitText="Ekle" loading={bekliyor} disabled={!dosyalar.length && 'E-posta dosyasını seçin.'} />}
         >
             <div className="space-y-4">
                 {eklenmeyen.length > 0 && <Alert variant="error" title={eklenmeyen.length === 1 ? 'Bir e-posta eklenmedi.' : `${eklenmeyen.length} e-posta eklenmedi.`} description={<ul className="list-disc space-y-1 pl-4">{eklenmeyen.map(e => <li key={e}>{e}</li>)}</ul>} />}
-                <FileUpload key={eklenmeyen.join()} label="E-posta Dosyaları *" description="Outlook’tan kaydettiğiniz .msg ya da .eml dosyalarını bırakın" accept=".msg,.eml" maxSizeMB={25} onFileSelect={d => setDosyalar(Array.from(d ?? []))} />
+                <FileUpload key={eklenmeyen.join()} label="E-posta Dosyaları" required description="Outlook’tan kaydettiğiniz .msg ya da .eml dosyalarını bırakın" accept=".msg,.eml" maxSizeMB={25} onFileSelect={d => setDosyalar(Array.from(d ?? []))} />
                 <p className="text-xs text-slate-500">E-postayı ve eklerini denetim ekibi görür. İhbar içeren e-postayı buraya değil, Etik Bildirimler ekranından kaydedin.</p>
             </div>
         </Modal>

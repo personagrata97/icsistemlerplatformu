@@ -117,7 +117,7 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
             isOpen onClose={onClose} title="Yeni Örneklem" altBaslik={form.ad || undefined} size="xl" isBusy={bekliyor} kaydedilmemis={Boolean(dosya || form.denetim)}
             footer={
                 <ModalFooter
-                    onCancel={onClose} extraLeft={sira > 0 ? <Button variant="secondary" onClick={() => setSira(s => s - 1)} disabled={bekliyor}>Geri</Button> : undefined}
+                    onCancel={onClose} extraLeft={sira > 0 ? <Button variant="secondary" onClick={() => setSira(s => s - 1)} bekle={bekliyor}>Geri</Button> : undefined}
                     onSubmit={adim === 'BUYUKLUK' ? olustur : ileri} submitText={adim === 'BUYUKLUK' ? 'Örneklemi Oluştur' : 'İleri'} loading={bekliyor}
                 />
             }
@@ -142,7 +142,7 @@ export default function YeniOrneklemPenceresi({ onClose, onCreated }: { onClose:
                 />
                 <div className={sistem ? 'hidden' : 'space-y-2'}>
                     <FileUpload
-                        multiple={false} maxSizeMB={50} accept=".xlsx,.xls,.csv" label="Dosya" description="Excel ya da CSV. İlk satırda sütun adları yer alsın."
+                        multiple={false} maxSizeMB={50} accept=".xlsx,.xls,.csv" label="Dosya" required description="Excel ya da CSV. İlk satırda sütun adları yer alsın."
                         onFileSelect={l => { const d = l?.[0] ?? null; setDosya(d); kaynakDegistir({ kaynak: 'DOSYA', ...(d && !form.ad && { ad: d.name.replace(/\.[^.]+$/, '') }) }); }}
                     />
                 </div>

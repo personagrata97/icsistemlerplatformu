@@ -136,7 +136,7 @@ export default function AuditTeamTab({ auditId, denetim, uyeler, onDegisti, duze
             <Modal
                 isOpen={!!acik} onClose={() => setAcik(null)} size="md" isBusy={bekliyor}
                 title={duzenlenen ? 'Ekip Üyesini Düzenle' : 'Ekip Üyesi Ekle'} altBaslik={duzenlenen?.user.displayName}
-                footer={<ModalFooter onCancel={() => setAcik(null)} onSubmit={kaydet} submitText={duzenlenen ? 'Kaydet' : 'Ekle'} loading={bekliyor} disabled={!form.userId} />}
+                footer={<ModalFooter onCancel={() => setAcik(null)} onSubmit={kaydet} submitText={duzenlenen ? 'Kaydet' : 'Ekle'} loading={bekliyor} disabled={!form.userId && 'Kişi seçin.'} />}
             >
                 <div className="space-y-4">
                     {!duzenlenen && (
@@ -147,8 +147,8 @@ export default function AuditTeamTab({ auditId, denetim, uyeler, onDegisti, duze
                     )}
                     <CustomSelect
                         label="Ekip Rolü" value={form.rol} onChange={v => setForm(f => ({ ...f, rol: v as string }))}
-                        disabled={duzenlenen?.rol === 'GOZETIM' || (!!duzenlenen && duzenlenen.userId === user?.id)}
-                        options={ROLLER.map(r => ({ value: r.value, label: r.label, ...(r.value !== 'EKIP_UYESI' && dolu(r.value) ? { disabled: true, subtitle: 'Bu görevde başka biri var' } : {}) }))}
+                        disabled={duzenlenen?.rol === 'GOZETIM' ? 'Gözetim sorumlusunun rolü değişmez. Önce ekipten çıkarın, sonra yeni rolüyle ekleyin.' : !!duzenlenen && duzenlenen.userId === user?.id && 'Kendi rolünüzü değiştiremezsiniz.'}
+                        options={ROLLER.map(r => ({ value: r.value, label: r.label, disabled: r.value !== 'EKIP_UYESI' && dolu(r.value) && 'Bu görevde başka biri var' }))}
                     />
                     <FormInput label="Planlanan Gün" type="number" min={0} value={form.planlananGun} onChange={e => setForm(f => ({ ...f, planlananGun: e.target.value }))} />
                     {!duzenlenen && <p className="text-xs text-slate-500">Eklenen kişiye bildirim gider.</p>}

@@ -41,7 +41,7 @@ export default function ImzaPenceresi({ belge, onAc, onKapat, onDegisti }: { bel
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="md" title={belge.imzalayabilir ? 'Belgeyi İmzala' : 'İmza Durumu'} altBaslik={belge.ad}
             footer={<ModalFooter
-                onCancel={onKapat} loading={mesgul} disabled={!sifre} {...(belge.imzalayabilir && { submitText: 'İmzala', onSubmit: imzala })}
+                onCancel={onKapat} loading={mesgul} disabled={!sifre && 'Şifrenizi yazın.'} {...(belge.imzalayabilir && { submitText: 'İmzala', onSubmit: imzala })}
                 extraLeft={<Button variant="secondary" leftIcon={<FileText size={16} />} isLoading={iniyor} onClick={ac}>Belgeyi İndir</Button>}
             />}
         >

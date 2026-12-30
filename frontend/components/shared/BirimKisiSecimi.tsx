@@ -23,12 +23,12 @@ export default function BirimKisiSecimi({ oku, value, onChange }: { oku: () => P
     return (
         <div className="space-y-4">
             <CustomSelect
-                label="Birim" required placeholder={birimler ? 'Birim seçin' : 'Birimler yükleniyor...'} value={value.birim} disabled={!birimler}
+                label="Birim" required placeholder={birimler ? 'Birim seçin' : 'Birimler yükleniyor...'} value={value.birim} bekle={!birimler}
                 onChange={v => onChange({ birim: String(v ?? ''), kisiId: null })}
-                options={sirali.map(b => ({ value: b.birim, label: b.birim, disabled: !b.kisiler.length, subtitle: b.kisiler.length ? undefined : 'Yanıt verecek kullanıcı tanımlı değil' }))}
+                options={sirali.map(b => ({ value: b.birim, label: b.birim, disabled: !b.kisiler.length && 'Yanıt verecek kullanıcı tanımlı değil' }))}
             />
             <CustomSelect
-                label="Sorumlu Kişi" value={value.kisiId ?? ''} disabled={!value.birim}
+                label="Sorumlu Kişi" value={value.kisiId ?? ''} disabled={!value.birim && 'Önce birim seçin.'}
                 onChange={v => onChange({ ...value, kisiId: v ? String(v) : null })}
                 options={[{ value: '', label: 'Birimin bütün yetkilileri' }, ...kisiler.map(k => ({ value: k.id, label: k.ad, subtitle: k.unvan ?? undefined }))]}
             />

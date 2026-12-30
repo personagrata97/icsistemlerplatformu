@@ -53,7 +53,7 @@ function AtamaPenceresi({ uyari, bekliyor, kapat, calistir }: PencereOzellikleri
     return (
         <Modal
             isOpen onClose={kapat} title="Birime Ata" altBaslik={uyari.kpi.aciklama} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Ata" loading={bekliyor} disabled={!secim.birim} onSubmit={() => calistir('BIRIME_ATA', () => riskApi.assignAlert(uyari.uyari_id, secim.birim, secim.kisiId))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Ata" loading={bekliyor} disabled={!secim.birim && 'Birim seçin.'} onSubmit={() => calistir('BIRIME_ATA', () => riskApi.assignAlert(uyari.uyari_id, secim.birim, secim.kisiId))} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Uyarı, birimin portalında açılır ve birimden yanıt istenir.</p>

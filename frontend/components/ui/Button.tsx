@@ -3,9 +3,15 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { useYetki } from '@/context/AuthContext';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 import type { YetkiKodu } from '@/lib/permission-codes';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> {
+    /** Düğme kapalıysa nedeni, üzerine gelince görünür */
+    disabled?: KapaliNeden;
+    /** Başka bir işlem sürerken kapalı */
+    bekle?: boolean;
     variant?: 'primary' | 'secondary' | 'danger' | 'danger-outline' | 'ghost' | 'outline' | 'success' | 'warning' | 'info' | 'view';
     size?: 'sm' | 'md' | 'lg';
     isLoading?: boolean;
@@ -25,6 +31,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     rightIcon,
     yetki,
     disabled,
+    bekle = false,
+    onClick,
     ...props
 }, ref) => {
     const yetkili = useYetki();
@@ -54,18 +62,25 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     const resolvedVariant = variants[variant] || variants.secondary;
     const resolvedSize = sizes[size] || sizes.md;
 
+    const mesgul = bekle || isLoading, kapali = !!disabled && !mesgul;
+    const siniflar = `${baseClasses} ${resolvedVariant} ${resolvedSize} ${className}`;
+
     return (
-        <button
-            ref={ref}
-            className={`${baseClasses} ${resolvedVariant} ${resolvedSize} ${className}`}
-            disabled={disabled || isLoading}
-            {...props}
-        >
-            {isLoading && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
-            {!isLoading && leftIcon && <span className="shrink-0">{leftIcon}</span>}
-            {children}
-            {!isLoading && rightIcon && <span className="shrink-0">{rightIcon}</span>}
-        </button>
+        <KapaliIpucu neden={!mesgul && disabled}>
+            <button
+                ref={ref}
+                {...props}
+                className={kapali ? `${siniflar.split(/\s+/).filter(c => !/^!?(hover|active):/.test(c)).join(' ')} cursor-not-allowed opacity-70` : siniflar}
+                disabled={mesgul}
+                aria-disabled={kapali || undefined}
+                onClick={kapali ? e => { e.preventDefault(); e.stopPropagation(); } : onClick}
+            >
+                {isLoading && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
+                {!isLoading && leftIcon && <span className="shrink-0">{leftIcon}</span>}
+                {children}
+                {!isLoading && rightIcon && <span className="shrink-0">{rightIcon}</span>}
+            </button>
+        </KapaliIpucu>
     );
 });
 

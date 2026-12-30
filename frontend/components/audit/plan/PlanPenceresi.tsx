@@ -61,7 +61,7 @@ export default function PlanPenceresi({ isOpen, onClose, onKaydedildi, plan, yil
         <Modal
             isOpen={isOpen} onClose={onClose} size="md" isBusy={bekliyor}
             title={plan ? 'Planı Düzenle' : 'Yeni Plan'} altBaslik={plan ? `${plan.title} · Sürüm ${plan.versionNo}` : undefined}
-            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText="Kaydet" loading={bekliyor} disabled={!plan && cokYillik && form.endYear <= form.startYear} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText="Kaydet" loading={bekliyor} disabled={!plan && cokYillik && form.endYear <= form.startYear && 'Bitiş yılı başlangıç yılından sonra olmalı.'} />}
         >
             <div className="space-y-4">
                 {!plan && (

@@ -11,6 +11,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { evrenApi, type EvrenBilgisi } from '@/lib/evren';
+import { eksikler, yazin } from '@/lib/kapali';
 
 interface Props { birim: EvrenBilgisi; bekliyor: boolean; onClose: () => void; onKaydet: (b: EvrenBilgisi) => void }
 
@@ -32,12 +33,12 @@ export default function EvrenPenceresi({ birim, bekliyor, onClose, onKaydet }: P
     return (
         <Modal
             isOpen onClose={onClose} title="Birimi Düzenle" altBaslik={birim.name} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={!b.name.trim() || !b.code.trim()} onSubmit={() => onKaydet(b)} />}
+            footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={eksikler(yazin(b.name, 'Adını'), yazin(b.code, 'Bulgu kısaltmasını'))} onSubmit={() => onKaydet(b)} />}
         >
             <div className="space-y-4">
                 {konu && (
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <FormInput label="Ad" required maxLength={200} value={b.name} disabled={!!b.orgUnitId} onChange={e => yaz({ name: e.target.value })} />
+                        <FormInput label="Ad" required maxLength={200} value={b.name} disabled={!!b.orgUnitId && 'Ad, organizasyondaki birimden gelir.'} onChange={e => yaz({ name: e.target.value })} />
                         <CustomSelect
                             label="Organizasyondaki Birim" isSearchable value={b.orgUnitId ?? ''} options={[{ value: '', label: 'Birime bağlı değil' }, ...baglanabilir]}
                             onChange={v => yaz({ orgUnitId: v ? String(v) : null, name: v ? baglanabilir.find(x => x.value === v)!.label : birim.name })}

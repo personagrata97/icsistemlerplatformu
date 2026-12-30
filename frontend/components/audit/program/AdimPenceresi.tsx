@@ -24,6 +24,7 @@ import { ADIM, ETKINLIK, programApi, TEST_SONUCU, type AdimIslemi, type AdimSonu
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { surecRiski } from '@/lib/evren';
 import { kimNeZaman } from '@/lib/format-utils';
+import { DEGISIKLIK_YOK, ONCE_KAYDEDIN } from '@/lib/kapali';
 
 const BASARILI: Record<AdimIslemi, string> = {
     GERI_CEK: 'Test adımı geri çekildi.',
@@ -118,7 +119,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                             onceki={akis => (
                                 <>
                                     <Button variant="secondary" onClick={onClose}>Kapat</Button>
-                                    {acik && <Button variant={akis.islemler.length ? 'secondary' : 'primary'} isLoading={bekliyor} disabled={!degisti} onClick={kaydet}>Kaydet</Button>}
+                                    {acik && <Button variant={akis.islemler.length ? 'secondary' : 'primary'} isLoading={bekliyor} disabled={!degisti && DEGISIKLIK_YOK} onClick={kaydet}>Kaydet</Button>}
                                 </>
                             )}
                         />
@@ -150,8 +151,8 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                         baslik="Sonuç"
                         sag={adim.status !== ADIM.PLANLANDI && (
                             <span className="flex gap-2">
-                                <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir('pdf')}>PDF İndir</Button>
-                                <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir('docx')}>Word İndir</Button>
+                                <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} disabled={degisti && ONCE_KAYDEDIN} onClick={() => indir('pdf')}>PDF İndir</Button>
+                                <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} disabled={degisti && ONCE_KAYDEDIN} onClick={() => indir('docx')}>Word İndir</Button>
                             </span>
                         )}
                     >
@@ -173,7 +174,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                                         onChange={v => setForm({ ...form, sampleId: (v as string) || null, sampleSize: orneklemler.find(o => o.id === v)?.sampleSize ?? null })}
                                     />
                                     <FormInput
-                                        label="Örneklem Büyüklüğü" type="number" min={0} disabled={Boolean(form.sampleId)} value={form.sampleSize ?? ''}
+                                        label="Örneklem Büyüklüğü" type="number" min={0} disabled={!!form.sampleId && 'Büyüklük, bağlı örneklemden gelir.'} value={form.sampleSize ?? ''}
                                         helperText={form.sampleId ? 'Bağlı örneklemden gelir' : undefined}
                                         onChange={e => setForm({ ...form, sampleSize: e.target.value === '' ? null : Number(e.target.value) })}
                                     />
@@ -217,7 +218,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                     {(sorunlu || adim.findings.length > 0) && (
                         <Bolum
                             baslik={`Bulgular (${adim.findings.length})`}
-                            sag={onBulguAc && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} disabled={degisti} onClick={() => onBulguAc(adim)}>Yeni Bulgu</Button>}
+                            sag={onBulguAc && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} disabled={degisti && ONCE_KAYDEDIN} onClick={() => onBulguAc(adim)}>Yeni Bulgu</Button>}
                         >
                             {adim.findings.length === 0 ? (
                                 <p className="text-sm text-slate-500">Bu testten henüz bulgu yazılmadı.</p>

@@ -8,6 +8,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { modulAdi, organizationApi, type YonetilenBirim } from '@/lib/organization-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Birimin pasife alınması; personeli, süren işleri ve modülleri seçilen birime geçer. */
 export default function BirimPasifPenceresi({ birim: b, birimler, onClose, onBitti }: { birim: YonetilenBirim; birimler: YonetilenBirim[]; onClose: () => void; onBitti: () => void }) {
@@ -33,7 +34,7 @@ export default function BirimPasifPenceresi({ birim: b, birimler, onClose, onBit
     return (
         <Modal
             isOpen onClose={onClose} size="md" title="Birimi Pasife Al" altBaslik={b.name} isBusy={suruyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Pasife Al" submitVariant="danger" loading={suruyor} disabled={gerekce.trim().length < 10 || (devirGerekir && !devirId)} onSubmit={uygula} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Pasife Al" submitVariant="danger" loading={suruyor} disabled={eksikler(devirGerekir && !devirId && 'Devralacak birimi seçin.', yazin(gerekce, 'Gerekçeyi', 10))} onSubmit={uygula} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">{devirGerekir ? `Seçeceğiniz birime geçecekler: ${gecenler}. Tamamlanmış kayıtlar ${b.name} adıyla kalır.` : 'Birim yeni kayıtlarda seçilemez, eski kayıtlarda adıyla kalır. İstenirse yeniden etkinleştirilir.'}</p>

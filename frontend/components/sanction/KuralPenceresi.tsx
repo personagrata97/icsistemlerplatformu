@@ -13,6 +13,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import type { AyarEtkisi, TaramaAyari } from '@/lib/yaptirim';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BIRIM: Record<string, string> = { PUAN: 'puan', GUN: 'gün', IS_GUNU: 'iş günü', AY: 'ay', ADET: 'adet', TL: 'TL' };
 export const kuralDegeri = (a: TaramaAyari, deger = a.deger) => (a.birim === 'METIN' ? deger || 'Girilmedi' : a.birim === 'EVET_HAYIR' ? (deger === '1' ? 'Açık' : 'Kapalı') : a.birim === 'YUZDE' ? `%${Number(deger).toLocaleString('tr-TR')}` : `${Number(deger).toLocaleString('tr-TR')} ${BIRIM[a.birim] ?? ''}`);
@@ -67,10 +68,10 @@ export default function KuralPenceresi({ kural: a, onClose, onDegisti }: { kural
             <Modal
                 isOpen onClose={onClose} title="Kural Değişikliği" altBaslik={a.ad} size="md" isBusy={!!suren && suren !== 'etki'}
                 footer={o.benim
-                    ? <ModalFooter onCancel={onClose} cancelText="Kapat" submitText="Geri Çek" loading={suren === 'geriCek'} disabled={!!suren} onSubmit={() => calistir('geriCek', () => sanctionApi.withdrawParameter(a.kod), 'Değişiklik geri çekildi.')} />
+                    ? <ModalFooter onCancel={onClose} cancelText="Kapat" submitText="Geri Çek" loading={suren === 'geriCek'} bekle={!!suren} onSubmit={() => calistir('geriCek', () => sanctionApi.withdrawParameter(a.kod), 'Değişiklik geri çekildi.')} />
                     : (
-                        <ModalFooter onCancel={onClose} submitText="Onayla" loading={suren === 'onayla'} disabled={!!suren} onSubmit={() => calistir('onayla', () => sanctionApi.approveParameter(a.kod), 'Değişiklik onaylandı.')}>
-                            <Button variant="secondary" isLoading={suren === 'geriCevir'} disabled={!!suren || gerekce.trim().length < EN_AZ} onClick={() => calistir('geriCevir', () => sanctionApi.rejectParameter(a.kod, gerekce.trim()), 'Değişiklik geri çevrildi.')}>Geri Çevir</Button>
+                        <ModalFooter onCancel={onClose} submitText="Onayla" loading={suren === 'onayla'} bekle={!!suren} onSubmit={() => calistir('onayla', () => sanctionApi.approveParameter(a.kod), 'Değişiklik onaylandı.')}>
+                            <Button variant="secondary" isLoading={suren === 'geriCevir'} bekle={!!suren} disabled={yazin(gerekce, 'Geri çevirme gerekçesini', EN_AZ)} onClick={() => calistir('geriCevir', () => sanctionApi.rejectParameter(a.kod, gerekce.trim()), 'Değişiklik geri çevrildi.')}>Geri Çevir</Button>
                         </ModalFooter>
                     )}
             >
@@ -84,10 +85,11 @@ export default function KuralPenceresi({ kural: a, onClose, onDegisti }: { kural
     }
 
     const ayni = deger.trim() === a.deger, bos = a.birim !== 'METIN' && !deger.trim();
+    const degerYok = bos ? 'Yeni değeri yazın.' : ayni && 'Değeri değiştirmediniz.';
     return (
         <Modal
             isOpen onClose={onClose} title="Kuralı Değiştir" altBaslik={a.ad} size="md" isBusy={!!suren} kaydedilmemis={!ayni}
-            footer={<ModalFooter onCancel={onClose} submitYetki="SANCTION:PARAM_EDIT" loading={suren === 'kaydet'} disabled={!!suren || bos || ayni || gerekce.trim().length < EN_AZ} onSubmit={() => calistir('kaydet', () => sanctionApi.proposeParameter(a.kod, deger.trim(), gerekce.trim()), (s: { onayda: boolean }) => (s.onayda ? 'Değişiklik onaya gönderildi.' : 'Kural değişti.'))} />}
+            footer={<ModalFooter onCancel={onClose} submitYetki="SANCTION:PARAM_EDIT" loading={suren === 'kaydet'} bekle={!!suren} disabled={eksikler(degerYok, yazin(gerekce, 'Gerekçeyi', EN_AZ))} onSubmit={() => calistir('kaydet', () => sanctionApi.proposeParameter(a.kod, deger.trim(), gerekce.trim()), (s: { onayda: boolean }) => (s.onayda ? 'Değişiklik onaya gönderildi.' : 'Kural değişti.'))} />}
         >
             <div className="space-y-4">
                 {a.aciklama && <p className="text-sm text-slate-600">{a.aciklama}</p>}
@@ -95,7 +97,7 @@ export default function KuralPenceresi({ kural: a, onClose, onDegisti }: { kural
                     ? <CustomSelect label="Değer" value={deger} onChange={v => setDeger(v as string)} options={[{ value: '1', label: 'Açık' }, { value: '0', label: 'Kapalı' }]} />
                     : a.birim === 'METIN' ? <FormInput label="Değer" maxLength={500} value={deger} onChange={e => setDeger(e.target.value)} helperText={a.varsayilan ? `İlk değer: ${a.varsayilan}` : undefined} />
                         : <FormInput label={`Değer (${BIRIM[a.birim] ?? ''})`} type="number" min={a.minVal ?? undefined} max={a.maxVal ?? undefined} value={deger} onChange={e => setDeger(e.target.value)} helperText={`${a.minVal?.toLocaleString('tr-TR')} ile ${a.maxVal?.toLocaleString('tr-TR')} arası. İlk değer: ${kuralDegeri(a, a.varsayilan)}`} />}
-                {olculur && <Button size="sm" variant="secondary" isLoading={suren === 'etki'} disabled={!!suren || ayni || bos} onClick={() => olc(deger.trim())}>Etkisini Göster</Button>}
+                {olculur && <Button size="sm" variant="secondary" isLoading={suren === 'etki'} bekle={!!suren} disabled={degerYok} onClick={() => olc(deger.trim())}>Etkisini Göster</Button>}
                 {etki?.deger === deger.trim() && etkiTablosu}
                 <FormTextarea label="Gerekçe" required rows={3} maxLength={1000} helperText={`En az ${EN_AZ} karakter`} value={gerekce} onChange={e => setGerekce(e.target.value)} />
             </div>

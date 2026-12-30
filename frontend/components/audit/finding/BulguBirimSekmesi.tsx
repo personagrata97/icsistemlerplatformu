@@ -20,6 +20,7 @@ import { belgeIndir } from '@/lib/belgeler';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { ITIRAZ_DURUMU, itirazBekliyor, SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { yazin } from '@/lib/kapali';
 
 interface Props {
     bulgu: Finding & { findingObjections?: Itiraz[] };
@@ -180,7 +181,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                                     <div className="flex items-center gap-2">
                                         <StatusBadge value={t.status} />
                                         {t.status === 'Beklemede' && t.requestorId === user?.id && yetkili('AUDIT:EDIT') && (
-                                            <Button size="sm" variant="secondary" disabled={bekliyor} onClick={() => talebiGeriCek(t.id)}>Geri Çek</Button>
+                                            <Button size="sm" variant="secondary" bekle={bekliyor} onClick={() => talebiGeriCek(t.id)}>Geri Çek</Button>
                                         )}
                                     </div>
                                 )}
@@ -205,7 +206,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                     {yetkili('AUDIT:EDIT') && !SONUCLANMIS.includes(bulgu.status) && (
                         <div className="space-y-2">
                             <FormTextarea label="Birime mesaj" rows={3} maxLength={4000} value={metin} onChange={e => setMetin(e.target.value)} helperText="Birim mesajı portaldaki bulgu kaydında görür." />
-                            <div className="flex justify-end"><Button size="sm" disabled={!metin.trim()} isLoading={bekliyor && !karar} onClick={gonder}>Gönder</Button></div>
+                            <div className="flex justify-end"><Button size="sm" disabled={yazin(metin, 'Mesajınızı')} isLoading={bekliyor && !karar} onClick={gonder}>Gönder</Button></div>
                         </div>
                     )}
                 </div>
@@ -222,7 +223,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                         <ModalFooter
                             onCancel={() => { setKarar(null); setNot(''); }} loading={bekliyor} onSubmit={kararVer}
                             submitText={karar.sonuc === 'Onaylandı' ? 'Onayla' : 'Reddet'} submitVariant={karar.sonuc === 'Onaylandı' ? 'primary' : 'danger'}
-                            disabled={karar.sonuc === 'Reddedildi' && !not.trim()}
+                            disabled={karar.sonuc === 'Reddedildi' && yazin(not, 'Ret gerekçesini')}
                         />
                     }
                 >

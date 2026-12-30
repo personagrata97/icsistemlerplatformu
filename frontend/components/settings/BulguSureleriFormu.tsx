@@ -50,7 +50,7 @@ export default function BulguSureleriFormu({ deger: f, onDegis }: { deger: Bulgu
         <>
             <SectionCard
                 title="Bulguyu Giderme Süreleri" subtitle="Tebliğden itibaren verilebilecek en uzun süre (gün). Aynı gün giderilecekse 0 yazın" icon={<Clock size={16} />} compact
-                actions={<Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} disabled={f.solutionCategories.length >= 15} onClick={ekle}>Kategori Ekle</Button>}
+                actions={<Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} disabled={f.solutionCategories.length >= 15 && 'En çok 15 kategori eklenebilir.'} onClick={ekle}>Kategori Ekle</Button>}
             >
                 <DataTable className="hidden md:block"
                     data={kategoriler} rowKey={k => String(k.sira)}
@@ -134,7 +134,7 @@ function Kademeler({ deger, onDegis }: { deger: GecikmeKademesi[]; onDegis: (k: 
     return (
         <SectionCard
             title="Gecikmenin Bildirilmesi" subtitle="Bulgu hâlâ sonuçlanmadıysa birimin dışında kime haber verileceği" icon={<BellRing size={16} />} compact
-            actions={<Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} disabled={deger.length >= 5} onClick={() => onDegis([...deger, { gun: Math.min(365, Math.max(0, ...deger.map(k => k.gun)) + 30), alici: 'UST_BIRIM' }])}>Kademe Ekle</Button>}
+            actions={<Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} disabled={deger.length >= 5 && 'En çok 5 kademe eklenebilir.'} onClick={() => onDegis([...deger, { gun: Math.min(365, Math.max(0, ...deger.map(k => k.gun)) + 30), alici: 'UST_BIRIM' }])}>Kademe Ekle</Button>}
         >
             {!deger.length && <p className="text-sm text-slate-500">Gecikme yalnızca bulgunun birimine hatırlatılır.</p>}
             <ul className="space-y-3">

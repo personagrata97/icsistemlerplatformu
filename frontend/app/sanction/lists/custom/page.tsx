@@ -19,6 +19,7 @@ import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import { KAYIT_TURU, KURUM_ICI_LISTE, type ListeKaydi } from '@/lib/yaptirim';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const TURLER = secenekler(KAYIT_TURU).filter(t => t.value !== 'DIGER');
 const BOS = { tur: 'GERCEK', adSoyad: '', kimlikNo: '', dogumTarihi: '', gerekce: '' };
@@ -75,7 +76,7 @@ export default function KurumIciListe() {
                 emptyIcon={Shield} emptyTitle="Listede kayıt yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kayıt"
             />
             {form && (
-                <Modal isOpen onClose={() => setForm(null)} title="Yeni Liste Kaydı" size="md" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={ekle} submitYetki="SANCTION:LIST_UPDATE" loading={kaydediliyor} disabled={form.adSoyad.trim().length < 3 || form.gerekce.trim().length < 10} />}>
+                <Modal isOpen onClose={() => setForm(null)} title="Yeni Liste Kaydı" size="md" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={ekle} submitYetki="SANCTION:LIST_UPDATE" loading={kaydediliyor} disabled={eksikler(yazin(form.adSoyad, form.tur === 'GERCEK' ? 'Ad soyadı' : 'Ünvanı', 3), yazin(form.gerekce, 'Gerekçeyi', 10))} />}>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <CustomSelect label="Tür" required value={form.tur} onChange={v => alan('tur', v as string)} options={TURLER} />
                         <FormInput label={form.tur === 'GERCEK' ? 'Ad soyad' : 'Ünvan'} required maxLength={200} value={form.adSoyad} onChange={e => alan('adSoyad', e.target.value)} />
@@ -86,7 +87,7 @@ export default function KurumIciListe() {
                 </Modal>
             )}
             {cikarilan && (
-                <Modal isOpen onClose={() => setCikarilan(null)} title="Listeden Çıkar" altBaslik={cikarilan.adSoyad} size="sm" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setCikarilan(null)} onSubmit={cikar} submitText="Çıkar" submitVariant="danger" loading={kaydediliyor} disabled={gerekce.trim().length < 10} />}>
+                <Modal isOpen onClose={() => setCikarilan(null)} title="Listeden Çıkar" altBaslik={cikarilan.adSoyad} size="sm" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setCikarilan(null)} onSubmit={cikar} submitText="Çıkar" submitVariant="danger" loading={kaydediliyor} disabled={yazin(gerekce, 'Gerekçeyi', 10)} />}>
                     <FormTextarea label="Gerekçe" required rows={3} maxLength={1000} value={gerekce} onChange={e => setGerekce(e.target.value)} />
                 </Modal>
             )}

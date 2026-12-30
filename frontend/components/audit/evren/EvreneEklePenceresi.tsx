@@ -13,6 +13,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { evrenApi } from '@/lib/evren';
+import { yazin } from '@/lib/kapali';
 
 type Birim = Awaited<ReturnType<typeof evrenApi.eklenebilir>>[number];
 type Tur = 'birim' | 'konu';
@@ -47,7 +48,7 @@ export default function EvreneEklePenceresi({ onClose, onEklendi }: { onClose: (
             footer={(
                 <ModalFooter
                     onCancel={onClose} submitText={tur === 'birim' && secili.size ? `${secili.size} Birimi Ekle` : 'Ekle'} loading={bekliyor} onSubmit={ekle}
-                    disabled={tur === 'birim' ? !secili.size : !konu.name.trim()}
+                    disabled={tur === 'birim' ? !secili.size && 'En az bir birim seçin.' : yazin(konu.name, 'Konunun adını')}
                 />
             )}
         >

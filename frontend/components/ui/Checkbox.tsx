@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Check, Minus } from 'lucide-react';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 
 interface CheckboxProps {
     id?: string;
@@ -7,7 +9,10 @@ interface CheckboxProps {
     indeterminate?: boolean;
     onChange: (checked: boolean) => void;
     label?: React.ReactNode;
-    disabled?: boolean;
+    /** Kapalıysa nedeni, üzerine gelince görünür */
+    disabled?: KapaliNeden;
+    /** Başka bir işlem sürerken kapalı */
+    bekle?: boolean;
     className?: string;
     required?: boolean;
     onClick?: (e: React.MouseEvent) => void;
@@ -19,11 +24,13 @@ export default function Checkbox({
     indeterminate = false,
     onChange,
     label,
-    disabled = false,
+    disabled: neden,
+    bekle = false,
     className = '',
     required = false,
     onClick
 }: CheckboxProps) {
+    const disabled = !!neden || bekle;
     const generatedId = React.useId();
     const inputId = id || generatedId;
     const inputRef = useRef<HTMLInputElement>(null);
@@ -40,7 +47,7 @@ export default function Checkbox({
     };
 
     return (
-        <label
+        <KapaliIpucu neden={neden}><label
             htmlFor={inputId}
             onClick={onClick}
             className={`inline-flex items-center gap-2.5 select-none ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className}`}
@@ -80,6 +87,6 @@ export default function Checkbox({
                     {required && <span className="text-red-500 ml-1">*</span>}
                 </span>
             )}
-        </label>
+        </label></KapaliIpucu>
     );
 }

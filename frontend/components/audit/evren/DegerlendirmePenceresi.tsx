@@ -16,6 +16,7 @@ import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { DEGISIMLER, DUZEYLER, ETKINLIKLER, evrenApi, SEVIYELER, type Degerlendirme, type Degisim, type Etkenler, type RiskPuani } from '@/lib/evren';
 import PuanDokumu from './PuanDokumu';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Seviyelerin karşılığı yazılıdır: aynı birime bakan iki müfettiş aynı seviyeyi seçsin. */
 const OLCUTLER = [
@@ -62,11 +63,12 @@ export default function DegerlendirmePenceresi({ birim, bekliyor, onClose, onKay
         return () => { guncel = false; clearTimeout(bekle); };
     }, [birim.id, tamam, maliEtki, suistimal, islemHacmi, karmasiklik, kritiklik, kontrolEtkinligi, calisanSayisi, degisim, showToast]);
 
-    const kaydedilir = tamam && (!elle || (!!d.elleSeviye && (d.elleGerekce?.trim().length ?? 0) >= 10));
+    const secilmeyen = OLCUTLER.filter(([alan]) => !d[alan]).length;
+    const eksik = eksikler(secilmeyen > 0 && `${secilmeyen} ölçüt daha seçilecek.`, elle && !d.elleSeviye && 'Risk seviyesini seçin.', elle && yazin(d.elleGerekce, 'Gerekçeyi', 10));
     return (
         <Modal
             isOpen onClose={onClose} title="Risk Değerlendirmesi" altBaslik={birim.name} size="2xl" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={!kaydedilir} onSubmit={() => onKaydet({ ...d, ...(!elle && { elleSeviye: null, elleGerekce: null }) })} />}
+            footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={eksik} onSubmit={() => onKaydet({ ...d, ...(!elle && { elleSeviye: null, elleGerekce: null }) })} />}
         >
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-8">
                 <div className="min-w-0 space-y-5">

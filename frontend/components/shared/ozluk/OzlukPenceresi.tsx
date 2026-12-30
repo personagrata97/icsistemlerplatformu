@@ -76,7 +76,8 @@ export default function OzlukPenceresi<T extends KisiselTur>({ tur, kayit, kisi,
     // Kişinin hangi birimde çalıştığı, sonradan o birimi denetleyip denetleyemeyeceğini belirler.
     const gorunen = alanlar.filter(a => a.ad !== 'previousDepartment' || form.type === 'Atama');
     const zorunlu = (a: AlanTanimi) => a.zorunlu || (a.tip === 'birim' && a.ad === 'department' && !!form.type && form.type !== 'Terfi') || (a.ad === 'endDate' && !bitissiz);
-    const eksik = gorunen.some(a => zorunlu(a) && !String(form[a.ad]).trim());
+    const bosAlanlar = gorunen.filter(a => zorunlu(a) && !String(form[a.ad]).trim()).map(a => a.etiket);
+    const eksik = bosAlanlar.length > 0 && `Şu alanları doldurun: ${bosAlanlar.join(', ')}`;
 
     const gonder = async () => {
         setMesgul(true);

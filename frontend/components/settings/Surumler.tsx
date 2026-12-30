@@ -19,6 +19,7 @@ import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { parametreApi, parametreleriOku, type Kapsam, type Surum, type SurumAyrintisi } from '@/lib/parametre-api';
 import { farkTablosu } from './ParametreKaydi';
+import { yazin } from '@/lib/kapali';
 
 const DURUMLAR: Record<Surum['status'], string> = { DRAFT: 'Onay Bekliyor', ACTIVE: 'Yürürlükte', ARCHIVED: 'Eski Sürüm', REJECTED: 'Geri Çevrildi' };
 type Karar = 'geriCevir' | 'geriDon';
@@ -52,7 +53,7 @@ function SurumPenceresi({ surum, onKapat, onDegisti }: { surum: Surum; onKapat: 
     const kapatAdi = ayrinti?.geriCekebilir ? 'Geri Çek' : 'Geri Çevir';
     const altlik = karar ? (
         <ModalFooter
-            onCancel={() => setKarar(null)} loading={isleniyor} disabled={gerekce.trim().length < 5}
+            onCancel={() => setKarar(null)} loading={isleniyor} disabled={yazin(gerekce, 'Gerekçeyi', 5)}
             submitText={karar === 'geriDon' ? 'Bu Sürüme Dön' : kapatAdi} submitVariant={karar === 'geriDon' ? 'primary' : 'danger'}
             onSubmit={() => (karar === 'geriDon'
                 ? yap(() => parametreApi.geriDon(surum.id, gerekce.trim()), `${surum.versionNumber}. sürümün değerleri yürürlüğe girdi.`)
@@ -64,7 +65,7 @@ function SurumPenceresi({ surum, onKapat, onDegisti }: { surum: Surum; onKapat: 
             submitText={ayrinti?.onaylayabilir ? 'Onayla' : undefined} onSubmit={ayrinti?.onaylayabilir ? () => yap(() => parametreApi.onayla(surum.id), 'Değişiklik yürürlüğe girdi.') : undefined}
             extraRight={ayrinti && (
                 <>
-                    {(ayrinti.onaylayabilir || ayrinti.geriCekebilir) && <Button variant="secondary" disabled={isleniyor} onClick={() => setKarar('geriCevir')}>{kapatAdi}</Button>}
+                    {(ayrinti.onaylayabilir || ayrinti.geriCekebilir) && <Button variant="secondary" bekle={isleniyor} onClick={() => setKarar('geriCevir')}>{kapatAdi}</Button>}
                     {ayrinti.donuste.length > 0 && <Button variant="secondary" onClick={() => setKarar('geriDon')}>Bu Sürüme Dön</Button>}
                 </>
             )}

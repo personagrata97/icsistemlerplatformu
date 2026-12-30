@@ -17,6 +17,7 @@ import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu, kimNeZaman } from '@/lib/format-utils';
 import { KAGIT_DOSYALARI, ekTuruAdi, kagitApi, type Kagit, type KagitIslemi } from '@/lib/kagit-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BASARILI: Record<KagitIslemi, string> = {
     YENI_SURUM: 'Yeni sürüm yüklendi.', DUZENLEMEYE_AL: 'Çalışma kâğıdı düzenlemenize ayrıldı.', DUZENLEMEYI_BIRAK: 'Düzenleme bırakıldı.', GOZDEN_GECIR: 'Çalışma kâğıdı gözden geçirildi.',
@@ -28,9 +29,9 @@ function SurumPenceresi({ kagit, bekliyor, onClose, onYukle }: { kagit: Kagit; b
     const [not, setNot] = useState('');
     return (
         <Modal isOpen onClose={onClose} title="Yeni Sürüm Yükle" altBaslik={kagit.baslik} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Yükle" loading={bekliyor} disabled={!dosya || !not.trim()} onSubmit={() => dosya && onYukle(dosya, not.trim())} />}>
+            footer={<ModalFooter onCancel={onClose} submitText="Yükle" loading={bekliyor} disabled={eksikler(!dosya && 'Dosya seçin.', yazin(not, 'Neyin değiştiğini'))} onSubmit={() => dosya && onYukle(dosya, not.trim())} />}>
             <div className="space-y-5">
-                <FileUpload label="Dosya" multiple={false} maxSizeMB={50} accept={KAGIT_DOSYALARI} onFileSelect={d => setDosya(d?.[0] ?? null)} />
+                <FileUpload label="Dosya" required multiple={false} maxSizeMB={50} accept={KAGIT_DOSYALARI} onFileSelect={d => setDosya(d?.[0] ?? null)} />
                 <FormTextarea label="Ne Değişti?" required rows={3} maxLength={1000} value={not} onChange={e => setNot(e.target.value)} />
             </div>
         </Modal>

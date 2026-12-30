@@ -43,7 +43,7 @@ export default function YeniRaporPenceresi({ onClose, onHazir }: { onClose: () =
     return (
         <Modal
             isOpen onClose={onClose} title="Yeni Rapor" size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={hazirla} submitText="Hazırla" submitYetki="AUDIT:PERIOD_REPORT" loading={bekliyor} disabled={!secilen} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={hazirla} submitText="Hazırla" submitYetki="AUDIT:PERIOD_REPORT" loading={bekliyor} disabled={!secilen && 'Rapor türünü seçin.'} />}
         >
             <div className="space-y-5">
                 <CustomSelect
@@ -51,8 +51,8 @@ export default function YeniRaporPenceresi({ onClose, onHazir }: { onClose: () =
                     options={(secenekler?.turler ?? []).map(t => ({ value: t.kod, label: t.ad, subtitle: t.aciklama }))}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <CustomSelect label="Yıl" value={secilen?.donem === 'GUN' ? '' : yil} onChange={v => yilSec(v as string)} disabled={secilen?.donem === 'GUN'} placeholder="Bugünkü durum" options={(secenekler?.yillar ?? [buYil]).map(y => ({ value: String(y), label: String(y) }))} />
-                    <CustomSelect label="Dönem" value={secilen && secilen.donem !== 'DONEM' ? '' : ceyrek || 'YIL'} onChange={v => setCeyrek(v === 'YIL' ? '' : v as string)} disabled={!!secilen && secilen.donem !== 'DONEM'} placeholder={secilen?.donem === 'GUN' ? 'Bugünkü durum' : 'Yılın tamamı'} options={[{ value: 'YIL', label: 'Yılın tamamı' }, ...ceyrekler.map(c => ({ value: String(c), label: `${c}. Çeyrek` }))]} />
+                    <CustomSelect label="Yıl" value={secilen?.donem === 'GUN' ? '' : yil} onChange={v => yilSec(v as string)} disabled={secilen?.donem === 'GUN' && 'Bu rapor bugünkü durumu gösterir, dönem seçilmez.'} placeholder="Bugünkü durum" options={(secenekler?.yillar ?? [buYil]).map(y => ({ value: String(y), label: String(y) }))} />
+                    <CustomSelect label="Dönem" value={secilen && secilen.donem !== 'DONEM' ? '' : ceyrek || 'YIL'} onChange={v => setCeyrek(v === 'YIL' ? '' : v as string)} disabled={!!secilen && secilen.donem !== 'DONEM' && (secilen.donem === 'GUN' ? 'Bu rapor bugünkü durumu gösterir, dönem seçilmez.' : 'Bu rapor yılın tamamı için hazırlanır.')} placeholder={secilen?.donem === 'GUN' ? 'Bugünkü durum' : 'Yılın tamamı'} options={[{ value: 'YIL', label: 'Yılın tamamı' }, ...ceyrekler.map(c => ({ value: String(c), label: `${c}. Çeyrek` }))]} />
                 </div>
                 <FormTextarea label="Yönetici Özeti" rows={7} maxLength={10000} value={ozet} onChange={e => setOzet(e.target.value)} placeholder="Dönemin sonucu, öne çıkan bulgular ve yönetimden beklenen karar" helperText="Yazılırsa raporun ilk bölümü olur." />
             </div>

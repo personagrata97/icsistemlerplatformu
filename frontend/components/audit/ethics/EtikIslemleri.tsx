@@ -16,6 +16,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { ETIK_DURUMU, etikApi, type EtikAdayi, type EtikDetayi, type EtikIslemi, type EtikKisisi } from '@/lib/etik-api';
 import { kimNeZaman } from '@/lib/format-utils';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
+import { DEGISIKLIK_YOK, eksikler, yazin } from '@/lib/kapali';
 
 const BASARILI: Record<EtikIslemi, string> = {
     ATA: 'Bildirim incelemeye verildi.', ATAMAYI_DEGISTIR: 'İnceleyen kişi değiştirildi.', BEYAN_VER: 'Beyanınız kaydedildi.', SONUC_SUN: 'Sonuç onaya sunuldu.', SONUCU_GERI_CEK: 'Sonuç geri çekildi.', INCELEMEDEN_KAPAT: 'Kapatma onaya sunuldu.',
@@ -65,7 +66,7 @@ function AtamaPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     const adaylar = useOkunan<EtikAdayi[]>(() => etikApi.adaylar(v.id), 'İnceleyebilecek kişiler okunamadı.')?.filter(k => k.id !== v.assignee?.id);
     const [a, setA] = useState({ kisiId: '', oncelik: '', gerekce: '', adiGecenler: v.adiGecenler ?? '' });
     const adlar = a.adiGecenler.trim(), adlarAcik = v.islemler.some(i => i.islem === 'BILGI_DUZENLE');
-    const eksik = !a.kisiId || (degisim ? a.gerekce.trim().length < 10 : !a.oncelik);
+    const eksik = eksikler(!a.kisiId && 'İnceleyecek kişiyi seçin.', degisim ? yazin(a.gerekce, 'Gerekçeyi', 10) : !a.oncelik && 'Öncelik seçin.');
     return (
         <Modal
             isOpen onClose={kapat} title={degisim ? 'İnceleyeni Değiştir' : 'İnceleyecek Kişiyi Seç'} altBaslik={etikAdi(v)} size="md" isBusy={bekliyor}
@@ -79,7 +80,7 @@ function AtamaPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
                 {adaylar?.every(k => k.engel) && <Alert variant="warning" title="Bildirimi inceleyebilecek başka kimse yok." description="Etik bildirim inceleme yetkisi, Ayarlar bölümündeki Roller ekranından verilir." />}
                 <CustomSelect
                     label="İnceleyecek Kişi" required showSearch placeholder="Kişi seçin" value={a.kisiId} onChange={x => setA({ ...a, kisiId: x as string })}
-                    options={(adaylar ?? []).map(k => ({ value: k.id, label: k.displayName, disabled: !!k.engel, subtitle: k.engel ?? [k.title, k.acikIs ? `İncelediği ${k.acikIs} bildirim var` : 'İncelediği bildirim yok'].filter(Boolean).join(' · ') }))}
+                    options={(adaylar ?? []).map(k => ({ value: k.id, label: k.displayName, disabled: k.engel, subtitle: [k.title, k.acikIs ? `İncelediği ${k.acikIs} bildirim var` : 'İncelediği bildirim yok'].filter(Boolean).join(' · ') }))}
                 />
                 {degisim
                     ? <FormTextarea label="Gerekçe" required rows={3} maxLength={4000} helperText="En az 10 karakter" value={a.gerekce} onChange={e => setA({ ...a, gerekce: e.target.value })} />
@@ -97,7 +98,7 @@ function BeyanPenceresi({ v, bekliyor, kapat, calistir, onCatisma }: Pencere & {
     return (
         <Modal
             isOpen onClose={kapat} title="Çıkar Çatışması Beyanı" altBaslik={etikAdi(v)} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Beyan Ver" loading={bekliyor} disabled={!b.secim || (catisma && b.aciklama.trim().length < 10)} onSubmit={() => calistir('BEYAN_VER', async () => {
+            footer={<ModalFooter onCancel={kapat} submitText="Beyan Ver" loading={bekliyor} disabled={eksikler(!b.secim && 'Çıkar çatışmanız olup olmadığını seçin.', catisma && yazin(b.aciklama, 'Açıklamayı', 10))} onSubmit={() => calistir('BEYAN_VER', async () => {
                 await etikApi.beyan(v.id, { catisma, ...(catisma && { aciklama: b.aciklama.trim() }) });
                 if (catisma) onCatisma();
             })} />}
@@ -124,7 +125,7 @@ function SonucPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     const onceki = v.sonuc && v.sonuclar.includes(v.sonuc.ad) ? v.sonuc : null;
     const [s, setS] = useState({ sonuc: onceki?.ad ?? '', ozet: onceki?.ozet ?? '', disiplin: onceki ? onceki.disiplin.oneri ?? 'YOK' : '', aciklama: onceki?.disiplin.aciklama ?? '', denetimler: v.denetimler.map(d => d.id), bulguId: v.bulgu?.id ?? '' });
     const dogru = s.sonuc.includes('Doğrulandı'), onerisiz = s.disiplin === 'YOK';
-    const eksik = !s.sonuc || s.ozet.trim().length < 50 || (dogru && (!s.disiplin || (onerisiz && s.aciklama.trim().length < 20)));
+    const eksik = eksikler(!s.sonuc && 'İnceleme sonucunu seçin.', yazin(s.ozet, 'İnceleme özetini', 50), dogru && !s.disiplin && 'Disiplin önerisini seçin.', dogru && onerisiz && yazin(s.aciklama, 'Öneri yapmama nedenini', 20));
     return (
         <Modal
             isOpen onClose={kapat} title="Sonucu Onaya Sun" altBaslik={etikAdi(v)} size="lg" isBusy={bekliyor}
@@ -156,7 +157,7 @@ function IncelenmemePenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="İncelemeden Kapat" altBaslik={etikAdi(v)} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Onaya Sun" loading={bekliyor} disabled={!k.neden || k.aciklama.trim().length < 20} onSubmit={() => calistir('INCELEMEDEN_KAPAT', () => etikApi.incelemedenKapat(v.id, { neden: k.neden, aciklama: k.aciklama.trim() }))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Onaya Sun" loading={bekliyor} disabled={eksikler(!k.neden && 'Neden seçin.', yazin(k.aciklama, 'Açıklamayı', 20))} onSubmit={() => calistir('INCELEMEDEN_KAPAT', () => etikApi.incelemedenKapat(v.id, { neden: k.neden, aciklama: k.aciklama.trim() }))} />}
         >
             <div className="space-y-4">
                 <CustomSelect label="Neden" required placeholder="Neden seçin" value={k.neden} onChange={x => setK({ ...k, neden: x as string })} options={secenekler(v.nedenler)} />
@@ -182,7 +183,7 @@ function KapatmaPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="Bildirimi Kapat" altBaslik={etikAdi(v)} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Bildirimi Kapat" loading={bekliyor} disabled={zorunlu && yanit.trim().length < 20} onSubmit={() => calistir('KAPAT', () => etikApi.kapat(v.id, yanit.trim() || undefined))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Bildirimi Kapat" loading={bekliyor} disabled={zorunlu && yazin(yanit, 'Bildirim sahibine yanıtı', 20)} onSubmit={() => calistir('KAPAT', () => etikApi.kapat(v.id, yanit.trim() || undefined))} />}
         >
             <div className="space-y-4">
                 {s && (
@@ -207,7 +208,7 @@ function BilgiPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="Konu ve Önceliği Düzenle" altBaslik={etikAdi(v)} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={!b.konu || (degisti && b.gerekce.trim().length < 10)} onSubmit={() => calistir('BILGI_DUZENLE', () => etikApi.bilgi(v.id, { konu: b.konu, oncelik: b.oncelik, adiGecenler: b.adiGecenler.trim() || undefined, gerekce: b.gerekce.trim() || undefined }))} />}
+            footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={eksikler(!b.konu && 'Konu seçin.', degisti && yazin(b.gerekce, 'Öncelik değişikliğinin gerekçesini', 10))} onSubmit={() => calistir('BILGI_DUZENLE', () => etikApi.bilgi(v.id, { konu: b.konu, oncelik: b.oncelik, adiGecenler: b.adiGecenler.trim() || undefined, gerekce: b.gerekce.trim() || undefined }))} />}
         >
             <div className="space-y-4">
                 <CustomSelect label="Konu" required value={b.konu} onChange={x => setB({ ...b, konu: x as string })} options={secimler(konular, v.type)} />
@@ -228,7 +229,7 @@ function GizlemePenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="Göremeyecek Kişileri Seç" altBaslik={etikAdi(v)} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={!yetkililer || ayni || gerekce.trim().length < 10} onSubmit={() => calistir('GIZLE', () => etikApi.gizle(v.id, { kisiler, gerekce: gerekce.trim() }))} />}
+            footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={eksikler(ayni && DEGISIKLIK_YOK, yazin(gerekce, 'Gerekçeyi', 10))} onSubmit={() => calistir('GIZLE', () => etikApi.gizle(v.id, { kisiler, gerekce: gerekce.trim() }))} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Bildirimde adı geçen etik yetkilileri kendiliğinden seçilir. Tarif edilen ya da çıkar çatışması olan kişileri siz ekleyin. Aynı adı taşıyan başka biri seçilmişse listeden çıkarın.</p>

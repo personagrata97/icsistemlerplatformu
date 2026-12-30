@@ -17,6 +17,7 @@ import { gunu } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
 import { KARAR_ADI, vakaApi, type FormTanimi, type VakaDetayi, type VakaIslemi, type VakaKarari } from '@/lib/vaka-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BASARILI: Record<VakaIslemi, string> = {
     BILGI_DUZENLE: 'Bilgiler güncellendi.', ONER: 'Öneriniz karar verecek yetkiliye iletildi.', ONERIYI_GERI_CEK: 'Öneri geri çekildi.', IADE_ET: 'Vaka incelemeye iade edildi.', KARAR_VER: 'Karar kaydedildi.', TAMAMLA: 'Bildirim dosyası tamamlandı.',
@@ -74,7 +75,7 @@ function OneriPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="Karar Öner" altBaslik={`${v.no} ${v.konu}`} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Karara Sun" loading={bekliyor} disabled={!o.oneri || !o.supheTarihi || o.gerekce.trim().length < 20} onSubmit={() => calistir('ONER', () => vakaApi.oner(v.id, { ...o, oneri: o.oneri as VakaKarari, gerekce: o.gerekce.trim() }))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Karara Sun" loading={bekliyor} disabled={eksikler(!o.oneri && 'Önerinizi seçin.', !o.supheTarihi && 'Şüphenin oluştuğu günü seçin.', yazin(o.gerekce, 'Gerekçeyi', 20))} onSubmit={() => calistir('ONER', () => vakaApi.oner(v.id, { ...o, oneri: o.oneri as VakaKarari, gerekce: o.gerekce.trim() }))} />}
         >
             <div className="space-y-4">
                 <RadioGroup name="oneri" label="Öneri" value={o.oneri} onChange={x => setO({ ...o, oneri: x as VakaKarari })} options={kararSecenekleri} />
@@ -95,7 +96,7 @@ function KararPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="Karar Ver" altBaslik={`${v.no} ${v.konu}`} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Kararı Kaydet" loading={bekliyor} disabled={!k.karar || k.gerekce.trim().length < 20} onSubmit={() => calistir('KARAR_VER', () => vakaApi.karar(v.id, { karar: k.karar as VakaKarari, gerekce: k.gerekce.trim() }))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Kararı Kaydet" loading={bekliyor} disabled={eksikler(!k.karar && 'Kararınızı seçin.', yazin(k.gerekce, 'Gerekçeyi', 20))} onSubmit={() => calistir('KARAR_VER', () => vakaApi.karar(v.id, { karar: k.karar as VakaKarari, gerekce: k.gerekce.trim() }))} />}
         >
             <div className="space-y-4">
                 {oneri && (
@@ -117,7 +118,7 @@ function BilgiPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
     return (
         <Modal
             isOpen onClose={kapat} title="Bilgileri Düzenle" altBaslik={v.no} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={b.konu.trim().length < 3} onSubmit={() => calistir('BILGI_DUZENLE', () => vakaApi.bilgi(v.id, { konu: b.konu.trim(), sorumluId: b.sorumluId || null, supheTarihi: b.supheTarihi || null, tipler: b.tipler }))} />}
+            footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={yazin(b.konu, 'Kişiyi ya da kuruluşu', 3)} onSubmit={() => calistir('BILGI_DUZENLE', () => vakaApi.bilgi(v.id, { konu: b.konu.trim(), sorumluId: b.sorumluId || null, supheTarihi: b.supheTarihi || null, tipler: b.tipler }))} />}
         >
             <div className="space-y-4">
                 {incelemede && !v.musteriId && <FormInput label="Kişi ya da Kuruluş" required maxLength={200} value={b.konu} onChange={e => setB({ ...b, konu: e.target.value })} />}
@@ -132,7 +133,7 @@ function BilgiPenceresi({ v, bekliyor, kapat, calistir }: Pencere) {
 function BildirimPenceresi({ v, duzeltme = false, bekliyor, kapat, calistir }: Pencere & { duzeltme?: boolean }) {
     const [b, setB] = useState({ tarih: v.bildirimTarihi ? gunu(v.bildirimTarihi) : gunu(new Date()), bildirimNo: v.bildirimNo ?? '', gerekce: '' });
     const [alindi, setAlindi] = useState<File | null>(null);
-    const eksik = !b.tarih || !b.bildirimNo.trim() || (duzeltme ? b.gerekce.trim().length < 10 : !alindi);
+    const eksik = eksikler(!b.tarih && 'Bildirim tarihini seçin.', yazin(b.bildirimNo, 'MASAK kayıt numarasını'), duzeltme ? yazin(b.gerekce, 'Düzeltme gerekçesini', 10) : !alindi && 'Alındı belgesini yükleyin.');
     return (
         <Modal
             isOpen onClose={kapat} title={duzeltme ? 'Bildirim Bilgilerini Düzelt' : 'Bildirimi Kaydet'} altBaslik={`${v.no} ${v.konu}`} size="md" isBusy={bekliyor}
@@ -144,7 +145,7 @@ function BildirimPenceresi({ v, duzeltme = false, bekliyor, kapat, calistir }: P
                     <DatePicker label="Bildirim Tarihi" required value={b.tarih} onChange={tarih => setB({ ...b, tarih })} />
                     <FormInput label="MASAK Kayıt No" required maxLength={60} value={b.bildirimNo} onChange={e => setB({ ...b, bildirimNo: e.target.value })} />
                 </div>
-                <FileUpload label={duzeltme ? 'Yeni Alındı Belgesi' : 'Alındı Belgesi *'} description={duzeltme ? 'Değişmeyecekse boş bırakın. Yenisini yüklerseniz eskisi vakanın belgelerinde saklanır' : 'PDF ya da görsel, en fazla 25 MB'} accept=".pdf,.png,.jpg,.jpeg" maxSizeMB={25} multiple={false} onFileSelect={d => setAlindi(d?.[0] ?? null)} />
+                <FileUpload label={duzeltme ? 'Yeni Alındı Belgesi' : 'Alındı Belgesi'} required={!duzeltme} description={duzeltme ? 'Değişmeyecekse boş bırakın. Yenisini yüklerseniz eskisi vakanın belgelerinde saklanır' : 'PDF ya da görsel, en fazla 25 MB'} accept=".pdf,.png,.jpg,.jpeg" maxSizeMB={25} multiple={false} onFileSelect={d => setAlindi(d?.[0] ?? null)} />
                 {duzeltme && <FormTextarea label="Düzeltme Gerekçesi" required rows={3} maxLength={1000} helperText="En az 10 karakter" value={b.gerekce} onChange={e => setB({ ...b, gerekce: e.target.value })} />}
             </div>
         </Modal>

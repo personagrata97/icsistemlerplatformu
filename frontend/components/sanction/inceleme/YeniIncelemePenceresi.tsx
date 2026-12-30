@@ -10,6 +10,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { incelemeApi, NEDEN, type IncelemeNedeni } from '@/lib/inceleme-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Müşteri listesinden açılırsa müşteri bellidir; değilse numarası yazılır. */
 export default function YeniIncelemePenceresi({ musteri, onClose, onAcildi }: { musteri?: { no: string; ad: string }; onClose: () => void; onAcildi: (id: string) => void }) {
@@ -30,7 +31,7 @@ export default function YeniIncelemePenceresi({ musteri, onClose, onAcildi }: { 
     return (
         <Modal
             isOpen onClose={onClose} title="Yeni İnceleme" altBaslik={musteri?.ad} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={ac} submitText="İncelemeyi Aç" loading={bekliyor} disabled={!b.musteriNo.trim() || !b.neden || b.aciklama.trim().length < 10} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={ac} submitText="İncelemeyi Aç" loading={bekliyor} disabled={eksikler(yazin(b.musteriNo, 'Müşteri numarasını'), !b.neden && 'Neden seçin.', yazin(b.aciklama, 'Açıklamayı', 10))} />}
         >
             <div className="space-y-4">
                 {!musteri && <FormInput label="Müşteri No" required maxLength={60} value={b.musteriNo} onChange={e => setB({ ...b, musteriNo: e.target.value })} />}

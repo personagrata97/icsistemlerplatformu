@@ -18,6 +18,7 @@ import { belgeIndir } from '@/lib/belgeler';
 import { BELGE_TURLERI, EGITIM, egitimApi, KATILIM_BEKLIYOR, type EgitimAyrintisi as Ayrinti } from '@/lib/egitim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, kimNeZaman } from '@/lib/format-utils';
+import { yazin } from '@/lib/kapali';
 
 const ya = (adlar: string[]) => adlar.join(' ya da ') || null;
 /** Yönetici kaydı kendisi girdiyse onay, kayıtla aynı andadır. */
@@ -70,15 +71,15 @@ export default function EgitimAyrintisi({ kisi, id, onKapat, onDegisti }: { kisi
     const karar = (k: 'ONAYLA' | 'REDDET', ileti: string) => yap(() => egitimApi.karar(kisi, id, k, metin), ileti);
     const altlik = !e ? null : e.kararVerebilir ? (
         <ModalFooter onCancel={onKapat} submitText={talep ? 'Onayla' : 'Katılımı Onayla'} onSubmit={() => karar('ONAYLA', talep ? 'Eğitim talebi onaylandı.' : 'Katılım onaylandı.')} loading={mesgul}>
-            <Button variant="danger" disabled={mesgul || uzunluk < 10} onClick={() => karar('REDDET', talep ? 'Eğitim talebi reddedildi.' : 'Katılım reddedildi.')}>Reddet</Button>
+            <Button variant="danger" bekle={mesgul} disabled={yazin(metin, 'Ret nedenini nota', 10)} onClick={() => karar('REDDET', talep ? 'Eğitim talebi reddedildi.' : 'Katılım reddedildi.')}>Reddet</Button>
         </ModalFooter>
     ) : e.katilimBildirebilir ? (
         <ModalFooter
-            onCancel={onKapat} submitText="Bildir" loading={mesgul} disabled={!katildi || (katildi === 'EVET' ? !belge && uzunluk < 20 : !uzunluk)}
+            onCancel={onKapat} submitText="Bildir" loading={mesgul} disabled={!katildi ? 'Eğitime katılıp katılmadığınızı seçin.' : katildi === 'HAYIR' ? yazin(metin, 'Katılmama nedeninizi') : !belge && uzunluk < 20 && 'Katılım belgesini yükleyin ya da neden belge olmadığını yazın (en az 20 karakter).'}
             onSubmit={() => yap(() => egitimApi.katilim(id, katildi === 'EVET', metin.trim(), katildi === 'EVET' ? belge : undefined), katildi === 'EVET' ? 'Katılımınız bildirildi.' : 'Eğitime katılmadığınız kaydedildi.')}
         />
     ) : e.geriAlabilir ? (
-        <ModalFooter onCancel={onKapat} cancelText={geriAl ? undefined : 'Kapat'} submitText="Onayı Geri Al" submitVariant={geriAl ? 'danger' : 'secondary'} disabled={geriAl && uzunluk < 10} loading={mesgul} onSubmit={() => (geriAl ? karar('REDDET', 'Katılım onayı geri alındı.') : setGeriAl(true))} />
+        <ModalFooter onCancel={onKapat} cancelText={geriAl ? undefined : 'Kapat'} submitText="Onayı Geri Al" submitVariant={geriAl ? 'danger' : 'secondary'} disabled={geriAl && yazin(metin, 'Gerekçeyi', 10)} loading={mesgul} onSubmit={() => (geriAl ? karar('REDDET', 'Katılım onayı geri alındı.') : setGeriAl(true))} />
     ) : <ModalFooter onCancel={onKapat} cancelText="Kapat" />;
 
     return (

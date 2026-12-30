@@ -10,6 +10,7 @@ import RadioGroup from '@/components/ui/RadioGroup';
 import { gunu } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { akisApi, type AkisAyari, type AkisDetayi, type AkisFarki } from '@/lib/is-akisi-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const EN_AZ_GEREKCE = 10;
 
@@ -37,7 +38,7 @@ export default function AkisKaydiPenceresi({ akis, ayar, onizleme, onKapat, onKa
     return (
         <Modal
             isOpen onClose={onKapat} title="Değişiklikleri Kaydet" altBaslik={akis.ad} size="lg" isBusy={isleniyor} kaydedilmemis={!!gerekce.trim()}
-            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} submitText={onizleme.dogrudan ? 'Kaydet' : 'Onaya Gönder'} loading={isleniyor} disabled={gerekce.trim().length < EN_AZ_GEREKCE || gun < bugun} />}
+            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} submitText={onizleme.dogrudan ? 'Kaydet' : 'Onaya Gönder'} loading={isleniyor} disabled={eksikler(yazin(gerekce, 'Gerekçeyi', EN_AZ_GEREKCE), gun < bugun && 'Yürürlük tarihi bugünden önce olamaz.')} />}
         >
             <div className="space-y-5">
                 {farkTablosu(onizleme.farklar)}

@@ -10,6 +10,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { parametreApi, parametreleriOku, type ParametreDegisikligi, type ParametreFarki } from '@/lib/parametre-api';
+import { yazin } from '@/lib/kapali';
 
 export const farkTablosu = (farklar: Pick<ParametreFarki, 'ad' | 'eski' | 'yeni'>[]) => <ChangeTable changes={farklar.map(f => ({ alan: f.ad, once: f.eski, sonra: f.yeni }))} />;
 
@@ -38,7 +39,7 @@ export function ParametreKaydiPenceresi({ degisiklik, onizleme, kaynak, onKapat,
     return (
         <Modal
             isOpen onClose={onKapat} title="Değişiklikleri Kaydet" size="lg" isBusy={isleniyor}
-            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} submitText={onizleme.dogrudan ? 'Kaydet' : 'Onaya Gönder'} loading={isleniyor} disabled={gerekce.trim().length < 5} />}
+            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} submitText={onizleme.dogrudan ? 'Kaydet' : 'Onaya Gönder'} loading={isleniyor} disabled={yazin(gerekce, 'Gerekçeyi', 5)} />}
         >
             <div className="space-y-4">
                 {farkTablosu(onizleme.farklar)}

@@ -9,6 +9,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { programApi, type AdimGirdisi, type CalismaProgrami, type ProgramAdimi } from '@/lib/calisma-programi';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { yazin } from '@/lib/kapali';
 
 export type Gorevli = { value: string; label: string; subtitle?: string };
 
@@ -47,7 +48,7 @@ export function ProgramModal({ auditId, program, ...p }: PencereProps & { auditI
     return (
         <Modal
             isOpen size="md" isBusy={bekliyor} onClose={p.onClose} title={program ? 'Programı Düzenle' : 'Yeni Program'} altBaslik={program?.baslik}
-            footer={<ModalFooter onCancel={p.onClose} submitText="Kaydet" loading={bekliyor} disabled={!form.baslik.trim()} onSubmit={gonder} />}
+            footer={<ModalFooter onCancel={p.onClose} submitText="Kaydet" loading={bekliyor} disabled={yazin(form.baslik, 'Program başlığını')} onSubmit={gonder} />}
         >
             <div className="space-y-4">
                 <FormInput label="Program Başlığı" required maxLength={300} placeholder="Tahsisat ve teslimat işlemleri" value={form.baslik} onChange={e => setForm({ ...form, baslik: e.target.value })} />
@@ -76,7 +77,7 @@ export function AdimModal({ program, adim, ...p }: PencereProps & { program: Cal
     return (
         <Modal
             isOpen size="lg" isBusy={bekliyor} onClose={p.onClose} title={adim ? 'Test Adımını Düzenle' : 'Yeni Test Adımı'} altBaslik={program.baslik}
-            footer={<ModalFooter onCancel={p.onClose} submitText="Kaydet" loading={bekliyor} disabled={!form.title.trim()} onSubmit={gonder} />}
+            footer={<ModalFooter onCancel={p.onClose} submitText="Kaydet" loading={bekliyor} disabled={yazin(form.title, 'Test adımını')} onSubmit={gonder} />}
         >
             <div className="space-y-4">
                 <FormInput label="Test Adımı" required maxLength={500} placeholder="Teslimat komitesi kararlarının onay limitleriyle uyumu" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />

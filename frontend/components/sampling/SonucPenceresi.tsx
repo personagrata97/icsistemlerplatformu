@@ -6,6 +6,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { orneklemApi, type OrneklemDetayi, type OrneklemIslemi } from '@/lib/orneklem-api';
 import { kanaatAdi, KANAATLER } from '@/lib/sampling';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Müfettişin kanaati. Hesaplanan sonuç seçili gelir; farklı kanaat gerekçe ister. */
 export default function SonucPenceresi({ orneklem: o, bekliyor, kapat, calistir }: { orneklem: OrneklemDetayi } & Pick<AkisPenceresi<OrneklemIslemi, { islemler: OrneklemDetayi['islemler'] }>, 'bekliyor' | 'kapat' | 'calistir'>) {
@@ -17,7 +18,7 @@ export default function SonucPenceresi({ orneklem: o, bekliyor, kapat, calistir 
     return (
         <Modal
             isOpen onClose={kapat} title="Örneklem Sonucu" altBaslik={o.title} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} onSubmit={() => calistir('SONUCU_KAYDET', () => orneklemApi.sonuc(o.id, kanaat, metin.trim()))} loading={bekliyor} disabled={!kanaat || (gerekceli && metin.trim().length < 20)} />}
+            footer={<ModalFooter onCancel={kapat} onSubmit={() => calistir('SONUCU_KAYDET', () => orneklemApi.sonuc(o.id, kanaat, metin.trim()))} loading={bekliyor} disabled={eksikler(!kanaat && 'Kanaatinizi seçin.', gerekceli && yazin(metin, 'Değerlendirmenizi', 20))} />}
         >
             <div className="space-y-4">
                 <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700">{cumle}</p>

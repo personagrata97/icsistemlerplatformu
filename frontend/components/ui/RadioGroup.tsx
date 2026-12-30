@@ -1,11 +1,13 @@
 import React, { useId } from 'react';
 import FieldLabel from './FieldLabel';
+import type { KapaliNeden } from '@/lib/kapali';
 
 export interface RadioOption {
     value: string;
     label: React.ReactNode;
     description?: React.ReactNode;
-    disabled?: boolean;
+    /** Seçenek kapalıysa nedeni, açıklamanın yerine yazar */
+    disabled?: KapaliNeden;
 }
 
 interface RadioGroupProps {
@@ -38,8 +40,8 @@ export default function RadioGroup({
                 {options.map((option) => (
                     <label
                         key={option.value}
-                        className={`flex items-start gap-3 cursor-pointer select-none ${kart ? `rounded-xl border ${kart === 3 ? 'p-3' : 'p-3.5'} transition-colors ${value === option.value ? 'border-primary bg-primary/5' : 'border-slate-200 bg-white hover:border-slate-300'}` : ''} ${
-                            option.disabled ? 'opacity-50 cursor-not-allowed' : ''
+                        className={`flex items-start gap-3 select-none ${kart ? `rounded-xl border ${kart === 3 ? 'p-3' : 'p-3.5'} transition-colors ${value === option.value ? 'border-primary bg-primary/5' : 'border-slate-200 bg-white hover:border-slate-300'}` : ''} ${
+                            option.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
                         }`}
                     >
                         <input
@@ -48,13 +50,13 @@ export default function RadioGroup({
                             value={option.value}
                             checked={value === option.value}
                             onChange={() => !option.disabled && onChange(option.value)}
-                            disabled={option.disabled}
+                            disabled={!!option.disabled}
                             className="mt-0.5 h-4 w-4 shrink-0 cursor-[inherit] accent-primary"
                         />
                         <div className="flex flex-col">
-                            <span className="text-sm font-medium text-slate-900">{option.label}</span>
-                            {option.description && (
-                                <div className="text-xs text-slate-500">{option.description}</div>
+                            <span className={`text-sm font-medium ${option.disabled ? 'text-slate-500' : 'text-slate-900'}`}>{option.label}</span>
+                            {(option.disabled || option.description) && (
+                                <div className="text-xs text-slate-500">{option.disabled || option.description}</div>
                             )}
                         </div>
                     </label>

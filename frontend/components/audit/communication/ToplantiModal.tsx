@@ -10,6 +10,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import { useToast } from '@/components/Toast';
 import { auditApi, type DenetimToplantisi } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 export const TOPLANTI_TURLERI: Record<string, string> = { OPENING: 'Açılış Toplantısı', INTERIM: 'Ara Toplantı', CLOSING: 'Kapanış Toplantısı' };
 
@@ -62,7 +63,7 @@ export default function ToplantiModal({ audit, toplanti, onerilen, eksik, onClos
     return (
         <Modal
             isOpen size="lg" isBusy={bekliyor} onClose={onClose} title={toplanti ? 'Toplantıyı Düzenle' : 'Yeni Toplantı'} altBaslik={audit.title}
-            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText={davet && davetDegisti ? 'Kaydet ve Davet Gönder' : 'Kaydet'} loading={bekliyor} disabled={!!gecersizAdres || !form.title.trim() || !form.gun || !/^([01]\d|2[0-3]):[0-5]\d$/.test(form.saat) || (gerceklesti && !form.minutes.trim())} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText={davet && davetDegisti ? 'Kaydet ve Davet Gönder' : 'Kaydet'} loading={bekliyor} disabled={eksikler(!form.gun && 'Tarih seçin.', !/^([01]\d|2[0-3]):[0-5]\d$/.test(form.saat) && 'Saati 14:30 biçiminde yazın.', yazin(form.title, 'Toplantının başlığını'), gecersizAdres && 'Davetliler arasında hatalı yazılmış e-posta adresi var.', gerceklesti && yazin(form.minutes, 'Görüşülenleri ve kararları'))} />}
         >
             <div className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

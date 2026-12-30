@@ -19,7 +19,7 @@ export default function TebligPenceresi({ id, ad, bekliyor, kapat, calistir }: {
     return (
         <Modal
             isOpen onClose={kapat} title="Bulguyu Tebliğ Et" altBaslik={ad} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Tebliğ Et" loading={bekliyor} disabled={!bilgi || yanitlayanYok} onSubmit={() => calistir('TEBLIG_ET', () => auditApi.notifyFinding(id))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Tebliğ Et" loading={bekliyor} disabled={yanitlayanYok && 'Birimde yanıt verebilecek kullanıcı yok.'} bekle={!bilgi} onSubmit={() => calistir('TEBLIG_ET', () => auditApi.notifyFinding(id))} />}
         >
             {hata ? <Alert variant="error" title={hata} /> : !bilgi ? <LoadingState message="Birimin bilgileri yükleniyor..." /> : (
                 <div className="space-y-4">

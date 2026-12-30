@@ -14,6 +14,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { kontrolApi } from '@/lib/control-api';
 import type { EksiklikDetayi, EksiklikIslemi } from '@/lib/kontrol';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BASARILI: Record<EksiklikIslemi, string> = {
     DUZENLE: 'Eksiklik güncellendi.', SIL: 'Eksiklik silindi.', BIRIME_GONDER: 'Eksiklik birime gönderildi.', DUZELTMEYE_AL: 'Eksiklik düzeltilmek üzere geri alındı.', SURE_DEGISTIR: 'Son yanıt tarihi değiştirildi ve birime bildirildi.',
@@ -69,7 +70,7 @@ function GondermePenceresi({ eksiklik: e, bekliyor, kapat, calistir }: Pencere) 
     return (
         <Modal
             isOpen onClose={kapat} title="Birime Gönder" altBaslik={`${e.code} ${e.title}`} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Gönder" loading={bekliyor} disabled={!secim.birim || !sonYanit} onSubmit={() => calistir('BIRIME_GONDER', () => kontrolApi.birimeGonder(e.id, { ...secim, sonYanit }))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Gönder" loading={bekliyor} disabled={eksikler(!secim.birim && 'Birim seçin.', !sonYanit && 'Son yanıt tarihini seçin.')} onSubmit={() => calistir('BIRIME_GONDER', () => kontrolApi.birimeGonder(e.id, { ...secim, sonYanit }))} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Birim eksikliği kendi ekranında görür, görüşünü ve aksiyon planını yazar.</p>
@@ -85,7 +86,7 @@ function KararPenceresi({ eksiklik: e, islem, bekliyor, kapat, calistir }: Pence
     return (
         <Modal
             isOpen onClose={kapat} title={islem === 'KARARI_DUZELT' ? 'Kararı Düzelt' : 'Üst Yönetim Kararı'} altBaslik={`${e.code} ${e.title}`} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={kapat} submitText="Kaydet" loading={bekliyor} disabled={!k.makam.trim() || !k.tarih || k.gerekce.trim().length < 10} onSubmit={() => calistir(islem, () => kontrolApi.kararGir(e.id, k))} />}
+            footer={<ModalFooter onCancel={kapat} submitText="Kaydet" loading={bekliyor} disabled={eksikler(yazin(k.makam, 'Kararı vereni'), !k.tarih && 'Karar tarihini seçin.', yazin(k.gerekce, 'Gerekçeyi', 10))} onSubmit={() => calistir(islem, () => kontrolApi.kararGir(e.id, k))} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Üst yönetim aksiyon alınmasına karar verdiyse girin, eksiklik aksiyon takibine geçer. Riskin kabulünü birim kendi ekranından ister.</p>

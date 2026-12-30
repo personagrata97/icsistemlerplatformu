@@ -20,6 +20,7 @@ import YilSecici from '@/components/ui/YilSecici';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { takvimApi, type Tatil, type TatilGirdisi } from '@/lib/takvim-api';
 import useListe from '@/hooks/useListe';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const TURLER = ['Ulusal', 'Dini', 'İdari İzin'].map(t => ({ value: t, label: t === 'Dini' ? 'Dini bayram' : t === 'Ulusal' ? 'Ulusal bayram ve genel tatil' : 'İdari izin' }));
 const turAdi = (tur: string) => TURLER.find(t => t.value === tur)?.label ?? tur;
@@ -120,7 +121,7 @@ export default function ResmiTatillerSayfasi() {
                             onCancel={() => setForm(null)}
                             submitText="Kaydet"
                             loading={isleniyor}
-                            disabled={!form.tarih || form.ad.trim().length < 2}
+                            disabled={eksikler(!form.tarih && 'Tarih seçin.', yazin(form.ad, 'Tatilin adını', 2))}
                             onSubmit={() => uygula(() => takvimApi.kaydet(form), form.id ? 'Tatil güncellendi.' : 'Tatil eklendi.')}
                         />
                     }

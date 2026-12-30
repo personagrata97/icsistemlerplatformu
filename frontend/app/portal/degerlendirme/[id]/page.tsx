@@ -19,6 +19,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { PUANLAR, riskSeviyesi, SONUC_ADI } from '@/lib/kontrol';
 import { portalApi, type PortalDegerlendirmeDetayi, type PortalDegerlendirmeSatiri } from '@/lib/portal-api';
+import { DEGISIKLIK_YOK } from '@/lib/kapali';
 
 const tamam = (s: PortalDegerlendirmeSatiri) => !!s.rating && !!s.likelihood && !!s.impact && (s.rating === 'ETKIN' || !!s.justification?.trim());
 
@@ -109,8 +110,8 @@ export default function PortalDegerlendirmeSayfasi() {
                 <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-4 shadow-lg">
                     <p className="text-sm text-slate-600">{satirlar.length} kontrolden {biten} tanesi tamamlandı</p>
                     <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" disabled={!degisti || bekliyor} onClick={() => kaydet(false)}>Taslak Kaydet</Button>
-                        <Button disabled={biten < satirlar.length || bekliyor} onClick={() => setOnay(true)}>Gönder</Button>
+                        <Button variant="secondary" bekle={bekliyor} disabled={!degisti && DEGISIKLIK_YOK} onClick={() => kaydet(false)}>Taslak Kaydet</Button>
+                        <Button bekle={bekliyor} disabled={biten < satirlar.length && `${satirlar.length - biten} kontrol daha yanıtlanacak.`} onClick={() => setOnay(true)}>Gönder</Button>
                     </div>
                 </div>
             )}

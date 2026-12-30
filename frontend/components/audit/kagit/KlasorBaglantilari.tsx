@@ -15,6 +15,7 @@ import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
 import { klasorApi, type DenetimKlasoru, type KlasorBilgisi, type KlasorListesi } from '@/lib/yazisma-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Tarayıcı ağ klasörünü açamaz, o yüzden adresi kopyalanır. Kurumun https adresi yeni sekmede açılır. */
 const webAdresi = (adres: string) => adres.startsWith('https://');
@@ -78,7 +79,7 @@ export default function KlasorBaglantilari({ denetimId, onDegisti }: { denetimId
             {form && (
                 <Modal
                     isOpen size="md" isBusy={bekliyor} onClose={() => setForm(null)} title={form.id ? 'Klasör Bağlantısını Düzenle' : 'Klasör Bağlantısı Ekle'}
-                    footer={<ModalFooter onCancel={() => setForm(null)} loading={bekliyor} disabled={!form.ad.trim() || !form.adres.trim()} onSubmit={() => yap(() => klasorApi.kaydet(denetimId, form.id, { ad: form.ad, adres: form.adres, aciklama: form.aciklama }), 'Klasör bağlantısı kaydedildi.')} />}
+                    footer={<ModalFooter onCancel={() => setForm(null)} loading={bekliyor} disabled={eksikler(yazin(form.ad, 'Klasör adını'), yazin(form.adres, 'Klasör adresini'))} onSubmit={() => yap(() => klasorApi.kaydet(denetimId, form.id, { ad: form.ad, adres: form.adres, aciklama: form.aciklama }), 'Klasör bağlantısı kaydedildi.')} />}
                 >
                     <div className="space-y-4">
                         <FormInput label="Klasör Adı" required maxLength={200} placeholder="Şube kasa kayıtları" value={form.ad} onChange={e => setForm({ ...form, ad: e.target.value })} />

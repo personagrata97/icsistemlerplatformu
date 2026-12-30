@@ -8,6 +8,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { listeApi, type ListeDetayi, type Secenek } from '@/lib/listeler-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Bir seçim listesine seçenek ekleme ve düzenleme */
 export default function SecenekPenceresi({ liste, secenek: s, ad, onClose, onKaydedildi }: { liste: ListeDetayi; secenek?: Secenek; ad?: string; onClose: () => void; onKaydedildi: () => void }) {
@@ -30,7 +31,7 @@ export default function SecenekPenceresi({ liste, secenek: s, ad, onClose, onKay
     return (
         <Modal
             isOpen size="md" onClose={onClose} title={s ? 'Seçeneği Düzenle' : 'Yeni Seçenek'} altBaslik={s ? s.ad : liste.ad} isBusy={suruyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={suruyor} disabled={yeniAd.length < 2 || (kisaltmaGerekli && form.kisaltma.trim().length < 2)} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={suruyor} disabled={eksikler(yazin(yeniAd, 'Adını', 2), kisaltmaGerekli && yazin(form.kisaltma, 'Numara kısaltmasını', 2))} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 <FormInput label="Ad" required maxLength={100} value={form.ad} onChange={e => yaz({ ad: e.target.value })} helperText={s && s.kayit > 0 && yeniAd !== s.ad ? `Bu seçeneği taşıyan ${s.kayit.toLocaleString('tr-TR')} kayıtta da değişir.` : undefined} />

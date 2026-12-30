@@ -11,6 +11,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { EFOR, eforApi, saatYaz, type EforlaPersonel, type EforModulu } from '@/lib/efor-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Personelin seçilen aydaki eforu. Yönetici bekleyen kayıtları onaylar ya da düzeltilmesi için geri gönderir. */
 export default function EforKarari({ modul, kisi, donem, onKapat, onDegisti }: { modul: EforModulu; kisi: EforlaPersonel; donem: string; onKapat: () => void; onDegisti: () => void }) {
@@ -38,8 +39,8 @@ export default function EforKarari({ modul, kisi, donem, onKapat, onDegisti }: {
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="2xl" title={`${donem} Eforu`} altBaslik={kisi.displayName}
             footer={kararli ? (
-                <ModalFooter onCancel={onKapat} submitText={`Onayla (${secilen.size})`} onSubmit={() => kararVer(EFOR.ONAYLI)} loading={mesgul} disabled={!secilen.size}>
-                    <Button variant="secondary" disabled={mesgul || !secilen.size || !gerekce.trim()} onClick={() => kararVer(EFOR.REVIZYON)}>Revizyon İste</Button>
+                <ModalFooter onCancel={onKapat} submitText={`Onayla (${secilen.size})`} onSubmit={() => kararVer(EFOR.ONAYLI)} loading={mesgul} disabled={!secilen.size && 'En az bir kayıt seçin.'}>
+                    <Button variant="secondary" bekle={mesgul} disabled={eksikler(!secilen.size && 'En az bir kayıt seçin.', yazin(gerekce, 'Neyin düzeltileceğini nota'))} onClick={() => kararVer(EFOR.REVIZYON)}>Revizyon İste</Button>
                 </ModalFooter>
             ) : <ModalFooter onCancel={onKapat} />}
         >

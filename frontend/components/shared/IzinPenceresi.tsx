@@ -12,6 +12,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { izinApi, type Izin, type IzinGirisi, type IzinModulu, type IzinOnizleme } from '@/lib/izin-api';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
+import { eksikler } from '@/lib/kapali';
 
 interface IzinPenceresiProps {
     /** Düzenlenen izin; yeni kayıtta verilmez */
@@ -59,7 +60,7 @@ export default function IzinPenceresi({ izin, kisi, talep, vekiller, kaydet, onK
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="md" title={izin ? 'İzni Düzenle' : talep ? 'İzin Talebi' : 'Yeni İzin'} altBaslik={kisi}
-            footer={<ModalFooter onCancel={onKapat} onSubmit={gonder} submitText={talep ? 'Gönder' : 'Kaydet'} loading={mesgul} disabled={!form.type || !form.startDate || !form.endDate || !!hata} />}
+            footer={<ModalFooter onCancel={onKapat} onSubmit={gonder} submitText={talep ? 'Gönder' : 'Kaydet'} loading={mesgul} disabled={eksikler(!form.type && 'İzin türünü seçin.', !form.startDate && 'Başlangıç tarihini seçin.', !form.endDate && 'Bitiş tarihini seçin.', hata)} />}
         >
             <div className="space-y-4">
                 <CustomSelect label="İzin Türü" required value={form.type} onChange={v => yaz({ type: String(v) })} options={secimler(turler, izin?.type)} placeholder="Tür seçin" />

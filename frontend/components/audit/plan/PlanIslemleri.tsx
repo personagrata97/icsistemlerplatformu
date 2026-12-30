@@ -10,6 +10,7 @@ import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { planApi, type PlanAkisi, type PlanDetayi, type PlanIslemi } from '@/lib/denetim-plani';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BASARILI: Record<PlanIslemi, string> = {
     SIL: 'Plan silindi.',
@@ -54,7 +55,7 @@ export default function PlanIslemleri({ plan, onDegisti, onDuzenle }: { plan: Pl
                     isOpen onClose={kapat} title="Onayla" altBaslik={kayit} size="md" isBusy={bekliyor}
                     footer={
                         <ModalFooter
-                            onCancel={kapat} submitText="Onayla" loading={bekliyor} disabled={!kararNo.trim() || !kararTarihi}
+                            onCancel={kapat} submitText="Onayla" loading={bekliyor} disabled={eksikler(yazin(kararNo, 'Karar numarasını'), !kararTarihi && 'Karar tarihini seçin.')}
                             onSubmit={() => calistir('ONAYLA', () => planApi.islem(plan.id, { islem: 'ONAYLA', kararNo: kararNo.trim(), kararTarihi }))}
                         />
                     }

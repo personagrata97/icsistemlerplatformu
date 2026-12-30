@@ -8,6 +8,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { yazin } from '@/lib/kapali';
 
 /** Özgeçmiş kişisel bilgi içerir; hangi amaçla alındığı işlem kaydına yazılır. */
 export default function OzgecmisPenceresi({ kisi, kisiAdi, onKapat }: { kisi: string; kisiAdi: string; onKapat: () => void }) {
@@ -24,13 +25,13 @@ export default function OzgecmisPenceresi({ kisi, kisiAdi, onKapat }: { kisi: st
             setMesgul(null);
         }
     };
-    const eksik = amac.trim().length < 3;
+    const eksik = yazin(amac, 'Özgeçmişi ne için aldığınızı', 3);
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={!!mesgul} size="md" title="Özgeçmiş İndir" altBaslik={kisiAdi}
             footer={(
-                <ModalFooter onCancel={onKapat} submitText="PDF İndir" onSubmit={() => indir('pdf')} loading={mesgul === 'pdf'} disabled={eksik || !!mesgul}>
-                    <Button variant="secondary" isLoading={mesgul === 'docx'} disabled={eksik || !!mesgul} onClick={() => indir('docx')}>Word İndir</Button>
+                <ModalFooter onCancel={onKapat} submitText="PDF İndir" onSubmit={() => indir('pdf')} loading={mesgul === 'pdf'} bekle={!!mesgul} disabled={eksik}>
+                    <Button variant="secondary" isLoading={mesgul === 'docx'} bekle={!!mesgul} disabled={eksik} onClick={() => indir('docx')}>Word İndir</Button>
                 </ModalFooter>
             )}
         >

@@ -57,7 +57,7 @@ export default function BildirimDosyasi({ tanim, dosya, sorunlar, olgular, degis
                 {degistir
                     ? <CustomSelect
                         label={`Kategoriler (en çok ${tanim.enCokKategori})`} isMulti showSearch value={dosya.kategoriler} onChange={x => degistir({ ...dosya, kategoriler: (x as string[]).slice(0, tanim.enCokKategori) })}
-                        options={tanim.kategoriler.map(k => ({ value: k.kod, label: `${k.kod} ${k.ad}`, disabled: dosya.kategoriler.length >= tanim.enCokKategori && !dosya.kategoriler.includes(k.kod) }))}
+                        options={tanim.kategoriler.map(k => ({ value: k.kod, label: `${k.kod} ${k.ad}`, disabled: dosya.kategoriler.length >= tanim.enCokKategori && !dosya.kategoriler.includes(k.kod) && `En çok ${tanim.enCokKategori} kategori seçilebilir` }))}
                     />
                     : dosya.kategoriler.map(k => <Deger key={k} ad={k} deger={tanim.kategoriler.find(x => x.kod === k)?.ad ?? k} />)}
             </Bolum>
@@ -65,7 +65,7 @@ export default function BildirimDosyasi({ tanim, dosya, sorunlar, olgular, degis
                 harf="G" ad="Şüphenin Açıklaması" sorunlar={sorunlar.filter(s => s.bolum === 'aciklama')}
                 dugme={degistir && olgular && (
                     <Tooltip content="Sözleşmeleri ve uyarıları açıklamanın sonuna ekler. Değerlendirmeyi siz yazarsınız."><span>
-                        <Button size="sm" variant="secondary" leftIcon={<ListPlus size={14} />} disabled={dosya.aciklama.includes(olgular)} onClick={() => degistir({ ...dosya, aciklama: [dosya.aciklama.trim(), olgular].filter(Boolean).join('\n\n') })}>Kayıtlardaki Bilgileri Ekle</Button>
+                        <Button size="sm" variant="secondary" leftIcon={<ListPlus size={14} />} disabled={dosya.aciklama.includes(olgular) && 'Bu bilgiler açıklamada var.'} onClick={() => degistir({ ...dosya, aciklama: [dosya.aciklama.trim(), olgular].filter(Boolean).join('\n\n') })}>Kayıtlardaki Bilgileri Ekle</Button>
                     </span></Tooltip>
                 )}
             >

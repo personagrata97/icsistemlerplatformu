@@ -36,7 +36,7 @@ export default function ControlPickerModal({ birimId, haricIds, altBaslik, onClo
     return (
         <Modal
             isOpen onClose={onClose} title="Kontrol Ekle" altBaslik={altBaslik} size="2xl"
-            footer={<ModalFooter onCancel={onClose} submitText={secili.size ? `${secili.size} Kontrolü Ekle` : 'Ekle'} disabled={!secili.size} onSubmit={() => { onEkle([...secili]); onClose(); }} />}
+            footer={<ModalFooter onCancel={onClose} submitText={secili.size ? `${secili.size} Kontrolü Ekle` : 'Ekle'} disabled={!secili.size && 'En az bir kontrol seçin.'} onSubmit={() => { onEkle([...secili]); onClose(); }} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">Seçtiğiniz her kontrol için bir test adımı açılır. Listede olmayan kontrolü <Link href={`/audit/universe/${birimId}?tab=surecler`} className="font-semibold text-primary hover:underline">birimin sayfasından</Link> ekleyebilirsiniz.</p>

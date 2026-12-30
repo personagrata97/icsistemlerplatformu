@@ -11,6 +11,7 @@ import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { EksiklikBilgisi } from '@/lib/kontrol';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Yürürlükteki kontrollerden seçim */
 export function KontrolSecimi({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -19,7 +20,7 @@ export function KontrolSecimi({ value, onChange }: { value: string; onChange: (i
     useEffect(() => {
         kontrolApi.yururluktekiler().then(l => setKontroller(l.map(k => ({ value: k.id, label: `${k.code} ${k.title}`, subtitle: k.department })))).catch(e => showToast(getUserErrorMessage(e, 'Kontroller okunamadı.'), 'error'));
     }, [showToast]);
-    return <CustomSelect label="Kontrol" required showSearch placeholder={kontroller ? 'Kontrol seçin' : 'Kontroller yükleniyor...'} disabled={!kontroller} value={value} onChange={v => onChange(String(v))} options={kontroller ?? []} />;
+    return <CustomSelect label="Kontrol" required showSearch placeholder={kontroller ? 'Kontrol seçin' : 'Kontroller yükleniyor...'} bekle={!kontroller} value={value} onChange={v => onChange(String(v))} options={kontroller ?? []} />;
 }
 
 interface EksiklikFormPenceresiProps {
@@ -42,7 +43,7 @@ export default function EksiklikFormPenceresi({ altBaslik, ilk, controlId, duzen
     return (
         <Modal
             isOpen onClose={onClose} title={duzenleme ? 'Eksikliği Düzenle' : 'Yeni Eksiklik'} altBaslik={altBaslik} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={!e.title.trim() || !e.description.trim() || !e.severity || (secilecek && !kontrol)} onSubmit={() => onKaydet(e, kontrol)} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={eksikler(secilecek && !kontrol && 'Kontrol seçin.', yazin(e.title, 'Başlığı'), !e.severity && 'Risk seviyesini seçin.', yazin(e.description, 'Tespiti'))} onSubmit={() => onKaydet(e, kontrol)} />}
         >
             <div className="space-y-4">
                 {secilecek && <KontrolSecimi value={kontrol} onChange={setKontrol} />}

@@ -14,6 +14,7 @@ import { gunu } from '@/lib/alanlar';
 import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
 import { CALISMA_LISTESI, eforApi, type Efor, type EforDenetimi, type EforModulu } from '@/lib/efor-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { eksikler } from '@/lib/kapali';
 
 interface EforPenceresiProps {
     modul: EforModulu;
@@ -60,7 +61,7 @@ export default function EforPenceresi({ modul, efor, denetimler, denetim, onKapa
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="md" title={efor ? 'Eforu Düzenle' : 'Yeni Efor'} altBaslik={denetim?.title}
-            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} loading={mesgul} disabled={!form.date || !form.activityType || !(saat > 0 && saat <= 24)} />}
+            footer={<ModalFooter onCancel={onKapat} onSubmit={kaydet} loading={mesgul} disabled={eksikler(!form.activityType && 'Çalışma türünü seçin.', !form.date && 'Tarih seçin.', !(saat > 0 && saat <= 24) && 'Süreyi saat olarak yazın (en çok 24).')} />}
         >
             <div className="space-y-4">
                 {efor?.managerNote && <Alert variant="warning" title="Yönetici notu" description={efor.managerNote} />}
@@ -70,7 +71,7 @@ export default function EforPenceresi({ modul, efor, denetimler, denetim, onKapa
                 />
                 {modul === 'audit' && !denetim && (
                     <CustomSelect
-                        label="Denetim" value={gorevDisi ? '' : form.auditId} onChange={v => yaz({ auditId: String(v) })} disabled={gorevDisi}
+                        label="Denetim" value={gorevDisi ? '' : form.auditId} onChange={v => yaz({ auditId: String(v) })} disabled={gorevDisi && 'Bu çalışma türü bir denetime bağlanmaz.'}
                         options={[{ value: '', label: 'Denetime bağlı değil' }, ...secenekler.map(d => ({ value: d.id, label: d.title, subtitle: d.auditCode ?? undefined }))]}
                     />
                 )}

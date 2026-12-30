@@ -9,6 +9,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { IZIN, izinApi, izinBekliyor, type Izin, type IzinEtkisi } from '@/lib/izin-api';
+import { yazin } from '@/lib/kapali';
 
 /** Yöneticinin izin talebini değerlendirdiği pencere: aşama, kişinin o tarihlerdeki işleri ve ekipte izinli olanlar. Onaylı izin buradan iptal edilir. */
 export default function IzinKarari({ izin, kisi, onKapat, onDegisti }: { izin: Izin; kisi: string; onKapat: () => void; onDegisti: () => void }) {
@@ -37,9 +38,9 @@ export default function IzinKarari({ izin, kisi, onKapat, onDegisti }: { izin: I
             isOpen onClose={onKapat} isBusy={mesgul} size="lg" title={bekliyor ? 'İzin Talebi' : 'İzin'} altBaslik={kisi}
             footer={bitti ? <ModalFooter onCancel={onKapat} cancelText="Kapat" /> : bekliyor ? (
                 <ModalFooter onCancel={onKapat} submitText="Onayla" onSubmit={() => kararVer(IZIN.ONAYLI, 'İzin onaylandı.')} loading={mesgul}>
-                    <Button variant="danger" disabled={mesgul || !gerekce.trim()} onClick={() => kararVer(IZIN.RET, 'İzin talebi reddedildi.')}>Reddet</Button>
+                    <Button variant="danger" bekle={mesgul} disabled={yazin(gerekce, 'Ret nedenini nota')} onClick={() => kararVer(IZIN.RET, 'İzin talebi reddedildi.')}>Reddet</Button>
                 </ModalFooter>
-            ) : <ModalFooter onCancel={onKapat} submitText="İzni İptal Et" submitVariant="danger" onSubmit={() => kararVer(IZIN.IPTAL, 'İzin iptal edildi.')} loading={mesgul} disabled={!gerekce.trim()} />}
+            ) : <ModalFooter onCancel={onKapat} submitText="İzni İptal Et" submitVariant="danger" onSubmit={() => kararVer(IZIN.IPTAL, 'İzin iptal edildi.')} loading={mesgul} disabled={yazin(gerekce, 'İptal gerekçesini')} />}
         >
             <div className="space-y-4">
                 <IzinAyrintisi izin={izin} sahibi={kisi} onaylayanlar={etki?.onaylayanlar ?? []} />

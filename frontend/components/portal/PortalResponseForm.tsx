@@ -16,6 +16,7 @@ import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { AksiyonGirdisi } from '@/lib/aksiyon';
 import { Gorus, KatilmamaNoktasi, portalApi, PortalDetayi } from '@/lib/portal-api';
+import { eksikler } from '@/lib/kapali';
 
 interface Props {
     kayit: PortalDetayi;
@@ -45,12 +46,16 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
     const kismen = gorus === 'KISMEN_KATILIYOR';
     // Risk uyarısında aksiyon, yanıttan sonra ayrıca eklenir.
     const aksiyonIster = !olcum && gorus !== '' && gorus !== 'KATILMIYOR';
-    const aksiyonlarTamam = aksiyonlar.every(a => a.tanim.trim() && a.termin && a.sorumlu?.trim());
     const aciklamaEnAz = gorus === 'KATILMIYOR' ? EN_AZ : olcum ? 1 : 0;
-    const gorusTamam = kismen ? noktalar.length > 0 && noktalar.every(n => n.gerekce.trim().length >= EN_AZ) : aciklama.trim().length >= aciklamaEnAz;
     // Termini müfettiş verdiyse aksiyonlar o tarihe kadar bitmelidir.
     const enGec = kayit.enGecTermin?.slice(0, 10) ?? '', asanVar = aksiyonIster && enGec !== '' && aksiyonlar.some(a => a.termin > enGec);
-    const hazir = !asanVar && gorus !== '' && gorusTamam && (!aksiyonIster || aksiyonlarTamam);
+    const eksik = gorus === '' ? (olcum ? 'Ölçülen değerin doğru olup olmadığını seçin.' : 'Tespite katılıp katılmadığınızı seçin.') : eksikler(
+        kismen && !noktalar.length && 'Katılmadığınız noktaları seçin.',
+        kismen && noktalar.some(n => n.gerekce.trim().length < EN_AZ) && `Seçtiğiniz her noktanın gerekçesini yazın (en az ${EN_AZ} karakter).`,
+        !kismen && aciklama.trim().length < aciklamaEnAz && (gorus === 'KATILMIYOR' ? `Gerekçenizi yazın (en az ${EN_AZ} karakter).` : 'Limitin aşılma nedenini yazın.'),
+        aksiyonIster && aksiyonlar.some(a => !a.tanim.trim() || !a.termin || !a.sorumlu?.trim()) && 'Her aksiyonun yapılacak işini, terminini ve sorumlusunu yazın.',
+        asanVar && `Aksiyonların termini en geç ${formatDate(enGec)} olabilir.`,
+    );
     const degistir = (i: number, alan: Partial<AksiyonGirdisi>) => setAksiyonlar(aksiyonlar.map((a, j) => (j === i ? { ...a, ...alan } : a)));
 
     const gonder = async () => {
@@ -78,8 +83,8 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
                     { value: 'KATILMIYOR', label: 'Hatalı', description: 'Hesaplamada ya da veride neyin yanlış olduğunu yazın.' },
                 ] : [
                     { value: 'KATILIYOR', label: 'Katılıyoruz', description: 'Yapacağınız işi, tarihini ve sorumlusunu yazın.' },
-                    { value: 'KATILMIYOR', label: 'Katılmıyoruz', disabled: !!kayit.itirazEngeli,
-                        description: kayit.itirazEngeli ?? `Nedenini yazın. ${kayit.kaynak === 'TEFTIS' ? 'Teftiş Kurulu' : 'İç Kontrol'} inceleyip sonucu size bildirir.` },
+                    { value: 'KATILMIYOR', label: 'Katılmıyoruz', disabled: kayit.itirazEngeli,
+                        description: `Nedenini yazın. ${kayit.kaynak === 'TEFTIS' ? 'Teftiş Kurulu' : 'İç Kontrol'} inceleyip sonucu size bildirir.` },
                     { value: 'KISMEN_KATILIYOR', label: 'Kısmen katılıyoruz', description: 'Katılmadığınız noktaları seçip nedenini yazın. Aksiyon planı yine gerekir.' },
                 ]}
             />
@@ -133,7 +138,7 @@ export default function PortalResponseForm({ kayit, onSaved }: Props) {
                 </div>
             )}
             <div className="flex justify-end">
-                <Button onClick={gonder} isLoading={gonderiliyor} disabled={!hazir || gonderiliyor}>Yanıtı Gönder</Button>
+                <Button onClick={gonder} isLoading={gonderiliyor} bekle={gonderiliyor} disabled={eksik}>Yanıtı Gönder</Button>
             </div>
         </SectionCard>
     );

@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { BULGU, SONUCLANMIS } from '@/lib/finding-status';
+import { DEGISIKLIK_YOK } from '@/lib/kapali';
 
 const KAPANMIS: string[] = [...SONUCLANMIS, BULGU.SILINDI];
 type Bulgu = { riskLevel?: string; risk?: string; status: string };
@@ -35,7 +36,7 @@ export default function AuditOpinionSection({ denetim, bulgular, secenekler, kil
 }) {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
-    const kapali = kilitli || !yetkili('AUDIT:EDIT');
+    const kapali = kilitli ? 'Denetimin bu aşamasında değiştirilemez.' : !yetkili('AUDIT:EDIT') && 'Denetimi düzenleme yetkiniz yok.';
     const [gorus, setGorus] = useState(denetim.opinion ?? '');
     const [ozet, setOzet] = useState(denetim.executiveSummary ?? '');
     const [bekliyor, setBekliyor] = useState(false);
@@ -61,7 +62,7 @@ export default function AuditOpinionSection({ denetim, bulgular, secenekler, kil
     return (
         <SectionCard
             title="Görüş ve Yönetici Özeti" icon={<Award size={16} />}
-            actions={!kapali && <Button size="sm" leftIcon={<Save size={14} />} onClick={kaydet} isLoading={bekliyor} disabled={!degisti}>Kaydet</Button>}
+            actions={!kapali && <Button size="sm" leftIcon={<Save size={14} />} onClick={kaydet} isLoading={bekliyor} disabled={!degisti && DEGISIKLIK_YOK}>Kaydet</Button>}
         >
             <div className="space-y-5">
                 <CustomSelect label="Denetim Görüşü" value={gorus} onChange={v => setGorus(v as string)} options={secenekler} placeholder="Görüş seçin" disabled={kapali} />

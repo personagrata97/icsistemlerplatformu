@@ -12,6 +12,7 @@ import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import { EGITIM, KATILIM_BEKLIYOR } from '@/lib/egitim-api';
 import { ekipApi, type EkipEgitimi, type EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { DEGISIKLIK_YOK } from '@/lib/kapali';
 
 const SIRA: Record<string, number> = { [EGITIM.PLANLANDI]: 1, [KATILIM_BEKLIYOR]: 2, [EGITIM.TAMAM]: 3 };
 
@@ -40,7 +41,7 @@ export default function KatilimPenceresi({ modul, egitim: e, onKapat, onKaydedil
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="lg" title="Ekip Eğitimi" altBaslik={e.name}
-            footer={e.katilimGirilebilir ? <ModalFooter onCancel={onKapat} submitText="Katılımı Kaydet" onSubmit={kaydet} loading={mesgul} disabled={!bekliyor && !degisti} /> : <ModalFooter onCancel={onKapat} cancelText="Kapat" />}
+            footer={e.katilimGirilebilir ? <ModalFooter onCancel={onKapat} submitText="Katılımı Kaydet" onSubmit={kaydet} loading={mesgul} disabled={!bekliyor && !degisti && DEGISIKLIK_YOK} /> : <ModalFooter onCancel={onKapat} cancelText="Kapat" />}
         >
             <div className="space-y-4">
                 {e.status === EGITIM.IPTAL

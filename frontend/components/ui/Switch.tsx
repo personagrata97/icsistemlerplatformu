@@ -1,5 +1,7 @@
 import FormInput from '@/components/ui/FormInput';
 import React from 'react';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 
 interface SwitchProps {
     checked: boolean;
@@ -7,7 +9,10 @@ interface SwitchProps {
     label?: string;
     /** Adı yanında ayrı yazıyorsa ekran okuyucu için */
     ariaLabel?: string;
-    disabled?: boolean;
+    /** Kapalıysa nedeni, üzerine gelince görünür */
+    disabled?: KapaliNeden;
+    /** Başka bir işlem sürerken kapalı */
+    bekle?: boolean;
     activeColor?: string;
     className?: string;
 }
@@ -17,12 +22,14 @@ export default function Switch({
     onChange,
     label,
     ariaLabel,
-    disabled = false,
+    disabled: neden,
+    bekle = false,
     activeColor = 'bg-primary',
     className = ''
 }: SwitchProps) {
+    const disabled = !!neden || bekle;
     return (
-        <label className={`flex items-center gap-3 cursor-pointer select-none ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}>
+        <KapaliIpucu neden={neden}><label className={`flex items-center gap-3 cursor-pointer select-none ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}>
             <div className={`relative inline-flex items-center group`}>
                 <FormInput
                     type="checkbox"
@@ -30,7 +37,7 @@ export default function Switch({
                     aria-label={ariaLabel}
                     checked={checked}
                     onChange={(e) => !disabled && onChange(e.target.checked)}
-                    disabled={disabled}
+                    bekle={disabled}
                 />
                 <div
                     className={`w-11 h-6 transition-colors duration-200 ease-in-out rounded-full shadow-inner ${checked ? activeColor : 'bg-slate-300'}`}
@@ -45,6 +52,6 @@ export default function Switch({
                     {label}
                 </span>
             )}
-        </label>
+        </label></KapaliIpucu>
     );
 }

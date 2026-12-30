@@ -11,6 +11,7 @@ interface FileUploadProps {
     maxSizeMB?: number;
     multiple?: boolean;
     label?: string;
+    required?: boolean;
     description?: string;
     hideList?: boolean;
 }
@@ -21,6 +22,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     maxSizeMB = 100,
     multiple = true,
     label = "Dosya Yükle",
+    required,
     description = multiple ? "Dosyaları buraya bırakın ya da tıklayıp seçin" : "Dosyayı buraya bırakın ya da tıklayıp seçin",
     hideList = false
 }) => {
@@ -118,7 +120,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
     return (
         <div className="w-full">
-            {label && <FieldLabel label={label} />}
+            {label && <FieldLabel label={label} required={required} />}
 
             <FormInput
                 ref={inputRef}

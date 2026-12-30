@@ -15,6 +15,7 @@ import RadioGroup from '@/components/ui/RadioGroup';
 import { BEYAN, beyanApi, CATISMA_NEDENLERI, NEDENLER, type Beyanlarim, type CatismaNedeni } from '@/lib/beyan-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { organizationApi, type Birim } from '@/lib/organization-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const EN_AZ = 20;
 
@@ -43,7 +44,11 @@ export default function BeyanPenceresi({ denetim, yenileme, onKapat, onVerildi }
     }, [showToast]);
 
     const catisma = secim === 'VAR';
-    const eksik = !secim || !sifre || (catisma && (!nedenler.length || aciklama.trim().length < EN_AZ || (!denetim && !ilgili.length)));
+    const eksik = eksikler(
+        !secim && 'Çıkar çatışmanız olup olmadığını seçin.',
+        ...(catisma ? [!nedenler.length && 'En az bir neden seçin.', !denetim && !ilgili.length && 'İlgili birimleri seçin.', yazin(aciklama, 'Açıklamayı', EN_AZ)] : []),
+        !sifre && 'Şifrenizi yazın.',
+    );
     const ver = async () => {
         setMesgul(true);
         try {
@@ -63,7 +68,7 @@ export default function BeyanPenceresi({ denetim, yenileme, onKapat, onVerildi }
     return (
         <Modal
             isOpen onClose={onKapat} isBusy={mesgul} size="lg" title="Bağımsızlık Beyanı" altBaslik={denetim?.ad ?? (benim ? `${benim.yil} yılı` : undefined)}
-            footer={<ModalFooter onCancel={onKapat} submitText="İmzala ve Gönder" onSubmit={ver} loading={mesgul} disabled={!benim || eksik} />}
+            footer={<ModalFooter onCancel={onKapat} submitText="İmzala ve Gönder" onSubmit={ver} loading={mesgul} disabled={eksik} bekle={mesgul || !benim} />}
         >
             {!benim ? <LoadingState message="Yükleniyor..." /> : (
                 <div className="space-y-5">

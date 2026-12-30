@@ -49,12 +49,12 @@ function FotografPenceresi({ ad, sahip, varMi, onKapat, onDegisti }: { ad: strin
         <Modal
             isOpen onClose={onKapat} isBusy={!!mesgul} size="md" title="Fotoğraf" altBaslik={ad}
             footer={(
-                <ModalFooter onCancel={onKapat} submitText="Kaydet" onSubmit={() => calistir('kaydet')} loading={mesgul === 'kaydet'} disabled={!dosya || !!mesgul}>
-                    {varMi && <Button variant="danger-outline" isLoading={mesgul === 'kaldir'} disabled={!!mesgul} onClick={() => calistir('kaldir')}>Fotoğrafı Kaldır</Button>}
+                <ModalFooter onCancel={onKapat} submitText="Kaydet" onSubmit={() => calistir('kaydet')} loading={mesgul === 'kaydet'} bekle={!!mesgul} disabled={!dosya && 'Fotoğraf dosyasını seçin.'}>
+                    {varMi && <Button variant="danger-outline" isLoading={mesgul === 'kaldir'} bekle={!!mesgul} onClick={() => calistir('kaldir')}>Fotoğrafı Kaldır</Button>}
                 </ModalFooter>
             )}
         >
-            <FileUpload label="Fotoğraf Dosyası" description="PNG ya da JPG" accept=".png,.jpg,.jpeg" maxSizeMB={5} multiple={false} onFileSelect={d => setDosya(d?.[0] ?? null)} />
+            <FileUpload label="Fotoğraf Dosyası" required description="PNG ya da JPG" accept=".png,.jpg,.jpeg" maxSizeMB={5} multiple={false} onFileSelect={d => setDosya(d?.[0] ?? null)} />
         </Modal>
     );
 }

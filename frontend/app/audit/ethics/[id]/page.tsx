@@ -28,6 +28,7 @@ import useUrlTab from '@/hooks/useUrlTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { EK_SINIRI, ETIK_DURUMU, etikApi, type EtikDetayi } from '@/lib/etik-api';
 import { formatDate, formatPhone, kimNeZaman } from '@/lib/format-utils';
+import { yazin } from '@/lib/kapali';
 
 /** İncelenmeden kapatılan bildirim beyan ve inceleme aşamalarından geçmez. */
 function asamalar(v: EtikDetayi) {
@@ -185,7 +186,7 @@ function NotPenceresi({ v, onClose, onEklendi }: { v: EtikDetayi; onClose: () =>
         }
     };
     return (
-        <Modal isOpen onClose={onClose} title="Not Ekle" altBaslik={etikAdi(v)} size="md" isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} loading={bekliyor} disabled={metin.trim().length < 2} />}>
+        <Modal isOpen onClose={onClose} title="Not Ekle" altBaslik={etikAdi(v)} size="md" isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} loading={bekliyor} disabled={yazin(metin, 'Notu', 2)} />}>
             <FormTextarea label="Not" required rows={6} maxLength={10000} helperText="Eklenen not değişmez ve silinmez." value={metin} onChange={e => setMetin(e.target.value)} />
         </Modal>
     );

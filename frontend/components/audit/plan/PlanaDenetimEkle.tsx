@@ -52,7 +52,7 @@ export default function PlanaDenetimEkle({ plan, onClose, onEklendi }: { plan: P
     return (
         <Modal
             isOpen onClose={onClose} title="Denetim Ekle" altBaslik={plan.title} size="xl" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={ekle} submitText={secilen.size ? `Ekle (${secilen.size})` : 'Ekle'} loading={bekliyor} disabled={!secilen.size} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={ekle} submitText={secilen.size ? `Ekle (${secilen.size})` : 'Ekle'} loading={bekliyor} disabled={!secilen.size && 'En az bir birim seçin.'} />}
         >
             <div className="space-y-4">
                 {birimler?.length === 0 ? (

@@ -2,14 +2,15 @@
 
 import React, { useEffect, useRef } from 'react';
 import { LucideIcon } from 'lucide-react';
-import Tooltip from './Tooltip';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 
 export interface TabItem {
     id: string;
     label: string;
     icon?: LucideIcon;
-    disabled?: boolean;
-    disabledTooltip?: string;
+    /** Sekme kapalıysa nedeni */
+    disabled?: KapaliNeden;
     count?: number | string;
     badge?: number | string;
 }
@@ -59,7 +60,7 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                         key={tab.id}
                         type="button"
                         onClick={() => !tab.disabled && onChange(tab.id)}
-                        aria-disabled={tab.disabled}
+                        aria-disabled={!!tab.disabled || undefined}
                         aria-pressed={isActive}
                         className={`
                             ${isDense ? 'px-2.5 py-1.5 text-xs gap-1.5' : 'px-3 py-1.5 text-kart gap-1.5'}
@@ -96,7 +97,7 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                         )}
                     </button>
                 );
-                return tab.disabled && tab.disabledTooltip ? <Tooltip key={tab.id} content={tab.disabledTooltip}>{sekme}</Tooltip> : sekme;
+                return tab.disabled ? <KapaliIpucu key={tab.id} neden={tab.disabled}>{sekme}</KapaliIpucu> : sekme;
             })}
         </div>
     );

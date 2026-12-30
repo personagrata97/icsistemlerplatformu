@@ -21,6 +21,7 @@ import { gunu } from '@/lib/alanlar';
 import { bilgiBankasi, DOKUMAN_DOSYALARI, type BilgiBankasiBolumu, type Dokuman, type DokumanSurumu } from '@/lib/bilgi-bankasi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu, formatDateTime, kimNeZaman } from '@/lib/format-utils';
+import { eksikler, yazin } from '@/lib/kapali';
 
 export interface KnowledgeBaseTab { id: BilgiBankasiBolumu; label: string; icon: LucideIcon }
 type Pencere = { tur: 'yeni' } | { tur: 'ad' | 'surum' | 'gecmis' | 'sil'; belge: Dokuman };
@@ -35,10 +36,10 @@ function YuklemePenceresi({ belge, bekliyor, onKapat, onKaydet }: { belge?: Doku
     return (
         <Modal
             isOpen onClose={onKapat} title={belge ? 'Yeni Sürüm Yükle' : 'Yeni Belge'} altBaslik={belge?.ad} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onKapat} submitText="Yükle" loading={bekliyor} disabled={!dosya || !metin.trim()} onSubmit={() => dosya && onKaydet(dosya, metin.trim())} />}
+            footer={<ModalFooter onCancel={onKapat} submitText="Yükle" loading={bekliyor} disabled={eksikler(!dosya && 'Dosya seçin.', yazin(metin, belge ? 'Neyin değiştiğini' : 'Belge adını'))} onSubmit={() => dosya && onKaydet(dosya, metin.trim())} />}
         >
             <div className="space-y-5">
-                <FileUpload label="Dosya" multiple={false} maxSizeMB={50} accept={DOKUMAN_DOSYALARI} onFileSelect={d => sec(d?.[0] ?? null)} />
+                <FileUpload label="Dosya" required multiple={false} maxSizeMB={50} accept={DOKUMAN_DOSYALARI} onFileSelect={d => sec(d?.[0] ?? null)} />
                 {belge
                     ? <FormTextarea label="Ne Değişti?" required rows={3} maxLength={500} value={metin} onChange={e => setMetin(e.target.value)} />
                     : <FormInput label="Belge Adı" required maxLength={250} value={metin} onChange={e => setMetin(e.target.value)} />}
@@ -52,7 +53,7 @@ function AdPenceresi({ belge, bekliyor, onKapat, onKaydet }: { belge: Dokuman; b
     return (
         <Modal
             isOpen onClose={onKapat} title="Belgeyi Düzenle" altBaslik={belge.dosyaAdi} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onKapat} submitText="Kaydet" loading={bekliyor} disabled={!ad.trim() || ad.trim() === belge.ad} onSubmit={() => onKaydet(ad.trim())} />}
+            footer={<ModalFooter onCancel={onKapat} submitText="Kaydet" loading={bekliyor} disabled={yazin(ad, 'Belge adını') || (ad.trim() === belge.ad && 'Adı değiştirmediniz.')} onSubmit={() => onKaydet(ad.trim())} />}
         >
             <FormInput label="Belge Adı" required maxLength={250} value={ad} onChange={e => setAd(e.target.value)} />
         </Modal>

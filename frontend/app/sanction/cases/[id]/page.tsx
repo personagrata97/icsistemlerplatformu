@@ -33,6 +33,7 @@ import useUrlTab from '@/hooks/useUrlTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, kimNeZaman } from '@/lib/format-utils';
 import { VAKA_ADI, vakaApi, type BildirimDosyasi as Dosya, type FormTanimi, type VakaDetayi } from '@/lib/vaka-api';
+import { ONCE_KAYDEDIN, yazin } from '@/lib/kapali';
 
 export default function VakaSayfasi() {
     const { id } = useParams<{ id: string }>();
@@ -189,7 +190,7 @@ export default function VakaSayfasi() {
                                     : v.durum === 'HAZIR' ? 'MASAK.Online’da formu bu sırayla doldurun. Satırın yanındaki düğme değeri kopyalar. Gönderdikten sonra Bildirimi Kaydet ile alındıyı ekleyin.'
                                         : v.durum === 'BILDIRILDI' ? 'MASAK’a gönderilen bildirimin içeriği. Değiştirilemez.' : null}
                             </p>
-                            {['HAZIRLIK', 'HAZIR', 'BILDIRILDI'].includes(v.durum) && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} disabled={degisti} onClick={() => indir(() => vakaApi.pdf(v.id))}>PDF İndir</Button>}
+                            {['HAZIRLIK', 'HAZIR', 'BILDIRILDI'].includes(v.durum) && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} disabled={degisti && ONCE_KAYDEDIN} onClick={() => indir(() => vakaApi.pdf(v.id))}>PDF İndir</Button>}
                         </div>
                         {!v.kurulusKodu && ['HAZIRLIK', 'HAZIR'].includes(v.durum) && <Alert title="Kuruluş kodu girilmemiş." description="MASAK’ın kuruma verdiği kodu Uyum Kuralları’ndan girin, bildirim dosyasında yazması gerekiyor." />}
                         <BildirimDosyasi tanim={tanim} dosya={dosya} sorunlar={v.sorunlar} olgular={v.olgular} degistir={duzenlenir ? setDosya : undefined} />
@@ -237,7 +238,7 @@ function NotPenceresi({ v, onClose, onEklendi }: { v: VakaDetayi; onClose: () =>
         }
     };
     return (
-        <Modal isOpen onClose={onClose} title="Not Ekle" altBaslik={`${v.no} ${v.konu}`} size="md" isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} loading={bekliyor} disabled={metin.trim().length < 3} />}>
+        <Modal isOpen onClose={onClose} title="Not Ekle" altBaslik={`${v.no} ${v.konu}`} size="md" isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} loading={bekliyor} disabled={yazin(metin, 'Notu', 3)} />}>
             <FormTextarea label="Not" required rows={6} maxLength={10000} helperText="Eklenen not değişmez ve silinmez." value={metin} onChange={e => setMetin(e.target.value)} />
         </Modal>
     );

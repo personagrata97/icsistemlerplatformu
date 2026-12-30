@@ -14,6 +14,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
 import { modulAdi, organizationApi, YURUTULEN_MODULLER, type BirimGirdisi, type Calisan, type YonetilenBirim } from '@/lib/organization-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export interface BirimBaslangici { birim?: YonetilenBirim; ustId?: string | null; ad?: string }
@@ -41,7 +42,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
     const kisiSecenekleri = (secili: { id: string; ad: string } | null | undefined, digerId: string | null) => [
         { value: '', label: 'Seçilmedi' },
         ...(secili && !kisiler.some(k => k.id === secili.id) ? [{ value: secili.id, label: secili.ad, subtitle: 'Görevden ayrıldı' }] : []),
-        ...kisiler.map(k => ({ value: k.id, label: k.ad, subtitle: [k.unvan, k.birim].filter(Boolean).join(' · ') || undefined, disabled: k.id === digerId })),
+        ...kisiler.map(k => ({ value: k.id, label: k.ad, subtitle: [k.unvan, k.birim].filter(Boolean).join(' · ') || undefined, disabled: k.id === digerId && 'Sorumlu ve vekil aynı kişi olamaz' })),
     ];
     // Sorumlu e-postayı alır, kaydı açıp yanıtlayabilmesi için ayrıca Birim Kullanıcısı rolü gerekir.
     const yanitlayamayan = (form.sorumluId ? [[form.sorumluId, 'sorumlusu'], [form.vekilId, 'vekili']] : []).flatMap(([id, gorev]) => { const k = kisiler.find(x => x.id === id && !x.yanitlar); return k ? [{ ...k, gorev }] : []; });
@@ -73,7 +74,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
     return (
         <Modal
             isOpen onClose={onClose} size="lg" title={b ? 'Birimi Düzenle' : 'Yeni Birim'} altBaslik={b?.name} isBusy={suruyor} kaydedilmemis={JSON.stringify(form) !== JSON.stringify(ilk)}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={suruyor} disabled={form.name.trim().length < 2 || !form.type || bozuk.length > 0} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={suruyor} disabled={eksikler(yazin(form.name, 'Birim adını', 2), !form.type && 'Birim türünü seçin.', bozuk.length > 0 && `E-posta adresini düzeltin: ${bozuk.join(', ')}`)} onSubmit={kaydet} />}
         >
             <div className="space-y-6">
                 <Bolum baslik="Birim">
@@ -92,7 +93,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {YURUTULEN_MODULLER.map(m => {
                                     const baska = birimler.find(x => x.id !== b?.id && x.isActive && x.moduller.includes(m));
-                                    return <div key={m}><Checkbox id={`modul-${m}`} disabled={!!baska} checked={form.moduller.includes(m)} onChange={v => yaz({ moduller: v ? [...form.moduller, m] : form.moduller.filter(x => x !== m) })} label={modulAdi(m)} />{baska && <p className="pl-[30px] text-xs text-slate-500">{baska.name} yürütüyor</p>}</div>;
+                                    return <div key={m}><Checkbox id={`modul-${m}`} disabled={baska && `Bu modülü ${baska.name} yürütüyor.`} checked={form.moduller.includes(m)} onChange={v => yaz({ moduller: v ? [...form.moduller, m] : form.moduller.filter(x => x !== m) })} label={modulAdi(m)} />{baska && <p className="pl-[30px] text-xs text-slate-500">{baska.name} yürütüyor</p>}</div>;
                                 })}
                             </div>
                         </div>
@@ -100,7 +101,7 @@ export default function BirimPenceresi({ baslangic: { birim: b, ustId, ad }, bir
                 </Bolum>
                 <Bolum baslik="Sorumlular ve iletişim">
                     <CustomSelect label="Birim sorumlusu" showSearch value={form.sorumluId ?? ''} onChange={v => yaz({ sorumluId: String(v) || null })} options={kisiSecenekleri(b?.sorumlu, form.vekilId)} />
-                    <CustomSelect label="Vekil" showSearch disabled={!form.sorumluId} value={form.sorumluId ? form.vekilId ?? '' : ''} onChange={v => yaz({ vekilId: String(v) || null })} options={kisiSecenekleri(b?.vekil, form.sorumluId)} />
+                    <CustomSelect label="Vekil" showSearch disabled={!form.sorumluId && 'Önce birim sorumlusunu seçin.'} value={form.sorumluId ? form.vekilId ?? '' : ''} onChange={v => yaz({ vekilId: String(v) || null })} options={kisiSecenekleri(b?.vekil, form.sorumluId)} />
                     {yanitlayamayan.length > 0 && (
                         <div className="space-y-2 sm:col-span-2">
                             <Alert variant="warning" size="sm" title="Birime gelen kayıtları yanıtlayamaz" description={`${yanitlayamayan.map(k => `${k.ad}${k.rolBekliyor ? ' (rol değişikliği onay bekliyor)' : ''}`).join(', ')} e-postaları alır. Kaydı portalda açıp yanıtlaması için Birim Kullanıcısı rolü de gerekir.${verilecek.length || yanitlayamayan.every(k => k.rolBekliyor) ? '' : ' Rolü kullanıcıları yöneten başka bir sistem yöneticisi verebilir.'}`} />

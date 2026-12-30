@@ -72,6 +72,8 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
     const duzenleme = !!denetim;
     const planAcik = !duzenleme || !!izin?.planDuzenlenebilir;
     const ekipAcik = !duzenleme || !!izin?.ekipDuzenlenebilir;
+    const ekipKapali = !ekipAcik && 'Bu bilgiyi gözetim sorumlusu ya da müdür değiştirir.';
+    const planKapali = !planAcik && (ekipKapali || 'Saha çalışması başladığı için değiştirilemez.');
 
     const yaz = (degisen: Partial<typeof form>) => { setForm(f => ({ ...f, ...degisen })); setEksikler([]); };
 
@@ -159,9 +161,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
             title={duzenleme ? 'Denetimi Düzenle' : 'Yeni Denetim'}
             altBaslik={duzenleme ? [denetim.auditCode, denetim.title].filter(Boolean).join(' · ') : undefined}
             footer={
-                <ModalFooter onCancel={onClose} onSubmit={() => kaydet(false)} submitText="Kaydet" loading={bekleyen === 'kayit'} disabled={!!bekleyen}>
+                <ModalFooter onCancel={onClose} onSubmit={() => kaydet(false)} submitText="Kaydet" loading={bekleyen === 'kayit'} bekle={!!bekleyen}>
                     {!duzenleme && (
-                        <Button variant="secondary" onClick={() => kaydet(true)} isLoading={bekleyen === 'taslak'} disabled={!!bekleyen}>Taslak Olarak Kaydet</Button>
+                        <Button variant="secondary" onClick={() => kaydet(true)} isLoading={bekleyen === 'taslak'} bekle={!!bekleyen}>Taslak Olarak Kaydet</Button>
                     )}
                 </ModalFooter>
             }
@@ -189,29 +191,29 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                         )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <CustomSelect
-                                label="Denetim Türü" required placeholder="Tür seçin" value={form.type} disabled={!planAcik || !!planSatiri}
+                                label="Denetim Türü" required placeholder="Tür seçin" value={form.type} disabled={planKapali || (!!planSatiri && 'Bu bilgi denetim planından gelir.')}
                                 onChange={v => yaz({ type: v as string })}
                                 options={secimler(turler, denetim?.type, planSatiri?.auditType)}
                             />
                             <FormInput
-                                label="Denetim No" value={form.auditCode} maxLength={40} disabled={!planAcik}
+                                label="Denetim No" value={form.auditCode} maxLength={40} disabled={planKapali}
                                 placeholder={duzenleme ? undefined : 'Boş bırakılırsa sistem verir'}
                                 onChange={e => yaz({ auditCode: e.target.value })}
                             />
                             <CustomSelect
-                                label="Denetlenecek Birim" required isSearchable value={form.auditableUnitId} disabled={!planAcik || !!planSatiri || !birimler?.length}
+                                label="Denetlenecek Birim" required isSearchable value={form.auditableUnitId} disabled={planKapali || (!!planSatiri && 'Bu bilgi denetim planından gelir.') || (birimler?.length === 0 && 'Denetim evreninde birim yok.')} bekle={!birimler}
                                 onChange={v => yaz({ auditableUnitId: v as string, processId: '' })}
                                 options={(birimler ?? []).map(b => ({ value: b.id, label: b.name, subtitle: b.type }))}
                                 placeholder={birimler === null ? 'Birimler okunuyor...' : denetim?.department || 'Birim seçin'}
                             />
                             <CustomSelect
-                                label="Risk Seviyesi" value={form.riskLevel} disabled={!ekipAcik} onChange={v => yaz({ riskLevel: v as string })}
+                                label="Risk Seviyesi" value={form.riskLevel} disabled={ekipKapali} onChange={v => yaz({ riskLevel: v as string })}
                                 options={RISKLER.map(r => ({ value: r, label: r }))}
                             />
                             {surecDenetimi && form.auditableUnitId && (
                                 <div className="md:col-span-2">
                                     <CustomSelect
-                                        label="Denetlenecek Süreç" isSearchable value={form.processId} disabled={!planAcik || !surecler.length}
+                                        label="Denetlenecek Süreç" isSearchable value={form.processId} disabled={planKapali || (!surecler.length && 'Bu birimde tanımlı süreç yok.')}
                                         onChange={v => {
                                             const surec = surecler.find(s => s.id === v);
                                             const oneri = form.title === '' || surecler.some(s => form.title === `${birim?.name} ${s.name} Süreci Denetimi`);
@@ -224,12 +226,12 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                             )}
                         </div>
                         <FormInput
-                            label="Denetim Başlığı" required maxLength={300} value={form.title} disabled={!ekipAcik}
+                            label="Denetim Başlığı" required maxLength={300} value={form.title} disabled={ekipKapali}
                             placeholder={`Örn: Kadıköy Şubesi ${new Date().getFullYear()} Yılı Denetimi`} onChange={e => yaz({ title: e.target.value })}
                         />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <DatePicker label="İncelenen Dönem Başlangıcı" value={form.donemIlk} disabled={!ekipAcik} onChange={v => yaz({ donemIlk: v })} />
-                            <DatePicker label="İncelenen Dönem Bitişi" value={form.donemSon} disabled={!ekipAcik} onChange={v => yaz({ donemSon: v })} />
+                            <DatePicker label="İncelenen Dönem Başlangıcı" value={form.donemIlk} disabled={ekipKapali} onChange={v => yaz({ donemIlk: v })} />
+                            <DatePicker label="İncelenen Dönem Bitişi" value={form.donemSon} disabled={ekipKapali} onChange={v => yaz({ donemSon: v })} />
                         </div>
                     </div>
                 )}
@@ -252,14 +254,14 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                         )}
                         {!ekipAcik && <p className="text-sm text-slate-600">Takvimi ve ekibi gözetim sorumlusu ya da müdür değiştirir.</p>}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <DatePicker label="Planlanan Başlangıç" required value={form.plannedStartDate} disabled={!planAcik} onChange={v => yaz({ plannedStartDate: v })} />
-                            <DatePicker label="Planlanan Bitiş" required value={form.plannedEndDate} disabled={!planAcik} onChange={v => yaz({ plannedEndDate: v })} />
+                            <DatePicker label="Planlanan Başlangıç" required value={form.plannedStartDate} disabled={planKapali} onChange={v => yaz({ plannedStartDate: v })} />
+                            <DatePicker label="Planlanan Bitiş" required value={form.plannedEndDate} disabled={planKapali} onChange={v => yaz({ plannedEndDate: v })} />
                             <KisiSecimi
-                                label="Gözetim Sorumlusu" engeller={engeller} value={form.supervisorId} disabled={!ekipAcik} haric={form.auditors}
+                                label="Gözetim Sorumlusu" engeller={engeller} value={form.supervisorId} disabled={ekipKapali} haric={form.auditors}
                                 placeholder="Gözetim sorumlusu seçin" onChange={v => yaz({ supervisorId: v as string })}
                             />
                             <KisiSecimi
-                                label="Müfettişler" engeller={engeller} required coklu value={form.auditors} disabled={!ekipAcik} haric={form.supervisorId ? [form.supervisorId] : []}
+                                label="Müfettişler" engeller={engeller} required coklu value={form.auditors} disabled={ekipKapali} haric={form.supervisorId ? [form.supervisorId] : []}
                                 placeholder="Müfettiş seçin" onChange={v => yaz({ auditors: v as string[] })}
                             />
                         </div>

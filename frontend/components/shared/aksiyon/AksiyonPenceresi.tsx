@@ -120,7 +120,7 @@ export default function AksiyonPenceresi({ aksiyon: a, kayit, kurallar, onClose,
                     isOpen size="md" isBusy={bekliyor} onClose={kapat} title={secilen.baslik} altBaslik={a.aksiyonTanimi}
                     footer={
                         <ModalFooter
-                            onCancel={kapat} loading={bekliyor} disabled={aciklama.trim().length < 10} submitText={secilen.dugme} submitVariant={karar === 'KAPATILDI' ? 'danger' : 'primary'}
+                            onCancel={kapat} loading={bekliyor} disabled={aciklama.trim().length < 10 && `"${secilen.etiket}" alanını doldurun (en az 10 karakter).`} submitText={secilen.dugme} submitVariant={karar === 'KAPATILDI' ? 'danger' : 'primary'}
                             onSubmit={() => yap(() => kurallar.kararVer(a.id, karar, aciklama.trim()), secilen.basarili)}
                         />
                     }

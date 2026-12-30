@@ -26,6 +26,7 @@ import { cagir } from '@/lib/cagir';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { IMZA, imzaApi, type BelgeImzasi } from '@/lib/imza-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 interface Rapor { id: string; no?: string; ad: string; bas?: string; son?: string; tarih: string; sunuldu: boolean; durum: string; imza?: BelgeImzasi; hazirlayan: string; ozet?: string }
 
@@ -145,7 +146,7 @@ export default function KontrolRaporlari() {
             {form && (
                 <Modal
                     isOpen onClose={() => setForm(null)} title="Yeni İç Kontrol Raporu" size="lg" isBusy={bekliyor}
-                    footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={kaydet} submitText="Oluştur" loading={bekliyor} disabled={!form.ad.trim() || !form.bas || !form.son || tersDonem} />}
+                    footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={kaydet} submitText="Oluştur" loading={bekliyor} disabled={eksikler(yazin(form.ad, 'Rapor adını'), !form.bas && 'Dönem başlangıcını seçin.', !form.son && 'Dönem bitişini seçin.', tersDonem && 'Dönem bitişi başlangıcından önce olamaz.')} />}
                 >
                     <div className="space-y-5">
                         <FormInput label="Rapor Adı" required maxLength={200} value={form.ad} onChange={e => setForm({ ...form, ad: e.target.value })} />

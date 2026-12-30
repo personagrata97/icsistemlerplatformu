@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { acilirKonum } from '@/lib/acilir-konum';
+import type { KapaliNeden } from '@/lib/kapali';
 import type { IslemTonu } from '@/lib/islemler';
 
 export interface MenuSatiri {
@@ -10,9 +11,10 @@ export interface MenuSatiri {
     ad: string;
     simge: LucideIcon;
     ton: IslemTonu;
-    disabled?: boolean;
     /** Kapalıysa nedeni; adın altında yazılır */
-    neden?: string | null;
+    neden?: KapaliNeden;
+    /** Başka bir işlem sürerken kapalı */
+    bekle?: boolean;
     onClick: () => void;
 }
 
@@ -124,7 +126,8 @@ export default function IslemMenusu({ satirlar, cizgi = -1, gorunum = 'satir', c
                     className="w-56 p-1.5 rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] bg-white ring-1 ring-black/5 z-[9999] animate-in fade-in zoom-in-95 duration-200 flex flex-col gap-0.5"
                     style={dropdownStyle}
                 >
-                    {satirlar.map(({ anahtar, ad, simge: Simge, ton, disabled, neden, onClick }, index) => {
+                    {satirlar.map(({ anahtar, ad, simge: Simge, ton, neden, bekle, onClick }, index) => {
+                        const disabled = !!neden || bekle;
                         const renk = disabled ? { ...PASIF, satir: neden ? 'text-slate-500 cursor-not-allowed' : PASIF.satir } : TON[ton];
                         return (
                             <React.Fragment key={anahtar}>

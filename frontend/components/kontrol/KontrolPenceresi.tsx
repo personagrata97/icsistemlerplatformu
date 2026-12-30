@@ -12,6 +12,7 @@ import { secenekler } from '@/lib/alanlar';
 import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { aralikAdi, BILESENLER, KONTROL_TURLERI, PUANLAR, SIKLIKLAR, TEST_ARALIKLARI, UYGULAMA_BICIMLERI, type FormBilgileri, type KontrolBilgisi } from '@/lib/kontrol';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BOS: KontrolBilgisi = {
     title: '', description: '', processName: '', riskTitle: '', dayanak: '', department: '', ownerId: null, type: 'Önleyici', method: 'Elle', frequency: 'Aylık', component: 'Kontrol Faaliyetleri',
@@ -38,7 +39,7 @@ export default function KontrolPenceresi({ altBaslik, ilk, bekliyor, onClose, on
     return (
         <Modal
             isOpen onClose={onClose} title={ilk ? 'Kontrolü Düzenle' : 'Yeni Kontrol'} altBaslik={altBaslik} size="xl" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={!k.title.trim() || !k.processName?.trim() || !k.riskTitle?.trim() || !k.department} onSubmit={() => onKaydet(k)} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={eksikler(yazin(k.title, 'Kontrolün adını'), !k.department && 'Birim seçin.', yazin(k.processName, 'Süreci'), yazin(k.riskTitle, 'Karşıladığı riski'))} onSubmit={() => onKaydet(k)} />}
         >
             <div className="space-y-4">
                 <FormInput label="Kontrolün Adı" required maxLength={250} {...alan('title')} />
@@ -46,7 +47,7 @@ export default function KontrolPenceresi({ altBaslik, ilk, bekliyor, onClose, on
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <CustomSelect label="Birim" required placeholder={form ? 'Birim seçin' : 'Birimler yükleniyor...'} value={k.department} onChange={v => setK(x => ({ ...x, department: String(v), ownerId: null }))} options={(form?.birimler ?? []).map(b => ({ value: b.birim, label: b.birim }))} />
                     <CustomSelect
-                        label="Kontrol Sorumlusu" disabled={!k.department} value={k.ownerId ?? ''} onChange={v => setK(x => ({ ...x, ownerId: v ? String(v) : null }))}
+                        label="Kontrol Sorumlusu" disabled={!k.department && 'Önce birim seçin.'} value={k.ownerId ?? ''} onChange={v => setK(x => ({ ...x, ownerId: v ? String(v) : null }))}
                         options={[{ value: '', label: 'Belirlenmedi' }, ...kisiler.map(p => ({ value: p.id, label: p.ad, subtitle: p.unvan ?? undefined }))]}
                     />
                     <CustomSelect label="Süreç" required isCreatable placeholder="Süreç seçin ya da yazın" {...secim('processName')} options={secenekler(surecler)} />

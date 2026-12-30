@@ -3,8 +3,14 @@ import { clsx } from 'clsx';
 import { AlertCircle } from 'lucide-react';
 import { splitFormClasses } from '@/lib/form-class-utils';
 import FieldLabel from './FieldLabel';
+import { KapaliIpucu } from './Tooltip';
+import type { KapaliNeden } from '@/lib/kapali';
 
-export interface FormTextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+export interface FormTextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'disabled'> {
+    /** Alan kapalıysa nedeni, üzerine gelince görünür */
+    disabled?: KapaliNeden;
+    /** Başka bir işlem sürerken kapalı */
+    bekle?: boolean;
     label?: string;
     error?: string;
     helperText?: string;
@@ -29,6 +35,8 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
             required,
             rows = 3,
             readOnlyView,
+            disabled,
+            bekle,
             ...props
         },
         ref
@@ -46,7 +54,7 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
                     </div>
                 )}
 
-                <div className="relative w-full">
+                <KapaliIpucu neden={disabled}><div className="relative w-full">
                     {readOnlyView ? (
                         <div className="block w-full min-h-[80px] rounded-xl border border-transparent bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-900 whitespace-pre-wrap">
                             {props.value || '-'}
@@ -58,15 +66,19 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
                             rows={rows}
                             required={required}
                             className={clsx(
-                                'block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm font-medium outline-none transition-all duration-200 resize-y',
+                                'block w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium outline-none transition-all duration-200 resize-y',
                                 'placeholder:text-slate-400 placeholder:font-normal text-slate-800',
                                 forwardedInputClass,
                                 textareaClassName,
+                                !disabled && !bekle && 'bg-white',
                                 error
                                     ? 'border-red-300 text-red-900 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                                    : 'border-slate-200 text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-slate-300 disabled:bg-slate-50 disabled:text-slate-500'
+                                    : disabled || bekle ? 'cursor-not-allowed border-slate-200 bg-slate-50 !text-slate-500 focus-visible:ring-4 focus-visible:ring-primary/10' : 'border-slate-200 text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-slate-300'
                             )}
                             {...props}
+                            disabled={bekle}
+                            readOnly={!!disabled || props.readOnly}
+                            aria-disabled={!!disabled || undefined}
                         />
                     )}
 
@@ -75,7 +87,7 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
                             <AlertCircle size={16} />
                         </div>
                     )}
-                </div>
+                </div></KapaliIpucu>
 
                 {(error || helperText) && (
                     <div className="flex items-center gap-1.5 mt-1">

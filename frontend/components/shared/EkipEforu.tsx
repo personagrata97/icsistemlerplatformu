@@ -71,7 +71,7 @@ export default function EkipEforu({ modul, sekmeler }: { modul: EforModulu; sekm
                 rightElement={
                     <>
                         <Button size="sm" variant="secondary" leftIcon={<ChevronLeft size={16} />} onClick={() => setAy(a => ayKaydir(a, -1))}>Önceki Ay</Button>
-                        <Button size="sm" variant="secondary" rightIcon={<ChevronRight size={16} />} disabled={ay >= buAy()} onClick={() => setAy(a => ayKaydir(a, 1))}>Sonraki Ay</Button>
+                        <Button size="sm" variant="secondary" rightIcon={<ChevronRight size={16} />} disabled={ay >= buAy() && 'İçinde bulunduğunuz aydasınız.'} onClick={() => setAy(a => ayKaydir(a, 1))}>Sonraki Ay</Button>
                     </>
                 }
                 columns={[

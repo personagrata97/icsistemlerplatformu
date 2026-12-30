@@ -11,6 +11,7 @@ import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { evrenApi, type AlinabilirKontrol, type Oge, type SurecBilgisi, type SurecKontroluBilgisi, type SurecRiskiBilgisi } from '@/lib/evren';
 import { KONTROL_TURLERI, PUANLAR, SIKLIKLAR, UYGULAMA_BICIMLERI } from '@/lib/kontrol';
+import { yazin } from '@/lib/kapali';
 
 type Bilgi = SurecBilgisi & SurecRiskiBilgisi & SurecKontroluBilgisi;
 const BASLIK: Record<Oge, [string, string]> = { surec: ['Yeni Süreç', 'Süreci Düzenle'], risk: ['Yeni Risk', 'Riski Düzenle'], kontrol: ['Yeni Kontrol', 'Kontrolü Düzenle'] };
@@ -58,7 +59,7 @@ export default function OgePenceresi({ oge, birimId, ustId, altBaslik, ilk, onCl
     };
 
     return (
-        <Modal isOpen onClose={onClose} title={BASLIK[oge][ilk ? 1 : 0]} altBaslik={altBaslik} size={oge === 'kontrol' ? 'lg' : 'md'} isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={!b.name?.trim()} onSubmit={kaydet} />}>
+        <Modal isOpen onClose={onClose} title={BASLIK[oge][ilk ? 1 : 0]} altBaslik={altBaslik} size={oge === 'kontrol' ? 'lg' : 'md'} isBusy={bekliyor} footer={<ModalFooter onCancel={onClose} loading={bekliyor} disabled={yazin(b.name, { surec: 'Sürecin adını', risk: 'Riskin adını', kontrol: 'Kontrolün adını' }[oge])} onSubmit={kaydet} />}>
             <div className="space-y-4">
                 {oge === 'kontrol' && (envanter.length > 0 || bagli) && (
                     <>

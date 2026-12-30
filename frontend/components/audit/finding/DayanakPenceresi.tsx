@@ -49,7 +49,7 @@ export default function DayanakPenceresi({ bulguMetni, onEkle, onClose }: { bulg
             <div className="space-y-5">
                 <form className="flex items-end gap-3" onSubmit={e => { e.preventDefault(); e.stopPropagation(); ara(aranan.trim() || bulguMetni); }}>
                     <FormInput label="Aranacak konu" placeholder={bulguMetni.trim() ? 'Boşken bulgu metnine göre aranır' : 'Teminat, cayma, tahsisat…'} value={aranan} onChange={e => setAranan(e.target.value)} />
-                    <Button type="submit" className="h-[42px]" disabled={mesgul || !(aranan.trim() || bulguMetni.trim())}>Ara</Button>
+                    <Button type="submit" className="h-[42px]" bekle={mesgul} disabled={!(aranan.trim() || bulguMetni.trim()) && 'Aranacak konuyu yazın.'}>Ara</Button>
                 </form>
                 {hata && <Alert variant="error" title={hata} />}
                 {!!yanit?.okunamayan.length && <Alert variant="warning" title="Metni okunamayan belgeler aranmadı" description={yanit.okunamayan.join(', ')} />}
@@ -64,7 +64,7 @@ export default function DayanakPenceresi({ bulguMetni, onEkle, onClose }: { bulg
                                 <div className="flex items-start justify-between gap-4">
                                     <p className="text-sm font-semibold text-slate-900">{s.belge}{s.baslik && <span className="font-medium text-slate-500"> · {s.baslik}</span>}</p>
                                     <Button
-                                        size="sm" variant="secondary" className="shrink-0" disabled={eklenen.includes(s.id)} onClick={() => ekle(s)}
+                                        size="sm" variant="secondary" className="shrink-0" disabled={eklenen.includes(s.id) && 'Bu metni bulguya eklediniz.'} onClick={() => ekle(s)}
                                         leftIcon={eklenen.includes(s.id) ? <Check size={14} /> : <Plus size={14} />}
                                     >{eklenen.includes(s.id) ? 'Eklendi' : 'Kritere Ekle'}</Button>
                                 </div>

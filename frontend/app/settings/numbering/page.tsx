@@ -15,6 +15,7 @@ import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { ayarModulu } from '@/lib/navigation';
 import { NUMARA_BICIMLERI, numaraApi, numaraYaz, type NumaraDuzeni } from '@/lib/numara-api';
+import { yazin } from '@/lib/kapali';
 
 const HANELER = [2, 3, 4, 5, 6].map(h => ({ value: String(h), label: `${h} hane` }));
 
@@ -64,7 +65,7 @@ export default function KayitNumaralariSayfasi() {
             {form && (
                 <Modal
                     isOpen size="md" onClose={() => setForm(null)} title="Numara Düzeni" altBaslik={form.ad}
-                    footer={<ModalFooter onCancel={() => setForm(null)} submitText="Kaydet" loading={isleniyor} disabled={onek.length < 2} onSubmit={kaydet} />}
+                    footer={<ModalFooter onCancel={() => setForm(null)} submitText="Kaydet" loading={isleniyor} disabled={yazin(onek, 'Kısaltmayı', 2)} onSubmit={kaydet} />}
                 >
                     <div className="space-y-4">
                         {form.onekKaynagi

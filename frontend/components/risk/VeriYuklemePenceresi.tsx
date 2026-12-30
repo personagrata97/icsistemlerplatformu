@@ -72,13 +72,14 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
     const sutunSec = (baslik: string, alan: string) => incele(dosya, { tur: rapor?.tur ?? undefined, sutunlar: { ...secim.sutunlar, [baslik]: alan } });
     const onayBekleyen = rapor?.sutunlar.filter(s => s.nasil === 'ONERI') ?? [];
     const onerileriOnayla = () => incele(dosya, { tur: rapor?.tur ?? undefined, sutunlar: { ...secim.sutunlar, ...Object.fromEntries(onayBekleyen.map(s => [s.baslik, s.alan!])) } });
+    const eksik = !rapor ? 'Yüklenecek dosyayı seçin.' : onayBekleyen.length > 0 ? 'Sistemin önerdiği sütun eşleştirmelerini onaylayın.' : !rapor.tur ? 'Dosyanın türünü seçin.' : rapor.eksikSutunlar.length > 0 ? `Şu sütunları eşleştirin: ${rapor.eksikSutunlar.join(', ')}` : !rapor.yuklenebilir && 'Dosyada yüklenebilecek satır yok.';
     const is = isNo ? getTask(isNo) : undefined;
 
     return (
         <Modal sabitYukseklik
             isOpen onClose={onClose} title="Dosyadan Veri Yükle" altBaslik={sonuc?.ad ?? rapor?.ad} size="xl" isBusy={false}
             footer={sonuc ? <ModalFooter onCancel={onClose} cancelText="Kapat" /> : (
-                <ModalFooter onCancel={onClose} cancelText={isNo ? 'Arka Planda Sürdür' : undefined} submitText={rapor?.yuklenebilir ? `${adet(rapor.kabul)} Kaydı Yükle` : 'Yükle'} submitYetki="RISK:DATA_UPLOAD" disabled={!!isNo || !rapor?.yuklenebilir || inceleniyor || onayBekleyen.length > 0} onSubmit={yukle} />
+                <ModalFooter onCancel={onClose} cancelText={isNo ? 'Arka Planda Sürdür' : undefined} submitText={rapor?.yuklenebilir ? `${adet(rapor.kabul)} Kaydı Yükle` : 'Yükle'} submitYetki="RISK:DATA_UPLOAD" bekle={!!isNo || inceleniyor} disabled={eksik} onSubmit={yukle} />
             )}
         >
             {sonuc ? (
@@ -95,7 +96,7 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
                 </div>
             ) : (
                 <div className="space-y-5">
-                    <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xlsx,.xls,.csv" maxSizeMB={50} label="Yüklenecek dosya" description="Excel ya da CSV, en fazla 50 MB." />
+                    <FileUpload multiple={false} onFileSelect={f => incele(f?.[0] ?? null)} accept=".xlsx,.xls,.csv" maxSizeMB={50} label="Yüklenecek dosya" required description="Excel ya da CSV, en fazla 50 MB." />
                     {inceleniyor && !rapor && <LoadingState message="Dosya inceleniyor..." />}
                     {is && <Alert variant="info" title={`${is.stage} (%${Math.round(is.percent)})`} description="Pencereyi kapatabilirsiniz, yükleme devam eder." />}
                     {rapor && !isNo && <Inceleme rapor={rapor} setler={setler} mesgul={inceleniyor} onTur={t => incele(dosya, { tur: t })} onSutun={sutunSec} onOnayla={onerileriOnayla} />}
@@ -176,10 +177,10 @@ function SutunTablosu({ rapor, set, mesgul, onSutun }: { rapor: DosyaRaporu; set
                 {
                     key: 'alan', header: 'Sistemdeki Karşılığı', sortable: false, grow: true, align: 'left', render: s => (
                         <CustomSelect
-                            value={s.alan ?? ''} size="sm" disabled={mesgul} onChange={v => onSutun(s.baslik, String(v))}
+                            value={s.alan ?? ''} size="sm" bekle={mesgul} onChange={v => onSutun(s.baslik, String(v))}
                             options={[{ value: '', label: 'Okunmayacak' }, ...set.sutunlar.map(k => {
                                 const dolu = bagli.get(k.alan);
-                                return { value: k.alan, label: k.zorunlu ? `${k.ad} *` : k.ad, disabled: !!dolu && dolu !== s.baslik, subtitle: dolu && dolu !== s.baslik ? `"${dolu}" sütununa bağlı` : undefined };
+                                return { value: k.alan, label: k.zorunlu ? `${k.ad} *` : k.ad, disabled: !!dolu && dolu !== s.baslik && `"${dolu}" sütununa bağlı` };
                             })]}
                         />
                     ),

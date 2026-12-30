@@ -8,6 +8,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { raporlar } from '@/lib/raporlar';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const BOS = { konu: '', ilgi: '', aciklama: '', sonuc: '' };
 
@@ -32,7 +33,7 @@ export default function BilgiNotuPenceresi({ onClose, onHazir }: { onClose: () =
     return (
         <Modal
             isOpen onClose={onClose} title="Yeni Bilgi Notu" size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={hazirla} submitText="Hazırla" submitYetki="AUDIT:EXPORT" loading={bekliyor} disabled={!form.konu.trim() || !form.aciklama.trim() || !form.sonuc.trim()} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={hazirla} submitText="Hazırla" submitYetki="AUDIT:EXPORT" loading={bekliyor} disabled={eksikler(yazin(form.konu, 'Konuyu'), yazin(form.aciklama, 'Açıklama ve değerlendirmeyi'), yazin(form.sonuc, 'Sonuç ve öneriyi'))} />}
         >
             <div className="space-y-5">
                 <FormInput label="Konu" required maxLength={200} value={form.konu} onChange={yaz('konu')} />

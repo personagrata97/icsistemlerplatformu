@@ -10,6 +10,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { gunu, secenekler } from '@/lib/alanlar';
 import { SONUC_ADI, TEST_TURU_ADI, TEST_YONTEMLERI, type TestBilgisi } from '@/lib/kontrol';
+import { eksikler } from '@/lib/kapali';
 
 interface TestFormPenceresiProps { altBaslik?: string; ilk?: TestBilgisi; controlId?: string; bekliyor: boolean; onClose: () => void; onKaydet: (t: TestBilgisi, controlId: string) => void }
 
@@ -33,7 +34,7 @@ export default function TestFormPenceresi({ altBaslik, ilk, controlId, bekliyor,
             isOpen onClose={onClose} title={ilk ? 'Testi Düzenle' : 'Yeni Kontrol Testi'} altBaslik={altBaslik} size="lg" isBusy={bekliyor}
             footer={
                 <ModalFooter
-                    onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={!t.donemBas || !t.donemSon || !t.testDate || (!ilk && !kontrol)}
+                    onCancel={onClose} submitText="Kaydet" loading={bekliyor} disabled={eksikler(!ilk && !kontrol && 'Kontrol seçin.', !t.donemBas && 'Test edilen dönemin başını seçin.', !t.donemSon && 'Dönemin sonunu seçin.', !t.testDate && 'Test tarihini seçin.')}
                     onSubmit={() => onKaydet({ ...t, ...(!isleyis && { populationSize: null, sampleSize: null, deviationCount: 0 }) }, kontrol)}
                 />
             }

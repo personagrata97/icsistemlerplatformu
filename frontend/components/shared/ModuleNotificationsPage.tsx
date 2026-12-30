@@ -46,7 +46,7 @@ export default function ModuleNotificationsPage({ module }: { module: 'audit' | 
 
             <PageToolbar
                 cubuk={liste.cubuk}
-                rightActions={<Button variant="secondary" leftIcon={<CheckCheck size={16} />} disabled={!veri?.ozet.okunmamis} onClick={hepsiniOku}>Tümünü Okundu İşaretle</Button>}
+                rightActions={<Button variant="secondary" leftIcon={<CheckCheck size={16} />} disabled={!!veri && !veri.ozet.okunmamis && 'Okunmamış bildiriminiz yok.'} bekle={!veri} onClick={hepsiniOku}>Tümünü Okundu İşaretle</Button>}
             />
 
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

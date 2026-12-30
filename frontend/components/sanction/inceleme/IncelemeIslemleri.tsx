@@ -9,6 +9,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import RadioGroup from '@/components/ui/RadioGroup';
 import { formatDate } from '@/lib/format-utils';
 import { incelemeApi, SONUC, type IncelemeDetayi, type IncelemeIslemi, type IncelemeSonucu } from '@/lib/inceleme-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 const ACIKLAMA: Record<IncelemeSonucu, string> = {
     DEVAM: 'Ek tedbir gerekmez.', TEDBIRLI: 'Müşteri yüksek riskli sayılır ve seçtiğiniz günde yeniden incelenir.', SONLANDIR: 'Kesinleşince müşteri şüpheli işlem yönünden de incelemeye alınır.',
@@ -35,14 +36,14 @@ function SonucPenceresi({ i, kaydet, bekliyor, kapat, calistir }: { i: IncelemeD
     return (
         <Modal
             isOpen onClose={kapat} title="İncelemenin Sonucu" altBaslik={`${i.no} ${i.musteri.ad_soyad}`} size="md" isBusy={bekliyor} kaydedilmemis={!!s.gerekce.trim()}
-            footer={<ModalFooter onCancel={kapat} onSubmit={gonder} submitText={i.onayGerekir ? 'Onaya Gönder' : 'Sonuçlandır'} loading={bekliyor} disabled={!s.sonuc || s.gerekce.trim().length < 20 || (tedbirli && !s.sonrakiTarih)} />}
+            footer={<ModalFooter onCancel={kapat} onSubmit={gonder} submitText={i.onayGerekir ? 'Onaya Gönder' : 'Sonuçlandır'} loading={bekliyor} disabled={eksikler(!s.sonuc && 'Sonuç seçin.', tedbirli && !s.sonrakiTarih && 'Yeniden inceleme gününü seçin.', yazin(s.gerekce, 'Gerekçeyi', 20))} />}
         >
             <div className="space-y-5">
                 <RadioGroup
                     label="Sonuç" value={s.sonuc} onChange={v => setS({ ...s, sonuc: v as IncelemeSonucu })}
                     options={(Object.keys(SONUC) as IncelemeSonucu[]).map(k => {
                         const kapali = k === 'DEVAM' && i.neden === 'KAMU_GOREVI';
-                        return { value: k, label: SONUC[k], disabled: kapali, description: kapali ? 'Kamusal nüfuz sahibi müşteride seçilemez.' : ACIKLAMA[k] };
+                        return { value: k, label: SONUC[k], disabled: kapali && 'Kamusal nüfuz sahibi müşteride seçilemez.', description: ACIKLAMA[k] };
                     })}
                 />
                 {tedbirli && (

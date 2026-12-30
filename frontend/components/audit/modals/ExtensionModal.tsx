@@ -7,6 +7,7 @@ import FormInput from '@/components/ui/FormInput';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { formatDate } from '@/lib/format-utils';
 import { KANIT_DOSYALARI } from '@/lib/kanit-api';
+import { eksikler, yazin } from '@/lib/kapali';
 
 export interface SureUzatmaTalebi {
     yeniTarih: string;
@@ -41,7 +42,7 @@ export default function ExtensionModal({ onClose, onConfirm, termin, terminAdi =
             footer={
                 <ModalFooter
                     onCancel={onClose} submitText="Talebi Gönder" loading={bekliyor}
-                    disabled={!yeniTarih || gerekce.trim().length < EN_AZ || (ikinciUzatma && !(ustOnaylayan.trim() && belge))}
+                    disabled={eksikler(!yeniTarih && 'İstediğiniz yeni tarihi seçin.', yazin(gerekce, 'Gerekçeyi', EN_AZ), ikinciUzatma && yazin(ustOnaylayan, 'Onaylayan üst yöneticinin adını'), ikinciUzatma && !belge && 'Onay belgesini yükleyin.')}
                     onSubmit={() => onConfirm({ yeniTarih, gerekce: gerekce.trim(), ...(ikinciUzatma && { ustOnaylayan: ustOnaylayan.trim(), belge }) })}
                 />
             }
@@ -57,7 +58,7 @@ export default function ExtensionModal({ onClose, onConfirm, termin, terminAdi =
                     <>
                         <p className="text-sm text-slate-600">Süre daha önce uzatıldı. Yeniden uzatmak için birimin bağlı olduğu üst yöneticinin (Genel Müdür Yardımcısı, Direktör gibi) onayı gerekir.</p>
                         <FormInput label="Onaylayan üst yöneticinin adı" required maxLength={200} value={ustOnaylayan} onChange={e => setUstOnaylayan(e.target.value)} />
-                        <FileUpload label="Onay belgesi *" description="Onay yazısını ya da e-postasını yükleyin" accept={KANIT_DOSYALARI} multiple={false} maxSizeMB={25} onFileSelect={d => setBelge(d?.[0])} />
+                        <FileUpload label="Onay belgesi" required description="Onay yazısını ya da e-postasını yükleyin" accept={KANIT_DOSYALARI} multiple={false} maxSizeMB={25} onFileSelect={d => setBelge(d?.[0])} />
                     </>
                 )}
             </div>

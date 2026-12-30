@@ -56,4 +56,10 @@ describe('Ortak bileşenler', () => {
         const lib = readdirSync(join(KOK, 'lib')).filter(d => d.endsWith('.ts')).map(d => join(KOK, 'lib', d));
         expect([...tumDosyalar, ...lib].filter(y => /(from |import\(|require\()['"](jspdf|jspdf-autotable|docx|pdfmake)['"]/.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y))).toEqual([]);
     });
+
+    it('kapanabilen her ortak bileşen nedenini ister', () => {
+        const desen = /disabled\?: boolean/;
+        const izinli = [join('components', 'ui', 'Tooltip.tsx')];
+        expect(tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y)).filter(y => !izinli.includes(y))).toEqual([]);
+    });
 });

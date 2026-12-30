@@ -63,7 +63,7 @@ export default function EforTablosu({ modul, kayitlar, denetimler, denetim, kull
         { key: 'status', header: 'Durum', render: e => (e.managerNote && eforAcik(e.status) ? <Tooltip content={e.managerNote}><span><StatusBadge value={e.status} size="sm" /></span></Tooltip> : <StatusBadge value={e.status} size="sm" />) },
         {
             key: 'actions', render: e => <TableActions items={[
-                { islem: 'onayaGonder', onClick: () => yap(() => eforApi.onayaGonder([e.id]), 'Efor onaya gönderildi.', 'Efor onaya gönderilemedi.'), hidden: !degisir(e), disabled: mesgul },
+                { islem: 'onayaGonder', onClick: () => yap(() => eforApi.onayaGonder([e.id]), 'Efor onaya gönderildi.', 'Efor onaya gönderilemedi.'), hidden: !degisir(e), bekle: mesgul },
                 { islem: 'duzenle', onClick: () => setDuzenlenen(e), hidden: !degisir(e) },
                 { islem: 'sil', onClick: () => setSilinen(e), hidden: !degisir(e) },
             ]} />,

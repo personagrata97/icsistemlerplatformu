@@ -245,7 +245,7 @@ function TrashPageContent() {
                             variant="secondary"
                             onClick={() => setShowEmptyConfirm(true)}
                             className="text-red-600 hover:bg-red-50 border-red-200 gap-2 shadow-sm"
-                            disabled={loading || silinenler.length === 0}
+                            bekle={loading} disabled={silinenler.length === 0 && 'Silinen kayıt yok.'}
                             leftIcon={<Trash2 size={18} />}
                         >
                             Tümünü Temizle

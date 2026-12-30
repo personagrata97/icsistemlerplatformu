@@ -17,6 +17,7 @@ import { auditApi } from '@/lib/audit-api';
 import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
+import { DEGISIKLIK_YOK, ONCE_KAYDEDIN } from '@/lib/kapali';
 
 const KISI_ROLLERI = ['İncelenen', 'Bilgisine Başvurulan'] as const;
 interface DosyaKisisi { name: string; title: string; role: string }
@@ -43,7 +44,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
 }) {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
-    const kilitli = !duzenlenebilir || !yetkili('AUDIT:EDIT');
+    const kilitli = !duzenlenebilir ? 'Denetimin bu aşamasında değiştirilemez.' : !yetkili('AUDIT:EDIT') && 'Denetimi düzenleme yetkiniz yok.';
     const [form, setForm] = useState(() => forma(auditData));
     const olayTurleri = useSecenekler('OLAY_TURU'), oneriler = useSecenekler('DISIPLIN_ONERISI');
     const [kisi, setKisi] = useState(YENI_KISI);
@@ -82,9 +83,9 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
                 actions={<>
                     {!kilitli && <Button variant="secondary" size="sm" leftIcon={<AlertTriangle size={14} />} onClick={onBulguEkle}>Bulgu Ekle</Button>}
                     {yetkili('AUDIT:EXPORT') && (['pdf', 'docx'] as const).map(b => (
-                        <Button key={b} variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => indir(b)} disabled={degisti}>{b === 'pdf' ? 'PDF İndir' : 'Word İndir'}</Button>
+                        <Button key={b} variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => indir(b)} disabled={degisti && ONCE_KAYDEDIN}>{b === 'pdf' ? 'PDF İndir' : 'Word İndir'}</Button>
                     ))}
-                    {!kilitli && <Button size="sm" leftIcon={<Save size={14} />} onClick={kaydet} isLoading={bekliyor} disabled={!degisti}>Kaydet</Button>}
+                    {!kilitli && <Button size="sm" leftIcon={<Save size={14} />} onClick={kaydet} isLoading={bekliyor} disabled={!degisti && DEGISIKLIK_YOK}>Kaydet</Button>}
                 </>}
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -86,8 +86,8 @@ export default function KurumKimligiFormu({ kimlik, onDegis }: { kimlik: KurumKi
                 </div>
             </div>
             {acik && (
-                <Modal isOpen onClose={kapat} title={`${GORSELLER[acik].ad} Yükle`} size="md" isBusy={yukleniyor} footer={<ModalFooter onCancel={kapat} onSubmit={yukle} submitText="Kullan" loading={yukleniyor} disabled={!dosya} />}>
-                    <FileUpload multiple={false} accept=".png,.jpg,.jpeg" maxSizeMB={2} label={GORSELLER[acik].ad} onFileSelect={d => setDosya(d?.[0] ?? null)} />
+                <Modal isOpen onClose={kapat} title={`${GORSELLER[acik].ad} Yükle`} size="md" isBusy={yukleniyor} footer={<ModalFooter onCancel={kapat} onSubmit={yukle} submitText="Kullan" loading={yukleniyor} disabled={!dosya && 'Dosya seçin.'} />}>
+                    <FileUpload multiple={false} accept=".png,.jpg,.jpeg" maxSizeMB={2} label={GORSELLER[acik].ad} required onFileSelect={d => setDosya(d?.[0] ?? null)} />
                     <p className="mt-3 text-xs text-slate-500">{GORSELLER[acik].olcu}</p>
                 </Modal>
             )}

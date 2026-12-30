@@ -17,6 +17,7 @@ import { auditApi } from '@/lib/audit-api';
 import { devirApi } from '@/lib/devir-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { EkipKisisi, GorevKaydi } from '@/lib/panel';
+import { eksikler, yazin } from '@/lib/kapali';
 
 /** Tarihleri başka bir göreviyle kesişen görevler */
 export const cakisanlar = (gorevler: GorevKaydi[]) => gorevler.filter(a => gorevler.some(b => a !== b && a.startDate && a.endDate && b.startDate && b.endDate && a.startDate <= b.endDate && a.endDate >= b.startDate));
@@ -86,7 +87,7 @@ export default function GorevTakvimi({ kisi, ekip, onKapat, onDegisti }: { kisi:
             />
             <Modal
                 isOpen={!!devredilen} onClose={() => setDevredilen(null)} isBusy={mesgul} title="Görevi Devret" altBaslik={devredilen?.title} size="md"
-                footer={<ModalFooter onCancel={() => setDevredilen(null)} onSubmit={devret} submitText="Devret" loading={mesgul} disabled={!yeniKisi || gerekce.trim().length < 10} />}
+                footer={<ModalFooter onCancel={() => setDevredilen(null)} onSubmit={devret} submitText="Devret" loading={mesgul} disabled={eksikler(!yeniKisi && 'Görevi devralacak kişiyi seçin.', yazin(gerekce, 'Gerekçeyi', 10))} />}
             >
                 <div className="space-y-4">
                 {engel && <Alert variant="warning" title={engel} description={cakisma ? <Checkbox checked={cakismaKabul} onChange={setCakismaKabul} label="Takvim çakışması olsa da devret" /> : undefined} />}

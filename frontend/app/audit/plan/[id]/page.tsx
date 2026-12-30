@@ -287,14 +287,14 @@ export default function PlanSayfasi() {
                     isOpen onClose={() => { setBelgeAcik(false); setDosya(null); }} title="İmzalı Plan Belgesi" altBaslik={plan.title} size="md" isBusy={bekliyor}
                     footer={
                         <ModalFooter
-                            onCancel={() => { setBelgeAcik(false); setDosya(null); }} submitText="Yükle" loading={bekliyor} disabled={!dosya}
+                            onCancel={() => { setBelgeAcik(false); setDosya(null); }} submitText="Yükle" loading={bekliyor} disabled={!dosya && 'İmzalı planın PDF dosyasını seçin.'}
                             onSubmit={async () => { if (await yap(() => planApi.belgeYukle(id, dosya!), 'Belge yüklendi.', 'Belge yüklenemedi.')) { setBelgeAcik(false); setDosya(null); } }}
                         />
                     }
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-slate-600">PDF İndir ile alınan plan belgesinin imzalı halini yükleyin.</p>
-                        <FileUpload label="PDF dosyası" accept=".pdf" maxSizeMB={25} multiple={false} onFileSelect={f => setDosya(f?.[0] ?? null)} />
+                        <FileUpload label="PDF dosyası" required accept=".pdf" maxSizeMB={25} multiple={false} onFileSelect={f => setDosya(f?.[0] ?? null)} />
                     </div>
                 </Modal>
             )}

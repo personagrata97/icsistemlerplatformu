@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { secimler, useSecenekler } from '@/lib/listeler-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { PLAN_TURU, planApi, type PlanDetayi, type PlanSatiri } from '@/lib/denetim-plani';
+import { yazin } from '@/lib/kapali';
 
 /** Plandaki denetimin türü, tarihi, süresi ve gerekçesi */
 export default function PlanSatiriPenceresi({ plan, satir, onClose, onKaydedildi }: { plan: PlanDetayi; satir: PlanSatiri; onClose: () => void; onKaydedildi: () => void }) {
@@ -43,7 +44,7 @@ export default function PlanSatiriPenceresi({ plan, satir, onClose, onKaydedildi
     return (
         <Modal
             isOpen onClose={onClose} title="Plandaki Denetimi Düzenle" altBaslik={satir.unitName} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText="Kaydet" loading={bekliyor} disabled={!form.title.trim()} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText="Kaydet" loading={bekliyor} disabled={yazin(form.title, 'Denetim başlığını')} />}
         >
             <div className="space-y-4">
                 <FormInput label="Denetim Başlığı" required maxLength={300} value={form.title} onChange={e => yaz({ title: e.target.value })} />

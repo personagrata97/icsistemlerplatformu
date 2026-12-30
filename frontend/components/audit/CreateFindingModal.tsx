@@ -395,7 +395,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 <div className="space-y-5 min-w-0">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <CustomSelect
-                            label="İlgili Denetim" required showSearch disabled={!!preSelectedAuditId} placeholder="Denetim seçin"
+                            label="İlgili Denetim" required showSearch disabled={!!preSelectedAuditId && 'Bulgu bu denetimin içinden açıldığı için denetim değiştirilemez.'} placeholder="Denetim seçin"
                             value={form.auditId}
                             onChange={val => setForm({ ...form, auditId: val as string, processId: '', riskId: '', controlId: '', workingPaperRef: '' })}
                             options={audits.filter(a => !denetimKapali(a.status) || String(a.id) === form.auditId).map(a => ({ value: String(a.id), label: `${a.auditCode ? `[${a.auditCode}] ` : ''}${a.title}` }))}
@@ -506,17 +506,17 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     options={[{ value: '', label: 'Seçin' }, ...surecler.map(s => ({ value: s.id, label: s.name }))]}
                                 />
                                 <CustomSelect
-                                    label="Risk" showSearch disabled={!form.processId} value={form.riskId} onChange={val => setForm({ ...form, riskId: val as string, controlId: '' })}
+                                    label="Risk" showSearch disabled={!form.processId && 'Önce süreç seçin.'} value={form.riskId} onChange={val => setForm({ ...form, riskId: val as string, controlId: '' })}
                                     options={[{ value: '', label: 'Seçin' }, ...riskler.map(r => ({ value: r.id, label: r.name, subtitle: [r.code, surecRiski(r)].filter(Boolean).join(' · ') }))]}
                                 />
                                 <CustomSelect
-                                    label="Kontrol" showSearch disabled={!form.riskId} value={form.controlId} onChange={val => setForm({ ...form, controlId: val as string })}
+                                    label="Kontrol" showSearch disabled={!form.riskId && 'Önce risk seçin.'} value={form.controlId} onChange={val => setForm({ ...form, controlId: val as string })}
                                     options={[{ value: '', label: 'Seçin' }, ...kontroller.map(k => ({ value: k.id, label: k.name, subtitle: k.code }))]}
                                 />
                             </>
                         )}
                         <CustomSelect
-                            label="Çalışma Kâğıdı" showSearch disabled={!form.auditId} value={form.workingPaperRef} onChange={val => setForm({ ...form, workingPaperRef: val as string })}
+                            label="Çalışma Kâğıdı" showSearch disabled={!form.auditId && 'Önce denetim seçin.'} value={form.workingPaperRef} onChange={val => setForm({ ...form, workingPaperRef: val as string })}
                             options={[{ value: '', label: 'Seçin' }, ...calismaKagitlari.map(k => ({ value: k.id, label: k.baslik }))]}
                         />
                         <FormInput label="Etiketler" placeholder="Yazıp Enter'a basın" onKeyDown={etiketEkle} />

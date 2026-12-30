@@ -11,6 +11,7 @@ import PersonCell from '@/components/ui/PersonCell';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { IMZA, imzaApi, type BelgeImzasi, type Imza } from '@/lib/imza-api';
+import { yazin } from '@/lib/kapali';
 
 /** Belgeyi imzalayacak kişiler ve imzaları; imzalayamayacak kişiyi yönetici gerekçeyle çıkarır */
 export default function ImzaListesi({ belge, onDegisti }: { belge: BelgeImzasi; onDegisti: () => void }) {
@@ -55,7 +56,7 @@ export default function ImzaListesi({ belge, onDegisti }: { belge: BelgeImzasi; 
             {cikan && (
                 <Modal
                     isOpen onClose={() => setCikan(null)} isBusy={mesgul} size="sm" title="İmza Listesinden Çıkar" altBaslik={cikan.ad ?? cikan.unvan}
-                    footer={<ModalFooter onCancel={() => setCikan(null)} submitText="Çıkar" submitVariant="danger" onSubmit={cikar} loading={mesgul} disabled={!gerekce.trim()} />}
+                    footer={<ModalFooter onCancel={() => setCikan(null)} submitText="Çıkar" submitVariant="danger" onSubmit={cikar} loading={mesgul} disabled={yazin(gerekce, 'Gerekçeyi', 1)} />}
                 >
                     <FormTextarea label="Gerekçe" required rows={3} maxLength={500} value={gerekce} onChange={e => setGerekce(e.target.value)} />
                 </Modal>

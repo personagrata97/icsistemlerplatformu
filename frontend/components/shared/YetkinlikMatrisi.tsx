@@ -25,6 +25,7 @@ import { exportRecordsToExcel } from '@/lib/export-utils';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import type { YetkiKodu } from '@/lib/permission-codes';
 import useListe from '@/hooks/useListe';
+import { DEGISIKLIK_YOK, eksikler, yazin } from '@/lib/kapali';
 
 const DUZEYLER = ['Başlangıç', 'Temel', 'Orta', 'İleri', 'Uzman'].map((ad, i) => ({ value: String(i), label: `${i} - ${ad}` }));
 
@@ -84,7 +85,7 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
                 cubuk={liste.cubuk}
                 rightActions={
                     <>
-                        {yonetici && <Button variant="secondary" leftIcon={<Download size={16} />} disabled={!gorunen.length} onClick={disaAktar}>Excel İndir</Button>}
+                        {yonetici && <Button variant="secondary" leftIcon={<Download size={16} />} disabled={!gorunen.length && 'Listede kayıt yok.'} onClick={disaAktar}>Excel İndir</Button>}
                     </>
                 }
             />
@@ -137,7 +138,7 @@ function DegerlendirmePenceresi({ modul, yonetimYetkisi, alanlar, kisi, onClose,
     return (
         <Modal
             isOpen onClose={onClose} title="Yetkinlik Değerlendirmesi" altBaslik={kisi.displayName} size="lg" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki={yonetimYetkisi} loading={bekliyor} disabled={!degisen.length || gerekce.trim().length < 10} onSubmit={kaydet} />}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki={yonetimYetkisi} loading={bekliyor} disabled={eksikler(!degisen.length && DEGISIKLIK_YOK, yazin(gerekce, 'Gerekçeyi', 10))} onSubmit={kaydet} />}
         >
             <div className="space-y-4">
                 <DetailMetaGrid

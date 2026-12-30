@@ -34,7 +34,7 @@ export default function OrneklemPdfPenceresi({ orneklem, onClose }: { orneklem: 
     return (
         <Modal
             isOpen onClose={onClose} title="PDF Sütunları" altBaslik={orneklem.title} size="lg" isBusy={hazirlaniyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="PDF İndir" loading={hazirlaniyor} disabled={tumu.length > 0 && !secili.length} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={indir} submitText="PDF İndir" loading={hazirlaniyor} disabled={tumu.length > 0 && !secili.length && 'En az bir sütun seçin.'} />}
         >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <p className="text-sm font-semibold text-slate-700 tabular-nums">{secili.length} / {tumu.length} sütun seçili</p>

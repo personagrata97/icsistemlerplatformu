@@ -617,7 +617,7 @@ function CompanyDocumentManagementPage() {
                         submitYetki={['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH']}
                         onSubmit={handleApplySelectedDiffs}
                         loading={applyingDiffs}
-                        disabled={selectedDiffPaths.length === 0}
+                        disabled={selectedDiffPaths.length === 0 && 'Uygulanacak en az bir değişiklik seçin.'}
                     />
                 }
             >

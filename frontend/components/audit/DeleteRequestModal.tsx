@@ -40,7 +40,7 @@ export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, 
             title={title}
             altBaslik={altBaslik}
             size="sm"
-            footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Talebi Gönder" submitVariant="danger" disabled={!reason} />}
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Talebi Gönder" submitVariant="danger" disabled={!reason && 'Silme gerekçesini seçin.'} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">{description}</p>

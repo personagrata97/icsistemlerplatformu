@@ -5,6 +5,7 @@ import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { ekipApi, type EkipKisisi, type EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import type { KapaliNeden } from '@/lib/kapali';
 
 interface KisiSecimiProps {
     modul?: EkipModulu;
@@ -18,7 +19,7 @@ interface KisiSecimiProps {
     engeller?: Record<string, string>;
     placeholder?: string;
     required?: boolean;
-    disabled?: boolean;
+    disabled?: KapaliNeden;
 }
 
 const buyukBasla = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
@@ -35,8 +36,8 @@ export default function KisiSecimi({ modul = 'audit', value, onChange, coklu, ha
     const secili = [value].flat();
     return (
         <CustomSelect
-            {...alan} isMulti={coklu} showSearch value={value} onChange={onChange} disabled={alan.disabled || !kisiler} placeholder={kisiler ? placeholder : 'Yükleniyor...'}
-            options={(kisiler ?? []).filter(k => (k.isActive || secili.includes(k.id)) && !haric.includes(k.id)).map(k => ({ value: k.id, label: k.displayName, subtitle: engeller[k.id] ? buyukBasla(engeller[k.id]) : k.title ?? undefined, disabled: !!engeller[k.id] && !secili.includes(k.id) }))}
+            {...alan} isMulti={coklu} showSearch value={value} onChange={onChange} disabled={alan.disabled} bekle={!kisiler} placeholder={kisiler ? placeholder : 'Yükleniyor...'}
+            options={(kisiler ?? []).filter(k => (k.isActive || secili.includes(k.id)) && !haric.includes(k.id)).map(k => ({ value: k.id, label: k.displayName, subtitle: engeller[k.id] ? buyukBasla(engeller[k.id]) : k.title ?? undefined, disabled: !!engeller[k.id] && !secili.includes(k.id) && buyukBasla(engeller[k.id]) }))}
         />
     );
 }
