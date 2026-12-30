@@ -130,3 +130,9 @@ Boş veritabanında, yalnızca ekranlar kullanılarak bir TFŞ ve bir banka örn
 - [x] Çıkar çatışması bildiren kişi ilgili birimi seçer. Karar verilene kadar yalnızca o birimin denetimleri kapanır. Görev alamaz kararı temiz beyanla ya da yıl değişince kalkmaz.
 - [x] Müdür de beyan verir. Kararını beyan inceleme yetkisi olan başka bir kişi verir, böyle biri yoksa sistem yöneticisi uyarılır.
 - [x] Eğitim akışı aynı ölçüyle elden geçirilir. Gidilecek eğitim önce talep edilir, biten eğitimde katılım belgesiyle bildirilir, ikisine de yönetici karar verir. Ekip eğitiminde katılanları yönetici kaydeder. Yıllık saate yalnızca onaylanan katılım sayılır.
+
+### Y-17 Denetim Kuralları: görev yasakları ve beyan (yapıldı, 30.12.2026)
+
+- Eski birimini ve danışmanlık verdiği birimi denetleme yasağı ay olarak girilir. 0 yazılırsa kural kalkar. Yıl olarak kaydedilmiş eski sürümler okunurken aya çevrilir.
+- Birimde hâlâ çalışan kişi, süre 0 olsa da o birimin denetiminde görev alamaz.
+- Yıllık beyan ile denetim öncesi beyan ayrı ayrı açılıp kapanır. İkisi de açık gelir.

@@ -24,9 +24,14 @@ export interface GovernanceIdentityConfig {
 }
 
 export interface GovernanceWorkflowConfig {
-    coolingOffAssignmentYears: number;     // Eski görev yaptığı birimde denetim yasağı (yıl)
-    coolingOffConsultingYears: number;     // Danışmanlık yaptığı birimde güvence denetimi yasağı (yıl)
-    requireIndependenceDeclaration: boolean; // Saha başlangıcı öncesi beyan zorunluluğu
+    /** Birimden ayrıldıktan sonra o birimi denetleyemeyeceği süre (ay). Sıfırsa yasak yok. */
+    coolingOffAssignmentMonths: number;
+    /** Danışmanlık bittikten sonra o birimi denetleyemeyeceği süre (ay). Sıfırsa yasak yok. */
+    coolingOffConsultingMonths: number;
+    /** Her yıl verilen beyan. Verilmeden denetim kayıtları açılmaz. */
+    requireIndependenceDeclaration: boolean;
+    /** Her denetimin başında verilen beyan. Ekipten biri vermeden saha çalışması başlamaz. */
+    requireAuditDeclaration: boolean;
     requireApprovalForCleanDeclaration: boolean; // Çatışma bildirilmeyen beyan da yönetici onayından geçsin
     /** Kişilerin imzaladığı beyan metinleri. Değişince yalnızca yeni beyanlara işler. */
     yillikBeyanMetni: string;
@@ -128,9 +133,10 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         celebrationsEnabled: true,
     },
     workflow: {
-        coolingOffAssignmentYears: 2,
-        coolingOffConsultingYears: 1,
+        coolingOffAssignmentMonths: 24,
+        coolingOffConsultingMonths: 12,
         requireIndependenceDeclaration: true,
+        requireAuditDeclaration: true,
         requireApprovalForCleanDeclaration: false,
         yillikBeyanMetni: 'Denetleyebileceğim birimlerle ve çalışanlarıyla mali ya da ticari ilişkim olmadığını, bu birimlerde eşimin, akrabamın ya da yakınımın çalışmadığını ve tarafsızlığımı etkileyecek başka bir durum olmadığını beyan ederim. Bu durum değişirse aynı gün bildireceğim.',
         denetimBeyanMetni: 'Denetlenen birimle ve çalışanlarıyla mali ya da ticari ilişkim olmadığını, birimde eşimin, akrabamın ya da yakınımın çalışmadığını ve tarafsızlığımı etkileyecek başka bir durum olmadığını beyan ederim. Denetim boyunca tarafsız davranacağım. Bu durum değişirse aynı gün bildireceğim.',
@@ -238,9 +244,22 @@ const ustuneYaz = (temel: any, degisen: any): any => (nesne(temel) && nesne(degi
     ? Object.fromEntries([...new Set([...Object.keys(temel), ...Object.keys(degisen)])].map(k => [k, degisen[k] === undefined ? temel[k] : ustuneYaz(temel[k], degisen[k])]))
     : degisen);
 
+/** Süreler önce yıl olarak, iki beyan tek kural olarak saklanıyordu. O günlerin sürümleri bugünkü alanlara çevrilir. */
+function bugunkuAlanlar(kayitli: any): any {
+    const wf = kayitli?.workflow;
+    if (!nesne(wf) || (wf.coolingOffAssignmentYears === undefined && wf.coolingOffConsultingYears === undefined)) return kayitli;
+    const { coolingOffAssignmentYears: gorev, coolingOffConsultingYears: danismanlik, ...digerleri } = wf;
+    return {
+        ...kayitli, workflow: {
+            ...(gorev !== undefined && { coolingOffAssignmentMonths: gorev * 12 }), ...(danismanlik !== undefined && { coolingOffConsultingMonths: danismanlik * 12 }),
+            ...(wf.requireIndependenceDeclaration !== undefined && { requireAuditDeclaration: wf.requireIndependenceDeclaration }), ...digerleri,
+        },
+    };
+}
+
 /** Değişen alanları yürürlükteki değerlerin üzerine yazar. Süre tablosunda yalnızca tanımlı çözüm kategorileri kalır. */
 export function birlestir(temel: GovernanceConfig, degisen: any): GovernanceConfig {
-    const sonuc: GovernanceConfig = JSON.parse(JSON.stringify(nesne(degisen) ? ustuneYaz(temel, degisen) : temel)), f = sonuc.findingPolicy;
+    const sonuc: GovernanceConfig = JSON.parse(JSON.stringify(nesne(degisen) ? ustuneYaz(temel, bugunkuAlanlar(degisen)) : temel)), f = sonuc.findingPolicy;
     f.maxDaysMatrix = Object.fromEntries(Object.entries(f.maxDaysMatrix).map(([risk, gunler]) => [risk, Object.fromEntries(f.solutionCategories.filter(k => k in gunler).map(k => [k, gunler[k]]))]));
     return sonuc;
 }

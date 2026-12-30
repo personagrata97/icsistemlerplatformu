@@ -3,7 +3,7 @@ import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { ORG } from '../common/org-config';
 import { ozellikliler } from '../common/listeler/listeler';
 import { PrismaService } from '../common/prisma.service';
-import { calismaDonemleri, engelleyenDonem, ilgiliBirimler, sade, yilEkle } from './bagimsizlik';
+import { calismaDonemleri, engelleyenDonem, ilgiliBirimler, sade, ayEkle } from './bagimsizlik';
 import { BEYAN, KAPATAN_BEYAN, kapaliBirimler } from './beyan';
 import { DENETIM } from './denetim-durumu';
 import { tarihYaz } from '../common/tarih';
@@ -44,21 +44,21 @@ export class BagimsizlikService {
         if (!h.birim) return nedenler;
         for (const [kisi, birimler] of kapali) if (birimler.some(b => sade(b) === sade(h.birim))) nedenler.set(kisi, 'bu birim için çıkar çatışması bildirdi');
 
-        const ilgili = ilgiliBirimler(h.birim, sema), gorevYili = wf.coolingOffAssignmentYears ?? 2, danismanlikYili = wf.coolingOffConsultingYears ?? 1;
+        const ilgili = ilgiliBirimler(h.birim, sema), gorevYasagi = wf.coolingOffAssignmentMonths, danismanlikYasagi = wf.coolingOffConsultingMonths;
         for (const k of kayitlar) {
             if (nedenler.has(k.id)) continue;
-            const donem = engelleyenDonem(calismaDonemleri(k.promotions, k.experiences, [ORG.companyFullName.replace(/\s*A\.?Ş\.?$/i, '')], k.department), ilgili, { bas, son: h.bitis }, gorevYili);
+            const donem = engelleyenDonem(calismaDonemleri(k.promotions, k.experiences, [ORG.companyFullName.replace(/\s*A\.?Ş\.?$/i, '')], k.department), ilgili, { bas, son: h.bitis }, gorevYasagi);
             if (donem) nedenler.set(k.id, donem.son && donem.son <= new Date()
-                ? `${donem.birim} biriminde ${tarihYaz(donem.son)} tarihine kadar çalıştı, ${tarihYaz(yilEkle(donem.son, gorevYili))} tarihine kadar bu birimi denetleyemez`
+                ? `${donem.birim} biriminde ${tarihYaz(donem.son)} tarihine kadar çalıştı, ${tarihYaz(ayEkle(donem.son, gorevYasagi))} tarihine kadar bu birimi denetleyemez`
                 : donem.son ? `${donem.birim} biriminde ${tarihYaz(donem.son)} tarihine kadar görevli` : `${donem.birim} biriminde görevli`);
         }
         for (const d of danismanliklar) {
             if (!(d.auditableUnitId && d.auditableUnitId === h.birimId) && !(d.department && ilgili.has(sade(d.department)))) continue;
             // Süren danışmanlığın bitişi yoktur; biten ama gerçekleşen tarihi yazılmamış olanda planlanan bitişe bakılır.
             const bitis = d.status === DENETIM.TAMAMLANDI ? d.actualEndDate ?? d.plannedEndDate : null;
-            if (bitis && yilEkle(bitis, danismanlikYili) <= bas) continue;
+            if (bitis && ayEkle(bitis, danismanlikYasagi) <= bas) continue;
             for (const { userId } of d.teamMembers) if (!nedenler.has(userId)) {
-                nedenler.set(userId, `bu birime danışmanlık ${bitis ? `verdi (${d.auditCode ?? d.title}), ${tarihYaz(yilEkle(bitis, danismanlikYili))} tarihine kadar denetleyemez` : `veriyor (${d.auditCode ?? d.title})`}`);
+                nedenler.set(userId, `bu birime danışmanlık ${bitis ? `verdi (${d.auditCode ?? d.title}), ${tarihYaz(ayEkle(bitis, danismanlikYasagi))} tarihine kadar denetleyemez` : `veriyor (${d.auditCode ?? d.title})`}`);
             }
         }
         return nedenler;

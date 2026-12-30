@@ -1,4 +1,4 @@
-import { calismaDonemleri, engelleyenDonem, ilgiliBirimler } from './bagimsizlik';
+import { ayEkle, calismaDonemleri, engelleyenDonem, ilgiliBirimler } from './bagimsizlik';
 import { GECICI_GOREV } from '../ekip/ozluk.dto';
 
 const g = (s: string) => new Date(s);
@@ -7,7 +7,7 @@ const SEMA = [
     { id: 'mali', name: 'Mali İşler Direktörlüğü', parentId: 'gmy' }, { id: 'muh', name: 'Muhasebe Servisi', parentId: 'mali' }, { id: 'but', name: 'Bütçe Servisi', parentId: 'mali' },
 ];
 const denetim = { bas: g('2026-06-01'), son: g('2026-07-01') };
-const engel = (birim: string, ...p: Parameters<typeof calismaDonemleri>) => engelleyenDonem(calismaDonemleri(...p), ilgiliBirimler(birim, SEMA), denetim, 2)?.birim ?? null;
+const engel = (birim: string, ...p: Parameters<typeof calismaDonemleri>) => engelleyenDonem(calismaDonemleri(...p), ilgiliBirimler(birim, SEMA), denetim, 24)?.birim ?? null;
 const gorev = (type: string, department: string | null, bas: string, son: string | null = null, previousDepartment: string | null = null) => ({ type, department, previousDepartment, promotionDate: g(bas), endDate: son ? g(son) : null });
 
 describe('Eski birimini denetleme yasağı', () => {
@@ -38,5 +38,14 @@ describe('Eski birimini denetleme yasağı', () => {
     it('denetim bittikten sonra başlayacak görev engel değildir; bugünkü birim her zaman engeldir', () => {
         expect(engel('Muhasebe Servisi', [gorev(GECICI_GOREV, 'Muhasebe Servisi', '2026-08-01', '2026-09-01')], [], [])).toBeNull();
         expect(engel('Muhasebe Servisi', [], [], [], 'Muhasebe Servisi')).toBe('Muhasebe Servisi');
+    });
+
+    it('yasak ay olarak uygulanır, sıfırsa yalnızca hâlâ o birimde çalışan engellenir', () => {
+        const t = (s: string) => new Date(`${s}T00:00:00`), kural = (son: Date | null, ay: number) => !!engelleyenDonem([{ birim: 'X', bas: null, son }], new Set(['x']), { bas: t('2026-08-01'), son: null }, ay);
+        expect(kural(t('2026-03-01'), 6)).toBe(true);
+        expect(kural(t('2026-02-01'), 6)).toBe(false);
+        expect(kural(t('2026-07-31'), 0)).toBe(false);
+        expect(kural(null, 0)).toBe(true);
+        expect(ayEkle(t('2026-08-31'), 6)).toEqual(t('2027-02-28'));
     });
 });

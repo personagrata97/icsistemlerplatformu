@@ -32,6 +32,10 @@ const ONAYLAR: [keyof DenetimAkisi, string][] = [
     ['managerSignsAuditReport', 'Denetim raporunu müdür de imzalasın'],
 ];
 
+/** Girilen sürenin ne anlama geldiği. Süre 0 ise kural kapalıdır. */
+const yasakNotu = (ay: number, birim: string) => (ay === 0 ? 'Kural kapalı. Birimde hâlâ çalışan kişi yine de görevlendirilemez'
+    : `Müfettiş, ${birim} birimi ${ay} ay denetleyemez. ${ay < 12 ? 'Bu süre genelde en az 1 yıl tutulur' : 'Kuralı kaldırmak için 0 yazın'}`);
+
 function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: DenetimAkisi; onKimlik: (a: Partial<KurumKimligi>) => void; onAkis: (a: Partial<DenetimAkisi>) => void }) {
     return (
         <>
@@ -43,11 +47,12 @@ function Akis({ kimlik, akis, onKimlik, onAkis }: { kimlik: KurumKimligi; akis: 
             </SectionCard>
             <SectionCard title="Bağımsızlık" icon={<ShieldCheck size={16} />} compact>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <SayiAlani ad="Eski Birimini Denetleme Yasağı" birim="yıl" enAz={2} enCok={10} aciklama="En az 2 yıl" deger={akis.coolingOffAssignmentYears} onDegis={coolingOffAssignmentYears => onAkis({ coolingOffAssignmentYears })} />
-                    <SayiAlani ad="Danışmanlık Verdiği Birimi Denetleme Yasağı" birim="yıl" enAz={1} enCok={10} aciklama="En az 1 yıl" deger={akis.coolingOffConsultingYears} onDegis={coolingOffConsultingYears => onAkis({ coolingOffConsultingYears })} />
+                    <SayiAlani ad="Eski Birimini Denetleme Yasağı" birim="ay" enAz={0} enCok={120} aciklama={yasakNotu(akis.coolingOffAssignmentMonths, 'ayrıldığı')} deger={akis.coolingOffAssignmentMonths} onDegis={coolingOffAssignmentMonths => onAkis({ coolingOffAssignmentMonths })} />
+                    <SayiAlani ad="Danışmanlık Verdiği Birimi Denetleme Yasağı" birim="ay" enAz={0} enCok={120} aciklama={yasakNotu(akis.coolingOffConsultingMonths, 'danışmanlık verdiği')} deger={akis.coolingOffConsultingMonths} onDegis={coolingOffConsultingMonths => onAkis({ coolingOffConsultingMonths })} />
                 </div>
                 <div className="mt-4 divide-y divide-slate-100">
-                    <AyarSatiri ad="Yıllık ve denetim öncesi bağımsızlık beyanı verilsin" acik={akis.requireIndependenceDeclaration} onDegis={requireIndependenceDeclaration => onAkis({ requireIndependenceDeclaration })} />
+                    <AyarSatiri ad="Her yıl bağımsızlık beyanı verilsin" aciklama="Beyanını vermeyen kişi denetim kayıtlarını açamaz" acik={akis.requireIndependenceDeclaration} onDegis={requireIndependenceDeclaration => onAkis({ requireIndependenceDeclaration })} />
+                    <AyarSatiri ad="Her denetimden önce o denetim için de beyan verilsin" aciklama="Ekipteki herkes beyanını vermeden saha çalışması başlatılamaz" acik={akis.requireAuditDeclaration} onDegis={requireAuditDeclaration => onAkis({ requireAuditDeclaration })} />
                     <AyarSatiri ad="Çatışma bildirilmeyen beyanı da müdür onaylasın" acik={akis.requireApprovalForCleanDeclaration} onDegis={requireApprovalForCleanDeclaration => onAkis({ requireApprovalForCleanDeclaration })} />
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

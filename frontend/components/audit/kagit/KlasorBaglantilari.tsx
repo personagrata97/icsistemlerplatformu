@@ -71,8 +71,8 @@ export default function KlasorBaglantilari({ denetimId, onDegisti }: { denetimId
     return (
         <>
             <DataTable
-                title="Klasör Bağlantıları" description="Ortak klasördeki dosyaların yeri. Kanıt yerine geçmez" icon={FolderOpen} columns={sutunlar} data={veri.items} rowKey="id"
-                emptyIcon={FolderOpen} emptyTitle="Klasör bağlantısı yok" emptyDescription="Üzerinde çalışılan ya da sisteme yüklenemeyecek kadar büyük dosyaların klasörünü ekleyin."
+                title="Klasör Bağlantıları" description="Denetimin ortak klasörde duran dosyaları" icon={FolderOpen} columns={sutunlar} data={veri.items} rowKey="id"
+                emptyIcon={FolderOpen} emptyTitle="Klasör bağlantısı yok" emptyDescription="Denetim dosyalarını ortak klasörde tutuyorsanız klasörün adresini buraya ekleyebilirsiniz."
                 rightElement={veri.duzenlenebilir && veri.kokler.length > 0 ? <Button yetki="AUDIT:EDIT" size="sm" leftIcon={<Plus size={14} />} onClick={() => setForm({ ad: '', adres: '', aciklama: '' })}>Klasör Bağlantısı Ekle</Button> : undefined}
             />
             {form && (
@@ -84,7 +84,7 @@ export default function KlasorBaglantilari({ denetimId, onDegisti }: { denetimId
                         <FormInput label="Klasör Adı" required maxLength={200} placeholder="Şube kasa kayıtları" value={form.ad} onChange={e => setForm({ ...form, ad: e.target.value })} />
                         <FormInput label="Klasör Adresi" required maxLength={1000} placeholder={`${veri.kokler[0]}${webAdresi(veri.kokler[0] ?? '') ? '/' : '\\'}Klasör`} helperText={`Kullanılabilecek adresler: ${veri.kokler.join(', ')}`} value={form.adres} onChange={e => setForm({ ...form, adres: e.target.value })} />
                         <FormTextarea label="Açıklama" rows={2} maxLength={500} value={form.aciklama} onChange={e => setForm({ ...form, aciklama: e.target.value })} />
-                        <p className="text-xs text-slate-500">Klasörü yalnızca Windows yetkisi olanlar açabilir. Klasördeki dosya sonradan değişebilir, kanıt olacak dosyayı sisteme yükleyin.</p>
+                        <p className="text-xs text-slate-500">Bu klasörü bilgisayarında erişim yetkisi olanlar açabilir. Bulguya kanıt olarak koyacağınız dosyaları ayrıca sisteme yükleyin.</p>
                     </div>
                 </Modal>
             )}

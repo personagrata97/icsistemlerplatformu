@@ -53,12 +53,13 @@ export class AuditWorkflowService implements OnModuleInit {
         };
     }
 
-    /** Oturum sahibi ekipteyse bu denetim için verdiği beyan; ekipte değilse null */
+    /** Oturum sahibi ekipteyse bu denetim için verdiği beyan. Ekipte değilse ya da beyan aranmıyorsa null */
     private async kisininBeyani(denetim: EkipliAudit, user: any): Promise<{ durum: string | null; not: string | null } | null> {
         if (!denetim.teamMembers.some(u => u.userId === user.id)) return null;
         const beyan = await this.prisma.independenceDeclaration.findFirst({
             where: { auditId: denetim.id, userId: user.id, status: { not: BEYAN.YENILENDI } }, orderBy: { created_at: 'desc' }, select: { status: true, reviewNotes: true },
         });
+        if (!beyan && !getActiveGovernanceConfig().workflow.requireAuditDeclaration) return null;
         return { durum: beyan?.status ?? null, not: beyan?.reviewNotes ?? null };
     }
 

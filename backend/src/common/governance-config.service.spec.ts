@@ -6,7 +6,7 @@ import { kapsamDegerleri, kapsami, parametreFarki } from './parametre-farki';
 import { prosedurdekiKurallar } from './prosedur-okuma';
 
 const mudur = rolKullanicisi(ROL.TEFTIS_MUDURU, { id: 'mudur' }), yonetici = rolKullanicisi(ROL.SISTEM_YONETICISI, { id: 'admin' });
-const KURAL = { workflow: { coolingOffAssignmentYears: 3 } }, UNVAN = { identity: { companyFullName: 'Deneme AŞ' } };
+const KURAL = { workflow: { coolingOffAssignmentMonths: 36 } }, UNVAN = { identity: { companyFullName: 'Deneme AŞ' } };
 
 function kur({ baskaOnayci = 0, surum = null as any } = {}) {
     const governanceConfigVersion = {
@@ -48,12 +48,12 @@ describe('Kurum bilgileri ve denetim kuralları', () => {
     it('başka onaylayan yoksa değişiklik hemen, varsa onaydan sonra yürürlüğe girer', async () => {
         const tek = kur();
         await expect(tek.servis.kaydet({ config: KURAL, gerekce: 'Prosedür değişti' }, mudur)).resolves.toEqual({ versionNumber: 5, dogrudan: true });
-        expect(getActiveGovernanceConfig().workflow.coolingOffAssignmentYears).toBe(3);
+        expect(getActiveGovernanceConfig().workflow.coolingOffAssignmentMonths).toBe(36);
 
         setActiveGovernanceConfig(DEFAULT_GOVERNANCE_CONFIG);
         const cift = kur({ baskaOnayci: 1 });
         await expect(cift.servis.kaydet({ config: KURAL, gerekce: 'Prosedür değişti' }, mudur)).resolves.toEqual({ versionNumber: 5, dogrudan: false });
-        expect(getActiveGovernanceConfig().workflow.coolingOffAssignmentYears).toBe(2);
+        expect(getActiveGovernanceConfig().workflow.coolingOffAssignmentMonths).toBe(24);
         expect(cift.bildirim.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'onayci' }));
     });
 
@@ -62,7 +62,7 @@ describe('Kurum bilgileri ve denetim kuralları', () => {
     it('hazırlayan kendi değişikliğini onaylayamaz; onay öteki kapsamın değerlerine dokunmaz', async () => {
         await expect(kur({ baskaOnayci: 1, surum: taslak() }).servis.onayla('t', mudur)).rejects.toThrow('başka bir yetkili onaylar');
         await kur({ baskaOnayci: 1, surum: taslak({ createdById: 'baska' }) }).servis.onayla('t', mudur);
-        expect(getActiveGovernanceConfig().workflow.coolingOffAssignmentYears).toBe(3);
+        expect(getActiveGovernanceConfig().workflow.coolingOffAssignmentMonths).toBe(36);
         expect(getActiveGovernanceConfig().identity.companyFullName).toBe(DEFAULT_GOVERNANCE_CONFIG.identity.companyFullName);
     });
 
@@ -83,7 +83,15 @@ describe('Kurum bilgileri ve denetim kuralları', () => {
 
     it('prosedür metnindeki farklı süreyi önerir, aynısını önermez', () => {
         const [oneri] = prosedurdekiKurallar('Müfettişler, son dönemde görev yaptığı birimi 3 yıl süreyle denetleyemez. Danışmanlık verilen birim 1 yıl denetlenemez.');
-        expect(oneri).toMatchObject({ currentValue: '2 yıl', proposedValue: '3 yıl', degisiklik: KURAL });
+        expect(oneri).toMatchObject({ currentValue: '24 ay', proposedValue: '36 ay', degisiklik: KURAL });
         expect(prosedurdekiKurallar('Danışmanlık verilen birim 1 yıl denetlenemez.')).toEqual([]);
+    });
+
+    it('yıl olarak saklanan yasak süreleri ay olur, tek beyan kuralı ikisine de geçer', () => {
+        setActiveGovernanceConfig({ workflow: { coolingOffAssignmentYears: 3, coolingOffConsultingYears: 1, requireIndependenceDeclaration: false } } as any);
+        const wf: any = getActiveGovernanceConfig().workflow;
+        expect(wf).toMatchObject({ coolingOffAssignmentMonths: 36, coolingOffConsultingMonths: 12, requireIndependenceDeclaration: false, requireAuditDeclaration: false });
+        expect(wf.coolingOffAssignmentYears).toBeUndefined();
+        setActiveGovernanceConfig(DEFAULT_GOVERNANCE_CONFIG);
     });
 });

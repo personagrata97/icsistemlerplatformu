@@ -19,7 +19,7 @@ const ADMIN = kisi('admin', ROL.SISTEM_YONETICISI);
 const BIRIM = kisi('birim', ROL.BIRIM);
 
 const AYAR: DenetimAyarlari = {
-    requireIndependenceDeclaration: true, requireApprovedProgramForFieldwork: true, requireWorkpaperSupervisorSignOff: true,
+    requireAuditDeclaration: true, requireApprovedProgramForFieldwork: true, requireWorkpaperSupervisorSignOff: true,
     requireJustificationOnStatusReturn: true, closingRequiresAllFindingsApproved: true,
 };
 const baglam = (ek: Partial<DenetimBaglami> = {}): DenetimBaglami => ({
@@ -38,7 +38,7 @@ describe('denetim akışı', () => {
         expect(engeli('BASLAT', baglam({ onaysizProgram: 2 }), MUDUR)).toContain('2 çalışma programı');
         expect(engeli('BASLAT', baglam({ onayliProgram: 0 }), MUFETTIS)).toContain('onaylı çalışma programı yok');
         expect(engeli('BASLAT', baglam(), MUFETTIS)).toBeNull();
-        expect(engeli('BASLAT', baglam({ beyaniEksikler: ['Ayşe'], onaysizProgram: 1 }), MUFETTIS, { ...AYAR, requireIndependenceDeclaration: false, requireApprovedProgramForFieldwork: false })).toBeNull();
+        expect(engeli('BASLAT', baglam({ beyaniEksikler: ['Ayşe'], onaysizProgram: 1 }), MUFETTIS, { ...AYAR, requireAuditDeclaration: false, requireApprovedProgramForFieldwork: false })).toBeNull();
     });
 
     it('sahada ekibe katılan kişinin beyanı gözden geçirmeden önce aranır', () => {

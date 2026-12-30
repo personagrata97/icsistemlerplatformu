@@ -8,8 +8,8 @@ export interface KurumKimligi {
     fontFamily: string; bodyFontSizePt: number; textAlign: 'justify' | 'left'; logoFile: string; iconFile: string; primaryColor: string; emailDomains: string[]; sharedFolders: string[]; celebrationsEnabled: boolean;
 }
 export interface DenetimAkisi {
-    coolingOffAssignmentYears: number; coolingOffConsultingYears: number;
-    requireIndependenceDeclaration: boolean; requireApprovalForCleanDeclaration: boolean; yillikBeyanMetni: string; denetimBeyanMetni: string; requireApprovedProgramForFieldwork: boolean;
+    coolingOffAssignmentMonths: number; coolingOffConsultingMonths: number;
+    requireIndependenceDeclaration: boolean; requireAuditDeclaration: boolean; requireApprovalForCleanDeclaration: boolean; yillikBeyanMetni: string; denetimBeyanMetni: string; requireApprovedProgramForFieldwork: boolean;
     requireWorkpaperSupervisorSignOff: boolean; requireManagerApprovalForNotification: boolean; requireJustificationOnStatusReturn: boolean;
     closingRequiresAllFindingsApproved: boolean; managerSignsAuditReport: boolean;
     signatureMethod: 'SISTEM' | 'DISARIDA'; criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';

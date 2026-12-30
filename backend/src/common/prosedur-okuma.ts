@@ -16,10 +16,12 @@ export async function belgeMetni(icerik: Buffer, ad: string): Promise<string> {
     }
 }
 
+const ayOlarak = (n: number, birim: string) => Math.min(120, birim === 'yıl' ? n * 12 : n);
+
 /** Prosedür cümlesindeki sayıyı okuyan kurallar. Kural cümlesinde aranan sayı `sinir` dışındaysa öneri yapılmaz. */
-const KURALLAR: { desen: RegExp; sinir: [number, number]; degisiklik: (sayi: number) => any }[] = [
-    { desen: /(?:görev yaptığı|görevlendirildiği|çalıştığı) birim[^.\n]{0,80}?(\d+)\s*yıl/, sinir: [2, 10], degisiklik: n => ({ workflow: { coolingOffAssignmentYears: n } }) },
-    { desen: /danışmanlık[^.\n]{0,80}?(\d+)\s*yıl/, sinir: [1, 10], degisiklik: n => ({ workflow: { coolingOffConsultingYears: n } }) },
+const KURALLAR: { desen: RegExp; sinir: [number, number]; degisiklik: (sayi: number, birim: string) => any }[] = [
+    { desen: /(?:görev yaptığı|görevlendirildiği|çalıştığı) birim[^.\n]{0,80}?(\d+)\s*(yıl|ay)/, sinir: [1, 120], degisiklik: (n, birim) => ({ workflow: { coolingOffAssignmentMonths: ayOlarak(n, birim) } }) },
+    { desen: /danışmanlık[^.\n]{0,80}?(\d+)\s*(yıl|ay)/, sinir: [1, 120], degisiklik: (n, birim) => ({ workflow: { coolingOffConsultingMonths: ayOlarak(n, birim) } }) },
     { desen: /(?:dış kalite|bağımsız dış değerlendirme)[^.\n]{0,80}?(\d+)\s*yıl/, sinir: [1, 10], degisiklik: n => ({ samplingAndRisk: { externalQualityReviewYears: n } }) },
     { desen: /(?:iç kalite|periyodik iç değerlendirme)[^.\n]{0,80}?(\d+)\s*yıl/, sinir: [1, 10], degisiklik: n => ({ samplingAndRisk: { internalQualityReviewYears: n } }) },
     { desen: /(?:aksiyon plan[ıi]|mutabakat yanıt)[^.\n]{0,80}?(\d+)\s*(?:iş )?gün/, sinir: [1, 60], degisiklik: n => ({ findingPolicy: { unitResponseDeadlineDays: n } }) },
@@ -35,7 +37,7 @@ export function prosedurdekiKurallar(metin: string): RuleDiffProposal[] {
 
     for (const k of KURALLAR) {
         const e = kucuk.match(k.desen), sayi = Number(e?.[1]);
-        if (e && sayi >= k.sinir[0] && sayi <= k.sinir[1]) ekle(e, k.degisiklik(sayi));
+        if (e && sayi >= k.sinir[0] && sayi <= k.sinir[1]) ekle(e, k.degisiklik(sayi, e[2]));
     }
     const donem = kucuk.match(new RegExp(`(\\d{1,2}) ${AY}\\s*(?:-|–|—|ile|ila)\\s*(\\d{1,2}) ${AY}`));
     if (donem) ekle(donem, { findingPolicy: { yearEndBlackoutStartDay: Number(donem[1]), yearEndBlackoutStartMonth: AYLAR.indexOf(donem[2]) + 1, yearEndBlackoutEndDay: Number(donem[3]), yearEndBlackoutEndMonth: AYLAR.indexOf(donem[4]) + 1 } });

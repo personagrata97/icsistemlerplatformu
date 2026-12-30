@@ -22,9 +22,10 @@ class KurumDto extends OrnekBelgeDto {
 }
 
 class DenetimKurallariDto {
-    @Sayi('Eski birimini denetleme yasağı', { zorunlu: true, tam: true, enAz: 2, enCok: 10 }) coolingOffAssignmentYears: number;
-    @Sayi('Danışmanlık verilen birimi denetleme yasağı', { zorunlu: true, tam: true, enAz: 1, enCok: 10 }) coolingOffConsultingYears: number;
-    @EvetHayir('Bağımsızlık beyanı', { zorunlu: true }) requireIndependenceDeclaration: boolean;
+    @Sayi('Eski birimini denetleme yasağı', { zorunlu: true, tam: true, enAz: 0, enCok: 120 }) coolingOffAssignmentMonths: number;
+    @Sayi('Danışmanlık verilen birimi denetleme yasağı', { zorunlu: true, tam: true, enAz: 0, enCok: 120 }) coolingOffConsultingMonths: number;
+    @EvetHayir('Yıllık bağımsızlık beyanı', { zorunlu: true }) requireIndependenceDeclaration: boolean;
+    @EvetHayir('Denetim öncesi bağımsızlık beyanı', { zorunlu: true }) requireAuditDeclaration: boolean;
     @EvetHayir('Beyan onayı', { zorunlu: true }) requireApprovalForCleanDeclaration: boolean;
     @Metin('Yıllık beyan metni', { zorunlu: true, enAz: 50, enFazla: 3000 }) yillikBeyanMetni: string;
     @Metin('Denetim öncesi beyan metni', { zorunlu: true, enAz: 50, enFazla: 3000 }) denetimBeyanMetni: string;

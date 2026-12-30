@@ -42,7 +42,7 @@ interface AuditTeamTabProps {
 }
 
 const ROLLER = [
-    { value: 'EKIP_BASKANI', label: 'Ekip Başkanı', renk: 'info' },
+    { value: 'EKIP_BASKANI', label: 'Ekip Lideri', renk: 'info' },
     { value: 'EKIP_UYESI', label: 'Ekip Üyesi', renk: 'gray' },
     { value: 'GOZETIM', label: 'Gözetim Sorumlusu', renk: 'success' },
 ] as const;
@@ -151,7 +151,7 @@ export default function AuditTeamTab({ auditId, denetim, uyeler, onDegisti, duze
                         options={ROLLER.map(r => ({ value: r.value, label: r.label, ...(r.value !== 'EKIP_UYESI' && dolu(r.value) ? { disabled: true, subtitle: 'Bu görevde başka biri var' } : {}) }))}
                     />
                     <FormInput label="Planlanan Gün" type="number" min={0} value={form.planlananGun} onChange={e => setForm(f => ({ ...f, planlananGun: e.target.value }))} />
-                    {!duzenlenen && <p className="text-xs text-slate-500">Eklenen kişiye bildirim gider ve bu denetim için bağımsızlık beyanı istenir.</p>}
+                    {!duzenlenen && <p className="text-xs text-slate-500">Eklenen kişiye bildirim gider.</p>}
                 </div>
             </Modal>
 

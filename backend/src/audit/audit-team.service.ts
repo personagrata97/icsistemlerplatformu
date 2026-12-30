@@ -2,6 +2,7 @@ import { GECERLI_IZIN } from '../ekip/izin.dto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Audit, Prisma } from '@prisma/client';
 import type { UygunlukSorgusu } from './dto/audit.dto';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { EFOR, GUNLUK_SAAT } from '../ekip/efor.dto';
@@ -174,7 +175,7 @@ export class AuditTeamService {
     async gorevlendirmeBildir(denetim: { id: string; auditCode: string | null; title: string }, kisiler: string[], user: any) {
         await bildir(this.prisma, kisiler.filter(id => id !== user.id), {
             title: 'Yeni denetim görevi', type: 'warning', category: 'Denetim', link: `/audit/audits/${denetim.id}`,
-            description: `${denetim.auditCode || denetim.title} denetiminde görevlendirildiniz. Çalışmaya başlamadan önce bu denetim için bağımsızlık beyanınızı verin.`,
+            description: `${denetim.auditCode || denetim.title} denetiminde görevlendirildiniz.${getActiveGovernanceConfig().workflow.requireAuditDeclaration ? ' Çalışmaya başlamadan önce bu denetim için bağımsızlık beyanınızı verin.' : ''}`,
         });
     }
 

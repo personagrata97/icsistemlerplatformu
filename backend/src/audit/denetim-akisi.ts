@@ -43,7 +43,7 @@ export interface DenetimBaglami {
 }
 
 export interface DenetimAyarlari {
-    requireIndependenceDeclaration: boolean;
+    requireAuditDeclaration: boolean;
     requireApprovedProgramForFieldwork: boolean;
     requireWorkpaperSupervisorSignOff: boolean;
     requireJustificationOnStatusReturn: boolean;
@@ -65,7 +65,7 @@ export const planlayabilir = (b: Pick<DenetimBaglami, 'durum' | 'olusturanId' | 
 export const calisabilir = (b: DenetimBaglami, k: any): boolean =>
     gorevli(b, k) || yetkiliMi(k, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:AUDIT_APPROVE');
 
-const beyanEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireIndependenceDeclaration && b.beyaniEksikler.length
+const beyanEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireAuditDeclaration && b.beyaniEksikler.length
     ? `Geçerli bağımsızlık beyanı olmayan ekip üyesi var: ${b.beyaniEksikler.join(', ')}.` : null);
 const programEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => {
     if (!ayar.requireApprovedProgramForFieldwork) return null;

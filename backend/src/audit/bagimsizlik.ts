@@ -42,10 +42,11 @@ export function ilgiliBirimler(birim: string, sema: SemaBirimi[]): Set<string> {
     return adlar;
 }
 
-export const yilEkle = (t: Date, yil: number) => { const y = new Date(t); y.setFullYear(y.getFullYear() + yil); return y; };
+/** Ayın son günü taşmaz: 31 Ağustos'tan altı ay sonrası 28 Şubat'tır. */
+export const ayEkle = (t: Date, ay: number) => { const y = new Date(t), gun = y.getDate(); y.setDate(1); y.setMonth(y.getMonth() + ay); y.setDate(Math.min(gun, new Date(y.getFullYear(), y.getMonth() + 1, 0).getDate())); return y; };
 
-/** Denetim başladığında yasak süresi dolmamış dönem; birden çoksa en geç biteni. Denetim bittikten sonra başlayacak görev engel değildir. */
-export function engelleyenDonem(donemler: CalismaDonemi[], ilgili: Set<string>, denetim: { bas: Date; son: Date | null }, yil: number): CalismaDonemi | null {
-    const uyan = donemler.filter(d => ilgili.has(sade(d.birim)) && (!d.bas || d.bas <= (denetim.son ?? denetim.bas)) && (!d.son || yilEkle(d.son, yil) > denetim.bas));
+/** Denetim başladığında yasak süresi dolmamış dönem; birden çoksa en geç biteni. Denetim bittikten sonra başlayacak görev engel değildir. Süre sıfırsa yalnızca denetim başladığında hâlâ o birimde çalışan kişi engellenir. */
+export function engelleyenDonem(donemler: CalismaDonemi[], ilgili: Set<string>, denetim: { bas: Date; son: Date | null }, ay: number): CalismaDonemi | null {
+    const uyan = donemler.filter(d => ilgili.has(sade(d.birim)) && (!d.bas || d.bas <= (denetim.son ?? denetim.bas)) && (!d.son || ayEkle(d.son, ay) > denetim.bas));
     return uyan.sort((a, b) => (b.son ? +b.son : Infinity) - (a.son ? +a.son : Infinity))[0] ?? null;
 }

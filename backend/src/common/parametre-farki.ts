@@ -2,6 +2,7 @@ import type { GecikmeKademesi, GovernanceConfig } from './governance-config.type
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const gun = (v: any) => `${v} gün`, yil = (v: any) => `${v} yıl`, ay = (v: any) => AYLAR[v - 1] ?? String(v);
+const yasak = (v: any) => (v ? `${v} ay` : 'Yasak yok');
 const yuzde = (v: any) => `%${v}`, puan = (v: any) => `${v} puan`;
 const secim = (s: Record<string, string>) => (v: any) => s[v] ?? String(v);
 
@@ -22,9 +23,10 @@ const PARAMETRELER: Record<string, [ad: string, yaz?: (v: any) => string]> = {
     'identity.emailDomains': ['Kurumun e-posta uzantıları'],
     'identity.sharedFolders': ['Ortak klasör adresleri'],
     'identity.celebrationsEnabled': ['Doğum günü, kıdem yılı ve terfi kutlaması'],
-    'workflow.coolingOffAssignmentYears': ['Eski birimini denetleme yasağı', yil],
-    'workflow.coolingOffConsultingYears': ['Danışmanlık verilen birimi denetleme yasağı', yil],
-    'workflow.requireIndependenceDeclaration': ['Yıllık ve denetim öncesi bağımsızlık beyanı'],
+    'workflow.coolingOffAssignmentMonths': ['Eski birimini denetleme yasağı', yasak],
+    'workflow.coolingOffConsultingMonths': ['Danışmanlık verilen birimi denetleme yasağı', yasak],
+    'workflow.requireIndependenceDeclaration': ['Yıllık bağımsızlık beyanı'],
+    'workflow.requireAuditDeclaration': ['Denetim öncesi bağımsızlık beyanı'],
     'workflow.requireApprovalForCleanDeclaration': ['Çatışma bildirilmeyen beyanın yönetici onayı'],
     'workflow.yillikBeyanMetni': ['Yıllık beyan metni'],
     'workflow.denetimBeyanMetni': ['Denetim öncesi beyan metni'],
