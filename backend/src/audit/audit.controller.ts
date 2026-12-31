@@ -16,7 +16,7 @@ import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto, UygunlukSorgusu } from './dto/audit.dto';
-import { BirimeMesajDto, BulguIslemDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
+import { BirimeMesajDto, BulguDayanagiDto, BulguIslemDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto, OncekiBulguDto } from './dto/finding.dto';
 
 import { buildContentDisposition } from '../common/file-disposition.util';
 import * as path from 'path';
@@ -165,21 +165,28 @@ export class AuditController {
         });
     }
 
-    @Get('findings/check-repeat')
+    @Get('findings/onceki')
     @RequirePermissions('AUDIT:VIEW')
-    async checkRepeatFindings(
-        @Query('department') department?: string,
-        @Query('title') title?: string,
-        @Query('category') category?: string,
-        @Query('excludeAuditId') excludeAuditId?: string,
-    ) {
-        return this.findingService.findPotentialRepeatFindings({ department, title, category, excludeAuditId });
+    async oncekiBulgular(@Query() sorgu: OncekiBulguDto, @Request() req: any) {
+        return this.findingService.oncekiBulgular(sorgu, req.user);
     }
 
-    @Post('findings/check-recurring')
+    @Get('findings/:id/dayanaklar')
     @RequirePermissions('AUDIT:VIEW')
-    async checkRecurringFindings(@Body() data: { unitId?: string, department?: string, category?: string, title?: string }) {
-        return this.findingService.checkRecurringFindings(data.unitId, data.department, data.category, data.title);
+    async bulguDayanaklari(@Param('id') id: string, @Request() req: any) {
+        return this.findingService.dayanaklar(id, req.user);
+    }
+
+    @Post('findings/:id/dayanaklar')
+    @RequirePermissions('AUDIT:EDIT')
+    async dayanakEkle(@Param('id') id: string, @Body() dto: BulguDayanagiDto, @Request() req: any) {
+        return this.findingService.dayanakEkle(id, dto, req.user);
+    }
+
+    @Delete('findings/:id/dayanaklar/:dayanakId')
+    @RequirePermissions('AUDIT:EDIT')
+    async dayanakCikar(@Param('id') id: string, @Param('dayanakId') dayanakId: string, @Request() req: any) {
+        return this.findingService.dayanakCikar(id, dayanakId, req.user);
     }
 
     @Get('findings/:id')

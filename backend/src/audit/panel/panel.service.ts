@@ -13,7 +13,7 @@ import { BEKLEYEN_BEYAN } from '../beyan';
 import { EKIP_ROLU } from '../denetim-ekibi';
 import { KAGIT, kagitKosulu } from '../kagit/kagit-akisi';
 import { DENETIM, DENETIM_ETKIN } from '../denetim-durumu';
-import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
+import { ACIK_SAYILMAYAN, BULGU, BULGU_GRUBU, SONUCLANMIS } from '../finding-workflow';
 import { BELGE_TALEBI, talepYolu } from '../yazisma/belge-talebi';
 import { PLAN } from '../plan/plan-akisi';
 import { PROGRAM } from '../program/program-akisi';
@@ -64,7 +64,7 @@ export class PanelService {
 
         return {
             aksiyonlar: {
-                sahada, revizyon: say(BULGU.REVIZYON), onay: say(BULGU.GOZETIMDE, BULGU.MUDURDE), mutabakat: say(BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI),
+                sahada, revizyon: say(BULGU.REVIZYON), onay: say(...BULGU_GRUBU.onayda), yanitta: say(...BULGU_GRUBU.yanitta),
                 dogrulama: say(BULGU.DOGRULAMADA), geciken, yaklasan: yaklasanAksiyon,
             },
             gostergeler: {

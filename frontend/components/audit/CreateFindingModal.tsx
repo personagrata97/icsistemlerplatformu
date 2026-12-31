@@ -1,45 +1,59 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { orneklemApi } from '@/lib/orneklem-api';
-import { BookOpen, X } from 'lucide-react';
-import { useToast } from '@/components/Toast';
-import Modal from '@/components/ui/Modal';
-import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
-import { kagitApi, type Kagit } from '@/lib/kagit-api';
-import { auditApi, Audit, Finding, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
+import React, { useEffect, useState } from 'react';
+import { BookOpen } from 'lucide-react';
+import DayanakPenceresi from '@/components/audit/finding/DayanakPenceresi';
+import BirimSecimi from '@/components/shared/BirimSecimi';
+import Alert from '@/components/ui/Alert';
+import Button from '@/components/ui/Button';
+import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
+import DatePicker from '@/components/ui/DatePicker';
+import { FileUpload } from '@/components/ui/FileUpload';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import DatePicker from '@/components/ui/DatePicker';
-import MoneyInput from '@/components/ui/MoneyInput';
-import DayanakPenceresi from '@/components/audit/finding/DayanakPenceresi';
-import { useAuth } from '@/context/AuthContext';
-import Button from '@/components/ui/Button';
-import Alert from '@/components/ui/Alert';
-import Checkbox from '@/components/ui/Checkbox';
+import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import { FileUpload } from '@/components/ui/FileUpload';
+import MoneyInput from '@/components/ui/MoneyInput';
+import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
+import { auditApi, type Audit, type Finding, type SavingsFinanceRule } from '@/lib/audit-api';
+import { bulguApi, type OncekiBulgu } from '@/lib/bulgu-api';
 import { enGecTermin, terminHatasi } from '@/lib/bulgu-suresi';
-import { useParametreler } from '@/lib/parametre-api';
-import { formatDate } from '@/lib/format-utils';
+import { denetimKapali } from '@/lib/denetim-durumu';
+import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { evrenApi, surecRiski, type SurecSecimi } from '@/lib/evren';
-import { denetimKapali } from '@/lib/denetim-durumu';
+import { formatDate } from '@/lib/format-utils';
+import { kagitApi, type Kagit } from '@/lib/kagit-api';
+import { KANIT_DOSYALARI } from '@/lib/kanit-api';
+import { eksikler, yazin } from '@/lib/kapali';
 import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
 import { organizationApi, type Birim } from '@/lib/organization-api';
+import { orneklemApi } from '@/lib/orneklem-api';
+import { useParametreler } from '@/lib/parametre-api';
 
 interface CreateFindingModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSuccess?: (finding?: any) => void;
+    onSuccess?: () => void;
     preSelectedAuditId?: string | number;
     editFindingId?: string | number;
-    /** Düzenlenen bulgu; editFindingId yoksa yeni bulgunun hazır gelen alanları */
-    initialFinding?: any;
+    /** Düzenlenen bulgu. editFindingId yoksa yeni bulgunun hazır gelen alanları */
+    initialFinding?: Partial<Finding> | null;
 }
 
-const RISK_SEVIYELERI = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
+const formaAl = (b: Partial<Finding>, auditId: string, kullanici: string) => ({
+    auditId: String(b.auditId ?? auditId), title: b.title ?? '', risk: b.riskLevel ?? b.risk ?? 'Orta', department: b.department ?? '',
+    categories: (b.category ?? '').split(', ').filter(Boolean), solutionCategory: b.solutionCategory ?? '', dueDate: b.dueDate?.slice(0, 10) ?? '',
+    description: b.description ?? '', criteria: b.criteria ?? '', rootCause: b.rootCause ?? '', effect: b.effect ?? '', recommendation: b.recommendation ?? '',
+    financialImpact: b.financialImpact == null ? '' : String(b.financialImpact), regulatoryRisk: !!b.regulatoryRisk, resolvedDuringAudit: !!b.resolvedDuringAudit,
+    isRecurring: !!b.isRecurring, recurringFindingId: b.recurringFindingId ?? '', recurringNote: b.recurringNote ?? '',
+    assignedUserId: b.id ? b.assignedUserId ?? '' : b.assignedUserId ?? kullanici, processId: b.processId ?? '', riskId: b.riskId ?? '', controlId: b.controlId ?? '',
+    workpaperId: b.workpaperId ?? '', auditTestId: b.auditTestId ?? '', tags: (b.tags ?? []).join(', '),
+});
+type Form = ReturnType<typeof formaAl>;
 
-const secenek = (degerler: string[], bos?: string) => [...(bos ? [{ value: '', label: bos }] : []), ...degerler.map(d => ({ value: d, label: d }))];
+const SECILMEDI = { value: '', label: 'Seçilmedi' };
 
 /** Yan sütundaki alan kümesi */
 function Kume({ ad, children }: { ad: string; children: React.ReactNode }) {
@@ -60,486 +74,269 @@ function Isaret({ ad, aciklama, secili, onDegis }: { ad: string; aciklama: strin
     );
 }
 
-const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose, onSuccess, preSelectedAuditId, editFindingId, initialFinding }) => {
+function YardimciDugme({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+    return <Button type="button" variant="ghost" size="sm" onClick={onClick} className="!h-auto !px-0 !py-1 text-xs text-primary hover:!bg-transparent hover:underline">{children}</Button>;
+}
+
+/** Her açılışta form baştan kurulur, önceki bulgunun alanları taşınmaz. */
+export default function CreateFindingModal({ isOpen, ...props }: CreateFindingModalProps) {
+    return isOpen ? <BulguFormu key={String(props.editFindingId ?? 'yeni')} {...props} /> : null;
+}
+
+function BulguFormu({ onClose, onSuccess, preSelectedAuditId, editFindingId, initialFinding }: Omit<CreateFindingModalProps, 'isOpen'>) {
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
+    const [form, setForm] = useState<Form>(() => formaAl(initialFinding ?? {}, String(preSelectedAuditId ?? ''), user?.id ?? ''));
+    const yaz = (alanlar: Partial<Form>) => setForm(f => ({ ...f, ...alanlar }));
+    const [kaydediliyor, setKaydediliyor] = useState(false);
     const [dayanakAcik, setDayanakAcik] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [audits, setAudits] = useState<Audit[]>([]);
-    const [allFindings, setAllFindings] = useState<Finding[]>([]);
-    const [inspectorFiles, setInspectorFiles] = useState<File[]>([]);
-    const [calismaKagitlari, setCalismaKagitlari] = useState<Kagit[]>([]);
+    const [kuralId, setKuralId] = useState('');
+    const [dosyalar, setDosyalar] = useState<File[]>([]);
 
-    const [surecler, setSurecler] = useState<SurecSecimi[]>([]);
-    const [inspectors, setInspectors] = useState<EkipKisisi[]>([]);
-    const [selectedRuleId, setSelectedRuleId] = useState<string>('');
-    const [mevzuatKurallari, setMevzuatKurallari] = useState<SavingsFinanceRule[]>([]);
-
-    const kategoriler = useSecenekler('BULGU_KATEGORISI'), kokNedenler = useSecenekler('KOK_NEDEN'), denetimTurleri = useSecenekler('DENETIM_TURU'), birimTurleri = useSecenekler('BIRIM_TURU');
+    const [denetimler, setDenetimler] = useState<Audit[]>([]);
+    const [kisiler, setKisiler] = useState<EkipKisisi[]>([]);
+    const [kurallar, setKurallar] = useState<SavingsFinanceRule[]>([]);
     const [birimler, setBirimler] = useState<Birim[]>([]);
-    useEffect(() => {
-        if (!isOpen) return;
-        organizationApi.birimler().then(setBirimler).catch(() => setBirimler([]));
-        orneklemApi.kurallar().then(setMevzuatKurallari).catch(() => showToast('Mevzuat kuralları yüklenemedi.', 'error'));
-    }, [isOpen, showToast]);
-
-    const [form, setForm] = useState({
-        auditId: '',
-        title: '',
-        risk: 'Orta',
-        categories: [] as string[],
-        solutionCategory: '',
-        criteria: '',
-        content: '',
-        rootCause: '',
-        effect: '',
-        inspectorRecommendation: '',
-        dueDate: '',
-        // Professional Audit Features
-        isRepeatFinding: false,
-        relatedFindingId: '',
-        tags: [] as string[],
-        workingPaperRef: '',
-        resolvedDuringAudit: false, // Denetim Esnasında Giderildi
-        // RCM Entegrasyonu Verisi
-        processId: '',
-        riskId: '',
-        controlId: '',
-        financialImpact: '',
-        regulatoryRisk: false, // İdari yaptırım riski
-        // Sorumlu Müfettiş Ataması
-        assignedUserId: '',
-        // Peer Review Integration
-        reviewerId: '',
-        auditTestId: ''
-    });
+    const [kagitlar, setKagitlar] = useState<Kagit[]>([]);
+    const [surecler, setSurecler] = useState<SurecSecimi[]>([]);
+    const [oncekiler, setOncekiler] = useState<OncekiBulgu[]>([]);
+    const kategoriler = useSecenekler('BULGU_KATEGORISI'), kokNedenler = useSecenekler('KOK_NEDEN'), denetimTurleri = useSecenekler('DENETIM_TURU'), birimTurleri = useSecenekler('BIRIM_TURU');
 
     useEffect(() => {
-        if (isOpen) {
-            loadAudits();
-            loadInspectors();
-            if (initialFinding) {
-                setForm({
-                    auditId: String(initialFinding.auditId ?? preSelectedAuditId ?? ''),
-                    title: initialFinding.title || '',
-                    risk: initialFinding.riskLevel || initialFinding.risk || 'Orta',
-                    categories: Array.isArray(initialFinding.category)
-                        ? initialFinding.category
-                        : (typeof initialFinding.category === 'string' && initialFinding.category.trim()
-                            ? initialFinding.category.split(', ').map((c: string) => c.trim()).filter(Boolean)
-                            : []),
-                    solutionCategory: initialFinding.solutionCategory || '',
-                    criteria: initialFinding.criteria || '',
-                    content: initialFinding.description || '',
-                    rootCause: initialFinding.rootCause || '',
-                    effect: initialFinding.effect || '',
-                    inspectorRecommendation: initialFinding.recommendation || '',
-                    dueDate: initialFinding.dueDate
-                        ? (typeof initialFinding.dueDate === 'string'
-                            ? initialFinding.dueDate.split('T')[0]
-                            : new Date(initialFinding.dueDate).toISOString().split('T')[0])
-                        : '',
-                    // Professional Audit Features
-                    isRepeatFinding: initialFinding.isRecurring || false,
-                    relatedFindingId: initialFinding.recurringFindingId || '',
-                    tags: initialFinding.tags || [],
-                    workingPaperRef: initialFinding.workpaperId || '',
-                    // RCM Entegrasyonu Kontrolü
-                    processId: initialFinding.processId || '',
-                    riskId: initialFinding.riskId || '',
-                    controlId: initialFinding.controlId || '',
-                    financialImpact: initialFinding.financialImpact != null ? String(initialFinding.financialImpact) : '',
-                    regulatoryRisk: initialFinding.regulatoryRisk || false,
-                    // Sorumlu Müfettiş
-                    assignedUserId: initialFinding.assignedUserId || '',
-                    // Peer Review
-                    reviewerId: initialFinding.reviewerId || '',
-                    auditTestId: initialFinding.auditTestId || '',
-                    resolvedDuringAudit: initialFinding.resolvedDuringAudit || false
-                });
-            } else if (preSelectedAuditId) {
-                setForm(prev => ({ ...prev, auditId: String(preSelectedAuditId) }));
-            }
-        } else {
-            setForm({
-                auditId: '',
-                title: '',
-                risk: 'Orta',
-                categories: [],
-                solutionCategory: '',
-                criteria: '',
-                content: '',
-                rootCause: '',
-                effect: '',
-                inspectorRecommendation: '',
-                dueDate: '',
-                // Professional Audit Features
-                isRepeatFinding: false,
-                relatedFindingId: '',
-                tags: [],
-                workingPaperRef: '',
-                resolvedDuringAudit: false,
-                // RCM Integration
-                processId: '',
-                riskId: '',
-                controlId: '',
-                financialImpact: '',
-                regulatoryRisk: false,
-                assignedUserId: user?.id ?? '',
-                // Peer Review
-                reviewerId: '',
-                auditTestId: ''
-            });
-            setInspectorFiles([]);
-            setSelectedRuleId('');
-        }
-    }, [isOpen, preSelectedAuditId, editFindingId, initialFinding, user?.id]);
+        const oku = <T,>(istek: Promise<T>, yaz: (sonuc: T) => void, hata: string) => istek.then(yaz).catch(e => showToast(getUserErrorMessage(e, hata), 'error'));
+        oku<Audit[]>(auditApi.getAudits({ pageSize: 1000 }).then(l => l.items), setDenetimler, 'Denetimler okunamadı.');
+        oku(ekipApi.kisiler('audit'), setKisiler, 'Müfettişler okunamadı.');
+        oku(orneklemApi.kurallar(), setKurallar, 'Hazır kurallar okunamadı.');
+        oku(organizationApi.birimler(), setBirimler, 'Birimler okunamadı.');
+    }, [showToast]);
 
-    const extractArray = <T,>(data: any): T[] => {
-        if (Array.isArray(data)) return data;
-        if (data && Array.isArray(data.items)) return data.items;
-        if (data && Array.isArray(data.data)) return data.data;
-        return [];
-    };
+    const denetim = denetimler.find(d => String(d.id) === form.auditId);
+    // Sorumlu birim başta denetlenen birimdir, bulgu başka bir birimi ilgilendiriyorsa değiştirilir.
+    useEffect(() => { if (denetim?.department) setForm(f => (f.department ? f : { ...f, department: denetim.department! })); }, [denetim?.department]);
 
-    const loadAudits = async () => {
-        try {
-            const data = await auditApi.getAudits();
-            setAudits(extractArray<Audit>(data));
-        } catch (error) {
-            console.error('Failed to load audits', error);
-            setAudits([]);
-        }
-    };
-
-    const loadAllFindings = async () => {
-        try {
-            const data = await auditApi.getFindings();
-            setAllFindings(extractArray<Finding>(data));
-        } catch (error) {
-            console.error('Failed to load findings', error);
-            setAllFindings([]);
-        }
-    };
-
-    const loadInspectors = async () => {
-        try {
-            setInspectors(await ekipApi.kisiler('audit'));
-        } catch (error) {
-            console.error('Müfettiş listesi yüklenemedi', error);
-            setInspectors([]);
-        }
-    };
-
-    useEffect(() => {
-        if (isOpen && form.isRepeatFinding) loadAllFindings();
-    }, [isOpen, form.isRepeatFinding]);
-
-    const denetlenenBirim = audits.find(a => String(a.id) === form.auditId)?.auditableUnitId;
+    const denetlenen = denetim?.auditableUnitId;
     useEffect(() => {
         setSurecler([]);
-        if (!isOpen || !denetlenenBirim) return;
+        if (!denetlenen) return;
         let gecerli = true;
-        evrenApi.surecler(denetlenenBirim).then(l => { if (gecerli) setSurecler(l); }).catch(e => showToast(getUserErrorMessage(e, 'Süreçler okunamadı.'), 'error'));
+        evrenApi.surecler(denetlenen).then(l => { if (gecerli) setSurecler(l); }).catch(e => showToast(getUserErrorMessage(e, 'Süreçler okunamadı.'), 'error'));
         return () => { gecerli = false; };
-    }, [isOpen, denetlenenBirim, showToast]);
+    }, [denetlenen, showToast]);
     const riskler = surecler.find(s => s.id === form.processId)?.risks ?? [];
     const kontroller = riskler.find(r => r.id === form.riskId)?.controls ?? [];
 
     useEffect(() => {
-        if (!isOpen || !form.auditId) { setCalismaKagitlari([]); return; }
+        setKagitlar([]);
+        if (!form.auditId) return;
         let gecerli = true;
-        kagitApi.liste(form.auditId)
-            .then(k => { if (gecerli) setCalismaKagitlari(k.kagitlar); })
-            .catch(() => { if (gecerli) setCalismaKagitlari([]); });
+        kagitApi.liste(form.auditId).then(k => { if (gecerli) setKagitlar(k.kagitlar); }).catch(e => showToast(getUserErrorMessage(e, 'Çalışma kâğıtları okunamadı.'), 'error'));
         return () => { gecerli = false; };
-    }, [isOpen, form.auditId]);
+    }, [form.auditId, showToast]);
 
-    /** Mevcut durumda TL ile yazılmış en yüksek tutarı alana getirir; kesin değeri müfettiş yazar. */
+    // Başlık yazılıp alandan çıkılınca birimin eski bulguları arasında benzeri aranır.
+    const [aranan, setAranan] = useState(form.title);
+    useEffect(() => {
+        setOncekiler([]);
+        if (!form.auditId || !form.department) return;
+        let gecerli = true;
+        bulguApi.oncekiler({ auditId: form.auditId, birim: form.department, baslik: aranan.trim(), haric: editFindingId ? String(editFindingId) : undefined })
+            .then(l => { if (gecerli) setOncekiler(l); }).catch(e => showToast(getUserErrorMessage(e, 'Önceki bulgular okunamadı.'), 'error'));
+        return () => { gecerli = false; };
+    }, [form.auditId, form.department, aranan, editFindingId, showToast]);
+    const benzer = form.isRecurring ? undefined : oncekiler.find(b => b.benzer);
+
+    /** Tespitte TL ile yazılmış en yüksek tutarı alana getirir, kesin değeri müfettiş yazar. */
     const metindekiTutar = () => {
-        const tutarlar = Array.from(form.content.matchAll(/(\d[\d.]*(?:,\d+)?)\s*(?:TL|₺|lira)/gi), m => parseFloat(m[1].replace(/\./g, '').replace(',', '.')));
-        if (tutarlar.length === 0) {
-            showToast('Mevcut Durum metninde TL ile yazılmış bir tutar bulunamadı.', 'warning');
-            return;
-        }
-        setForm(prev => ({ ...prev, financialImpact: String(Math.max(...tutarlar)) }));
-        showToast('Metindeki en yüksek tutar yazıldı. Finansal etkiyi karşıladığını kontrol edin.', 'info');
+        const tutarlar = Array.from(form.description.matchAll(/(\d[\d.]*(?:,\d+)?)\s*(?:TL|₺|lira)/gi), m => parseFloat(m[1].replace(/\./g, '').replace(',', '.')));
+        if (!tutarlar.length) return showToast('Tespit metninde TL ile yazılmış bir tutar bulunamadı.', 'warning');
+        yaz({ financialImpact: String(Math.max(...tutarlar)) });
+        showToast('Metindeki en yüksek tutar yazıldı. Bulgunun mali etkisi bu tutar mı, kontrol edin.', 'info');
     };
 
-    const sablonUygula = (ruleId: string) => {
-        setSelectedRuleId(ruleId);
-        const rule = mevzuatKurallari.find(r => r.id === ruleId);
-        if (!rule) return;
-        // Tespit ve kök neden boş kalır: bunları müfettiş incelemesine göre yazar.
-        setForm(prev => ({
-            ...prev,
-            title: rule.bulgu.baslik,
-            risk: rule.riskLevel,
-            categories: Array.from(new Set([...prev.categories, ...kategoriler.filter(k => k.aktif && !rule.tur && k.ozellik === 'MEVZUAT').map(k => k.ad)])),
-            criteria: [rule.kural, rule.onceki].filter(Boolean).join('\n\n'),
-            effect: rule.bulgu.etki,
-            inspectorRecommendation: rule.bulgu.oneri,
-            regulatoryRisk: !rule.tur,
+    const kuralUygula = (id: string) => {
+        setKuralId(id);
+        const kural = kurallar.find(r => r.id === id);
+        if (!kural) return;
+        // Tespit ve kök neden boş kalır, bunları müfettiş incelemesine göre yazar.
+        setForm(f => ({
+            ...f, title: kural.bulgu.baslik, risk: kural.riskLevel, criteria: [kural.kural, kural.onceki].filter(Boolean).join('\n\n'), effect: kural.bulgu.etki, recommendation: kural.bulgu.oneri, regulatoryRisk: !kural.tur,
+            categories: Array.from(new Set([...f.categories, ...kategoriler.filter(k => k.aktif && !kural.tur && k.ozellik === 'MEVZUAT').map(k => k.ad)])),
         }));
-        showToast('Başlık, kriter, etki ve öneri kurala göre dolduruldu.', 'info');
+        setAranan(kural.bulgu.baslik);
+        showToast('Başlık, dayanak, etki ve öneri kurala göre dolduruldu.', 'info');
     };
-
-    const etiketEkle = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const etiket = e.currentTarget.value.trim();
-        if (etiket && !form.tags.includes(etiket)) setForm({ ...form, tags: [...form.tags, etiket] });
-        e.currentTarget.value = '';
-    };
-
-    const selectedAudit = useMemo(() => {
-        const safeAudits = Array.isArray(audits) ? audits : [];
-        return safeAudits.find(a => String(a.id) === String(form.auditId));
-    }, [audits, form.auditId]);
 
     // Açıklama isteyen neden "Ad: açıklama" biçiminde tek alanda tutulur.
     const aciklamaliNeden = kokNedenler.find(n => n.ozellik === 'ACIKLAMA' && (form.rootCause === n.ad || form.rootCause.startsWith(`${n.ad}: `)));
     const kokNeden = aciklamaliNeden?.ad ?? form.rootCause;
     const sureler = useParametreler()?.findingPolicy;
-    const subeDenetimi = ozelligi(denetimTurleri, selectedAudit?.type) === 'SUBE' || ozelligi(birimTurleri, birimler.find(b => b.name === selectedAudit?.department)?.type) === 'SUBE';
-    // Tebliğ edilmiş bulguda süre tebliğ tarihinden sayılır.
-    const sureBasi = initialFinding?.notificationDate && editFindingId ? new Date(initialFinding.notificationDate) : undefined;
-    const terminUyarisi = sureler ? terminHatasi(sureler, form.dueDate, form.risk, form.solutionCategory, subeDenetimi, sureBasi) : null;
-    const enGec = sureler && form.solutionCategory ? enGecTermin(sureler, form.risk, form.solutionCategory, subeDenetimi, sureBasi) : null;
+    const subeMi = (birim?: string) => !!birim && ozelligi(birimTurleri, birimler.find(b => b.name === birim)?.type) === 'SUBE';
+    const sube = ozelligi(denetimTurleri, denetim?.type) === 'SUBE' || subeMi(denetim?.department) || subeMi(form.department);
+    const terminUyarisi = sureler ? terminHatasi(sureler, form.dueDate, form.risk, form.solutionCategory, sube) : null;
+    const enGec = sureler && form.solutionCategory ? enGecTermin(sureler, form.risk, form.solutionCategory, sube) : null;
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const kaydet = async (e: React.FormEvent) => {
         e.preventDefault();
-        setLoading(true);
-
+        if (engel) return;
+        setKaydediliyor(true);
         try {
-            if (!form.auditId) {
-                showToast('Denetim seçin.', 'error');
-                setLoading(false);
-                return;
-            }
-
-            if (terminUyarisi) {
-                showToast(terminUyarisi, 'error');
-                setLoading(false);
-                return;
-            }
-
-            const payload: CreateFindingDto = {
-                auditId: String(form.auditId),
-                title: form.title,
-                risk: form.risk,
-                description: form.content,
-                criteria: form.criteria,
-                rootCause: form.rootCause,
-                effect: form.effect,
-                recommendation: form.inspectorRecommendation,
-                dueDate: form.dueDate,
-                category: form.categories.join(', '),
-                solutionCategory: form.solutionCategory,
-                resolvedDuringAudit: form.resolvedDuringAudit,
-                isRepeatFinding: form.isRepeatFinding,
-                relatedFindingId: form.isRepeatFinding ? form.relatedFindingId : '',
-                tags: form.tags,
-                processId: form.processId,
-                riskId: form.riskId,
-                controlId: form.controlId,
-                financialImpact: form.financialImpact ? parseFloat(form.financialImpact) : null,
-                auditTestId: form.auditTestId,
-                workpaperId: form.workingPaperRef,
-                assignedUserId: form.assignedUserId,
-                regulatoryRisk: form.regulatoryRisk,
-                reviewerId: form.reviewerId,
+            const { auditId, categories, tags, financialImpact, ...alanlar } = form;
+            const govde = {
+                ...alanlar, category: categories.join(', '), tags: tags.split(',').map(t => t.trim()).filter(Boolean), financialImpact: financialImpact ? parseFloat(financialImpact) : null,
+                recurringFindingId: form.isRecurring ? form.recurringFindingId : '', recurringNote: form.isRecurring && !form.recurringFindingId ? form.recurringNote : '',
             };
+            const id = editFindingId ? String(editFindingId) : null;
+            const kayit = id ? await auditApi.updateFinding(id, govde) : await auditApi.createFinding({ ...govde, auditId });
 
-            let response;
-            if (editFindingId) {
-                response = await auditApi.updateFinding(String(editFindingId), payload);
-            } else {
-                response = await auditApi.createFinding(payload);
-            }
-
-            const findingId = editFindingId ? String(editFindingId) : String(response.id);
-
-            // Bulgu kaydedildi; yüklenemeyen kanıt kaydı geri almaz, kanıt sekmesinden yeniden eklenir
+            // Bulgu kaydedildi. Yüklenemeyen kanıt kaydı geri almaz, kanıt sekmesinden yeniden eklenir.
             const yuklenemeyen: string[] = [];
-            for (const file of inspectorFiles) {
-                await auditApi.uploadFindingEvidence(findingId, file).catch(() => yuklenemeyen.push(file.name));
-            }
+            for (const dosya of dosyalar) await auditApi.uploadFindingEvidence(id ?? String(kayit.id), dosya).catch(() => yuklenemeyen.push(dosya.name));
             if (yuklenemeyen.length) showToast(`Bulgu kaydedildi ancak şu dosyalar yüklenemedi: ${yuklenemeyen.join(', ')}`, 'warning');
-            else showToast(editFindingId ? 'Bulgu güncellendi.' : 'Bulgu oluşturuldu.', 'success');
-
-            if (onSuccess) onSuccess(response);
+            else showToast(id ? 'Bulgu güncellendi.' : 'Bulgu oluşturuldu.', 'success');
+            onSuccess?.();
             onClose();
-        } catch (err: any) {
+        } catch (err) {
             showToast(getUserErrorMessage(err, 'Bulgu kaydedilemedi.'), 'error');
         } finally {
-            setLoading(false);
+            setKaydediliyor(false);
         }
     };
 
-    const kural = mevzuatKurallari.find(r => r.id === selectedRuleId);
-    const mufettisler = inspectors.filter(m => m.isActive).map(m => ({ value: String(m.id), label: m.displayName }));
+    const engel = eksikler(
+        !form.auditId && 'Denetimi seçin.', !form.department && 'Sorumlu birimi seçin.', yazin(form.title, 'Bulgu başlığını'), yazin(form.description, 'Tespiti'),
+        aciklamaliNeden && yazin(form.rootCause.slice(kokNeden.length + 2), 'Kök neden açıklamasını'),
+        form.isRecurring && !form.recurringFindingId && yazin(form.recurringNote, 'Önceki tespitin hangi denetimde yapıldığını'), terminUyarisi,
+    );
+    const kural = kurallar.find(r => r.id === kuralId);
 
     return (
         <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title={editFindingId ? 'Bulguyu Düzenle' : 'Yeni Bulgu'}
-            altBaslik={editFindingId && initialFinding?.code}
-            size="2xl"
-            isBusy={loading}
-            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="createFindingForm" submitText="Kaydet" loading={loading} />}
+            isOpen onClose={onClose} size="2xl" isBusy={kaydediliyor}
+            title={editFindingId ? 'Bulguyu Düzenle' : 'Yeni Bulgu'} altBaslik={editFindingId ? initialFinding?.code : undefined}
+            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="bulguFormu" submitText="Kaydet" loading={kaydediliyor} disabled={engel} />}
         >
-            <form id="createFindingForm" onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-6 lg:gap-8">
+            <form id="bulguFormu" onSubmit={kaydet} className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-6 lg:gap-8">
                 <div className="space-y-5 min-w-0">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <CustomSelect
-                            label="İlgili Denetim" required showSearch disabled={!!preSelectedAuditId && 'Bulgu bu denetimin içinden açıldığı için denetim değiştirilemez.'} placeholder="Denetim seçin"
-                            value={form.auditId}
-                            onChange={val => setForm({ ...form, auditId: val as string, processId: '', riskId: '', controlId: '', workingPaperRef: '' })}
-                            options={audits.filter(a => !denetimKapali(a.status) || String(a.id) === form.auditId).map(a => ({ value: String(a.id), label: `${a.auditCode ? `[${a.auditCode}] ` : ''}${a.title}` }))}
+                            label="Denetim" required showSearch placeholder="Denetim seçin" value={form.auditId}
+                            disabled={editFindingId ? 'Kaydedilen bulgunun denetimi değiştirilemez.' : !!preSelectedAuditId && 'Bulgu bu denetimin içinden açıldığı için denetim değiştirilemez.'}
+                            onChange={v => yaz({ auditId: String(v), department: '', processId: '', riskId: '', controlId: '', workpaperId: '', recurringFindingId: '' })}
+                            options={denetimler.filter(d => !denetimKapali(d.status) || String(d.id) === form.auditId).map(d => ({ value: String(d.id), label: d.title, subtitle: d.auditCode ?? undefined }))}
                         />
-                        <CustomSelect
-                            label="Hazır Kural" showSearch
-                            value={selectedRuleId}
-                            onChange={val => sablonUygula(val as string)}
-                            options={[{ value: '', label: 'Kural seçilmedi' }, ...mevzuatKurallari.map(r => ({ value: r.id, label: `${r.code} ${r.title}` }))]}
-                        />
+                        <BirimSecimi label="Sorumlu Birim" required value={form.department} onChange={department => yaz({ department, recurringFindingId: '' })} />
                     </div>
-                    {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>{kural.tur ? 'İncelenecek kayıt:' : 'Aykırı sayılan kayıt:'}</strong> {kural.aykirilik}</p>}
-                    <FormInput label="Bulgu Başlığı" required placeholder="Bulguyu tek cümleyle özetleyin" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-                    <FormTextarea
-                        label="Mevcut Durum" required rows={7}
-                        placeholder="Ne tespit edildi? İncelenen örneklemi, sayıları ve tutarları yazın."
-                        value={form.content} onChange={e => setForm({ ...form, content: e.target.value })}
-                    />
-                    <FormTextarea
-                        label="Kriter" rows={5}
-                        labelAction={yetkili('DOCUMENT:VIEW') && <Button type="button" size="sm" variant="ghost" className="-mt-1.5" leftIcon={<BookOpen size={14} />} onClick={() => setDayanakAcik(true)}>Dayanak Bul</Button>}
-                        placeholder="Olması gereken nedir? İlgili mevzuat, yönetmelik ya da prosedür maddesini yazın."
-                        value={form.criteria} onChange={e => setForm({ ...form, criteria: e.target.value })}
-                    />
                     <CustomSelect
-                        label="Kök Neden" value={kokNeden} onChange={val => setForm({ ...form, rootCause: val as string })}
-                        options={[{ value: '', label: 'Seçin' }, ...secimler(kokNedenler, kokNeden)]}
+                        label="Hazır Kural" showSearch value={kuralId} onChange={v => kuralUygula(String(v))}
+                        options={[SECILMEDI, ...kurallar.map(r => ({ value: r.id, label: r.title, subtitle: r.code }))]}
                     />
-                    {aciklamaliNeden && (
-                        <FormTextarea label="Kök Neden Açıklaması" required rows={2} value={form.rootCause.slice(kokNeden.length + 2)} onChange={e => setForm({ ...form, rootCause: e.target.value ? `${kokNeden}: ${e.target.value}` : kokNeden })} />
+                    {kural && <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm text-slate-700"><strong>{kural.tur ? 'İncelenecek kayıt:' : 'Aykırı sayılan kayıt:'}</strong> {kural.aykirilik}</p>}
+                    <FormInput label="Bulgu Başlığı" required maxLength={300} placeholder="Bulguyu tek cümleyle özetleyin" value={form.title} onChange={e => yaz({ title: e.target.value })} onBlur={() => setAranan(form.title)} />
+                    {benzer && (
+                        <Alert
+                            size="sm" title="Bu birimde benzer bir bulgu yazılmış"
+                            description={[benzer.code, benzer.title, formatDate(benzer.tarih)].filter(Boolean).join(' · ')}
+                            action={<Button type="button" size="sm" variant="secondary" onClick={() => yaz({ isRecurring: true, recurringFindingId: benzer.id })}>Tekrar Eden Bulgu Olarak Bağla</Button>}
+                        />
                     )}
                     <FormTextarea
-                        label="Etki" rows={3}
-                        placeholder="Bu durum neye yol açtı ya da açabilir?"
-                        value={form.effect} onChange={e => setForm({ ...form, effect: e.target.value })}
+                        label="Tespit" required rows={7} maxLength={10000} placeholder="Ne tespit edildi? İncelenen örneklemi, sayıları ve tutarları yazın."
+                        value={form.description} onChange={e => yaz({ description: e.target.value })}
                     />
                     <FormTextarea
-                        label="Müfettiş Önerisi" rows={3}
-                        placeholder="Birimden beklenen aksiyonu yazın."
-                        value={form.inspectorRecommendation} onChange={e => setForm({ ...form, inspectorRecommendation: e.target.value })}
+                        label="Dayanak" rows={5} maxLength={10000} placeholder="Olması gereken nedir? İlgili mevzuat ya da prosedür maddesini yazın."
+                        labelAction={yetkili('DOCUMENT:VIEW') && <Button type="button" size="sm" variant="ghost" className="-mt-1.5" leftIcon={<BookOpen size={14} />} onClick={() => setDayanakAcik(true)}>Dayanak Bul</Button>}
+                        value={form.criteria} onChange={e => yaz({ criteria: e.target.value })}
                     />
+                    <CustomSelect label="Kök Neden" value={kokNeden} onChange={v => yaz({ rootCause: String(v) })} options={[SECILMEDI, ...secimler(kokNedenler, kokNeden)]} />
+                    {aciklamaliNeden && (
+                        <FormTextarea label="Kök Neden Açıklaması" required rows={2} maxLength={1500} value={form.rootCause.slice(kokNeden.length + 2)} onChange={e => yaz({ rootCause: e.target.value ? `${kokNeden}: ${e.target.value}` : kokNeden })} />
+                    )}
+                    <FormTextarea label="Etki" rows={3} maxLength={10000} placeholder="Bu durum neye yol açtı ya da açabilir?" value={form.effect} onChange={e => yaz({ effect: e.target.value })} />
+                    <FormTextarea label="Öneri" rows={3} maxLength={10000} placeholder="Birimden beklenen aksiyonu yazın." value={form.recommendation} onChange={e => yaz({ recommendation: e.target.value })} />
                     <FileUpload
-                        label={editFindingId ? 'Yeni Kanıtlar' : 'Kanıtlar'}
-                        description="Kanıt dosyalarını buraya bırakın ya da tıklayıp seçin"
-                        onFileSelect={files => setInspectorFiles(Array.from(files ?? []))}
+                        label={editFindingId ? 'Yeni Kanıtlar' : 'Kanıtlar'} accept={KANIT_DOSYALARI} maxSizeMB={25}
+                        description="Kanıt dosyalarını buraya bırakın ya da tıklayıp seçin" onFileSelect={f => setDosyalar(Array.from(f ?? []))}
                     />
                 </div>
 
                 <aside className="divide-y divide-slate-200 lg:border-l lg:border-slate-200 lg:pl-8 min-w-0">
                     <Kume ad="Değerlendirme">
-                        <CustomSelect label="Risk Seviyesi" value={form.risk} onChange={val => setForm({ ...form, risk: val as string })} options={secenek(RISK_SEVIYELERI)} />
+                        <CustomSelect label="Risk Seviyesi" required value={form.risk} onChange={v => yaz({ risk: String(v) })} options={secenekler(RISK_DUZEYLERI)} />
                         <CustomSelect
-                            label="Kategoriler" isMulti showSearch placeholder="Seçin"
-                            value={form.categories} onChange={val => setForm({ ...form, categories: val as string[] })}
-                            options={secimler(kategoriler, ...form.categories)}
+                            label="Kategoriler" isMulti showSearch placeholder="Seçilmedi"
+                            value={form.categories} onChange={v => yaz({ categories: v as string[] })} options={secimler(kategoriler, ...form.categories)}
                         />
                         <div>
-                            <MoneyInput label="Tahmini Finansal Etki" value={form.financialImpact} onChange={e => setForm({ ...form, financialImpact: e.target.value })} />
-                            {form.content && !form.financialImpact && (
-                                <Button type="button" variant="ghost" size="sm" onClick={metindekiTutar} className="!h-auto !px-0 !py-1 text-xs text-primary hover:!bg-transparent hover:underline">Metindeki tutarı al</Button>
-                            )}
+                            <MoneyInput label="Tahmini Mali Etki" value={form.financialImpact} onChange={e => yaz({ financialImpact: e.target.value })} />
+                            {form.description && !form.financialImpact && <YardimciDugme onClick={metindekiTutar}>Tespitteki tutarı al</YardimciDugme>}
                         </div>
                     </Kume>
 
                     <Kume ad="Çözüm ve Termin">
                         <CustomSelect
-                            label="Çözüm Kategorisi" value={form.solutionCategory} onChange={val => setForm(prev => ({ ...prev, solutionCategory: val as string }))}
-                            options={secenek(Array.from(new Set([...(sureler?.solutionCategories ?? []), form.solutionCategory].filter(Boolean))), 'Seçin')}
+                            label="Çözüm Kategorisi" value={form.solutionCategory} onChange={v => yaz({ solutionCategory: String(v) })}
+                            options={[SECILMEDI, ...secenekler(Array.from(new Set([...(sureler?.solutionCategories ?? []), form.solutionCategory].filter(Boolean))))]}
                         />
-                        <DatePicker label="Termin Tarihi" value={form.dueDate} onChange={dueDate => setForm({ ...form, dueDate })} error={!!terminUyarisi} />
+                        <DatePicker label="Termin Tarihi" value={form.dueDate} onChange={dueDate => yaz({ dueDate })} error={!!terminUyarisi} />
                         {terminUyarisi && <Alert size="sm" variant="error" title={terminUyarisi} />}
-                        {enGec && form.dueDate !== enGec && (
-                            <Button type="button" variant="ghost" size="sm" onClick={() => setForm(prev => ({ ...prev, dueDate: enGec }))} className="!h-auto !px-0 !py-1 text-xs text-primary hover:!bg-transparent hover:underline">
-                                En geç tarihi yaz ({formatDate(enGec)})
-                            </Button>
-                        )}
+                        {enGec && form.dueDate !== enGec && <YardimciDugme onClick={() => yaz({ dueDate: enGec })}>En geç tarihi yaz ({formatDate(enGec)})</YardimciDugme>}
                     </Kume>
 
                     <Kume ad="Nitelikler">
-                        <Isaret ad="İdari yaptırım riski" aciklama="Yasal ya da idari yaptırım doğurabilir" secili={form.regulatoryRisk} onDegis={regulatoryRisk => setForm(prev => ({ ...prev, regulatoryRisk }))} />
-                        <Isaret ad="Denetim esnasında giderildi" aciklama="Onaydan sonra birime tebliğ edilmez" secili={form.resolvedDuringAudit} onDegis={resolvedDuringAudit => setForm(prev => ({ ...prev, resolvedDuringAudit }))} />
-                        <Isaret ad="Tekrarlayan bulgu" aciklama="Önceki denetimlerde de tespit edilmişti" secili={form.isRepeatFinding} onDegis={isRepeatFinding => setForm(prev => ({ ...prev, isRepeatFinding, relatedFindingId: isRepeatFinding ? prev.relatedFindingId : '' }))} />
-                        {form.isRepeatFinding && (
+                        <Isaret ad="Tekrar eden bulgu" aciklama="Önceki bir denetimde de tespit edilmişti" secili={form.isRecurring} onDegis={isRecurring => yaz({ isRecurring })} />
+                        {form.isRecurring && oncekiler.length > 0 && (
                             <CustomSelect
-                                label="Önceki Bulgu" showSearch value={form.relatedFindingId} onChange={val => setForm({ ...form, relatedFindingId: val as string })}
-                                options={[{ value: '', label: 'Seçin' }, ...allFindings.filter(f => String(f.id) !== String(editFindingId ?? '')).map(f => ({ value: String(f.id), label: `${f.code ? `[${f.code}] ` : ''}${f.title}` }))]}
+                                label="Önceki Bulgu" showSearch value={form.recurringFindingId} onChange={v => yaz({ recurringFindingId: String(v) })}
+                                options={[{ value: '', label: 'Listede yok' }, ...oncekiler.map(b => ({ value: b.id, label: b.title, subtitle: [b.code, formatDate(b.tarih), b.denetim].filter(Boolean).join(' · ') }))]}
                             />
                         )}
+                        {form.isRecurring && !form.recurringFindingId && (
+                            <FormTextarea
+                                label="Önceki Tespit" required rows={3} maxLength={2000} placeholder="Hangi denetimde, hangi tarihte tespit edildiğini yazın."
+                                value={form.recurringNote} onChange={e => yaz({ recurringNote: e.target.value })}
+                            />
+                        )}
+                        <Isaret ad="İdari yaptırım riski" aciklama="Yasal ya da idari yaptırım doğurabilir" secili={form.regulatoryRisk} onDegis={regulatoryRisk => yaz({ regulatoryRisk })} />
+                        <Isaret ad="Denetimde giderildi" aciklama="Onaydan sonra birime tebliğ edilmez" secili={form.resolvedDuringAudit} onDegis={resolvedDuringAudit => yaz({ resolvedDuringAudit })} />
                     </Kume>
 
-                    <Kume ad="Sorumlular">
+                    <Kume ad="Diğer Bilgiler">
                         <CustomSelect
-                            label="Sorumlu Müfettiş" showSearch value={form.assignedUserId}
-                            onChange={val => setForm(prev => ({ ...prev, assignedUserId: val as string, reviewerId: prev.reviewerId === val ? '' : prev.reviewerId }))}
-                            options={mufettisler} placeholder="Müfettiş seçin"
+                            label="Sorumlu Müfettiş" showSearch value={form.assignedUserId} onChange={v => yaz({ assignedUserId: String(v) })} placeholder="Müfettiş seçin"
+                            options={kisiler.filter(k => k.isActive || k.id === form.assignedUserId).map(k => ({ value: k.id, label: k.displayName, subtitle: k.isActive ? k.title ?? undefined : 'Pasif' }))}
                         />
-                        <CustomSelect
-                            label="İnceleyen Müfettiş" showSearch value={form.reviewerId} onChange={val => setForm({ ...form, reviewerId: val as string })}
-                            options={[{ value: '', label: 'Atanmadı' }, ...mufettisler.filter(m => m.value !== form.assignedUserId)]}
-                        />
-                    </Kume>
-
-                    <Kume ad="Bağlantılar">
                         {surecler.length > 0 && (
                             <>
                                 <CustomSelect
-                                    label="Süreç" showSearch value={form.processId} onChange={val => setForm({ ...form, processId: val as string, riskId: '', controlId: '' })}
-                                    options={[{ value: '', label: 'Seçin' }, ...surecler.map(s => ({ value: s.id, label: s.name }))]}
+                                    label="Süreç" showSearch value={form.processId} onChange={v => yaz({ processId: String(v), riskId: '', controlId: '' })}
+                                    options={[SECILMEDI, ...surecler.map(s => ({ value: s.id, label: s.name }))]}
                                 />
                                 <CustomSelect
-                                    label="Risk" showSearch disabled={!form.processId && 'Önce süreç seçin.'} value={form.riskId} onChange={val => setForm({ ...form, riskId: val as string, controlId: '' })}
-                                    options={[{ value: '', label: 'Seçin' }, ...riskler.map(r => ({ value: r.id, label: r.name, subtitle: [r.code, surecRiski(r)].filter(Boolean).join(' · ') }))]}
+                                    label="Risk" showSearch disabled={!form.processId && 'Önce süreç seçin.'} value={form.riskId} onChange={v => yaz({ riskId: String(v), controlId: '' })}
+                                    options={[SECILMEDI, ...riskler.map(r => ({ value: r.id, label: r.name, subtitle: [r.code, surecRiski(r)].filter(Boolean).join(' · ') }))]}
                                 />
                                 <CustomSelect
-                                    label="Kontrol" showSearch disabled={!form.riskId && 'Önce risk seçin.'} value={form.controlId} onChange={val => setForm({ ...form, controlId: val as string })}
-                                    options={[{ value: '', label: 'Seçin' }, ...kontroller.map(k => ({ value: k.id, label: k.name, subtitle: k.code }))]}
+                                    label="Kontrol" showSearch disabled={!form.riskId && 'Önce risk seçin.'} value={form.controlId} onChange={v => yaz({ controlId: String(v) })}
+                                    options={[SECILMEDI, ...kontroller.map(k => ({ value: k.id, label: k.name, subtitle: k.code }))]}
                                 />
                             </>
                         )}
                         <CustomSelect
-                            label="Çalışma Kâğıdı" showSearch disabled={!form.auditId && 'Önce denetim seçin.'} value={form.workingPaperRef} onChange={val => setForm({ ...form, workingPaperRef: val as string })}
-                            options={[{ value: '', label: 'Seçin' }, ...calismaKagitlari.map(k => ({ value: k.id, label: k.baslik }))]}
+                            label="Çalışma Kâğıdı" showSearch value={form.workpaperId} onChange={v => yaz({ workpaperId: String(v) })}
+                            disabled={!form.auditId ? 'Önce denetim seçin.' : !kagitlar.length && 'Bu denetimde henüz çalışma kâğıdı yok.'}
+                            options={[SECILMEDI, ...kagitlar.map(k => ({ value: k.id, label: k.baslik }))]}
                         />
-                        <FormInput label="Etiketler" placeholder="Yazıp Enter'a basın" onKeyDown={etiketEkle} />
-                        {form.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                                {form.tags.map(etiket => (
-                                    <span key={etiket} className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary pl-2.5 pr-1 py-0.5 rounded-full font-semibold">
-                                        {etiket}
-                                        <button type="button" aria-label={`${etiket} etiketini çıkar`} onClick={() => setForm({ ...form, tags: form.tags.filter(t => t !== etiket) })} className="p-1 rounded-full hover:text-red-500"><X size={12} /></button>
-                                    </span>
-                                ))}
-                            </div>
-                        )}
+                        <FormInput label="Etiketler" maxLength={500} placeholder="Virgülle ayırarak yazın" value={form.tags} onChange={e => yaz({ tags: e.target.value })} />
                     </Kume>
                 </aside>
             </form>
             {dayanakAcik && (
                 <DayanakPenceresi
-                    bulguMetni={`${form.title} ${form.content}`} onClose={() => setDayanakAcik(false)}
+                    bulguMetni={`${form.title} ${form.description}`} onClose={() => setDayanakAcik(false)}
                     onEkle={metin => setForm(f => ({ ...f, criteria: [f.criteria.trim(), metin].filter(Boolean).join('\n\n') }))}
                 />
             )}
         </Modal>
     );
-};
-
-export default CreateFindingModal;
+}

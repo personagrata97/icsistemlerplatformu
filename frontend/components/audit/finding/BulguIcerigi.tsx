@@ -1,9 +1,12 @@
 import React from 'react';
-import { Activity, AlertCircle, AlertTriangle, CheckCircle } from 'lucide-react';
 import Alert from '@/components/ui/Alert';
-import StructuredText from '@/components/ui/StructuredText';
+import CodeBadge from '@/components/ui/CodeBadge';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
+import KayitBaglantisi from '@/components/ui/KayitBaglantisi';
 import MoneyText from '@/components/ui/MoneyText';
+import StructuredText from '@/components/ui/StructuredText';
 import type { Finding } from '@/lib/audit-api';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { BULGU } from '@/lib/finding-status';
 
 /** Gözetim ve müdür aşamasında yazılan notlar */
@@ -25,46 +28,50 @@ export function BulguOnayNotlari({ bulgu }: { bulgu: Finding }) {
     );
 }
 
-/** Bulgunun metin bölümleri; bulgu penceresi ve bulgu sayfası aynı görünümü kullanır. */
-export default function BulguIcerigi({ bulgu }: { bulgu: Finding }) {
-    const bolumler = [
-        { ad: 'Kriter', metin: bulgu.criteria, Ikon: Activity, kutu: 'bg-slate-50/50 border-slate-200/60', renk: 'text-slate-800 border-slate-100' },
-        { ad: 'Kök Neden', metin: bulgu.rootCause, Ikon: AlertTriangle, kutu: 'bg-amber-50/45 border-amber-200/60', renk: 'text-amber-900 border-amber-200/50' },
-        { ad: 'Etki', metin: bulgu.effect, Ikon: AlertTriangle, kutu: 'bg-red-50/45 border-red-200/60', renk: 'text-red-900 border-red-200/50' },
-        { ad: 'Müfettiş Önerisi', metin: bulgu.recommendation, Ikon: CheckCircle, kutu: 'bg-primary/5 border-primary/20', renk: 'text-primary border-primary/15' },
-    ].filter(b => b.metin);
-    const ekler = [
-        bulgu.isRecurring && 'Tekrarlayan bulgu',
-        bulgu.regulatoryRisk && 'İdari yaptırım riski',
-        bulgu.resolvedDuringAudit && 'Denetim esnasında giderildi',
-        ...(bulgu.tags ?? []),
-    ].filter(Boolean) as string[];
-
+/** Bulgunun künyesi. Bulgu penceresi ve bulgu sayfası aynı bilgileri aynı sırayla gösterir. */
+export function BulguKunyesi({ bulgu }: { bulgu: Finding }) {
+    const { audit, auditTest, oncekiBulgu } = bulgu;
+    const nitelikler = [bulgu.isRecurring && 'Tekrar eden bulgu', bulgu.regulatoryRisk && 'İdari yaptırım riski', bulgu.resolvedDuringAudit && 'Denetimde giderildi'].filter(Boolean).join(', ');
+    const onceki = oncekiBulgu
+        ? (oncekiBulgu.acilir ? <KayitBaglantisi href={`/audit/findings/${oncekiBulgu.id}`} kod={oncekiBulgu.code} ad={oncekiBulgu.title} /> : <><CodeBadge code={oncekiBulgu.code} size="sm" />{oncekiBulgu.title}</>)
+        : bulgu.recurringNote;
     return (
-        <div className="space-y-4">
-            {(ekler.length > 0 || !!bulgu.financialImpact) && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                    {ekler.map(e => <span key={e} className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-semibold text-slate-700">{e}</span>)}
-                    {!!bulgu.financialImpact && <span>Tahmini finansal etki: <b><MoneyText value={Number(bulgu.financialImpact)} /></b></span>}
-                </div>
-            )}
-            <div className="bg-slate-50/70 rounded-xl border border-slate-200/80 p-5 min-w-0">
-                <h4 className="flex items-center gap-2 text-sm font-bold text-slate-800 mb-3 pb-2 border-b border-slate-200/70">
-                    <AlertCircle size={16} className="text-slate-500" /> Mevcut Durum
-                </h4>
-                <StructuredText text={bulgu.description} emptyText="Açıklama girilmemiş." />
-            </div>
-            {bolumler.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {bolumler.map(({ ad, metin, Ikon, kutu, renk }) => (
-                        <div key={ad} className={`rounded-xl border p-5 min-w-0 ${kutu}`}>
-                            <h4 className={`flex items-center gap-2 text-sm font-bold mb-3 pb-2 border-b ${renk}`}><Ikon size={16} /> {ad}</h4>
-                            <StructuredText text={metin} />
-                        </div>
-                    ))}
-                </div>
-            )}
-            {bulgu.recurringNote && <p className="text-xs text-slate-500">{bulgu.recurringNote}</p>}
+        <DetailMetaGrid
+            columns={4}
+            items={[
+                ...(audit ? [{ label: 'Denetim', colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${audit.id}`} kod={audit.auditCode} ad={audit.title} /> }] : []),
+                { label: 'Sorumlu Birim', value: bulgu.department },
+                { label: 'Sorumlu Müfettiş', value: bulgu.assignedUser?.displayName },
+                { label: 'Termin Tarihi', value: bulgu.dueDate && formatDate(bulgu.dueDate) },
+                { label: 'Çözüm Kategorisi', value: bulgu.solutionCategory },
+                { label: 'Kategori', value: bulgu.category },
+                { label: 'Tahmini Mali Etki', value: bulgu.financialImpact ? <MoneyText value={Number(bulgu.financialImpact)} /> : null },
+                ...(bulgu.notificationDate ? [{ label: 'Tebliğ Tarihi', value: formatDateTime(bulgu.notificationDate) }] : []),
+                ...(bulgu.yanitSonTarihi && bulgu.status === BULGU.TEBLIG_EDILDI ? [{ label: 'Yanıt Son Tarihi', value: formatDate(bulgu.yanitSonTarihi) }] : []),
+                ...(nitelikler ? [{ label: 'Nitelikler', value: nitelikler }] : []),
+                ...(bulgu.tags?.length ? [{ label: 'Etiketler', value: bulgu.tags.join(', ') }] : []),
+                ...(bulgu.isRecurring && onceki ? [{ label: 'Önceki Bulgu', colSpan: 2 as const, value: onceki }] : []),
+                ...(auditTest ? [{ label: 'Test Adımı', colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${auditTest.id}`} ad={auditTest.title} /> }] : []),
+            ]}
+        />
+    );
+}
+
+/** Bulgunun metin bölümleri. Yazılmamış bölüm gizlenmez, eksik olduğu görülür. */
+export default function BulguIcerigi({ bulgu }: { bulgu: Finding }) {
+    const bolum = (ad: string, metin?: string | null, genis = false) => (
+        <section className={`min-w-0 space-y-2 ${genis ? 'md:col-span-2' : 'border-t border-slate-200 pt-4'}`}>
+            <h4 className="text-sm font-bold text-slate-900">{ad}</h4>
+            <StructuredText text={metin} emptyText="Yazılmadı" />
+        </section>
+    );
+    return (
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
+            {bolum('Tespit', bulgu.description, true)}
+            {bolum('Dayanak', bulgu.criteria)}
+            {bolum('Kök Neden', bulgu.rootCause)}
+            {bolum('Etki', bulgu.effect)}
+            {bolum('Öneri', bulgu.recommendation)}
         </div>
     );
 }

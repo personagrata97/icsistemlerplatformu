@@ -90,7 +90,7 @@ describe('AuditLogService', () => {
         expect(k.changes).toEqual([
             { alan: 'Gözetim sorumlusu', once: '-', sonra: 'Mehmet Kaya' },
             { alan: 'Termin tarihi', once: '-', sonra: '02.03.2026' },
-            { alan: 'Tekrarlayan bulgu mu', once: 'Hayır', sonra: 'Evet' },
+            { alan: 'Tekrar eden bulgu mu', once: 'Hayır', sonra: 'Evet' },
             { alan: 'Telefon', once: 'Gizli', sonra: 'Gizli' },
             { alan: 'Denetim ekibi', sonra: 'Mehmet Kaya' },
         ]);

@@ -6,34 +6,30 @@ import { AlertCircle, FileCheck, FileText, History, MessageSquare } from 'lucide
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import { useKayitBasligi } from '@/context/PageTitleContext';
 import BulguBirimSekmesi from '@/components/audit/finding/BulguBirimSekmesi';
-import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
+import BulguIcerigi, { BulguKunyesi, BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
 import BulguIslemleri from '@/components/audit/finding/BulguIslemleri';
 import FindingEvidenceTab from '@/components/audit/finding/FindingEvidenceTab';
 import KaydinRiskKabulleri from '@/components/risk-kabulu/KaydinRiskKabulleri';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
-import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
-import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import EmptyState from '@/components/ui/EmptyState';
-import KayitBaglantisi from '@/components/ui/KayitBaglantisi';
 import LoadingState from '@/components/ui/LoadingState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
 import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import { useToast } from '@/components/Toast';
 import useUrlTab from '@/hooks/useUrlTab';
-import { auditApi } from '@/lib/audit-api';
-import { formatDate, formatDateTime } from '@/lib/format-utils';
+import { auditApi, type Finding } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { bulguAdimlari, bulguDuzenlenebilir } from '@/lib/finding-status';
+import { bulguAdimlari } from '@/lib/finding-status';
 
 export default function FindingDetailPage() {
     const { id } = useParams<{ id: string }>();
     const { showToast } = useToast();
-    const [bulgu, setBulgu] = useState<any>(null);
+    const [bulgu, setBulgu] = useState<Finding & { okundu: number } | null>(null);
     const [yukleniyor, setYukleniyor] = useState(true);
     const [sekme, setSekme] = useUrlTab(['details', 'conciliation', 'evidences', 'history'] as const, 'details');
-    const [duzenlenen, setDuzenlenen] = useState<any>(null);
+    const [duzenlenen, setDuzenlenen] = useState<Finding | null>(null);
 
     const yukle = useCallback(async () => {
         try {
@@ -60,7 +56,6 @@ export default function FindingDetailPage() {
     }
 
     const { adimlar, sira } = bulguAdimlari(bulgu);
-    const denetim = bulgu.audit;
 
     return (
         <div className="space-y-6">
@@ -71,7 +66,7 @@ export default function FindingDetailPage() {
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                             {bulgu.code && <CodeBadge code={bulgu.code} kopyala="Bulgu No" />}
-                            <StatusBadge value={bulgu.risk} type="risk" />
+                            <StatusBadge value={bulgu.riskLevel} type="risk" />
                             <StatusBadge value={bulgu.status} />
                         </div>
                         <h2 className="text-xl font-bold text-slate-900">{bulgu.title}</h2>
@@ -82,8 +77,8 @@ export default function FindingDetailPage() {
                 <SegmentedTabs
                     tabs={[
                         { id: 'details', label: 'Detaylar', icon: FileText },
-                        { id: 'conciliation', label: 'Mutabakat ve Yanıt', icon: MessageSquare },
-                        { id: 'evidences', label: 'Kanıtlar ve Mevzuat', icon: FileCheck },
+                        { id: 'conciliation', label: 'Birim Yanıtı', icon: MessageSquare },
+                        { id: 'evidences', label: 'Kanıtlar ve Dayanaklar', icon: FileCheck },
                         { id: 'history', label: 'Geçmiş', icon: History },
                     ]}
                     activeTab={sekme}
@@ -93,33 +88,17 @@ export default function FindingDetailPage() {
                 {sekme === 'details' && (
                     <div className="space-y-5">
                         <BulguOnayNotlari bulgu={bulgu} />
-                        <DetailMetaGrid
-                            columns={4}
-                            items={[
-                                ...(denetim ? [{ label: 'Denetim', colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${denetim.id}`} kod={denetim.auditCode} ad={denetim.title} /> }] : []),
-                                { label: 'Sorumlu Birim', value: bulgu.department },
-                                { label: 'Sorumlu Müfettiş', value: bulgu.assignedUser?.displayName },
-                                { label: 'Kategori', value: bulgu.category },
-                                { label: 'Çözüm Kategorisi', value: bulgu.solutionCategory },
-                                { label: 'Termin Tarihi', value: bulgu.dueDate && formatDate(bulgu.dueDate) },
-                                { label: 'Tebliğ Tarihi', value: bulgu.notificationDate && formatDateTime(bulgu.notificationDate) },
-                                ...(bulgu.notificationDate && bulgu.yanitSonTarihi && ['Tebliğ Edildi', 'Revizyon Gerekli'].includes(bulgu.status) ? [{ label: 'Yanıt Son Tarihi', value: formatDate(bulgu.yanitSonTarihi) }] : []),
-                                ...(bulgu.auditTest ? [{
-                                    label: 'Test Adımı',
-                                    colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${bulgu.auditTest.id}`} ad={bulgu.auditTest.title} />,
-                                }] : []),
-                            ]}
-                        />
+                        <BulguKunyesi bulgu={bulgu} />
                         <BulguIcerigi bulgu={bulgu} />
                     </div>
                 )}
                 {sekme === 'conciliation' && (
                     <div className="space-y-5">
                         <KaydinRiskKabulleri kaynak="TEFTIS" kayitId={id} surum={bulgu.status} onDegisti={yukle} />
-                        <BulguBirimSekmesi bulgu={bulgu} denetim={denetim} onDegisti={yukle} />
+                        <BulguBirimSekmesi bulgu={bulgu} onDegisti={yukle} />
                     </div>
                 )}
-                {sekme === 'evidences' && <FindingEvidenceTab findingId={id} />}
+                {sekme === 'evidences' && <FindingEvidenceTab bulgu={bulgu} />}
                 {sekme === 'history' && <HistoryTimeline logs={bulgu.history} emptyMessage="Bu bulguda henüz bir işlem yapılmamış." />}
             </div>
             <CreateFindingModal

@@ -1,214 +1,153 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { FileCheck, Link, ListChecks, Plus, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { BookOpen, FileCheck, ListChecks, Plus, ShieldCheck } from 'lucide-react';
 import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
 import KanitListesi from '@/components/shared/kanit/KanitListesi';
 import Button from '@/components/ui/Button';
-import FormInput from '@/components/ui/FormInput';
+import CodeBadge from '@/components/ui/CodeBadge';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
+import FormInput from '@/components/ui/FormInput';
+import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import SectionCard from '@/components/ui/SectionCard';
-import SectionHeader from '@/components/ui/SectionHeader';
-import LoadingState from '@/components/ui/LoadingState';
-import { auditApi } from '@/lib/audit-api';
-import { useAuth } from '@/context/AuthContext';
+import TableActions from '@/components/ui/TableActions';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
+import { auditApi, type Finding } from '@/lib/audit-api';
+import { bulguApi, type BulguDayanagi } from '@/lib/bulgu-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { BULGU, bulguDuzenlenebilir, SONUCLANMIS } from '@/lib/finding-status';
+import type { Kanit } from '@/lib/kanit-api';
 
-interface FindingEvidenceTabProps {
-    findingId: string;
+interface Kanitlar { directEvidences: Kanit[]; actionEvidences: Kanit[]; programStepEvidences: Kanit[] }
+
+/** Bulguya bağlanacak kurum içi düzenlemenin ve maddesinin seçimi */
+function DayanakEklePenceresi({ bulguId, onClose, onEklendi }: { bulguId: string; onClose: () => void; onEklendi: () => void }) {
+    const { showToast } = useToast();
+    const [duzenlemeler, setDuzenlemeler] = useState<Array<{ id: string; kod: string; ad: string; tur: string; versiyon: string }> | null>(null);
+    const [dokumanId, setDokumanId] = useState('');
+    const [aciklama, setAciklama] = useState('');
+    const [mesgul, setMesgul] = useState(false);
+    useEffect(() => {
+        auditApi.getCompanyDocuments().then(setDuzenlemeler).catch(e => { setDuzenlemeler([]); showToast(getUserErrorMessage(e, 'Kurum içi düzenlemeler okunamadı.'), 'error'); });
+    }, [showToast]);
+
+    const ekle = async () => {
+        setMesgul(true);
+        try {
+            await bulguApi.dayanakEkle(bulguId, { dokumanId, aciklama: aciklama.trim() });
+            showToast('Dayanak eklendi.', 'success');
+            onEklendi();
+            onClose();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Dayanak eklenemedi.'), 'error');
+        } finally {
+            setMesgul(false);
+        }
+    };
+
+    return (
+        <Modal
+            isOpen onClose={onClose} title="Dayanak Ekle" size="md" isBusy={mesgul}
+            footer={<ModalFooter onCancel={onClose} onSubmit={ekle} submitText="Ekle" loading={mesgul} disabled={!dokumanId && 'Kurum içi düzenlemeyi seçin.'} />}
+        >
+            <div className="space-y-4">
+                <CustomSelect
+                    label="Kurum İçi Düzenleme" required showSearch value={dokumanId} onChange={v => setDokumanId(String(v))} bekle={!duzenlemeler}
+                    disabled={duzenlemeler?.length === 0 && 'Henüz kurum içi düzenleme yüklenmemiş.'} placeholder="Düzenleme seçin"
+                    options={(duzenlemeler ?? []).map(d => ({ value: d.id, label: d.ad, subtitle: `${d.kod} · ${d.tur} · Sürüm ${d.versiyon}` }))}
+                />
+                <FormInput label="Madde ve Not" maxLength={500} value={aciklama} onChange={e => setAciklama(e.target.value)} placeholder="Madde 14/B, tahsisat onay limiti" />
+            </div>
+        </Modal>
+    );
 }
 
-export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProps) {
+/** Bulgunun kanıtları ve dayandığı kurum içi düzenlemeler */
+export default function FindingEvidenceTab({ bulgu }: { bulgu: Finding }) {
     const { yetkili } = useAuth();
     const { showToast } = useToast();
-    const ekleyebilir = yetkili('AUDIT:EDIT');
+    const id = String(bulgu.id), ekleyebilir = yetkili('AUDIT:EDIT');
+    const dayanakDegisir = ekleyebilir && ![...SONUCLANMIS, BULGU.SILME_ONAYINDA].includes(bulgu.status);
+    const [kanitlar, setKanitlar] = useState<Kanitlar | null>(null);
+    const [dayanaklar, setDayanaklar] = useState<BulguDayanagi[]>([]);
+    const [acik, setAcik] = useState<'kanit' | 'dayanak' | null>(null);
+    const [cikarilan, setCikarilan] = useState<BulguDayanagi | null>(null);
+    const [mesgul, setMesgul] = useState(false);
 
-    const [loading, setLoading] = useState(true);
-    const [chainData, setChainData] = useState<any | null>(null);
-    const [docReferences, setDocReferences] = useState<any[]>([]);
-    const [companyDocs, setCompanyDocs] = useState<any[]>([]);
-
-    // Modals
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [showLinkDocModal, setShowLinkDocModal] = useState(false);
-
-    // Form States
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // Link Doc Form
-    const [selectedDocId, setSelectedDocId] = useState('');
-    const [docAtifAciklama, setDocAtifAciklama] = useState('');
-
-    useEffect(() => {
-        if (findingId) {
-            loadEvidences();
-        }
-    }, [findingId]);
-
-    const loadEvidences = async () => {
-        setLoading(true);
+    const oku = useCallback(async () => {
         try {
-            const [chain, refs, docs] = await Promise.all([
-                auditApi.getEvidenceChain(findingId),
-                auditApi.getDocumentReferences('BULGU', findingId),
-                auditApi.getCompanyDocuments()
-            ]);
-            setChainData(chain);
-            setDocReferences(Array.isArray(refs) ? refs : []);
-            setCompanyDocs(Array.isArray(docs) ? docs : []);
-        } catch (error) {
-            console.error('Failed to load evidence data:', error);
-            showToast(getUserErrorMessage(error, 'Kanıt verileri yüklenemedi.'), 'error');
+            const [k, d] = await Promise.all([auditApi.getEvidenceChain(id) as Promise<Kanitlar>, bulguApi.dayanaklar(id)]);
+            setKanitlar(k);
+            setDayanaklar(d);
+        } catch (e) {
+            setKanitlar(onceki => onceki ?? { directEvidences: [], actionEvidences: [], programStepEvidences: [] });
+            showToast(getUserErrorMessage(e, 'Kanıtlar okunamadı.'), 'error');
+        }
+    }, [id, showToast]);
+    useEffect(() => { oku(); }, [oku]);
+
+    const cikar = async () => {
+        if (!cikarilan) return;
+        setMesgul(true);
+        try {
+            await bulguApi.dayanakCikar(id, cikarilan.id);
+            showToast('Dayanak çıkarıldı.', 'success');
+            setCikarilan(null);
+            await oku();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Dayanak çıkarılamadı.'), 'error');
         } finally {
-            setLoading(false);
+            setMesgul(false);
         }
     };
 
-    const handleLinkDoc = async () => {
-        if (!selectedDocId) {
-            showToast('Kurum içi düzenlemeyi seçin.', 'warning');
-            return;
-        }
-
-        setIsSubmitting(true);
-        try {
-            await auditApi.linkDocumentToEntity({
-                dokumanId: selectedDocId,
-                kaynakTuru: 'BULGU',
-                kaynakId: findingId,
-                aciklama: docAtifAciklama.trim()
-            });
-            showToast('Dayanak eklendi.', 'success');
-            setShowLinkDocModal(false);
-            setSelectedDocId('');
-            setDocAtifAciklama('');
-            loadEvidences();
-        } catch (error: any) {
-            showToast(getUserErrorMessage(error, 'Atıf eklenemedi.'), 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    if (loading) {
-        return (
-            <LoadingState message="Kanıtlar yükleniyor..." />
-        );
-    }
-
-    const directEvidences = chainData?.directEvidences || [];
-    const actionEvidences = chainData?.actionEvidences || [];
-    const programStepEvidences = chainData?.programStepEvidences || [];
+    if (!kanitlar) return <LoadingState message="Kanıtlar yükleniyor..." />;
+    const liste = (kayitlar: Kanit[], bosMetin = '', silinebilir = false) => <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={kayitlar} bosMetin={bosMetin} onDegisti={oku} silinebilir={silinebilir} />;
 
     return (
         <div className="space-y-6">
-            {/* Header & Actions */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-                <SectionHeader
-                    title="Kanıtlar ve Mevzuat"
-                    subtitle="Bulguyu destekleyen kanıtlar ve ilgili kurum içi düzenlemeler"
-                    icon={FileCheck}
-                    rightContent={
-                        <div className="flex items-center gap-2">
-                            {ekleyebilir && (
-                                <Button variant="secondary" size="sm" onClick={() => setShowLinkDocModal(true)} leftIcon={<Link size={14} />}>
-                                    Dayanak Ekle
-                                </Button>
-                            )}
-                            {ekleyebilir && (
-                                <Button variant="primary" size="sm" onClick={() => setShowAddModal(true)} leftIcon={<Plus size={14} />}>
-                                    Kanıt Ekle
-                                </Button>
-                            )}
-                        </div>
-                    }
-                />
-            </div>
-
-            {/* Linked Company Documents */}
-            {docReferences.length > 0 && (
-                <div className="bg-gradient-to-r from-slate-50 to-blue-50/30 rounded-xl border border-slate-200 p-4 space-y-3">
-                    <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        <Link size={14} className="text-blue-600" />
-                        İlgili Kurum İçi Düzenlemeler ({docReferences.length})
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {docReferences.map(ref => (
-                            <div key={ref.id} className="p-3 bg-white rounded-lg border border-slate-200 flex items-start justify-between shadow-xs">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-2xs font-bold">
-                                            {ref.dokuman?.kod || '-'}
-                                        </span>
-                                        <span className="font-semibold text-xs text-slate-800">
-                                            {ref.dokuman?.ad} (v{ref.dokuman?.versiyon})
-                                        </span>
-                                    </div>
-                                    {ref.aciklama && (
-                                        <p className="text-xs text-slate-600 italic">Madde/İhlal: {ref.aciklama}</p>
-                                    )}
-                                </div>
-                                <span className="text-2xs font-medium text-slate-400">
-                                    {ref.dokuman?.tur}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            <SectionCard title={`Bulgu Kanıtları (${directEvidences.length})`} icon={<ShieldCheck />}>
-                <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={directEvidences} bosMetin="Bu bulguya henüz kanıt eklenmedi." onDegisti={loadEvidences} />
-            </SectionCard>
-            {actionEvidences.length > 0 && (
-                <SectionCard title={`Aksiyon Belgeleri (${actionEvidences.length})`} subtitle="Birimin aksiyonları için eklediği belgeler" icon={<ListChecks />}>
-                    <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={actionEvidences} bosMetin="" onDegisti={loadEvidences} />
-                </SectionCard>
-            )}
-            {programStepEvidences.length > 0 && (
-                <SectionCard title={`Test Adımı Kanıtları (${programStepEvidences.length})`} subtitle="Bulgunun çıktığı test adımına eklenen kanıtlar" icon={<FileCheck />}>
-                    <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={programStepEvidences} bosMetin="" onDegisti={loadEvidences} />
-                </SectionCard>
-            )}
-
-            {showAddModal && (
-                <KanitEkleModal onClose={() => setShowAddModal(false)} onEklendi={loadEvidences} yukle={(dosya, bilgi) => auditApi.uploadFindingEvidence(findingId, dosya, bilgi)} />
-            )}
-
-            {/* Link Company Document Modal */}
-            <Modal
-                isOpen={showLinkDocModal}
-                onClose={() => setShowLinkDocModal(false)}
-                title="Dayanak Ekle"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowLinkDocModal(false)} onSubmit={handleLinkDoc} submitText="Atıf Ekle" loading={isSubmitting} />}
+            <SectionCard
+                title={`Bulgu Kanıtları (${kanitlar.directEvidences.length})`} icon={<ShieldCheck />}
+                actions={ekleyebilir && <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setAcik('kanit')}>Kanıt Ekle</Button>}
             >
-                <div className="space-y-4">
-                    <div>
-                        <CustomSelect label="Kurum İçi Düzenleme"
-                            value={selectedDocId}
-                            onChange={val => setSelectedDocId(val as string)}
-                            options={companyDocs.map(d => ({
-                                value: d.id,
-                                label: `${d.kod} - ${d.ad} (v${d.versiyon})`
-                            }))}
-                            placeholder="Düzenleme seçin"
-                        />
-                    </div>
+                {liste(kanitlar.directEvidences, 'Bu bulguya henüz kanıt eklenmedi.', ekleyebilir && bulguDuzenlenebilir(bulgu))}
+            </SectionCard>
+            {kanitlar.programStepEvidences.length > 0 && (
+                <SectionCard title={`Test Adımı Kanıtları (${kanitlar.programStepEvidences.length})`} subtitle="Bulgunun çıktığı test adımına eklenen kanıtlar" icon={<FileCheck />}>{liste(kanitlar.programStepEvidences)}</SectionCard>
+            )}
+            {kanitlar.actionEvidences.length > 0 && (
+                <SectionCard title={`Aksiyon Belgeleri (${kanitlar.actionEvidences.length})`} subtitle="Birimin aksiyonları için eklediği belgeler" icon={<ListChecks />}>{liste(kanitlar.actionEvidences)}</SectionCard>
+            )}
+            <SectionCard
+                title={`Dayanak Düzenlemeler (${dayanaklar.length})`} subtitle="Bulgunun aykırı olduğu kurum içi düzenlemeler" icon={<BookOpen />}
+                actions={dayanakDegisir && yetkili('DOCUMENT:VIEW') && <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setAcik('dayanak')}>Dayanak Ekle</Button>}
+            >
+                {dayanaklar.length === 0 ? <p className="text-sm text-slate-500">Bu bulguya henüz kurum içi düzenleme eklenmedi.</p> : (
+                    <ul className="divide-y divide-slate-100">
+                        {dayanaklar.map(d => (
+                            <li key={d.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                                <div className="min-w-0 space-y-1">
+                                    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800"><CodeBadge code={d.kod} size="sm" />{d.ad}</p>
+                                    <p className="text-xs text-slate-500">{d.tur} · Sürüm {d.surum}</p>
+                                    {d.aciklama && <p className="text-sm text-slate-700">{d.aciklama}</p>}
+                                </div>
+                                {dayanakDegisir && <TableActions items={[{ islem: 'cikar', onClick: () => setCikarilan(d) }]} />}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </SectionCard>
 
-                    <div>
-                        <FormInput label="Madde ve Not"
-                            type="text"
-                            value={docAtifAciklama}
-                            onChange={e => setDocAtifAciklama(e.target.value)}
-                            placeholder="Örn: Madde 14/B - Tahsisat Komitesi Onay Limiti İhlali"
-                        />
-                    </div>
-                </div>
-            </Modal>
+            {acik === 'kanit' && <KanitEkleModal onClose={() => setAcik(null)} onEklendi={oku} yukle={(dosya, bilgi) => auditApi.uploadFindingEvidence(id, dosya, bilgi)} />}
+            {acik === 'dayanak' && <DayanakEklePenceresi bulguId={id} onClose={() => setAcik(null)} onEklendi={oku} />}
+            <ConfirmModal
+                isOpen={!!cikarilan} onClose={() => setCikarilan(null)} onConfirm={cikar} isLoading={mesgul} type="warning"
+                title="Dayanağı Çıkar" message={cikarilan ? `${cikarilan.kod} ${cikarilan.ad} bulgunun dayanaklarından çıkarılacak.` : ''} confirmText="Çıkar"
+            />
         </div>
     );
 }

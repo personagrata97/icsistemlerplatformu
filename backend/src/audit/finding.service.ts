@@ -1,6 +1,7 @@
 import { Injectable, ForbiddenException, BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { listedeOlmali } from '../common/listeler/listeler';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { NumaraService } from '../common/numara/numara.service';
@@ -14,11 +15,11 @@ import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { bitmemis } from '../common/aksiyon';
 import { aksiyonPlaniYaz } from './finding-action';
 import { birimeAcikMi } from './finding-visibility';
-import { BULGU, icerikDuzenlenebilir } from './finding-workflow';
+import { BULGU, icerikDuzenlenebilir, SONUCLANMIS } from './finding-workflow';
 import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
 import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
-import { SureUzatmaTalebiDto } from './dto/finding.dto';
+import { BulguDayanagiDto, CreateFindingDto, OncekiBulguDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
 import { DENETIM, denetimKapali } from './denetim-durumu';
 import { aramaKosulu } from '../common/arama';
 import { tarihSaatYaz, tarihYaz } from '../common/tarih';
@@ -26,16 +27,25 @@ import { bildir } from '../common/notification/bildir';
 import { birimiYanitlayanlar, yanitBirimiDenetle, yanitVerenBirimler } from '../common/birim-yanit';
 import { birimAlicilari } from '../eposta/kuyruk';
 
+/** Tekrar eden bulguda "önceki bulgu" olarak gösterilebilecek kayıtlar: gizli olmayan, taslaktan çıkmış bulgular */
+const ONCEKI_BULGU: Prisma.FindingWhereInput = { isDeleted: false, isConfidential: false, audit: { isDeleted: false, isConfidential: false }, status: { notIn: [BULGU.TASLAK, BULGU.SILME_ONAYINDA, BULGU.SILINDI] } };
+const BENZER_BASLIK = 0.35;
+/** İki başlıktaki ortak kelimelerin payı (0-1) */
+function baslikBenzerligi(a?: string | null, b?: string | null): number {
+    const kelimeler = (m?: string | null) => new Set((m ?? '').toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü0-9]+/).filter(k => k.length >= 3));
+    const [ka, kb] = [kelimeler(a), kelimeler(b)], ortak = [...ka].filter(k => kb.has(k)).length;
+    return ortak ? ortak / new Set([...ka, ...kb]).size : 0;
+}
+
 /** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
 const ICERIK_ALANLARI = [
     'title', 'risk', 'category', 'dueDate', 'description', 'department', 'criteria', 'rootCause', 'financialImpact',
-    'recommendation', 'actionPlan', 'isRecurring', 'recurringFindingId', 'recurringNote', 'resolvedDuringAudit',
+    'recommendation', 'isRecurring', 'recurringFindingId', 'recurringNote', 'resolvedDuringAudit',
     'effect', 'solutionCategory', 'regulatoryRisk',
 ] as const;
-/** Bulgunun içeriğini değil, kaydın bağlantılarını ve gizliliğini belirleyen alanlar */
+/** Bulgunun içeriğini değil, kaydın bağlantılarını belirleyen alanlar */
 const HER_ZAMAN_ALANLARI = [
-    'assignedUserId', 'processId', 'riskId', 'controlId', 'workpaperId', 'auditTestId', 'reviewerId',
-    'isConfidential', 'confidentialityNote', 'tags',
+    'assignedUserId', 'processId', 'riskId', 'controlId', 'workpaperId', 'auditTestId', 'tags',
 ] as const;
 
 
@@ -47,7 +57,7 @@ function ayniDeger(eski: any, yeni: any): boolean {
     return (eski ?? '') === (yeni ?? '') || (!eski && !yeni);
 }
 
-const BULGU_SIRALAMA: Record<string, string> = { code: 'code', title: 'title', status: 'status', computedDueDate: 'dueDate', created_at: 'created_at' };
+const BULGU_SIRALAMA: Record<string, string> = { code: 'code', title: 'title', status: 'status', dueDate: 'dueDate', created_at: 'created_at' };
 
 @Injectable()
 export class FindingService {
@@ -69,7 +79,7 @@ export class FindingService {
         const gorulen = { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] };
         const taban = {
             AND: [
-                gorulen, aramaKosulu(options?.search, ['code', 'title', 'description', 'department']),
+                gorulen, aramaKosulu(options?.search, ['code', 'title', 'description', 'department', 'tags']),
                 ...(denetimler.length ? [{ auditId: { in: denetimler } }] : []),
                 ...(birimler.length ? [{ department: { in: birimler } }] : []),
                 ...(mufettisler.length ? [{ assignedUserId: { in: mufettisler } }] : []),
@@ -86,26 +96,11 @@ export class FindingService {
             take,
             skip,
             include: {
-                audit: { include: { AuditableUnit: true } },
-                auditTest: { select: { id: true, title: true } },
-                findingObjections: true,
-                extensionRequests: true,
-                assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
-                notes: { include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }, orderBy: { created_at: 'desc' } }
+                audit: { select: { id: true, auditCode: true, title: true, status: true } },
+                assignedUser: { select: { id: true, displayName: true, title: true, photoUrl: true } },
             }
         });
-
-        const gecmisler = await this.auditLogService.getHistoryOf('Finding', findings.map(f => f.id));
-        const items = findings.map(finding => {
-            return {
-                ...finding,
-                // Birim kullanıcılarına iç inceleme/koçluk notları gösterilmez
-                notes: finding.notes,
-                riskLevel: finding.risk,
-                tags: finding.tags?.split(', ') ?? [],
-                history: (gecmisler.get(finding.id) || []).slice(0, 10),
-            };
-        });
+        const items = findings.map(finding => ({ ...finding, riskLevel: finding.risk, tags: finding.tags?.split(', ') ?? [] }));
 
         return { ...buildPaginatedResponse(items, total, page, pageSize), ...(options?.ozet && { ozet: await this.listeOzeti(gorulen, taban) }) };
     }
@@ -154,17 +149,19 @@ export class FindingService {
             throw new ForbiddenException('Bu bulguya erişim yetkiniz yok.');
         }
 
-        const [gecmis, yanitlayan] = await Promise.all([
+        const [gecmis, yanitlayan, oncekiBulgu] = await Promise.all([
             this.auditLogService.getHistoryOf('Finding', [finding.id]),
             finding.yanitlayanId ? this.prisma.user.findUnique({ where: { id: finding.yanitlayanId }, select: { displayName: true } }) : null,
+            finding.recurringFindingId ? this.prisma.finding.findUnique({ where: { id: finding.recurringFindingId }, select: { id: true, code: true, title: true } }) : null,
         ]);
+        const oncekiAcilir = !!oncekiBulgu && !!(await this.prisma.finding.count({ where: { AND: [{ id: oncekiBulgu.id, isDeleted: false }, gorulebilirBulgu(user)] } }));
         const history = gecmis.get(finding.id) || [];
 
         return {
             ...finding,
             birimGorusu: bulguGorusu(finding),
             yanitlayan: yanitlayan?.displayName ?? null,
-            notes: finding.notes,
+            oncekiBulgu: oncekiBulgu && { ...oncekiBulgu, acilir: oncekiAcilir },
             riskLevel: finding.risk,
             tags: finding.tags?.split(', ') ?? [],
             history,
@@ -174,108 +171,43 @@ export class FindingService {
         };
     }
 
-    async createFinding(data: any, user: any) {
-        try {
-            const audit = await this.prisma.audit.findFirst({
-                where: { AND: [{ id: data.auditId }, gorulebilirDenetim(user)] },
-                include: { AuditableUnit: true }
-            });
+    async createFinding(data: Partial<CreateFindingDto> & { auditId: string; title: string }, user: any) {
+        const audit = await this.prisma.audit.findFirst({ where: { AND: [{ id: data.auditId }, gorulebilirDenetim(user)] }, include: { AuditableUnit: { select: { code: true } } } });
+        if (!audit) throw new NotFoundException('Denetim bulunamadı ya da bu denetimde görevli değilsiniz.');
+        if (denetimKapali(audit.status)) throw new BadRequestException('Tamamlanan ya da iptal edilen denetime bulgu eklenemez.');
 
-            if (!audit) throw new NotFoundException('Denetim bulunamadı ya da bu denetimde görevli değilsiniz.');
+        const birim = data.department || audit.department || null;
+        if (data.dueDate) terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: await subeMi(this.prisma, audit.type, audit.department, birim) });
+        await this.kagitDenetimeAit(data.workpaperId, audit.id);
+        if (birim !== audit.department) await this.birimSecilebilir(birim);
+        listedeOlmali('BULGU_KATEGORISI', 'Bulgu kategorileri', data.category);
+        listedeOlmali('KOK_NEDEN', 'Kök nedenler', data.rootCause);
+        if (data.isRecurring && data.recurringFindingId) await this.oncekiBulguOlabilir(data.recurringFindingId, audit.id);
 
-            if (denetimKapali(audit.status)) {
-                throw new BadRequestException('Tamamlanan ya da iptal edilen denetime bulgu eklenemez.');
-            }
+        const adim = data.auditTestId ? await this.prisma.auditTest.findFirst({
+            where: { id: data.auditTestId, program: { auditId: audit.id } }, select: { control: { select: { id: true, riskId: true, risk: { select: { processId: true } } } } },
+        }) : null;
+        if (data.auditTestId && !adim) throw new BadRequestException('Seçilen test adımı bu denetime ait değil.');
 
-            const kodOneki = audit.AuditableUnit?.code;
-
-            if (data.dueDate) {
-                terminKontrolu({ termin: data.dueDate, risk: data.risk, cozum: data.solutionCategory, sube: await subeMi(this.prisma, audit.type, audit.department, data.department) });
-            }
-
-            await this.kagitDenetimeAit(data.workpaperId || data.workingPaperRef, audit.id);
-            const effectiveDepartment = data.department || audit.department || user?.department || 'Genel';
-            const categoryStr = Array.isArray(data.category) ? data.category.join(', ') : (data.category || null);
-            listedeOlmali('BULGU_KATEGORISI', 'Bulgu kategorileri', categoryStr);
-            listedeOlmali('KOK_NEDEN', 'Kök nedenler', data.rootCause);
-            let autoRecurring = Boolean(data.isRecurring || data.isRepeatFinding);
-            let autoRecurringFindingId = data.recurringFindingId || data.relatedFindingId || null;
-            let autoRecurringNote = data.recurringNote || null;
-
-            if (!autoRecurring && !autoRecurringFindingId && data.title) {
-                try {
-                    const repeats = await this.findPotentialRepeatFindings({
-                        department: effectiveDepartment,
-                        title: data.title,
-                        category: categoryStr || undefined,
-                        excludeAuditId: data.auditId,
-                    });
-                    if (repeats.length > 0 && repeats[0].similarity >= 0.45) {
-                        const topMatch = repeats[0];
-                        autoRecurring = true;
-                        autoRecurringFindingId = topMatch.id;
-                        autoRecurringNote = `Önceki bulgu ${topMatch.code || topMatch.title} ile %${Math.round(topMatch.similarity * 100)} benzerlik nedeniyle tekrar eden bulgu olarak işaretlendi.`;
-                    }
-                } catch {
-                    // Tekerrür kontrolü başarısız olursa bulgu oluşturmayı bloklamaz
-                }
-            }
-
-            const adim = data.auditTestId ? await this.prisma.auditTest.findFirst({
-                where: { id: data.auditTestId, program: { auditId: data.auditId } }, select: { control: { select: { id: true, riskId: true, risk: { select: { processId: true } } } } },
-            }) : null;
-            if (data.auditTestId && !adim) throw new BadRequestException('Seçilen test adımı bu denetime ait değil.');
-
-            const findingData: any = {
-                auditId: data.auditId,
-                title: data.title,
-                risk: data.risk,
-                category: categoryStr,
-                status: BULGU.TASLAK,
-                createdById: user.id,
-                resolvedDuringAudit: Boolean(data.resolvedDuringAudit),
-                dueDate: data.dueDate ? new Date(data.dueDate) : null,
-                description: data.description || null,
-                assignedUserId: data.assignedUserId || user.id,
-                department: effectiveDepartment,
-                criteria: data.criteria || null,
-                rootCause: data.rootCause || null,
-                financialImpact: data.financialImpact !== undefined && data.financialImpact !== '' && data.financialImpact !== null ? Number(data.financialImpact) : null,
-                effect: data.effect || null,
-                solutionCategory: data.solutionCategory || null,
-                regulatoryRisk: Boolean(data.regulatoryRisk),
-                tags: data.tags?.length ? data.tags.join(', ') : null,
-                recommendation: data.recommendation || null,
-                actionPlan: data.actionPlan || null,
-                auditTestId: data.auditTestId || null,
-                workpaperId: data.workpaperId || data.workingPaperRef || null,
-                processId: data.processId || adim?.control?.risk.processId || null,
-                riskId: data.riskId || adim?.control?.riskId || null,
-                controlId: data.controlId || adim?.control?.id || null,
-                reviewerId: data.reviewerId || null,
-                isRecurring: autoRecurring,
-                recurringFindingId: autoRecurringFindingId,
-                recurringNote: autoRecurringNote,
-            };
-
-            const finding = await this.prisma.finding.create({ data: { ...findingData, code: await this.numaralar.sonraki('BULGU', { onek: kodOneki }) } });
-
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Bulgu Oluşturuldu',
-                details: `Bulgu "${finding.code}" (${finding.title}) oluşturuldu.`,
-                targetType: 'Finding',
-                targetId: finding.id
-            });
-
-            return finding;
-        } catch (error) {
-            this.logger.error('createFinding ERROR:', error);
-            throw error;
-        }
+        const finding = await this.prisma.finding.create({
+            data: {
+                auditId: audit.id, title: data.title, risk: data.risk ?? 'Orta', status: BULGU.TASLAK, department: birim, createdById: user.id, assignedUserId: data.assignedUserId || user.id,
+                category: data.category || null, solutionCategory: data.solutionCategory || null, dueDate: data.dueDate ? new Date(data.dueDate) : null,
+                description: data.description || null, criteria: data.criteria || null, rootCause: data.rootCause || null, effect: data.effect || null, recommendation: data.recommendation || null,
+                financialImpact: data.financialImpact ?? null, regulatoryRisk: !!data.regulatoryRisk, resolvedDuringAudit: !!data.resolvedDuringAudit, tags: data.tags?.length ? data.tags.join(', ') : null,
+                isRecurring: !!data.isRecurring, recurringFindingId: (data.isRecurring && data.recurringFindingId) || null, recurringNote: (data.isRecurring && data.recurringNote) || null,
+                auditTestId: data.auditTestId || null, workpaperId: data.workpaperId || null,
+                processId: data.processId || adim?.control?.risk.processId || null, riskId: data.riskId || adim?.control?.riskId || null, controlId: data.controlId || adim?.control?.id || null,
+                code: await this.numaralar.sonraki('BULGU', { onek: audit.AuditableUnit?.code }),
+            },
+        });
+        await this.auditLogService.createLog({
+            user: user.displayName || user.username, action: 'Bulgu Oluşturuldu', details: `Bulgu "${finding.code}" (${finding.title}) oluşturuldu.`, targetType: 'Finding', targetId: finding.id,
+        });
+        return finding;
     }
 
-    async updateFinding(id: string, data: any, user: any) {
+    async updateFinding(id: string, data: UpdateFindingDto, user: any) {
         const finding = await this.gorulebilirOlmali(id, user);
 
         if (data.dueDate && icerikDuzenlenebilir(finding)) {
@@ -286,12 +218,9 @@ export class FindingService {
             });
         }
 
-        if (data.title !== undefined && !data.title.trim()) throw new BadRequestException('Bulgu başlığı zorunludur.');
         const gelen: Record<string, any> = {
             ...data,
-            workpaperId: data.workpaperId ?? data.workingPaperRef,
-            isRecurring: data.isRecurring ?? data.isRepeatFinding,
-            recurringFindingId: data.recurringFindingId ?? data.relatedFindingId,
+            ...(data.isRecurring === false && { recurringFindingId: null, recurringNote: null }),
         };
         await this.kagitDenetimeAit(gelen.workpaperId, finding.auditId);
         const duzenlenebilir = icerikDuzenlenebilir(finding);
@@ -307,6 +236,8 @@ export class FindingService {
                 if (ayniDeger((finding as any)[alan], deger)) continue;
                 throw new BadRequestException(`"${finding.status}" durumundaki bulgunun içeriği değiştirilemez.${finding.notificationDate ? '' : ' Değişiklik için revizyon isteyin.'}`);
             }
+            if (alan === 'department' && deger !== finding.department) await this.birimSecilebilir(deger);
+            if (alan === 'recurringFindingId' && deger && deger !== finding.recurringFindingId) await this.oncekiBulguOlabilir(deger, finding.auditId);
             if (alan === 'category') listedeOlmali('BULGU_KATEGORISI', 'Bulgu kategorileri', deger, finding.category);
             if (alan === 'rootCause') listedeOlmali('KOK_NEDEN', 'Kök nedenler', deger, finding.rootCause);
             updateData[alan] = deger;
@@ -357,111 +288,61 @@ export class FindingService {
         return { success: true };
     }
 
-    async checkRecurringFindings(unitId?: string, department?: string, category?: string, title?: string) {
-        if (!department && !unitId) return { recurring: false, findings: [] };
-        const threeYearsAgo = new Date();
-        threeYearsAgo.setFullYear(threeYearsAgo.getFullYear() - 3);
-        const conditions: any[] = [];
-        if (department) conditions.push({ department });
-        if (unitId) conditions.push({ audit: { auditableUnitId: unitId } });
-
-        const whereClause: any = {
-            OR: conditions,
-            created_at: { gte: threeYearsAgo },
-            isDeleted: false,
-            status: { notIn: [DENETIM.IPTAL, DENETIM.TASLAK, DENETIM.SILINDI] }
-        };
-
-        const potentialFindings = await this.prisma.finding.findMany({
-            where: whereClause,
-            orderBy: { created_at: 'desc' },
-            take: 20,
-            select: { id: true, code: true, title: true, risk: true, status: true, created_at: true, category: true, isRecurring: true }
+    /**
+     * Tekrar eden bulgunun bağlanabileceği önceki bulgular. Denetimde görevli olan kişi, başka müfettişin yazdığı eski bulguları da
+     * numarası ve başlığıyla görür; bulgunun kendisini açması görme yetkisine bağlıdır.
+     */
+    async oncekiBulgular({ auditId, birim, baslik, haric }: OncekiBulguDto, user: any) {
+        const denetim = await this.prisma.audit.findFirst({ where: { AND: [{ id: auditId }, gorulebilirDenetim(user)] }, select: { department: true } });
+        if (!denetim) throw new NotFoundException('Denetim bulunamadı ya da bu denetimde görevli değilsiniz.');
+        const adres = birim || denetim.department;
+        if (!adres) return [];
+        const bulgular = await this.prisma.finding.findMany({
+            where: { AND: [ONCEKI_BULGU, { department: adres, auditId: { not: auditId }, ...(haric && { id: { not: haric } }) }] }, orderBy: { created_at: 'desc' }, take: 500,
+            select: { id: true, code: true, title: true, status: true, created_at: true, audit: { select: { title: true } } },
         });
-
-        const targetCategory = category ? category.toLowerCase() : '';
-        const normalizedTitle = title ? title.toLowerCase() : '';
-        const titleWords = normalizedTitle.split(' ').filter(w => w.length > 4);
-
-        const matchedFindings = potentialFindings.filter(f => {
-            if (!f.title) return false;
-            const fTitle = f.title.toLowerCase();
-            const fCategory = (f.category || '').toLowerCase();
-            if (targetCategory && fCategory.includes(targetCategory)) return true;
-            let matchCount = 0;
-            titleWords.forEach(w => { if (fTitle.includes(w)) matchCount++; });
-            const requiredMatches = titleWords.length > 2 ? 2 : 1;
-            return titleWords.length > 0 && matchCount >= requiredMatches;
-        });
-
-        return { recurring: matchedFindings.length > 0, count: matchedFindings.length, findings: matchedFindings };
+        return bulgular.map(({ audit, created_at, ...b }) => ({ ...b, denetim: audit.title, tarih: created_at, benzer: baslikBenzerligi(baslik, b.title) >= BENZER_BASLIK }));
     }
 
-    async findPotentialRepeatFindings(params: {
-        department?: string;
-        title?: string;
-        category?: string;
-        excludeAuditId?: string;
-    }) {
-        if (!params.title?.trim() && !params.department && !params.category) return [];
-        const threeYearsAgo = new Date();
-        threeYearsAgo.setFullYear(threeYearsAgo.getFullYear() - 3);
-
-        const whereClause: any = {
-            created_at: { gte: threeYearsAgo },
-            isDeleted: false,
-            status: { notIn: [DENETIM.IPTAL, DENETIM.TASLAK, DENETIM.SILINDI] },
-        };
-        if (params.department) {
-            whereClause.department = params.department;
-        } else if (params.category) {
-            whereClause.category = { contains: params.category };
-        }
-        if (params.excludeAuditId) {
-            whereClause.auditId = { not: params.excludeAuditId };
-        }
-
-        const prior = await this.prisma.finding.findMany({
-            where: whereClause,
-            orderBy: { created_at: 'desc' },
-            take: 50,
-            select: { id: true, code: true, title: true, risk: true, status: true, category: true, department: true, created_at: true },
+    /** Bulgunun dayandığı kurum içi düzenlemeler */
+    async dayanaklar(id: string, user: any) {
+        await this.gorulebilirOlmali(id, user);
+        const liste = await this.prisma.documentReference.findMany({
+            where: { kaynakTuru: 'BULGU', kaynakId: id }, orderBy: { createdAt: 'asc' },
+            select: { id: true, aciklama: true, dokuman: { select: { id: true, kod: true, ad: true, tur: true, versiyon: true } } },
         });
+        return liste.map(({ dokuman, ...d }) => ({ ...d, dokumanId: dokuman.id, kod: dokuman.kod, ad: dokuman.ad, tur: dokuman.tur, surum: dokuman.versiyon }));
+    }
 
-        const tokenize = (raw?: string | null): Set<string> => {
-            if (!raw) return new Set();
-            const norm = raw
-                .toLocaleLowerCase('tr-TR')
-                .replace(/[^a-zçğıöşü0-9\s]/gi, ' ')
-                .split(/\s+/)
-                .filter((w) => w.length >= 3);
-            return new Set(norm);
-        };
+    async dayanakEkle(id: string, { dokumanId, aciklama }: BulguDayanagiDto, user: any) {
+        const bulgu = await this.dayanakDegisebilir(id, user);
+        const dokuman = await this.prisma.companyDocument.findUnique({ where: { id: dokumanId }, select: { kod: true, ad: true } });
+        if (!dokuman) throw new BadRequestException('Seçilen düzenleme bulunamadı.');
+        if (await this.prisma.documentReference.count({ where: { kaynakTuru: 'BULGU', kaynakId: id, dokumanId, aciklama: aciklama || null } })) throw new ConflictException('Bu dayanak bulguda zaten var.');
+        await this.prisma.documentReference.create({ data: { kaynakTuru: 'BULGU', kaynakId: id, dokumanId, aciklama: aciklama || null } });
+        await this.auditLogService.createLog({ action: 'Dayanak eklendi', details: `"${dokuman.kod} ${dokuman.ad}" bulguya dayanak olarak eklendi.`, targetType: 'Finding', targetId: id, auditId: bulgu.auditId });
+    }
 
-        const targetTokens = tokenize(params.title);
-        const normCategory = (params.category || '').toLocaleLowerCase('tr-TR');
+    async dayanakCikar(id: string, dayanakId: string, user: any) {
+        const bulgu = await this.dayanakDegisebilir(id, user);
+        const dayanak = await this.prisma.documentReference.findFirst({ where: { id: dayanakId, kaynakTuru: 'BULGU', kaynakId: id }, select: { dokuman: { select: { kod: true, ad: true } } } });
+        if (!dayanak) throw new NotFoundException('Dayanak bulunamadı.');
+        await this.prisma.documentReference.delete({ where: { id: dayanakId } });
+        await this.auditLogService.createLog({ action: 'Dayanak çıkarıldı', details: `"${dayanak.dokuman.kod} ${dayanak.dokuman.ad}" bulgunun dayanaklarından çıkarıldı.`, targetType: 'Finding', targetId: id, auditId: bulgu.auditId });
+    }
 
-        const scored = prior
-            .map((f) => {
-                const fTokens = tokenize(f.title);
-                if (targetTokens.size === 0 || fTokens.size === 0) return { ...f, similarity: 0 };
-                let intersection = 0;
-                for (const tok of targetTokens) {
-                    if (fTokens.has(tok)) intersection++;
-                }
-                const union = new Set([...targetTokens, ...fTokens]).size;
-                const jaccard = union > 0 ? intersection / union : 0;
-                const sameCatBoost =
-                    normCategory && (f.category || '').toLocaleLowerCase('tr-TR').includes(normCategory) && jaccard >= 0.25
-                        ? 0.1
-                        : 0;
-                return { ...f, similarity: Math.min(1, Number((jaccard + sameCatBoost).toFixed(3))) };
-            })
-            .filter((f) => f.similarity >= 0.35)
-            .sort((a, b) => b.similarity - a.similarity)
-            .slice(0, 5);
+    private async dayanakDegisebilir(id: string, user: any) {
+        const bulgu = await this.gorulebilirOlmali(id, user);
+        if ([...SONUCLANMIS, BULGU.SILME_ONAYINDA].includes(bulgu.status)) throw new BadRequestException(`"${bulgu.status}" durumundaki bulgunun dayanakları değiştirilemez.`);
+        return bulgu;
+    }
 
-        return scored;
+    private async oncekiBulguOlabilir(id: string, auditId: string) {
+        if (!(await this.prisma.finding.count({ where: { AND: [ONCEKI_BULGU, { id, auditId: { not: auditId } }] } }))) throw new BadRequestException('Seçilen önceki bulgu bulunamadı.');
+    }
+
+    private async birimSecilebilir(birim: string | null) {
+        if (birim && !(await this.prisma.orgUnit.count({ where: { name: birim, isActive: true } }))) throw new BadRequestException('Sorumlu birim organizasyon yapısında yok ya da pasif.');
     }
 
     async getConciliationMessages(findingId: string, user: any) {

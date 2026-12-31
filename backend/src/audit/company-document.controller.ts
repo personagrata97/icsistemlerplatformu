@@ -90,12 +90,6 @@ export class CompanyDocumentController {
         return this.documentService.updateVersion(id, body);
     }
 
-    @Post('link')
-    @RequirePermissions('AUDIT:EDIT')
-    async linkToFinding(@Body() body: any) {
-        return this.documentService.linkToFinding(body);
-    }
-
     @Get('expiring')
     @RequirePermissions('DOCUMENT:VIEW')
     async getExpiringDocuments() {
@@ -106,15 +100,6 @@ export class CompanyDocumentController {
     @RequirePermissions('DOCUMENT:VIEW')
     async getDocumentsByUnit(@Query('sorumluBirimId') sorumluBirimId?: string) {
         return this.documentService.getDocumentsByUnit(sorumluBirimId);
-    }
-
-    @Get('references')
-    @RequirePermissions('DOCUMENT:VIEW')
-    async getReferencesByEntity(
-        @Query('kaynakTuru') kaynakTuru: string,
-        @Query('kaynakId') kaynakId: string
-    ) {
-        return this.documentService.getReferencesByEntity(kaynakTuru, kaynakId);
     }
 
     @Get()

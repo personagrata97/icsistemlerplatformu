@@ -188,8 +188,8 @@ export class DenetimBelgeleriService {
                 b.bulgu({
                     anahtar: f.id,
                     baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
-                    kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarihYaz(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
-                    alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', birimYanitiMetni(f, f.conciliation?.response)],
+                    kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarihYaz(f.dueDate)], ['Tahmini Mali Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
+                    alanlar: [['Tespit', f.description], ['Dayanak', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', birimYanitiMetni(f, f.conciliation?.response)],
                         ['Teftiş Kurulunun Görüşü', f.yanitDegerlendirmesi], ['Risk Kabulü', kabuller.get(f.id)],
                         ['Aksiyon Planı', f.findingActions.map(a => `${a.aksiyonTanimi} (${[a.sorumlu, tarihYaz(a.terminTarihi)].filter(Boolean).join(', ')})`).join('\n')]],
                 });
@@ -226,7 +226,7 @@ export class DenetimBelgeleriService {
         b.belgeBasligi(f.title, ad);
         b.bilgi([['Bulgu No', f.code], ['Birim', f.department], ['Termin', tarihYaz(f.dueDate)], ['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Denetim', [f.audit?.auditCode, f.audit?.title].filter(Boolean).join(' · ')]], { sutun: 3 });
         b.baslik('Bulgu');
-        b.alanlar([['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Öneri', f.recommendation]]);
+        b.alanlar([['Tespit', f.description], ['Dayanak', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation]]);
         b.baslik('Birim Yanıtı');
         b.bilgi([['Birimin Görüşü', gorus && GORUS_ADI[gorus], gorus ? ({ KATILIYOR: 'yesil', KISMEN_KATILIYOR: 'turuncu', KATILMIYOR: 'kirmizi' } as const)[gorus] : undefined], ['Yanıt Tarihi', tarihYaz(f.responseDate)]]);
         const yanit = c?.response || f.departmentResponse;

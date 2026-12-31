@@ -121,8 +121,7 @@ export class AuditWorkflowService implements OnModuleInit {
         if (!denetim) throw new NotFoundException('Denetim bulunamadı.');
 
         const bulgu = (ek: Prisma.FindingWhereInput) => this.prisma.finding.count({ where: { auditId: id, isDeleted: false, ...ek } });
-        // İtirazı reddedildiği için birimden yanıt beklenen bulgu onaylı bulgudur.
-        const onaysiz = (durumlar: string[]) => bulgu({ status: { in: durumlar }, NOT: { status: BULGU.REVIZYON, notificationDate: { not: null } } });
+        const onaysiz = (durumlar: string[]) => bulgu({ status: { in: durumlar } });
         const hazirlikta = [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.REVIZYON, BULGU.SILME_ONAYINDA];
         const [onaylayanlar, silmeOnaylayanlar, beyanlar, onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, acikBelgeTalebi, sureTalebi] = await Promise.all([
             this.yetkililer('AUDIT:AUDIT_APPROVE'),

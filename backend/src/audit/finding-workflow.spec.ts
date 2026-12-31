@@ -4,7 +4,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
 import { ayniKisiMi, farkliKisiOlmali } from '../common/four-eyes.util';
-import { BULGU, BulguAyarlari, BulguBaglami, BulguIslemi, gozetimGerekli, icerikDuzenlenebilir, sunulanIslemler } from './finding-workflow';
+import { BULGU, BULGU_GRUBU, BulguAyarlari, BulguBaglami, BulguIslemi, gozetimGerekli, icerikDuzenlenebilir, sunulanIslemler } from './finding-workflow';
 
 const kisi = (id: string, rol: any) => ({ ...rolKullanicisi(rol), id });
 const MUFETTIS = kisi('mufettis', ROL.MUFETTIS);
@@ -90,12 +90,13 @@ describe('bulgu akışı', () => {
         }
     });
 
-    it('tebliğ edilmiş ve itirazı reddedilmiş bulgu yeniden iç onaya gönderilemez, takibe alınabilir', () => {
-        const b = baglam({ durum: BULGU.REVIZYON, tebligEdildi: true });
+    it('birimden yeniden yanıt beklenen bulgu iç onaya gönderilemez, yanıt süresi dolunca gerekçeyle takibe alınır; müfettişin düzelteceği bulgu takibe alınamaz', () => {
+        const b = baglam({ durum: BULGU.TEBLIG_EDILDI, tebligEdildi: true });
         expect(bul('GOZETIME_GONDER', b, MUFETTIS)).toBeUndefined();
         expect(bul('SILME_TALEBI', b, MUDUR)).toBeUndefined();
-        expect(engeli('TAKIBE_AL', b, MUFETTIS)).toBeNull();
-        expect(bul('TAKIBE_AL', { ...b, tebligEdildi: false }, MUFETTIS)).toBeUndefined();
+        expect(engeli('TAKIBE_AL', { ...b, yanitBekleniyor: new Date('2027-01-12T09:00:00Z') }, MUFETTIS)).toBe('Birimin yanıt süresi 12.01.2027 tarihinde doluyor.');
+        expect(bul('TAKIBE_AL', b, MUFETTIS)).toMatchObject({ engel: null, not: { zorunlu: true } });
+        expect(bul('TAKIBE_AL', baglam({ durum: BULGU.REVIZYON }), MUFETTIS)).toBeUndefined();
     });
 
     it('kritik ve yüksek riskli bulguyu ayardaki rol ve hazırlayandan başkası kapatır', () => {
@@ -179,5 +180,11 @@ describe('ekrandaki durum adları', () => {
         const govde = metin.slice(metin.indexOf('export const BULGU = {'), metin.indexOf('} as const'));
         const ekrandaki = Object.fromEntries([...govde.matchAll(/(\w+): '([^']+)'/g)].map(e => [e[1], e[2]]));
         expect(ekrandaki).toEqual(BULGU);
+    });
+
+    it('sayı kartlarının grupları iki tarafta aynıdır ve her durum tek gruptadır', () => {
+        const grup = (yol: string) => readFileSync(join(__dirname, yol), 'utf8').match(/export const BULGU_GRUBU = \{[^}]*\}/)?.[0];
+        expect(grup('../../../frontend/lib/finding-status.ts')).toBe(grup('finding-workflow.ts'));
+        expect(Object.values(BULGU_GRUBU).flat().sort()).toEqual(Object.values(BULGU).filter(d => d !== BULGU.SILINDI).sort());
     });
 });

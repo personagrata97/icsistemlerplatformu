@@ -8,7 +8,7 @@ export type RiskSayilari = Record<RiskLevel, number>;
 export interface PanelIsi { id: string; tur: string; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
 export type IsSekmesi = 'onay' | 'calisma' | 'gorev';
 export interface DenetimPaneli {
-    aksiyonlar: { sahada: number; revizyon: number; onay: number; mutabakat: number; dogrulama: number; geciken: number; yaklasan: number };
+    aksiyonlar: { sahada: number; revizyon: number; onay: number; yanitta: number; dogrulama: number; geciken: number; yaklasan: number };
     gostergeler: { denetim: number; bitenDenetim: number; bulgu: number; sonuclananBulgu: number; oncelikli: number; ortalamaSure: number | null; risk: RiskSayilari };
     grafikYili: number;
     aylik: { ay: string; acilan: number; sonuclanan: number }[];

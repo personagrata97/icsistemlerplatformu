@@ -17,8 +17,7 @@ import { auditApi, Finding } from '@/lib/audit-api';
 import { formatDate } from '@/lib/format-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { FilterOption } from '@/lib/filter-utils';
-import { BULGU, BULGU_DURUM_SECENEKLERI, ONAY_BEKLEYEN, SONUCLANMIS, TAKIPTEKI } from '@/lib/finding-status';
-
+import { BULGU_DURUM_SECENEKLERI, BULGU_GRUPLARI } from '@/lib/finding-status';
 
 function FindingsPageInner() {
     const { user, yetkili } = useAuth();
@@ -76,13 +75,12 @@ function FindingsPageInner() {
     const handleView = async (finding: Finding) => {
         try {
             setAciliyor(true);
-            const fullFinding = await auditApi.getFinding(String(finding.id));
-            setSelectedFinding(fullFinding || finding);
+            setSelectedFinding(await auditApi.getFinding(String(finding.id)));
+            setIsDetailModalOpen(true);
         } catch (e) {
-            setSelectedFinding(finding);
+            showToast(getUserErrorMessage(e, 'Bulgu açılamadı.'), 'error');
         } finally {
             setAciliyor(false);
-            setIsDetailModalOpen(true);
         }
     };
 
@@ -98,18 +96,14 @@ function FindingsPageInner() {
             const { items } = await liste.tumunuOku();
             auditApi.exportToExcel(items.map(f => ({
                     'Bulgu No': f.code, 'Bulgu Başlığı': f.title, Denetim: f.audit?.title ?? '', Birim: f.department ?? '', Risk: f.riskLevel, Durum: f.status,
-                    'Termin Tarihi': f.dueDate ? formatDate(f.dueDate) : '', 'Sorumlu Müfettiş': (f.assignedUser as any)?.displayName ?? '',
+                    'Termin Tarihi': f.dueDate ? formatDate(f.dueDate) : '', 'Sorumlu Müfettiş': f.assignedUser?.displayName ?? '',
             })), 'Bulgular');
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Liste indirilemedi.'), 'error');
         }
     };
 
-    const riskKarti = (risk: 'Kritik' | 'Yüksek' | 'Orta') => <StatCard title={risk} value={ozet?.risk[risk] ?? 0} risk={risk} {...liste.kart('riskSeviyesi', [risk])} />;
-    const durumKarti = (title: string, durumlar: string[], tone: 'neutral' | 'warning' | 'info' | 'success') => (
-        <StatCard title={title} value={durumlar.reduce((t, d) => t + (ozet?.durum[d] ?? 0), 0)} tone={tone} {...liste.kart('durum', durumlar)} />
-    );
-
+    const riskKarti = (risk: 'Kritik' | 'Yüksek') => <StatCard title={risk} value={ozet?.risk[risk] ?? 0} risk={risk} {...liste.kart('riskSeviyesi', [risk])} />;
     if (!user) return null;
 
     return (
@@ -123,11 +117,9 @@ function FindingsPageInner() {
                 />
                 {riskKarti('Kritik')}
                 {riskKarti('Yüksek')}
-                {riskKarti('Orta')}
-                {durumKarti('Taslak', [BULGU.TASLAK], 'neutral')}
-                {durumKarti('Onay Bekleyen', ONAY_BEKLEYEN, 'warning')}
-                {durumKarti('Takipte', TAKIPTEKI, 'info')}
-                {durumKarti('Sonuçlanan', SONUCLANMIS, 'success')}
+                {BULGU_GRUPLARI.map(g => (
+                    <StatCard key={g.ad} title={g.ad} value={g.durumlar.reduce((t, d) => t + (ozet?.durum[d] ?? 0), 0)} tone={g.anlam} {...liste.kart('durum', g.durumlar)} />
+                ))}
             </div>
 
             <PageToolbar
@@ -138,7 +130,7 @@ function FindingsPageInner() {
                     setIsCreateModalOpen(true);
                 }}
                 addButtonText="Yeni Bulgu"
-                showExportButton={true}
+                showExportButton
                 onExportClick={disaAktar}
             />
 

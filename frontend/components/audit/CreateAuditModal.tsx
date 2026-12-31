@@ -242,7 +242,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                         <FormTextarea label="Kapsam" rows={3} maxLength={10000} placeholder="İncelenecek süreçler ve işlemler, varsa kapsam dışında kalanlar" value={form.scope} onChange={e => yaz({ scope: e.target.value })} />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormTextarea label="Yöntem" rows={3} maxLength={10000} placeholder="Örnekleme, görüşme, veri analizi, yerinde inceleme" value={form.methodology} onChange={e => yaz({ methodology: e.target.value })} />
-                            <FormTextarea label="Ölçütler" rows={3} maxLength={10000} placeholder="İlgili mevzuat, politika ve prosedürler" value={form.criteria} onChange={e => yaz({ criteria: e.target.value })} />
+                            <FormTextarea label="Dayanak" rows={3} maxLength={10000} placeholder="İlgili mevzuat, politika ve prosedürler" value={form.criteria} onChange={e => yaz({ criteria: e.target.value })} />
                         </div>
                     </div>
                 )}

@@ -233,30 +233,6 @@ export class CompanyDocumentService {
         });
     }
 
-    async linkToFinding(data: {
-        dokumanId: string;
-        kaynakTuru: string; // BULGU, DENETIM, KONTROL
-        kaynakId: string;
-        aciklama?: string;
-    }) {
-        const doc = await this.prisma.companyDocument.findUnique({ where: { id: data.dokumanId } });
-        if (!doc) {
-            throw new NotFoundException('Düzenleme bulunamadı.');
-        }
-
-        return this.prisma.documentReference.create({
-            data: {
-                dokumanId: data.dokumanId,
-                kaynakTuru: data.kaynakTuru || 'BULGU',
-                kaynakId: data.kaynakId,
-                aciklama: data.aciklama
-            },
-            include: {
-                dokuman: true
-            }
-        });
-    }
-
     async getExpiringDocuments() {
         const allDocs = await this.prisma.companyDocument.findMany({
             where: { durum: 'Yürürlükte' },
@@ -321,14 +297,5 @@ export class CompanyDocumentService {
         }
 
         return doc;
-    }
-
-    async getReferencesByEntity(kaynakTuru: string, kaynakId: string) {
-        return this.prisma.documentReference.findMany({
-            where: { kaynakTuru, kaynakId },
-            include: {
-                dokuman: true
-            }
-        });
     }
 }

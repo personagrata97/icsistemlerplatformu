@@ -14,7 +14,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 interface Sonuc { id: string; belge: string; baslik: string | null; metin: string }
 interface Yanit { belgeSayisi: number; okunamayan: string[]; sonuclar: Sonuc[] }
 
-/** Bilgi Bankası'ndaki mevzuat ve prosedürlerde arar; seçilen madde kaynağıyla birlikte Kriter alanına eklenir. */
+/** Bilgi Bankası'ndaki mevzuat ve prosedürlerde arar; seçilen madde kaynağıyla birlikte Dayanak alanına eklenir. */
 export default function DayanakPenceresi({ bulguMetni, onEkle, onClose }: { bulguMetni: string; onEkle: (metin: string) => void; onClose: () => void }) {
     const [aranan, setAranan] = useState('');
     const [yanit, setYanit] = useState<Yanit | null>(null);
@@ -66,7 +66,7 @@ export default function DayanakPenceresi({ bulguMetni, onEkle, onClose }: { bulg
                                     <Button
                                         size="sm" variant="secondary" className="shrink-0" disabled={eklenen.includes(s.id) && 'Bu metni bulguya eklediniz.'} onClick={() => ekle(s)}
                                         leftIcon={eklenen.includes(s.id) ? <Check size={14} /> : <Plus size={14} />}
-                                    >{eklenen.includes(s.id) ? 'Eklendi' : 'Kritere Ekle'}</Button>
+                                    >{eklenen.includes(s.id) ? 'Eklendi' : 'Bulguya Ekle'}</Button>
                                 </div>
                                 <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{s.metin}</p>
                             </li>

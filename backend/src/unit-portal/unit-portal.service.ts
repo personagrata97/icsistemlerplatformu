@@ -42,7 +42,6 @@ const noktaListesi = (noktalar: Nokta[]) => noktalar.map(kod => ({ kod, ad: NOKT
 export function bulguAsamasi(b: Pick<Finding, 'status'>): Asama {
     switch (b.status) {
         case BULGU.TEBLIG_EDILDI:
-        case BULGU.REVIZYON:
             return 'YANIT_BEKLIYOR';
         case BULGU.BIRIM_YANITLADI:
         case BULGU.DOGRULAMADA:
@@ -325,7 +324,7 @@ export class UnitPortalService {
             denetim: denetim ? [denetim.auditCode, denetim.title].filter(Boolean).join(' - ') : null,
             iadeGerekcesi: asama === 'YANIT_BEKLIYOR' ? x.yanitIadeGerekcesi : null,
             bolumler: this.bolumler([
-                ['Tespit', x.description], ['Dayanak', x.criteria], ['Kök Neden', x.rootCause], ['Öneri', x.recommendation],
+                ['Tespit', x.description], ['Dayanak', x.criteria], ['Kök Neden', x.rootCause], ['Etki', x.effect], ['Öneri', x.recommendation],
                 ['Sonuç', acik ? null : x.closingRemarks],
             ]),
             yanit: gorus && x.responseDate ? { gorus: GORUS_ADI[gorus], gorusKodu: gorus, aciklama: x.departmentResponse ?? '', noktalar: noktalariOku(x.katilmadigiNoktalar), degerlendirme: x.yanitDegerlendirmesi, tarih: x.responseDate } : null,

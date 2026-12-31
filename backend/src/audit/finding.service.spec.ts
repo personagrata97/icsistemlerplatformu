@@ -81,23 +81,19 @@ describe('FindingService', () => {
     });
 
     describe('getAllFindings', () => {
-        it('should return findings with history for admin', async () => {
-            mockPrisma.finding.findMany.mockResolvedValue([{ id: 'f1' }]);
+        it('liste satırında risk ve etiketler ekranın beklediği biçimde döner, geçmiş okunmaz', async () => {
+            mockPrisma.finding.findMany.mockResolvedValue([{ id: 'f1', risk: 'Yüksek', tags: 'kasa, sayım' }]);
             mockPrisma.finding.count.mockResolvedValue(1);
-            mockAuditLog.getHistoryOf.mockResolvedValue(new Map([['f1', [{ action: 'Test' }]]]));
-            
-            const admin = rolKullanicisi(ROL.TEFTIS_MUDURU);
-            const result = await service.getAllFindings(admin);
-            
-            expect(result.items[0].history).toEqual([{ action: 'Test' }]);
-            expect(mockPrisma.finding.findMany).toHaveBeenCalled();
+            const { items } = await service.getAllFindings(rolKullanicisi(ROL.TEFTIS_MUDURU));
+            expect(items[0]).toMatchObject({ riskLevel: 'Yüksek', tags: ['kasa', 'sayım'] });
+            expect(mockAuditLog.getHistoryOf).not.toHaveBeenCalled();
         });
     });
 
     describe('createFinding', () => {
         it('should block creation if audit is closed (Sealing)', async () => {
             mockPrisma.audit.findFirst.mockResolvedValue({ id: 'a1', status: 'Tamamlandı' });
-            await expect(service.createFinding({ auditId: 'a1' }, mockUser))
+            await expect(service.createFinding({ auditId: 'a1', title: 'T' }, mockUser))
                 .rejects.toThrow('bulgu eklenemez');
         });
 
@@ -126,19 +122,19 @@ describe('FindingService', () => {
             expect(mockPrisma.finding.update).not.toHaveBeenCalled();
         });
 
-        it('form bütün alanları aynen gönderse de yalnızca gizliliği günceller', async () => {
+        it('form bütün alanları aynen gönderse de yalnızca değişen bağlantıyı günceller', async () => {
             const bulgu = { id: 'f1', status: 'Takip Ediliyor', risk: 'Orta', title: 'T', criteria: null, financialImpact: null, dueDate: new Date('2027-03-10'), notificationDate: new Date() };
             mockPrisma.finding.findFirst.mockResolvedValue(bulgu);
             mockPrisma.finding.update.mockResolvedValue(bulgu);
-            await service.updateFinding('f1', { risk: 'Orta', title: 'T', criteria: '', dueDate: '2027-03-10', isConfidential: true }, mockUser);
+            await service.updateFinding('f1', { risk: 'Orta', title: 'T', criteria: '', dueDate: '2027-03-10', riskId: 'r1' }, mockUser);
             const { data } = mockPrisma.finding.update.mock.calls[0][0];
-            expect(Object.keys(data).sort()).toEqual(['isConfidential', 'lastEditedAt']);
+            expect(Object.keys(data).sort()).toEqual(['lastEditedAt', 'riskId']);
         });
 
         it('durum, tebliğ tarihi ve risk kabulü güncellemeyle değişmez; düzenleyen kaydedilir', async () => {
             mockPrisma.finding.findFirst.mockResolvedValue({ id: 'f1', status: 'Taslak', notificationDate: null });
             mockPrisma.finding.update.mockResolvedValue({ id: 'f1' });
-            await service.updateFinding('f1', { title: 'Yeni', status: 'Tamamlandı', isRiskAccepted: true, notificationDate: '2026-01-01' }, mockUser);
+            await service.updateFinding('f1', { title: 'Yeni', status: 'Tamamlandı', isRiskAccepted: true, notificationDate: '2026-01-01' } as any, mockUser);
             const { data } = mockPrisma.finding.update.mock.calls[0][0];
             expect(data).toMatchObject({ title: 'Yeni', lastEditedById: 'u1' });
             for (const alan of ['status', 'isRiskAccepted', 'notificationDate']) expect(data).not.toHaveProperty(alan);

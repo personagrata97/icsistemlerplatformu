@@ -115,58 +115,51 @@ export interface Finding {
     auditId: number | string;
     title: string;
     code: string;
+    risk?: string;
     riskLevel: string;
-    category?: string | string[];
-    solutionCategory?: string;
-    department?: string;
+    category?: string | null;
+    solutionCategory?: string | null;
+    department?: string | null;
     status: string;
-    dueDate?: string;
-    description?: string;
-    rootCause?: string;
-    effect?: string;
-    recommendation?: string;
-    criteria?: string;
+    dueDate?: string | null;
+    description?: string | null;
+    rootCause?: string | null;
+    effect?: string | null;
+    recommendation?: string | null;
+    criteria?: string | null;
     isAgreed?: boolean | null;
-    disagreementReason?: string;
-    departmentResponse?: string;
+    disagreementReason?: string | null;
+    departmentResponse?: string | null;
     birimGorusu?: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR' | null;
     responseDate?: string | null;
     yanitlayan?: string | null;
     yanitDegerlendirmesi?: string | null;
-    actionPlan?: string;
-    actions?: Array<{
-        id: string;
-        action: string;
-        dueDate: string;
-        responsible: string;
-    }>;
-    finalInspectorOpinion?: string;
-    closingRemarks?: string;
-    reviewNotes?: string;
-    verifiedAt?: string;
-    verifiedBy?: string;
+    /** Yanıtı iade eden, itirazı reddeden ya da bulguyu yeniden açan kişinin birime yazdığı gerekçe */
+    yanitIadeGerekcesi?: string | null;
+    actions?: Array<{ id: string; action: string; dueDate: string; responsible: string; status?: string }>;
+    closingRemarks?: string | null;
     assignedUserId?: string | null;
-    assignedUser?: User;
-    audit?: Audit;
-    createdAt?: string;
+    assignedUser?: { id: string; displayName: string | null; title?: string | null; photoUrl?: string | null } | null;
+    audit?: { id: string; auditCode?: string | null; title: string; status?: string } | null;
+    auditTest?: { id: string; title: string } | null;
     extensionRequests?: ExtensionRequest[];
-    isRiskAccepted?: boolean;
-    riskAcceptanceJustification?: string;
+    findingObjections?: Itiraz[];
     resolvedDuringAudit?: boolean;
     regulatoryRisk?: boolean;
+    isConfidential?: boolean;
     financialImpact?: number | string | null;
     isRecurring?: boolean;
     recurringFindingId?: string | null;
     recurringNote?: string | null;
+    /** `acilir`: oturum sahibi önceki bulgunun sayfasını açabilir */
+    oncekiBulgu?: { id: string; code: string | null; title: string; acilir: boolean } | null;
     previousStatus?: string | null;
     deletionReason?: string | null;
     notificationDate?: string | null;
     yanitSonTarihi?: string | null;
     supervisorNote?: string | null;
     managerNote?: string | null;
-    reviewerId?: string | null;
     tags?: string[];
-    workingPaperRef?: string;
     workpaperId?: string | null;
     auditTestId?: string | null;
     processId?: string | null;
@@ -176,40 +169,10 @@ export interface Finding {
 }
 
 export interface CreateFindingDto {
-    auditId: number | string;
-    title: string;
-    code?: string; // Optional override
-    risk: string;
-    category: string | string[];
-    solutionCategory?: string;
-    description?: string;
-    criteria?: string;
-    rootCause?: string;
-    effect?: string;
-    recommendation?: string;
-    dueDate?: string | Date;
-    assignedUserId?: string;
-    department?: string;
-    actionPlan?: string;
-    actions?: any[];
-    finalInspectorOpinion?: string;
-    closingRemarks?: string;
-    processId?: string;
-    riskId?: string;
-    controlId?: string;
-    resolvedDuringAudit?: boolean;
-    isRepeatFinding?: boolean;
-    relatedFindingId?: string;
-    isRecurring?: boolean;
-    recurringFindingId?: string;
-    recurringNote?: string;
-    tags?: string[];
-    workingPaperRef?: string;
-    workpaperId?: string;
-    auditTestId?: string;
-    financialImpact?: number | null;
-    reviewerId?: string;
-    regulatoryRisk?: boolean;
+    auditId: string; title: string; risk: string; department: string; category: string; solutionCategory: string; dueDate: string;
+    description: string; criteria: string; rootCause: string; effect: string; recommendation: string;
+    financialImpact: number | null; regulatoryRisk: boolean; resolvedDuringAudit: boolean; isRecurring: boolean; recurringFindingId: string; recurringNote: string;
+    assignedUserId: string; processId: string; riskId: string; controlId: string; workpaperId: string; auditTestId: string; tags: string[];
 }
 
 export type UpdateFindingDto = Partial<CreateFindingDto>;
@@ -402,14 +365,6 @@ export const auditApi = {
     },
     getFinding: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/audit/findings/${id}`);
-        return handleResponse(res);
-    },
-
-    checkRecurringFindings: async (data: { unitId?: string, department?: string, category?: string, title?: string }) => {
-        const res = await istek(`${API_BASE_URL}/audit/findings/check-recurring`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
         return handleResponse(res);
     },
 
@@ -855,13 +810,6 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    linkDocumentToEntity: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/company-documents/link`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
     getExpiringCompanyDocuments: async () => {
         const res = await istek(`${API_BASE_URL}/audit/company-documents/expiring`);
         return handleResponse(res);
@@ -873,10 +821,6 @@ export const auditApi = {
         if (params?.search) query.append('search', params.search);
 
         const res = await istek(`${API_BASE_URL}/audit/company-documents?${query.toString()}`);
-        return handleResponse(res);
-    },
-    getDocumentReferences: async (kaynakTuru: string, kaynakId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/company-documents/references?kaynakTuru=${encodeURIComponent(kaynakTuru)}&kaynakId=${encodeURIComponent(kaynakId)}`);
         return handleResponse(res);
     },
     uploadCompanyDocument: async (formData: FormData) => {

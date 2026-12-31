@@ -37,7 +37,7 @@ describe('bulgu iş akışı servisi', () => {
 
     it('denetim esnasında giderilen bulgu onaydan sonra tebliğ edilmeden sonuçlanır', async () => {
         prisma.finding.findFirst.mockResolvedValue(bulgu({ resolvedDuringAudit: true }));
-        await expect(servis.uygula('f1', 'MUDUR_ONAY', undefined, MUDUR)).resolves.toMatchObject({ durum: 'Denetim Esnasında Giderildi' });
+        await expect(servis.uygula('f1', 'MUDUR_ONAY', undefined, MUDUR)).resolves.toMatchObject({ durum: 'Denetimde Giderildi' });
     });
 
     it('bulguyu son düzenleyen müdür onay veremez', async () => {

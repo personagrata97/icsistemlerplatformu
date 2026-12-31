@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { Finding, Prisma } from '@prisma/client';
 import { bulguGorusu, GORUS } from '../common/birim-gorusu';
 import { yanitSonGunu } from './bulgu-suresi';
+import { kalanGun } from '../common/is-gunu';
 import { birimiYanitlayanlar } from '../common/birim-yanit';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -27,7 +28,7 @@ type BulguKaydi = Finding & { audit: { supervisorId: string | null } | null };
 const KENDI_UCU_OLAN: BulguIslemi[] = ['TEBLIG_ET', 'SURE_UZAT'];
 
 /** Birime tebliğ edilmiş, sonuçlanmamış bulgular */
-const RISK_KABULUNE_ACIK: string[] = [BULGU.TEBLIG_EDILDI, BULGU.REVIZYON, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA];
+const RISK_KABULUNE_ACIK: string[] = [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA];
 
 /** Bulgunun durumunu değiştiren tek yer. Kurallar finding-workflow.ts içindedir. */
 @Injectable()
@@ -123,14 +124,14 @@ export class FindingWorkflowService implements OnModuleInit {
 
     /** Kabulü biten bulguda birim yeniden aksiyon planı girer. */
     async riskKabuluSonaErdi(id: string, neden: string) {
-        await this.kendiliginden(id, [BULGU.RISK_KABUL], BULGU.REVIZYON, neden, {
+        await this.kendiliginden(id, [BULGU.RISK_KABUL], BULGU.TEBLIG_EDILDI, neden, {
             isRiskAccepted: false, riskAcceptanceJustification: null, riskAcceptedBy: null, riskAcceptedAt: null, yanitIadeGerekcesi: neden, yanitSonTarihi: yanitSonGunu(),
         });
     }
 
     /** Sonucu beklenen talep reddedilince birimin yanıt süresi baştan işler. */
     async yanitSuresiniYenile(id: string) {
-        await this.prisma.finding.updateMany({ where: { id, status: { in: [BULGU.TEBLIG_EDILDI, BULGU.REVIZYON] }, notificationDate: { not: null } }, data: { yanitSonTarihi: yanitSonGunu() } });
+        await this.prisma.finding.updateMany({ where: { id, status: BULGU.TEBLIG_EDILDI }, data: { yanitSonTarihi: yanitSonGunu() } });
     }
 
     private async yukle(id: string, user: any): Promise<{ bulgu: BulguKaydi; baglam: BulguBaglami }> {
@@ -151,7 +152,7 @@ export class FindingWorkflowService implements OnModuleInit {
             this.prisma.riskKabulu.count({ where: { kaynak: 'TEFTIS', kayitId: id, durum: { in: TALEP_SURUYOR } } }),
         ]);
         const zorunlu: Array<[string, unknown]> = [
-            ['bulgu içeriği', bulgu.description], ['kök neden', bulgu.rootCause], ['müfettiş önerisi', bulgu.recommendation],
+            ['tespit', bulgu.description], ['kök neden', bulgu.rootCause], ['öneri', bulgu.recommendation],
             ['risk seviyesi', bulgu.risk], ['sorumlu birim', bulgu.department],
             ['önceki bulgu', !bulgu.isRecurring || bulgu.recurringFindingId || bulgu.recurringNote],
         ];
@@ -174,6 +175,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 acikAksiyon,
                 bekleyenItiraz: itiraz > 0,
                 bekleyenSureTalebi: sureTalebi > 0, bekleyenKabul: kabulTalebi > 0,
+                yanitBekleniyor: bulgu.yanitSonTarihi && kalanGun(bulgu.yanitSonTarihi) >= 0 ? bulgu.yanitSonTarihi : null,
                 birimVar: Boolean(bulgu.department?.trim()),
                 yanitlayanId: bulgu.yanitlayanId, kismenKatildi: bulguGorusu(bulgu) === GORUS.KISMEN,
                 terminVar: bulgu.dueDate !== null,
@@ -203,7 +205,7 @@ export class FindingWorkflowService implements OnModuleInit {
             case 'MUDUR_ONAY': return { hedef: onaySonrasi, veri: mudur('ONAY') };
             case 'REVIZYONA_AL': return { hedef: BULGU.REVIZYON, veri: mudur('IADE') };
             case 'TEBLIG_ET': return { hedef: BULGU.TEBLIG_EDILDI, veri: { notificationDate: simdi } };
-            case 'TAKIBE_AL': return { hedef: BULGU.TAKIPTE, veri: bulguGorusu(bulgu) === GORUS.KISMEN ? { yanitDegerlendirmesi: metin } : {} };
+            case 'TAKIBE_AL': return { hedef: BULGU.TAKIPTE, veri: bulgu.status === BULGU.BIRIM_YANITLADI && bulguGorusu(bulgu) === GORUS.KISMEN ? { yanitDegerlendirmesi: metin } : {} };
             case 'DOGRULAMAYA_AL': return { hedef: BULGU.DOGRULAMADA, veri: {} };
             case 'DOGRULAMA_RED': return { hedef: BULGU.TAKIPTE, veri: {} };
             case 'KAPAT': return {
@@ -219,7 +221,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 hedef: BULGU.TASLAK,
                 veri: { ...temizOnay, submittedById: null, submittedToSupervisorAt: null },
             };
-            case 'YANITI_IADE_ET': return { hedef: BULGU.REVIZYON, veri: { yanitIadeGerekcesi: metin } };
+            case 'YANITI_IADE_ET': return { hedef: BULGU.TEBLIG_EDILDI, veri: { yanitIadeGerekcesi: metin } };
             case 'TEBLIGI_GERI_AL': return {
                 hedef: BULGU.REVIZYON,
                 veri: {
@@ -231,7 +233,7 @@ export class FindingWorkflowService implements OnModuleInit {
                 // Risk kabulünde aksiyonlar kapanmıştır, birim yeniden plan girer.
                 const yanitBekler = bulgu.isAgreed === false || bulgu.status === BULGU.RISK_KABUL;
                 return {
-                    hedef: !bulgu.notificationDate || yanitBekler ? BULGU.REVIZYON : bulgu.responseDate ? BULGU.TAKIPTE : BULGU.TEBLIG_EDILDI,
+                    hedef: !bulgu.notificationDate ? BULGU.REVIZYON : yanitBekler || !bulgu.responseDate ? BULGU.TEBLIG_EDILDI : BULGU.TAKIPTE,
                     veri: {
                         verifiedAt: null, verifiedBy: null, closingRemarks: null, isRiskAccepted: false, riskAcceptanceJustification: null, riskAcceptedBy: null, riskAcceptedAt: null,
                         ...(bulgu.notificationDate && yanitBekler && { yanitIadeGerekcesi: metin }),
@@ -249,8 +251,7 @@ export class FindingWorkflowService implements OnModuleInit {
 
     private async durumYaz(bulgu: BulguKaydi, hedef: string, veri: Prisma.FindingUncheckedUpdateManyInput) {
         // Sıra birime geçtiğinde yanıt süresi baştan işler; silme talebinden dönüşte önceki süre geçerlidir.
-        const teblig = veri.notificationDate === undefined ? bulgu.notificationDate : veri.notificationDate;
-        const birimde = !!teblig && veri.previousStatus !== null && [BULGU.TEBLIG_EDILDI, BULGU.REVIZYON].some(d => d === hedef);
+        const birimde = veri.previousStatus !== null && hedef === BULGU.TEBLIG_EDILDI;
         const { count } = await this.prisma.finding.updateMany({
             where: { id: bulgu.id, status: bulgu.status, isDeleted: false }, data: { ...veri, status: hedef, ...(birimde && { yanitSonTarihi: yanitSonGunu() }) },
         });
@@ -307,7 +308,7 @@ export class FindingWorkflowService implements OnModuleInit {
             [alicilar, baslik, tur] = [ekOnayIster('BULGU', 'MUDUR_ONAY', bulgu.created_at) ? [] : await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür onayı bekleyen bulgu', 'warning'];
         } else if (islem === 'TEBLIGI_GERI_AL' || islem === 'YENIDEN_AC') {
             [alicilar, baslik, tur] = [hazirlayanlar, islem === 'YENIDEN_AC' ? 'Bulgu yeniden açıldı' : 'Bulgunun tebliği geri alındı', 'warning'];
-        } else if (hedef === BULGU.REVIZYON && islem !== 'YANITI_IADE_ET') {
+        } else if (hedef === BULGU.REVIZYON) {
             [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu için revizyon istendi', 'error'];
         } else if (islem === 'MUDUR_ONAY' || islem === 'GOZETIM_ONAY') {
             [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu onaylandı', 'success'];
@@ -321,7 +322,7 @@ export class FindingWorkflowService implements OnModuleInit {
             [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu sonuçlandı: ${hedef}`, 'success'];
         }
         // Birim, kendisine tebliğ edilmiş bulgudaki değişikliği kendi ekranından öğrenir.
-        const birimeBaslik = bulgu.notificationDate && { TAKIBE_AL: bulgu.status === BULGU.BIRIM_YANITLADI ? 'Yanıtınız incelendi, aksiyonlarınız takibe alındı' : '', YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı', KAPAT: 'Biriminizin bulgusu kapatıldı' }[islem as string];
+        const birimeBaslik = bulgu.notificationDate && { TAKIBE_AL: bulgu.status === BULGU.BIRIM_YANITLADI ? 'Yanıtınız incelendi, aksiyonlarınız takibe alındı' : 'Süresinde yanıt verilmeyen bulgu takibe alındı', YANITI_IADE_ET: 'Bulguya verdiğiniz yanıt iade edildi', TEBLIGI_GERI_AL: 'Biriminize tebliğ edilen bulgu geri alındı', YENIDEN_AC: 'Biriminizin bulgusu yeniden açıldı', KAPAT: 'Biriminizin bulgusu kapatıldı' }[islem as string];
         if (birimeBaslik) {
             const birim = await this.birim(bulgu);
             await bildir(this.prisma, birim, { title: birimeBaslik, description: metin ? `${ad}: ${metin}` : ad, type: islem === 'KAPAT' ? 'success' : islem === 'TAKIBE_AL' ? 'info' : 'warning', category: 'Bulgu', link: islem === 'TEBLIGI_GERI_AL' ? '/portal' : `/portal/TEFTIS/${bulgu.id}` });

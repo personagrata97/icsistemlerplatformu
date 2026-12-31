@@ -106,7 +106,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
             try {
                 setEkip((await auditApi.getAuditTeam(id))?.members || []);
-            } catch (e) { console.error('Denetim ekibi okunamadı:', e); }
+            } catch (e) { showToast(getUserErrorMessage(e, 'Denetim ekibi okunamadı.'), 'error'); }
 
             if (audit && audit.id) {
                 const resolvedCode = getAuditCode(audit);
@@ -132,7 +132,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             setAuditLogs(Array.isArray(historyLogs) ? historyLogs : []);
 
         } catch (error) {
-            console.error('Load error:', error);
             setAuditData(null);
             setOkunamadi(getUserErrorMessage(error, 'Denetim okunamadı.'));
         } finally {
@@ -147,23 +146,21 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             const kayitlar = await auditApi.getAuditHistory(id as string);
             setAuditLogs(Array.isArray(kayitlar) ? kayitlar : []);
         } catch (error) {
-            console.error('Denetim geçmişi okunamadı:', error);
+            showToast(getUserErrorMessage(error, 'Denetim geçmişi okunamadı.'), 'error');
         }
     };
 
-    const handleEditFinding = (finding: any) => {
+    const handleEditFinding = (finding: Finding) => {
         setSelectedFinding(finding);
         setShowFindingModal(true);
     };
 
     const handleViewFinding = async (finding: Finding) => {
         try {
-            const fullFinding = await auditApi.getFinding(String(finding.id));
-            setSelectedFinding(fullFinding || finding);
-        } catch (e) {
-            setSelectedFinding(finding);
-        } finally {
+            setSelectedFinding(await auditApi.getFinding(String(finding.id)));
             setShowViewFindingModal(true);
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Bulgu açılamadı.'), 'error');
         }
     };
 

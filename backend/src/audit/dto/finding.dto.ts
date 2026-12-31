@@ -1,273 +1,50 @@
-import { Metin } from '../../common/alanlar';
+import { EvetHayir, Kimlik, Kismi, Metin, Metinler, Sayi, Secenek, Tarih, UZUN_METIN } from '../../common/alanlar';
 import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsArray, IsIn, IsISO8601, MaxLength, MinLength } from 'class-validator';
 import { BULGU_ISLEMLERI, BulguIslemi } from '../finding-workflow';
 
-/**
- * Bulgu Oluşturma DTO'su
- */
-export class CreateFindingDto {
-    @IsString()
-    @IsNotEmpty({ message: 'Denetim ID zorunludur.' })
-    auditId: string;
+const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
 
-    @IsString()
-    @IsNotEmpty({ message: 'Bulgu başlığı zorunludur.' })
-    title: string;
+export class BulguDto {
+    @Metin('Bulgu başlığı', { zorunlu: true }) title: string;
+    @Metin('Tespit', { enFazla: UZUN_METIN }) description?: string | null;
+    @Metin('Dayanak', { enFazla: UZUN_METIN }) criteria?: string | null;
+    @Metin('Kök neden', { enFazla: 2000 }) rootCause?: string | null;
+    @Metin('Etki', { enFazla: UZUN_METIN }) effect?: string | null;
+    @Metin('Öneri', { enFazla: UZUN_METIN }) recommendation?: string | null;
+    @Secenek('Risk seviyesi', RISKLER, { zorunlu: true }) risk: string;
+    @Metin('Kategoriler', { enFazla: 1000 }) category?: string | null;
+    @Metin('Sorumlu birim') department?: string | null;
+    @Metin('Çözüm kategorisi') solutionCategory?: string | null;
+    @Tarih('Termin tarihi') dueDate?: string | null;
+    @Sayi('Tahmini mali etki') financialImpact?: number | null;
+    @EvetHayir('İdari yaptırım riski') regulatoryRisk?: boolean;
+    @EvetHayir('Denetimde giderildi') resolvedDuringAudit?: boolean;
+    @EvetHayir('Tekrar eden bulgu') isRecurring?: boolean;
+    @Kimlik('Önceki bulgu') recurringFindingId?: string | null;
+    @Metin('Tekrar açıklaması', { enFazla: 2000 }) recurringNote?: string | null;
+    @Kimlik('Sorumlu müfettiş') assignedUserId?: string | null;
+    @Kimlik('Süreç') processId?: string | null;
+    @Kimlik('Risk') riskId?: string | null;
+    @Kimlik('Kontrol') controlId?: string | null;
+    @Kimlik('Çalışma kâğıdı') workpaperId?: string | null;
+    @Kimlik('Test adımı') auditTestId?: string | null;
+    @Metinler('Etiketler', { enCok: 20, enFazla: 50 }) tags?: string[];
+}
+export class CreateFindingDto extends BulguDto {
+    @Kimlik('Denetim', { zorunlu: true }) auditId: string;
+}
+export class UpdateFindingDto extends Kismi(BulguDto) { }
 
-    @IsString()
-    @IsOptional()
-    description?: string;
-
-    @IsString()
-    @IsOptional()
-    criteria?: string;
-
-    @IsString()
-    @IsOptional()
-    risk?: string;
-
-    @IsString()
-    @IsOptional()
-    department?: string;
-
-    @IsOptional()
-    category?: string | string[];
-
-    @IsString()
-    @IsOptional()
-    rootCause?: string;
-
-    @IsString()
-    @IsOptional()
-    recommendation?: string;
-
-    @IsString()
-    @IsOptional()
-    actionPlan?: string;
-
-    @IsString()
-    @IsOptional()
-    dueDate?: string;
-
-    @IsString()
-    @IsOptional()
-    assignedUserId?: string;
-
-    @IsString()
-    @IsOptional()
-    processId?: string;
-
-    @IsString()
-    @IsOptional()
-    riskId?: string;
-
-    @IsString()
-    @IsOptional()
-    controlId?: string;
-
-    @IsString()
-    @IsOptional()
-    auditTestId?: string;
-
-    @IsString()
-    @IsOptional()
-    workpaperId?: string;
-
-    @IsString()
-    @IsOptional()
-    workingPaperRef?: string;
-
-    @IsString()
-    @IsOptional()
-    reviewerId?: string;
-
-    @IsOptional()
-    financialImpact?: number | string;
-
-    @IsBoolean()
-    @IsOptional()
-    isRecurring?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    isRepeatFinding?: boolean;
-
-    @IsString()
-    @IsOptional()
-    recurringFindingId?: string;
-
-    @IsString()
-    @IsOptional()
-    relatedFindingId?: string;
-
-    @IsString()
-    @IsOptional()
-    recurringNote?: string;
-
-    /** Bulgu denetim bitmeden giderildi; onaydan sonra tebliğ edilmeden sonuçlanır. */
-    @IsBoolean()
-    @IsOptional()
-    resolvedDuringAudit?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    regulatoryRisk?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    isConfidential?: boolean;
-
-    @IsString()
-    @IsOptional()
-    confidentialityNote?: string;
-
-    @IsString()
-    @IsOptional()
-    effect?: string;
-
-    @IsString()
-    @IsOptional()
-    solutionCategory?: string;
-
-    @IsOptional()
-    @IsArray()
-    @IsString({ each: true })
-    tags?: string[];
-
+export class BulguDayanagiDto {
+    @Kimlik('Kurum içi düzenleme', { zorunlu: true }) dokumanId: string;
+    @Metin('Madde ve not', { enFazla: 500 }) aciklama?: string | null;
 }
 
-/**
- * Bulgu Güncelleme DTO'su – Tüm alanlar opsiyonel
- */
-export class UpdateFindingDto {
-    @IsString()
-    @IsOptional()
-    auditId?: string;
-
-    @IsString()
-    @IsOptional()
-    title?: string;
-
-    @IsString()
-    @IsOptional()
-    description?: string;
-
-    @IsString()
-    @IsOptional()
-    criteria?: string;
-
-    @IsString()
-    @IsOptional()
-    risk?: string;
-
-    @IsString()
-    @IsOptional()
-    department?: string;
-
-    @IsOptional()
-    category?: string | string[];
-
-    @IsString()
-    @IsOptional()
-    rootCause?: string;
-
-    @IsString()
-    @IsOptional()
-    recommendation?: string;
-
-    @IsString()
-    @IsOptional()
-    actionPlan?: string;
-
-    @IsString()
-    @IsOptional()
-    dueDate?: string;
-
-    @IsString()
-    @IsOptional()
-    assignedUserId?: string;
-
-    @IsString()
-    @IsOptional()
-    processId?: string;
-
-    @IsString()
-    @IsOptional()
-    riskId?: string;
-
-    @IsString()
-    @IsOptional()
-    controlId?: string;
-
-    @IsString()
-    @IsOptional()
-    auditTestId?: string;
-
-    @IsString()
-    @IsOptional()
-    workpaperId?: string;
-
-    @IsString()
-    @IsOptional()
-    workingPaperRef?: string;
-
-    @IsString()
-    @IsOptional()
-    reviewerId?: string;
-
-    @IsOptional()
-    financialImpact?: number | string;
-
-    @IsBoolean()
-    @IsOptional()
-    isRecurring?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    isRepeatFinding?: boolean;
-
-    @IsString()
-    @IsOptional()
-    recurringFindingId?: string;
-
-    @IsString()
-    @IsOptional()
-    relatedFindingId?: string;
-
-    @IsString()
-    @IsOptional()
-    recurringNote?: string;
-
-    /** Bulgu denetim bitmeden giderildi; onaydan sonra tebliğ edilmeden sonuçlanır. */
-    @IsBoolean()
-    @IsOptional()
-    resolvedDuringAudit?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    regulatoryRisk?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    isConfidential?: boolean;
-
-    @IsString()
-    @IsOptional()
-    confidentialityNote?: string;
-
-    @IsString()
-    @IsOptional()
-    effect?: string;
-
-    @IsString()
-    @IsOptional()
-    solutionCategory?: string;
-
-    @IsOptional()
-    @IsArray()
-    @IsString({ each: true })
-    tags?: string[];
-
+export class OncekiBulguDto {
+    @Kimlik('Denetim', { zorunlu: true }) auditId: string;
+    @Metin('Birim') birim?: string;
+    @Metin('Başlık') baslik?: string;
+    @Kimlik('Bulgu') haric?: string | null;
 }
 
 export class BulguIslemDto {

@@ -12,6 +12,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | DELETE /audit/evren/oge/:tur/:id | AUDIT:UNIVERSE_MANAGE |  |
+| DELETE /audit/findings/:id/dayanaklar/:dayanakId | AUDIT:EDIT |  |
 | DELETE /audit/kagit-sablonlari/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | DELETE /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | DELETE /audit/program-steps/:stepId | AUDIT:EDIT |  |
@@ -78,7 +79,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/company-documents/:id/download | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/by-unit | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/expiring | DOCUMENT:VIEW |  |
-| GET /audit/company-documents/references | DOCUMENT:VIEW |  |
 | GET /audit/conciliation | AUDIT:VIEW |  |
 | GET /audit/ekip-uygunlugu | AUDIT:CREATE veya AUDIT:EDIT |  |
 | GET /audit/ethics | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
@@ -101,9 +101,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/findings | AUDIT:VIEW |  |
 | GET /audit/findings/:findingId/conciliation-messages | AUDIT:VIEW |  |
 | GET /audit/findings/:id | AUDIT:VIEW |  |
+| GET /audit/findings/:id/dayanaklar | AUDIT:VIEW |  |
 | GET /audit/findings/:id/teblig-alicilari | AUDIT:EDIT |  |
 | GET /audit/findings/:id/workflow | AUDIT:VIEW |  |
-| GET /audit/findings/check-repeat | AUDIT:VIEW |  |
+| GET /audit/findings/onceki | AUDIT:VIEW |  |
 | GET /audit/follow-up | AUDIT:VIEW |  |
 | GET /audit/independence | AUDIT:INDEPENDENCE_REVIEW |  |
 | GET /audit/independence/:id | AUDIT:VIEW |  |
@@ -315,7 +316,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/company-documents | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/upload-version | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/version | DOCUMENT:MANAGE |  |
-| POST /audit/company-documents/link | AUDIT:EDIT |  |
 | POST /audit/company-documents/upload | DOCUMENT:MANAGE |  |
 | POST /audit/ethics | Herkese açık |  |
 | POST /audit/ethics/:id/ata | ETHICS:ASSIGN |  |
@@ -347,10 +347,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/finding-candidates/finding | AUDIT:CREATE |  |
 | POST /audit/findings | AUDIT:CREATE |  |
 | POST /audit/findings/:findingId/conciliation-messages | AUDIT:EDIT |  |
+| POST /audit/findings/:id/dayanaklar | AUDIT:EDIT |  |
 | POST /audit/findings/:id/evidence | AUDIT:EDIT |  |
 | POST /audit/findings/:id/notify | AUDIT:EDIT |  |
 | POST /audit/findings/:id/workflow | AUDIT:VIEW |  |
-| POST /audit/findings/check-recurring | AUDIT:VIEW |  |
 | POST /audit/independence | AUDIT:EDIT |  |
 | POST /audit/independence/:id/karar | AUDIT:INDEPENDENCE_REVIEW |  |
 | POST /audit/kagit-sablonlari | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |

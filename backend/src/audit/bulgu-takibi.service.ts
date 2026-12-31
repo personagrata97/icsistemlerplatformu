@@ -28,8 +28,6 @@ export function gelenAdimlar(kalan: number, once: number[], sonra: number[], kad
 }
 
 const YANIT = 'Birimin yanıtı bekleniyor';
-/** Sırası birimde olan durumlar */
-const YANIT_BEKLEYEN: string[] = [BULGU.TEBLIG_EDILDI, BULGU.REVIZYON];
 const sure = (kalan: number) => (kalan > 0 ? `${kalan} gün kaldı` : kalan === 0 ? 'Bugün' : `${-kalan} gün geçti`);
 const no = (b: Izlenen['bulgu']) => b.code ?? b.title;
 const tablo = (liste: Izlenen[]): Tablo => ({ basliklar: ['Bulgu No', 'Konu', 'Son Tarih', 'Durum'], satirlar: [...liste].sort((a, b) => a.kalan - b.kalan).map(i => [i.bulgu.code ?? '-', i.konu, tarihYaz(i.termin), sure(i.kalan)]) });
@@ -67,7 +65,7 @@ export class BulguTakibiService {
         return bulgular.flatMap(bulgu => {
             const gunler = new Map<string, Izlenen>();
             const ekle = (termin: Date, konu: string) => { const g = gunAnahtari(termin); if (!gunler.has(g)) gunler.set(g, { bulgu, termin, konu, kalan: kalanGun(termin, bugun) }); };
-            if (bulgu.yanitSonTarihi && YANIT_BEKLEYEN.includes(bulgu.status) && !talepli.has(bulgu.id)) ekle(bulgu.yanitSonTarihi, YANIT);
+            if (bulgu.yanitSonTarihi && bulgu.status === BULGU.TEBLIG_EDILDI && !talepli.has(bulgu.id)) ekle(bulgu.yanitSonTarihi, YANIT);
             if (bulgu.dueDate) ekle(bulgu.dueDate, bulgu.title);
             for (const a of bulgu.findingActions) ekle(a.terminTarihi, a.aksiyonTanimi);
             return [...gunler.values()];

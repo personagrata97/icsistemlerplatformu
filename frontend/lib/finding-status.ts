@@ -13,17 +13,31 @@ export const BULGU = {
     DOGRULAMADA: 'Doğrulama Bekliyor',
     TAMAMLANDI: 'Tamamlandı',
     RISK_KABUL: 'Risk Kabul Edildi',
-    DENETIMDE_GIDERILDI: 'Denetim Esnasında Giderildi',
+    DENETIMDE_GIDERILDI: 'Denetimde Giderildi',
     SILME_ONAYINDA: 'Silinme Onayı Bekliyor',
     SILINDI: 'Silindi',
 } as const;
 
+/** Sayı kartlarındaki gruplar. Her durum tek gruptadır, grupların toplamı bulgu sayısını verir. */
+export const BULGU_GRUBU = {
+    hazirlanan: [BULGU.TASLAK, BULGU.REVIZYON, BULGU.TEBLIGE_HAZIR],
+    onayda: [BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.SILME_ONAYINDA],
+    yanitta: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI],
+    takipte: [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA],
+    sonuclanan: [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI],
+};
+/** Grupların ekrandaki adı ve rengi, akış sırasıyla */
+export const BULGU_GRUPLARI = [
+    { ad: 'Hazırlanan', durumlar: BULGU_GRUBU.hazirlanan as string[], anlam: 'neutral' },
+    { ad: 'Onay Bekleyen', durumlar: BULGU_GRUBU.onayda as string[], anlam: 'warning' },
+    { ad: 'Yanıt Aşamasında', durumlar: BULGU_GRUBU.yanitta as string[], anlam: 'warning' },
+    { ad: 'Takip Edilen', durumlar: BULGU_GRUBU.takipte as string[], anlam: 'info' },
+    { ad: 'Sonuçlanan', durumlar: BULGU_GRUBU.sonuclanan as string[], anlam: 'success' },
+] as const;
 /** Başka işlem beklemeyen durumlar */
-export const SONUCLANMIS: string[] = [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI];
+export const SONUCLANMIS: string[] = BULGU_GRUBU.sonuclanan;
 /** Açık bulgu sayılmayan durumlar */
 export const ACIK_SAYILMAYAN: string[] = [...SONUCLANMIS, BULGU.TASLAK, BULGU.SILME_ONAYINDA, BULGU.SILINDI];
-export const ONAY_BEKLEYEN: string[] = [BULGU.GOZETIMDE, BULGU.MUDURDE];
-export const TAKIPTEKI: string[] = [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA];
 
 /** Açık sayılan bütün durumlar */
 export const acikDurumlar: string[] = Object.values(BULGU).filter(d => !ACIK_SAYILMAYAN.includes(d));
@@ -41,7 +55,7 @@ export const bulguDuzenlenebilir = (b: { status: string; notificationDate?: stri
     ([BULGU.TASLAK, BULGU.REVIZYON] as string[]).includes(b.status) && !b.notificationDate;
 
 /** Akış çizelgesi: adımlar ve bulgunun bulunduğu adım */
-export function bulguAdimlari(b: { status: string; previousStatus?: string | null; notificationDate?: string | null }): { adimlar: string[]; sira: number } {
+export function bulguAdimlari(b: { status: string; previousStatus?: string | null }): { adimlar: string[]; sira: number } {
     const durum = b.status === BULGU.SILME_ONAYINDA ? b.previousStatus ?? BULGU.TASLAK : b.status;
     const son = SONUCLANMIS.includes(durum) ? durum : BULGU.TAMAMLANDI;
     const adimlar = [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.TEBLIGE_HAZIR, BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.DOGRULAMADA, son];
@@ -50,8 +64,8 @@ export function bulguAdimlari(b: { status: string; previousStatus?: string | nul
         const gecilen = adimlar.slice(0, adimlar.indexOf(durum === BULGU.RISK_KABUL ? BULGU.BIRIM_YANITLADI : BULGU.TEBLIGE_HAZIR));
         return { adimlar: [...gecilen, son], sira: gecilen.length };
     }
-    if (durum === BULGU.REVIZYON) return { adimlar, sira: b.notificationDate ? adimlar.indexOf(BULGU.BIRIM_YANITLADI) : 0 };
     if (durum === BULGU.TARIHI_GECMIS) return { adimlar, sira: adimlar.indexOf(BULGU.TAKIPTE) };
+    // Revizyondaki bulgu müfettişe dönmüştür, baştan onaya gider.
     return { adimlar, sira: Math.max(0, adimlar.indexOf(durum as any)) };
 }
 

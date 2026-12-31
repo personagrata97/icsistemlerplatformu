@@ -18,13 +18,12 @@ import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding, type I
 import { formatDate, formatDateTime, kimNeZaman } from '@/lib/format-utils';
 import { belgeIndir } from '@/lib/belgeler';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
-import { ITIRAZ_DURUMU, itirazBekliyor, SONUCLANMIS } from '@/lib/finding-status';
+import { BULGU, ITIRAZ_DURUMU, itirazBekliyor, SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { yazin } from '@/lib/kapali';
 
 interface Props {
-    bulgu: Finding & { findingObjections?: Itiraz[] };
-    denetim: any;
+    bulgu: Finding;
     onDegisti: () => void;
 }
 
@@ -32,7 +31,7 @@ const BIRIM_GORUSU = { KATILIYOR: 'Birim bulguya katılıyor', KISMEN_KATILIYOR:
 const Bos = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-slate-500">{children}</p>;
 
 /** Tebliğden sonra birimle yürütülen kısım: yanıt, itiraz, aksiyonlar, süre uzatma talepleri ve yazışma */
-export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) {
+export default function BulguBirimSekmesi({ bulgu, onDegisti }: Props) {
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
     const [mesajlar, setMesajlar] = useState<BirimMesaji[]>([]);
@@ -100,12 +99,18 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
         return <Alert size="sm" title="Bulgu henüz tebliğ edilmedi" description="Birimin yanıtı, itirazı ve süre uzatma talepleri tebliğden sonra burada görünür." />;
     }
 
-    const aksiyonlar = (bulgu.actions ?? []) as Array<{ id: string; action: string; dueDate: string; responsible: string; status?: string }>;
+    const aksiyonlar = bulgu.actions ?? [];
     const talepler = bulgu.extensionRequests ?? [];
     const itirazlar = bulgu.findingObjections ?? [];
 
     return (
         <div className="space-y-6">
+            {bulgu.status === BULGU.TEBLIG_EDILDI && bulgu.yanitIadeGerekcesi && (
+                <Alert
+                    variant="warning" title="Birimden yeniden yanıt bekleniyor"
+                    description={<><p className="whitespace-pre-line">{bulgu.yanitIadeGerekcesi}</p>{bulgu.yanitSonTarihi && <p className="mt-1">Yanıt için son tarih: {formatDate(bulgu.yanitSonTarihi)}</p>}</>}
+                />
+            )}
             <SectionCard
                 title="Birim Yanıtı" icon={<MessageSquare />}
                 subtitle={bulgu.birimGorusu && bulgu.responseDate ? kimNeZaman(bulgu.yanitlayan, bulgu.responseDate) : undefined}
@@ -169,7 +174,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                                     <p className="text-sm font-semibold text-slate-800">{formatDate(t.currentDeadline)} yerine {formatDate(t.requestedDeadline)}</p>
                                     <p className="text-xs text-slate-500">{kimNeZaman(t.requestorName, t.createdAt)}</p>
                                     <p className="text-sm text-slate-700 whitespace-pre-line mt-1">{t.reason}</p>
-                                    {t.ustOnaylayan && <p className="text-xs text-slate-600 mt-1"><b>Onaylayan üst yönetici:</b> {t.ustOnaylayan}. Onay belgesi Kanıtlar ve Mevzuat sekmesinde.</p>}
+                                    {t.ustOnaylayan && <p className="text-xs text-slate-600 mt-1"><b>Onaylayan üst yönetici:</b> {t.ustOnaylayan}. Onay belgesi Kanıtlar ve Dayanaklar sekmesinde.</p>}
                                     {t.notes && <p className="text-xs text-slate-600 mt-1"><b>Karar notu:</b> {t.notes}</p>}
                                 </div>
                                 {t.status === 'Beklemede' && yetkili('AUDIT:FINDING_APPROVE') && t.requestorId !== user?.id ? (
@@ -205,7 +210,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                     )}
                     {yetkili('AUDIT:EDIT') && !SONUCLANMIS.includes(bulgu.status) && (
                         <div className="space-y-2">
-                            <FormTextarea label="Birime mesaj" rows={3} maxLength={4000} value={metin} onChange={e => setMetin(e.target.value)} helperText="Birim mesajı bulgunun sayfasında görür." />
+                            <FormTextarea label="Birime mesaj" rows={3} maxLength={4000} value={metin} onChange={e => setMetin(e.target.value)} helperText="Birim bu mesajı bulguyu açtığında görür." />
                             <div className="flex justify-end"><Button size="sm" disabled={yazin(metin, 'Mesajınızı')} isLoading={bekliyor && !karar} onClick={gonder}>Gönder</Button></div>
                         </div>
                     )}

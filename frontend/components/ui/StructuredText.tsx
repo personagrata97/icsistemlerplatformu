@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import CodeBadge from '@/components/ui/CodeBadge';
 
 export interface StructuredTextProps {
     text?: string | null;
@@ -56,12 +57,7 @@ function renderInlineText(text: string): React.ReactNode {
         }
         const formatted = formatReadableCode(match[1]);
         parts.push(
-            <span
-                key={`${match.index}-${formatted.display}`}
-                className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-2xs font-semibold tabular-nums"
-            >
-                {formatted.display}
-            </span>
+            <CodeBadge key={`${match.index}-${formatted.display}`} code={formatted.display} size="sm" />
         );
         lastIndex = match.index + match[0].length;
     }
@@ -173,20 +169,12 @@ function renderViolationOrGenericItem(item: ParsedNumberedItem) {
                 className="rounded-lg border border-slate-200/80 bg-white p-3 space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
             >
                 <div className="flex flex-wrap items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-slate-800 text-white text-2xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                    <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-2xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                         {item.index}
                     </span>
-                    <span
-                        className="bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-2xs px-2 py-0.5 rounded tabular-nums"
-                    >
-                        {formattedRef.display}
-                    </span>
+                    <CodeBadge code={formattedRef.display} size="sm" />
                     {concisePeriod && (
-                        <span
-                            className="bg-blue-50/70 text-blue-700 border border-blue-200/70 text-2xs font-medium px-2 py-0.5 rounded"
-                        >
-                            {concisePeriod}
-                        </span>
+                        <span className="text-xs text-slate-500">{concisePeriod}</span>
                     )}
                 </div>
 
@@ -195,16 +183,14 @@ function renderViolationOrGenericItem(item: ParsedNumberedItem) {
                         const codeMatch = rule.match(RULE_CODE_REGEX);
                         if (codeMatch) {
                             return (
-                                <div key={rIdx} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed">
-                                    <span className="bg-red-50 text-red-700 border border-red-200/80 text-2xs font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5 tabular-nums">
-                                        {codeMatch[1]}
-                                    </span>
+                                <div key={rIdx} className="flex items-start gap-2 text-sm text-slate-700 leading-relaxed">
+                                    <span className="shrink-0"><CodeBadge code={codeMatch[1]} size="sm" /></span>
                                     <span className="break-words">{codeMatch[2]}</span>
                                 </div>
                             );
                         }
                         return (
-                            <div key={rIdx} className="text-xs text-slate-700 leading-relaxed break-words">
+                            <div key={rIdx} className="text-sm text-slate-700 leading-relaxed break-words">
                                 {renderInlineText(rule)}
                             </div>
                         );
@@ -266,7 +252,7 @@ export function StructuredText({
 }: StructuredTextProps) {
     if (!text || !text.trim()) {
         return emptyText ? (
-            <span className="text-slate-400 italic text-xs">{emptyText}</span>
+            <p className="text-sm text-slate-400">{emptyText}</p>
         ) : null;
     }
 
@@ -279,7 +265,7 @@ export function StructuredText({
                     return (
                         <div
                             key={idx}
-                            className="text-xs font-bold text-slate-700 pt-2 first:pt-0 pb-1 border-b border-slate-200/70"
+                            className="pt-1 text-sm font-semibold text-slate-800 first:pt-0"
                         >
                             {block.text}
                         </div>
@@ -302,8 +288,8 @@ export function StructuredText({
                             {block.items.map((item, bIdx) => {
                                 const labelMatch = item.match(BULLET_LABEL_REGEX);
                                 return (
-                                    <li key={bIdx} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0 mt-1.5" />
+                                    <li key={bIdx} className="flex items-start gap-2 text-sm text-slate-700 leading-relaxed">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0 mt-2" />
                                         <span className="break-words">
                                             {labelMatch ? (
                                                 <>

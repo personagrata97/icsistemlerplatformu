@@ -3,6 +3,7 @@ import { yetkiliMi } from '../auth/permission.util';
 import { KanitKaydi, KanitKaynagi, KanitService } from '../common/kanit/kanit.service';
 import { PrismaService } from '../common/prisma.service';
 import { gorulebilirBulgu, gorulebilirDenetim, gozetimindeki } from './audit-access.util';
+import { icerikDuzenlenebilir } from './finding-workflow';
 import { FollowUpService } from './follow-up.service';
 import { PORTAL_YOLU, TALEP_DOSYASI, talepYolu } from './yazisma/belge-talebi';
 import { SAHA_DONEMI, SONUCA_ACIK } from './program/program-akisi';
@@ -24,6 +25,10 @@ export class EvidenceService implements OnModuleInit {
             gorur: async (id, user) => (await this.prisma.finding.count({ where: { AND: [{ id, isDeleted: false }, gorulebilirBulgu(user)] } })) > 0,
             gorevliKararVerir: async (id, user) => (await this.prisma.finding.count({ where: { id, audit: gozetimindeki(user) } })) > 0,
             kayit: id => this.bulgu(id, false),
+            silinebilir: async id => {
+                const b = await this.prisma.finding.findUnique({ where: { id }, select: { status: true, notificationDate: true } });
+                return !!b && icerikDuzenlenebilir(b);
+            },
         });
         tanimla('AKSIYON', {
             gorur: async (id, user) => (await this.prisma.findingAction.count({ where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } })) > 0,

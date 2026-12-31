@@ -63,7 +63,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     GeneratedReport: h('Rapor', 'audit'),
     Staff: h('Personel', 'audit'),
     CompanyDocument: h('Kurum içi mevzuat', 'audit'),
-    DocumentReference: h('Mevzuat bağlantısı', 'audit'),
+    DocumentReference: h('Bulgu dayanağı', 'audit'),
     // Personel kayıtları teftiş ekibi ekranından ve kişisel profilden yönetilir
     UserLeave: h('Personel izni', 'settings'),
     UserTraining: h('Personel eğitimi', 'audit'),

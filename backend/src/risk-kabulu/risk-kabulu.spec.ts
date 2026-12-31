@@ -271,7 +271,7 @@ describe('Risk kabulü', () => {
         for (const kalan of [31, 30, 29, 7, 6]) await kabuller.sureleriIzle(new Date(bitis - kalan * GUN));
         expect(await sayi()).toBe(2);
         await kabuller.sureleriIzle(new Date(bitis + GUN));
-        expect(await bulguOku(f.id)).toMatchObject({ status: BULGU.REVIZYON, isRiskAccepted: false, riskAcceptedBy: null, yanitIadeGerekcesi: expect.stringContaining('doldu') });
+        expect(await bulguOku(f.id)).toMatchObject({ status: BULGU.TEBLIG_EDILDI, isRiskAccepted: false, riskAcceptedBy: null, yanitIadeGerekcesi: expect.stringContaining('doldu') });
         expect((await portal.detail('TEFTIS', f.id, await p('calisan'))).islemler).toMatchObject({ yanitla: true, riskKabulu: true });
     });
 

@@ -84,7 +84,7 @@ export class ConciliationService {
         // Tebliği geri alma, birime ve bulguyu hazırlayana kendi bildirimini gönderir.
         if (kabul) return this.workflow.yurut(finding.id, 'TEBLIGI_GERI_AL', not, karar);
 
-        await this.workflow.kendiliginden(finding.id, [BULGU.BIRIM_YANITLADI], BULGU.REVIZYON,
+        await this.workflow.kendiliginden(finding.id, [BULGU.BIRIM_YANITLADI], BULGU.TEBLIG_EDILDI,
             `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${kararGerekce}`, { yanitIadeGerekcesi: kararGerekce, yanitSonTarihi: yanitSonGunu() });
         await bildir(this.prisma, [itirazEdenId], {
             title: 'İtirazınız reddedildi', description: `${finding.code || finding.title}: ${kararGerekce} Aksiyon planınızı girin.`, type: 'warning', category: 'Bulgu', link: `/portal/TEFTIS/${finding.id}`,

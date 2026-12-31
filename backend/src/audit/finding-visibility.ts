@@ -7,13 +7,5 @@ export const BIRIME_ACIK_DURUMLAR: string[] = [
     BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI,
 ];
 
-/** Bu durum tebliğden önce de kullanılır; birim yalnızca tebliğ edilmiş olanları görür. */
-const TEBLIG_SARTLI_DURUMLAR: string[] = [BULGU.REVIZYON];
-
-export function birimeAcikMi(bulgu: { status: string; notificationDate: Date | null }): boolean {
-    return BIRIME_ACIK_DURUMLAR.includes(bulgu.status) || (TEBLIG_SARTLI_DURUMLAR.includes(bulgu.status) && bulgu.notificationDate !== null);
-}
-
-export function birimeAcikKosulu(): Prisma.FindingWhereInput {
-    return { OR: [{ status: { in: BIRIME_ACIK_DURUMLAR } }, { status: { in: TEBLIG_SARTLI_DURUMLAR }, notificationDate: { not: null } }] };
-}
+export const birimeAcikMi = (bulgu: { status: string }): boolean => BIRIME_ACIK_DURUMLAR.includes(bulgu.status);
+export const birimeAcikKosulu = (): Prisma.FindingWhereInput => ({ status: { in: BIRIME_ACIK_DURUMLAR } });

@@ -22,7 +22,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
     denetimAdi = true,
     ...tablo
 }) => {
-    const altBilgi = (b: Finding) => [denetimAdi && b.audit?.title, b.category].filter(Boolean).join(' · ');
+    const altBilgi = (b: Finding) => [b.department, denetimAdi && b.audit?.title].filter(Boolean).join(' · ');
     const columns: Column<Finding>[] = [
         {
             key: 'code',
@@ -64,20 +64,20 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
             type: 'status'
         },
         {
-            key: 'computedDueDate',
-            header: 'Termin Tarihi',
+            key: 'dueDate',
+            header: 'Termin',
             sortable: true,
-            width: '120px',
+            width: '105px',
             align: 'center',
             type: 'date'
         },
         {
             key: 'assignedUser',
-            header: 'Sorumlu Müfettiş',
+            header: 'Müfettiş',
             sortable: false,
-            width: '170px',
+            width: '130px',
             align: 'left',
-            type: 'user'
+            render: (finding: Finding) => finding.assignedUser?.displayName
         },
         {
             key: 'actions',
@@ -87,15 +87,10 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         }
     ];
 
-    const enhancedFindings = findings.map(item => ({
-        ...item,
-        computedDueDate: item.dueDate || null,
-    }));
-
     return (
         <DataTable
             columns={columns}
-            data={enhancedFindings}
+            data={findings}
             rowKey="id"
             onRowClick={onView}
             emptyIcon={FolderOpen}

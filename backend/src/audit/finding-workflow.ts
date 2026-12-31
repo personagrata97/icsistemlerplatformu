@@ -1,4 +1,5 @@
 import { KISMI_NOT, yanitSahibiEngeli } from '../common/birim-gorusu';
+import { tarihYaz } from '../common/tarih';
 import { yetkiliMi } from '../auth/permission.util';
 import type { YetkiKodu } from '../auth/permission-catalog';
 import { AkisIslemi, akisKur, SunulanAkisIslemi } from '../common/akis';
@@ -20,7 +21,7 @@ export const BULGU = {
     DOGRULAMADA: 'Doğrulama Bekliyor',
     TAMAMLANDI: 'Tamamlandı',
     RISK_KABUL: 'Risk Kabul Edildi',
-    DENETIMDE_GIDERILDI: 'Denetim Esnasında Giderildi',
+    DENETIMDE_GIDERILDI: 'Denetimde Giderildi',
     SILME_ONAYINDA: 'Silinme Onayı Bekliyor',
     SILINDI: 'Silindi',
 } as const;
@@ -29,8 +30,16 @@ export type BulguDurumu = typeof BULGU[keyof typeof BULGU];
 
 /** Tebliğden önceki, yalnızca teftişin gördüğü aşamalar */
 export const TEBLIG_ONCESI: string[] = [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.REVIZYON, BULGU.TEBLIGE_HAZIR];
+/** Sayı kartlarındaki gruplar. Her durum tek gruptadır, grupların toplamı bulgu sayısını verir. */
+export const BULGU_GRUBU = {
+    hazirlanan: [BULGU.TASLAK, BULGU.REVIZYON, BULGU.TEBLIGE_HAZIR],
+    onayda: [BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.SILME_ONAYINDA],
+    yanitta: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI],
+    takipte: [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA],
+    sonuclanan: [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI],
+};
 /** Başka işlem beklemeyen durumlar */
-export const SONUCLANMIS: string[] = [BULGU.TAMAMLANDI, BULGU.RISK_KABUL, BULGU.DENETIMDE_GIDERILDI];
+export const SONUCLANMIS: string[] = BULGU_GRUBU.sonuclanan;
 /** Açık bulgu sayılmayan durumlar: sonuçlananlar, henüz bulgu olmamış taslaklar ve silinenler */
 export const ACIK_SAYILMAYAN: string[] = [...SONUCLANMIS, BULGU.TASLAK, BULGU.SILME_ONAYINDA, BULGU.SILINDI];
 /** Termin tarihi izlenen durumlar */
@@ -73,6 +82,8 @@ export interface BulguBaglami {
     yanitlayanId?: string | null;
     /** Birim bulguya kısmen katıldı */
     kismenKatildi?: boolean;
+    /** Birimin yanıt süresi dolmadıysa son günü */
+    yanitBekleniyor?: Date | null;
     birimVar: boolean;
     terminVar: boolean;
 }
@@ -178,7 +189,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         engel: b => (b.birimVar ? null : 'Tebliğ için önce sorumlu birimi seçin.'),
     },
     TEBLIGI_GERI_AL: {
-        ad: 'Tebliği Geri Al', kayit: 'Bulgunun tebliği geri alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA, BULGU.REVIZYON],
+        ad: 'Tebliği Geri Al', kayit: 'Bulgunun tebliği geri alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA],
         yetki: ['AUDIT:FINDING_APPROVE'], gorunum: 'kaldirma', not: { etiket: 'Geri alma gerekçesi', zorunlu: true, enAz: 10 },
         kosul: b => b.tebligEdildi, engel: raporEngeli,
     },
@@ -187,9 +198,10 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
         not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: yanitEngeli,
     },
     TAKIBE_AL: {
-        ad: 'Takibe Al', kayit: 'Bulgu takibe alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.REVIZYON], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
-        kosul: b => b.durum === BULGU.BIRIM_YANITLADI || b.tebligEdildi, engel: yanitEngeli,
-        kosulluNot: b => (b.durum === BULGU.BIRIM_YANITLADI && b.kismenKatildi ? KISMI_NOT : null),
+        ad: 'Takibe Al', kayit: 'Bulgu takibe alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
+        // Birim yanıt vermediyse süresi dolmadan takibe alınmaz, dolduysa nedeni yazılır.
+        engel: (b, k) => yanitEngeli(b, k) ?? (b.durum === BULGU.TEBLIG_EDILDI && b.yanitBekleniyor ? `Birimin yanıt süresi ${tarihYaz(b.yanitBekleniyor)} tarihinde doluyor.` : null),
+        kosulluNot: b => (b.durum === BULGU.TEBLIG_EDILDI ? { etiket: 'Yanıt alınmadan takibe alma gerekçesi', zorunlu: true, enAz: 10 } : b.kismenKatildi ? KISMI_NOT : null),
     },
     DOGRULAMAYA_AL: {
         ad: 'Doğrulamaya Al', kayit: 'Bulgu doğrulamaya alındı', kaynak: [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], yetki: ['AUDIT:EDIT'], gorunum: 'birincil', engel: b => (b.bekleyenKabul ? RISK_KABULU_BEKLIYOR : null),
