@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, Edit2, Trash2, Undo2 } from 'lucide-react';
 import SifreAlani from '@/components/shared/SifreAlani';
 import Button from '@/components/ui/Button';
-import IslemMenusu from '@/components/ui/IslemMenusu';
+import IslemMenusu, { type MenuSatiri } from '@/components/ui/IslemMenusu';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -52,6 +52,8 @@ interface AkisIslemleriProps<I extends string, A extends { islemler: AkisIslemi<
     onOkundu?: (akis: A) => void;
     /** Düzenle gibi akış dışı düğmeler */
     onceki?: (akis: A) => React.ReactNode;
+    /** Akış dışı seyrek işlemler, üç nokta menüsünün başında durur */
+    menuye?: MenuSatiri[];
     aciklama?: (islem: I, akis: A) => React.ReactNode;
     /** Silme talebi dışında özel penceresi olan işlemler */
     pencere?: (p: AkisPenceresi<I, A>) => React.ReactNode;
@@ -68,7 +70,7 @@ const simgesi = (islem: string) => (islem.startsWith('SIL') ? Trash2 : /IPTAL|KA
  * akışı olan her ekran bu bileşeni kullanır.
  */
 export default function AkisIslemleri<I extends string, A extends { islemler: AkisIslemi<I>[] }>({
-    kayit, oku, uygula, surum, basarili, onDegisti, onOkundu, onceki, aciklama, pencere, silmeAciklamasi, belge,
+    kayit, oku, uygula, surum, basarili, onDegisti, onOkundu, onceki, menuye = [], aciklama, pencere, silmeAciklamasi, belge,
 }: AkisIslemleriProps<I, A>) {
     const { showToast } = useToast();
     const [akis, setAkis] = useState<A | null>(null);
@@ -122,7 +124,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
     const oncekiler = onceki?.(akis);
     const sirali = [...akis.islemler].sort((a, b) => SIRA[a.gorunum] - SIRA[b.gorunum]);
     // Seyrek işlem tek başınaysa menüye saklanmaz.
-    const menude = sirali.length > 1 || oncekiler ? sirali.filter(i => i.gorunum === 'kaldirma') : [];
+    const menude = sirali.length > 1 || oncekiler || menuye.length ? sirali.filter(i => i.gorunum === 'kaldirma') : [];
     const islemler = sirali.filter(i => !menude.includes(i));
     // Asıl adımın engeli açıkça yazılır; diğerlerininki düğmenin üzerine gelince görünür.
     const engeller = [...new Set(islemler.filter(i => i.gorunum === 'birincil').flatMap(i => i.engel ?? []))];
@@ -132,10 +134,10 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
         <>
             <div className="ml-auto flex flex-col items-end gap-1.5 max-sm:w-full">
                 <div className="flex flex-wrap justify-end gap-2 max-sm:w-full max-sm:[&>button:not([aria-haspopup])]:flex-1">
-                    {menude.length > 0 && (
+                    {menude.length + menuye.length > 0 && (
                         <IslemMenusu
                             gorunum="dugme"
-                            satirlar={menude.map(i => ({ anahtar: i.islem, ad: i.ad, simge: simgesi(i.islem), ton: 'danger', neden: i.engel, bekle: bekliyor, onClick: () => sec(i) }))}
+                            satirlar={[...menuye, ...menude.map(i => ({ anahtar: i.islem, ad: i.ad, simge: simgesi(i.islem), ton: 'danger' as const, neden: i.engel, bekle: bekliyor, onClick: () => sec(i) }))]}
                         />
                     )}
                     {oncekiler}

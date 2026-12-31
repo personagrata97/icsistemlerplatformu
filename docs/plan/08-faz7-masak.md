@@ -45,7 +45,7 @@
 
 - **Aciliyet:** Normal, İvedi, Çok İvedi, İşlemin Ertelenmesi Talepli. Erteleme talebinde destekleyen belge ve gerekçe zorunludur; işlem yedi iş günü boyunca "bekletiliyor" görünür ve sürenin sonu izlenir.
 - **Süre:** Şüphenin oluştuğu tarihten iş günüyle sayılır; yaklaşınca ve aşılınca yalnızca vakanın yetkililerine haber verilir.
-- **İç bildirim:** Her çalışan şüphesini sağ üstteki kullanıcı menüsünden, Şüpheli İşlem Bildir ile iletir; sonucunu göremez, yalnızca alındığını görür.
+- **İç bildirim:** Her çalışan şüphesini "MASAK Uyum'a Bildir" düğmesiyle iletir. Düğme Çalışma Alanım sayfasında, bulgunun işlemlerinde ve birim ekranındadır. Çalışan sonucunu göremez, yalnızca alındığını görür.
 - **Kabul ölçütü:** Tarama, iç bildirim ve sıkılaştırılmış inceleme kaynaklı üç vaka, üç ayrı kullanıcıyla baştan sona yürütülür. Tek kişi vakayı "Bildirildi" yapamaz.
 
 ## M-04 — Bildirim dosyası

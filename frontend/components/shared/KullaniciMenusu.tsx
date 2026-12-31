@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronDown, History, KeyRound, LogOut, LucideIcon, Moon, Siren, Sun, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, History, KeyRound, LogOut, LucideIcon, Moon, Sun, Trash2 } from 'lucide-react';
 import { SifrePenceresi } from '@/components/shared/SifreBelirleme';
-import SuphePenceresi from '@/components/shared/SuphePenceresi';
 import { Avatar } from '@/components/ui/PersonCell';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -19,7 +18,6 @@ export default function KullaniciMenusu() {
     const { user, logout, yetkili } = useAuth();
     const { isDark, toggleTheme } = useTheme();
     const [acik, setAcik] = useState(false);
-    const [bildiriyor, setBildiriyor] = useState(false);
     const [sifre, setSifre] = useState(false);
     const kutu = useRef<HTMLDivElement>(null);
     useOnClickOutside(kutu, () => setAcik(false));
@@ -33,7 +31,6 @@ export default function KullaniciMenusu() {
     const roller = user.roleNames?.join(', ') || 'Rol verilmemiş';
 
     const dugmeler: { ad: string; simge: LucideIcon; yap: () => void; ek?: string }[] = [
-        { ad: 'Şüpheli İşlem Bildir', simge: Siren, yap: () => { setAcik(false); setBildiriyor(true); } },
         { ad: isDark ? 'Açık Görünüm' : 'Koyu Görünüm', simge: isDark ? Sun : Moon, yap: toggleTheme },
         ...(user.sirketHesabi ? [] : [{ ad: 'Şifre Değiştir', simge: KeyRound, yap: () => { setAcik(false); setSifre(true); } }]),
         { ad: 'Çıkış Yap', simge: LogOut, yap: logout, ek: 'hover:!bg-red-50 hover:!text-red-700' },
@@ -58,12 +55,12 @@ export default function KullaniciMenusu() {
                         <p className="text-sm font-semibold text-slate-900">{ad}</p>
                         <p className="text-xs text-slate-500">{roller}</p>
                     </div>
-                    {baglantilar.length > 0 && <div className="space-y-0.5 p-2">
+                    {baglantilar.length > 0 && <div className={`space-y-0.5 border-b border-slate-100 p-2 ${baglantilar.every(b => b.gizli) ? 'sm:hidden' : ''}`}>
                         {baglantilar.map(({ yol, simge: Simge, ad: sayfaAdi, gizli }) => (
                             <Link key={yol} role="menuitem" href={yol} onClick={() => setAcik(false)} className={`${SATIR} ${gizli ?? ''}`}><Simge size={18} className="shrink-0" />{sayfaAdi}</Link>
                         ))}
                     </div>}
-                    <div className="space-y-0.5 border-t border-slate-100 p-2">
+                    <div className="space-y-0.5 p-2">
                         {dugmeler.map(({ ad: islem, simge: Simge, yap, ek }) => (
                             <button key={islem} type="button" role="menuitem" onClick={yap} className={`${SATIR} ${ek ?? ''}`}><Simge size={18} className="shrink-0" />{islem}</button>
                         ))}
@@ -71,7 +68,6 @@ export default function KullaniciMenusu() {
                 </div>
             )}
             {sifre && <SifrePenceresi onClose={() => setSifre(false)} />}
-            {bildiriyor && <SuphePenceresi onClose={() => setBildiriyor(false)} />}
         </div>
     );
 }

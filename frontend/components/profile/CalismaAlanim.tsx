@@ -6,6 +6,7 @@ import { AlertTriangle, Briefcase, Calendar, CalendarClock, Clock, FileText, Gra
 import IslerimKarti from '@/components/shared/IslerimKarti';
 import EgitimBolumu from '@/components/shared/ozluk/EgitimBolumu';
 import OzgecmisBolumu from '@/components/shared/ozluk/OzgecmisBolumu';
+import SupheBildirDugmesi from '@/components/shared/SupheBildirDugmesi';
 import OzgecmisPenceresi from '@/components/shared/OzgecmisPenceresi';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
@@ -64,19 +65,23 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
     return (
         <div className="space-y-6">
             <KisiKarti kisi={alan.profil} fotografSahibi="ben" onFotograf={yukle} />
-            <div className="overflow-x-auto pb-1">
-                <SegmentedTabs
-                    activeTab={sekme} onChange={id => { setSuzulen(null); setSekme(id as Sekme); }}
-                    tabs={[
-                        { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
-                        { id: 'records', label: 'Kayıtlarım', icon: Briefcase, count: suren.length },
-                        ...(denetimci ? [{ id: 'timesheet', label: 'Efor', icon: Clock }] : []),
-                        { id: 'leaves', label: 'İzinler', icon: Calendar },
-                        { id: 'training', label: 'Eğitim ve Sertifika', icon: GraduationCap },
-                        { id: 'cv', label: 'Özgeçmiş', icon: FileText },
-                        ...(modul === 'audit' ? [{ id: 'independence', label: 'Bağımsızlık', icon: Scale }] : []),
-                    ]}
-                />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 max-w-full overflow-x-auto pb-1">
+                    <SegmentedTabs
+                        activeTab={sekme} onChange={id => { setSuzulen(null); setSekme(id as Sekme); }}
+                        tabs={[
+                            { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
+                            { id: 'records', label: 'Kayıtlarım', icon: Briefcase, count: suren.length },
+                            ...(denetimci ? [{ id: 'timesheet', label: 'Efor', icon: Clock }] : []),
+                            { id: 'leaves', label: 'İzinler', icon: Calendar },
+                            { id: 'training', label: 'Eğitim ve Sertifika', icon: GraduationCap },
+                            { id: 'cv', label: 'Özgeçmiş', icon: FileText },
+                            ...(modul === 'audit' ? [{ id: 'independence', label: 'Bağımsızlık', icon: Scale }] : []),
+                        ]}
+                    />
+                </div>
+                {/* MASAK Uyum çalışanı doğrudan vaka açar. */}
+                {modul !== 'sanction' && <SupheBildirDugmesi />}
             </div>
 
             {sekme === 'overview' && (

@@ -13,12 +13,12 @@ import { vakaApi } from '@/lib/vaka-api';
 import { eksikler, yazin } from '@/lib/kapali';
 
 /**
- * Şüpheli işlemin yazıldığı pencere. Kullanıcı menüsünden her çalışan açar; MASAK Uyum aynı pencereyle vaka açar.
- * Çalışana sonuç ve vaka numarası söylenmez.
+ * Şüpheli işlemin yazıldığı pencere. Ekip çalışanı Çalışma Alanım sayfasından ya da bulgudan, birim çalışanı kendi ekranından açar.
+ * MASAK Uyum aynı pencereyle vaka açar. Çalışana sonuç ve vaka numarası söylenmez.
  */
-export default function SuphePenceresi({ vaka = false, onClose, onAcildi }: { vaka?: boolean; onClose: () => void; onAcildi?: (id: string) => void }) {
+export default function SuphePenceresi({ vaka = false, ilkAciklama = '', onClose, onAcildi }: { vaka?: boolean; ilkAciklama?: string; onClose: () => void; onAcildi?: (id: string) => void }) {
     const { showToast } = useToast();
-    const [b, setB] = useState({ konu: '', musteriNo: '', islemTarihi: '', tutar: '', aciklama: '' });
+    const [b, setB] = useState({ konu: '', musteriNo: '', islemTarihi: '', tutar: '', aciklama: ilkAciklama });
     const [bekliyor, setBekliyor] = useState(false);
     const kaydet = async () => {
         setBekliyor(true);
@@ -40,11 +40,11 @@ export default function SuphePenceresi({ vaka = false, onClose, onAcildi }: { va
     };
     return (
         <Modal
-            isOpen onClose={onClose} title={vaka ? 'Yeni Vaka' : 'Şüpheli İşlem Bildir'} size="md" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText={vaka ? 'Vakayı Aç' : 'Gönder'} loading={bekliyor} disabled={eksikler(yazin(b.konu, 'Kişiyi ya da kuruluşu', 3), yazin(b.aciklama, 'Şüphenin nedenini', 20))} />}
+            isOpen onClose={onClose} title={vaka ? 'Yeni Vaka' : "MASAK Uyum'a Bildir"} size="md" isBusy={bekliyor}
+            footer={<ModalFooter onCancel={onClose} onSubmit={kaydet} submitText={vaka ? 'Vakayı Aç' : 'Gönder'} loading={bekliyor} disabled={eksikler(yazin(b.konu, 'Kişiyi ya da kuruluşu', 3), yazin(b.aciklama.replace(ilkAciklama.trim(), ''), 'Şüphenin nedenini', 20))} />}
         >
             <div className="space-y-4">
-                {!vaka && <p className="text-sm text-slate-600">Bildiriminizi yalnızca MASAK Uyum birimi görür. Müşteriye ve çalışma arkadaşlarınıza bu bildirimden söz etmeyin.</p>}
+                {!vaka && <p className="text-sm text-slate-600">Şüpheli bulduğunuz işlemi yazın. İncelemeyi MASAK Uyum birimi yapar, MASAK&apos;a bildirimi gerekirse o birim gönderir. Yazdıklarınızı başka kimse görmez. Müşteriye ve çalışma arkadaşlarınıza bu bildirimden söz etmeyin.</p>}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormInput label="Kişi ya da Kuruluş" required maxLength={200} value={b.konu} onChange={e => setB({ ...b, konu: e.target.value })} />
                     <FormInput label="Müşteri No" maxLength={60} helperText="Müşteri değilse boş bırakın" value={b.musteriNo} onChange={e => setB({ ...b, musteriNo: e.target.value })} />

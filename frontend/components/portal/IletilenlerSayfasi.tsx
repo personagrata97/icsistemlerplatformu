@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Clock, MessageSquare, SearchCheck } from 'lucide-react';
+import SupheBildirDugmesi from '@/components/shared/SupheBildirDugmesi';
 import Badge from '@/components/ui/Badge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -81,7 +82,8 @@ export default function IletilenlerSayfasi() {
                     ...(Object.keys(KAYNAK_ADI) as Kaynak[]).map(k => ({ id: k, label: KAYNAK_ADI[k], count: tumu.filter(x => x.kaynak === k).length })),
                 ]}
             />
-            <PageToolbar cubuk={liste.cubuk} />
+            {/* İç sistemler çalışanı aynı düğmeyi Çalışma Alanım sayfasında bulur. */}
+            <PageToolbar cubuk={liste.cubuk} rightActions={kok === '/portal' && <SupheBildirDugmesi />} />
             {hata ? <ErrorState message={hata} onRetry={yukle} /> : (
                 <DataTable
                     data={liste.satirlar}
