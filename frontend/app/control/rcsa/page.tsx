@@ -14,6 +14,7 @@ import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import UnitBadge from '@/components/ui/UnitBadge';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import useUrlTab from '@/hooks/useUrlTab';
 import { gunu, secenekler } from '@/lib/alanlar';
@@ -52,6 +53,9 @@ function BirimDegerlendirmeleri() {
     const { veri } = liste;
     const ozet = veri?.ozet;
     const ac = (d: Degerlendirme) => router.push(`/control/rcsa/${d.id}`);
+    const disaAktar = useDisaAktar('Birim Öz Değerlendirmeleri', liste.tumunuOku, d => ({
+        Birim: d.department, Dönem: d.donem, Kontrol: d.kontrol, 'Etkin Bulunmayan': d.respondedAt ? d.etkinOlmayan : '-', 'Son Tarih': formatDate(d.sonTarih), Yanıtlayan: d.respondedBy?.displayName, 'Yanıt Tarihi': formatDateTime(d.respondedAt), Durum: DEGERLENDIRME_ADI[d.status],
+    }));
     const bugun = gunu(new Date());
 
     return (
@@ -62,7 +66,7 @@ function BirimDegerlendirmeleri() {
                 <StatCard title="Onay Bekleyen" value={ozet?.onayBekleyen ?? '-'} icon={FileCheck} tone="warning" {...liste.kart('durum', ['YANITLANDI'])} />
                 <StatCard title="Onaylanan" value={ozet?.onaylanan ?? '-'} icon={CheckCircle2} tone="success" {...liste.kart('durum', ['ONAYLANDI'])} />
             </div>
-            <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Değerlendirme Başlat" addYetki="CONTROL:ASSESSMENT_REVIEW" onAddClick={() => setBaslatiliyor(true)} />
+            <PageToolbar cubuk={liste.cubuk} showExportButton onExportClick={disaAktar} showAddButton addButtonText="Değerlendirme Başlat" addYetki="CONTROL:ASSESSMENT_REVIEW" onAddClick={() => setBaslatiliyor(true)} />
             <DataTable<Degerlendirme>
                 data={veri?.items ?? []} rowKey="id" onRowClick={ac}
                 columns={[

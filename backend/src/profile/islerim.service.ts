@@ -14,9 +14,9 @@ import { EkipService } from '../ekip/ekip.service';
 import { AKTIF } from '../control/kontrol';
 import { DEGERLENDIRME } from '../control/degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ADI, EKSIKLIK_BITTI } from '../control/eksiklik-akisi';
-import { AKSIYON_KANITI } from '../control/eksiklik.service';
+import { AKSIYON_KANITI, GECIKME } from '../control/eksiklik.service';
 import { TEST, TEST_ADI } from '../control/test-akisi';
-import { RISK_KABULU, RISK_KABULU_ADI } from '../risk-kabulu/risk-kabulu-akisi';
+import { RISK_KABULU, RISK_KABULU_ADI, TALEP_SURUYOR } from '../risk-kabulu/risk-kabulu-akisi';
 import { ESLESME, ESLESME_ADI, ESLESME_BEKLEYEN } from '../sanction/eslesme/eslesme-akisi';
 import { INCELEME, INCELEME_ADI, NEDEN } from '../sanction/inceleme/inceleme-akisi';
 import { VAKA, VAKA_ADI, VAKA_BITTI } from '../sanction/vaka/vaka-akisi';
@@ -77,11 +77,13 @@ export class IslerimService {
     private async kontrol(user: any) {
         const id = user.id as string, karar = yetkiliMi(user, 'CONTROL:DEFICIENCY_DECIDE');
         const kontrol = { select: { code: true, title: true, department: true } };
+        // Birimin süresinde yanıtlamadığı eksiklikte de sıra İç Kontroldedir. Risk kabulü istendiyse birim beklenmez.
+        const kabulIstenen = (await this.prisma.riskKabulu.findMany({ where: { kaynak: 'KONTROL', durum: { in: TALEP_SURUYOR } }, select: { kayitId: true } })).map(k => k.kayitId);
         const [kanitlar, onaydakiTestler, beyanlar, siradakiler, kontroller, testler, eksikler, imzalar, ekipOnaylari] = await Promise.all([
             karar ? this.prisma.evidence.findMany({ where: { kaynakTuru: AKSIYON_KANITI, dogrulandiMi: false, gecersizMi: false, yukleyenId: { not: id } } }) : [],
             yetkiliMi(user, 'CONTROL:TEST_APPROVE') ? this.prisma.controlTest.findMany({ where: { status: TEST.ONAYDA, testerId: { not: id } }, include: { control: kontrol } }) : [],
             yetkiliMi(user, 'CONTROL:ASSESSMENT_REVIEW') ? this.prisma.controlAssessment.findMany({ where: { status: DEGERLENDIRME.YANITLANDI } }) : [],
-            karar ? this.prisma.controlDeficiency.findMany({ where: { OR: [{ status: { in: [EKSIKLIK.YANITLANDI, EKSIKLIK.UST_YONETIMDE] } }, { status: EKSIKLIK.TASLAK, createdById: { not: id } }] } }) : [],
+            karar ? this.prisma.controlDeficiency.findMany({ where: { OR: [{ status: { in: [EKSIKLIK.YANITLANDI, EKSIKLIK.UST_YONETIMDE] } }, { status: EKSIKLIK.TASLAK, createdById: { not: id } }, { ...GECIKME.YANIT(), id: { notIn: kabulIstenen } }] } }) : [],
             this.prisma.controlItem.findMany({ where: { OR: [{ creatorId: id }, { ownerId: id }] }, orderBy: { code: 'asc' }, take: EN_COK }),
             this.prisma.controlTest.findMany({ where: { testerId: id }, include: { control: kontrol }, orderBy: { testDate: 'desc' }, take: EN_COK }),
             this.prisma.controlDeficiency.findMany({ where: { createdById: id }, include: { aksiyonlar: { select: { durum: true, terminTarihi: true } } }, orderBy: { created_at: 'desc' }, take: EN_COK }),

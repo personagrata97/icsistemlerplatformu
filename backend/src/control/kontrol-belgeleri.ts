@@ -22,7 +22,7 @@ import { EKSIKLIK, EKSIKLIK_ACIK, EKSIKLIK_ADI } from './eksiklik-akisi';
 import { AKTIF, RISKLER, SONUC_ADI, TEST_TURU_ADI } from './kontrol';
 import { RISK_KABULU } from '../risk-kabulu/risk-kabulu-akisi';
 import { TEST } from './test-akisi';
-import { tarihYaz } from '../common/tarih';
+import { donemYaz, tarihYaz } from '../common/tarih';
 
 type Bicim = 'pdf' | 'docx';
 export class KontrolBelgesiDto {
@@ -136,7 +136,7 @@ export class KontrolBelgeleriService implements OnApplicationBootstrap {
 
     private async taslak({ baslik, no, bas, son, ozet, hazirlayan, taslak }: { baslik: string; no?: string; bas?: string; son?: string; ozet?: string; hazirlayan?: string; taslak: boolean }) {
         const birim = await belgedekiBirim(this.prisma, 'control');
-        const donem = [tarihYaz(bas), tarihYaz(son)].filter(Boolean).join(' - ') || null;
+        const donem = bas && son ? donemYaz(bas, son) : null;
         const ayar = {
             ad: baslik, kayit: [no, donem].filter(Boolean).join(' · ') || undefined, birim, hazirlayan, filigran: taslak && 'TASLAK' as const,
             kapak: { konu: baslik, baslik: donem ?? 'İç Kontrol Raporu', no, bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', tarihYaz(new Date())]] as [string, string | null | undefined][] },

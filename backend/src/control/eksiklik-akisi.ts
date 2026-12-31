@@ -1,5 +1,6 @@
 import { AkisIslemi, akisKur } from '../common/akis';
 import { GORUS, KISMI_NOT, yanitSahibiEngeli } from '../common/birim-gorusu';
+import { tarihYaz } from '../common/tarih';
 import type { EkDurum } from '../common/akis-ayari/tanim';
 import { RISK_KABULU_BEKLIYOR } from '../risk-kabulu/risk-kabulu-akisi';
 
@@ -27,6 +28,8 @@ export interface EksiklikBaglami {
     tamamlananAksiyon: number;
     /** Üst yönetim kararı girilmiş */
     kararVar: boolean;
+    /** Birimden yanıt bekleniyorsa ve süresi dolmadıysa son yanıt günü */
+    yanitBekleniyor?: Date | null;
     /** Birimin istediği risk kabulü sonuçlanmadı */
     bekleyenKabul?: boolean;
 }
@@ -37,7 +40,7 @@ const katilmadi = (b: EksiklikBaglami) => b.gorus !== null && b.gorus !== 'KATIL
 
 /**
  * Eksiklik akışı: Taslak → Birim Yanıtı Bekleniyor → Birim Yanıtladı → Aksiyon Sürüyor → Kapandı.
- * Birimle uzlaşılamazsa karar üst yönetimindir. Birimin yanıtı ve aksiyonları yalnızca birim ekranından gelir.
+ * Birimle uzlaşılamazsa ya da birim süresinde yanıt vermezse karar üst yönetimindir. Birimin yanıtı ve aksiyonları yalnızca birim ekranından gelir.
  */
 export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBaglami, null, 'FORM' | 'GONDER' | 'KARAR' | 'AKSIYON' | 'SURE'>> = {
     SIL: { ad: 'Sil', kayit: 'Eksiklik silindi', kaynak: [TASLAK], yetki: ['CONTROL:CREATE'], gorunum: 'kaldirma', not: { etiket: 'Silme gerekçesi', zorunlu: true, enAz: 10 } },
@@ -59,8 +62,10 @@ export const EKSIKLIK_ISLEMLERI: Record<EksiklikIslemi, AkisIslemi<EksiklikBagla
         ad: 'Yanıtı İade Et', kayit: 'Birim yanıtı iade edildi', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil', not: { etiket: 'İade gerekçesi', zorunlu: true, enAz: 10 }, engel: yanitEngeli,
     },
     UST_YONETIME_SUN: {
-        ad: 'Üst Yönetime Sun', kayit: 'Eksiklik üst yönetime sunuldu', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil',
-        not: { etiket: 'İç Kontrolün görüşü', zorunlu: true, enAz: 10 }, kosul: katilmadi, engel: yanitEngeli,
+        ad: 'Üst Yönetime Sun', kayit: 'Eksiklik üst yönetime sunuldu', kaynak: [BIRIMDE, YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'ikincil',
+        not: { etiket: 'İç Kontrolün görüşü', zorunlu: true, enAz: 10 }, kosul: b => b.durum === BIRIMDE || katilmadi(b), engel: yanitEngeli,
+        // Birim yanıt vermezse kayıt birimde kalmaz, süresi dolunca üst yönetime sunulur.
+        bekle: b => (b.durum === BIRIMDE && b.yanitBekleniyor ? `Birimin yanıt süresi ${tarihYaz(b.yanitBekleniyor)} tarihinde doluyor.` : null),
     },
     PLANI_KABUL_ET: {
         ad: 'Planı Kabul Et', kayit: 'Aksiyon planı kabul edildi', kaynak: [YANITLANDI], yetki: ['CONTROL:DEFICIENCY_DECIDE'], gorunum: 'birincil', kosul: b => b.gorus !== 'KATILMIYOR',

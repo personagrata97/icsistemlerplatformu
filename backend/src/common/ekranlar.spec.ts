@@ -69,6 +69,13 @@ describe('Ekran adları', () => {
             expect(birimimiz('risk', yetkileri('RISK:VIEW'))).toEqual([]);
         });
 
+        it('yalnızca etik bildirimleri gören kişiye Çalışma Alanım değil Bilgilerim açılır', () => {
+            const sayfalari = (...y: string[]) => gorunenMenu('audit', yetkileri(...y)).flatMap(g => g.ogeler.map(o => o.href));
+            expect(sayfalari('ETHICS:VIEW_ALL')).toEqual(['/audit/ethics', '/audit/my-info']);
+            expect(sayfalari('ETHICS:VIEW_ASSIGNED', 'AUDIT:VIEW')).toContain('/audit/profile');
+            expect(sayfalari('ETHICS:VIEW_ASSIGNED', 'AUDIT:VIEW')).not.toContain('/audit/my-info');
+        });
+
         it('bildirimdeki bağlantı herkeste kendi ekranına gider', () => {
             expect(birimKoku(birim)).toBe('/portal');
             expect(birimAdresi('/portal/TEFTIS/f1', birim)).toBeNull();

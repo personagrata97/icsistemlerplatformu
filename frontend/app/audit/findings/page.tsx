@@ -11,6 +11,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 import { auditApi, Finding } from '@/lib/audit-api';
@@ -91,17 +92,10 @@ function FindingsPageInner() {
 
     const canCreate = yetkili('AUDIT:CREATE');
 
-    const disaAktar = async () => {
-        try {
-            const { items } = await liste.tumunuOku();
-            auditApi.exportToExcel(items.map(f => ({
-                    'Bulgu No': f.code, 'Bulgu Başlığı': f.title, Denetim: f.audit?.title ?? '', Birim: f.department ?? '', Risk: f.riskLevel, Durum: f.status,
-                    'Termin Tarihi': f.dueDate ? formatDate(f.dueDate) : '', 'Sorumlu Müfettiş': f.assignedUser?.displayName ?? '',
-            })), 'Bulgular');
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Liste indirilemedi.'), 'error');
-        }
-    };
+    const disaAktar = useDisaAktar('Bulgular', liste.tumunuOku, f => ({
+            'Bulgu No': f.code, 'Bulgu Başlığı': f.title, Denetim: f.audit?.title ?? '', Birim: f.department ?? '', Risk: f.riskLevel, Durum: f.status,
+            'Termin Tarihi': f.dueDate ? formatDate(f.dueDate) : '', 'Sorumlu Müfettiş': f.assignedUser?.displayName ?? '',
+    }));
 
     const riskKarti = (risk: 'Kritik' | 'Yüksek') => <StatCard title={risk} value={ozet?.risk[risk] ?? 0} risk={risk} {...liste.kart('riskSeviyesi', [risk])} />;
     if (!user) return null;

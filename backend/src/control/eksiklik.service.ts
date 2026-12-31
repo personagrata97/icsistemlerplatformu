@@ -1,3 +1,4 @@
+import { kalanGun } from '../common/is-gunu';
 import { ekDurumu } from '../common/akis-ayari/ek-durum';
 import { akisBagla, akisIlerledi } from '../common/akis-ayari/ilerleme';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
@@ -112,6 +113,7 @@ export class EksiklikService implements OnModuleInit {
             durum: e.status, ek: await ekDurumu(this.prisma, 'KONTROL_EKSIKLIGI', e), acanId: e.createdById, gorus: e.unitResponse, yanitlayanId: e.unitResponseById,
             baskaYetkili: (await this.prisma.user.count({ where: { AND: [etkinYetkili('CONTROL:DEFICIENCY_DECIDE'), { id: { not: e.createdById } }] } })) > 0,
             bitmemisAksiyon: e.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).length, tamamlananAksiyon: e.aksiyonlar.filter(a => a.durum === AKSIYON.TAMAMLANDI).length, kararVar: !!e.kararTarihi,
+            yanitBekleniyor: e.status === EKSIKLIK.BIRIMDE && e.replyDeadline && kalanGun(e.replyDeadline) >= 0 ? e.replyDeadline : null,
             bekleyenKabul: (await this.prisma.riskKabulu.count({ where: { kaynak: 'KONTROL', kayitId: e.id, durum: { in: TALEP_SURUYOR } } })) > 0,
         };
     }
@@ -175,8 +177,9 @@ export class EksiklikService implements OnModuleInit {
             await this.yaz(e, ad, { status: EKSIKLIK.BIRIMDE, returnReason: metin }, `Gerekçe: ${metin}`);
             await this.birime(e, { title: 'Yanıtınız iade edildi', description: `${konu}. Gerekçe: ${metin}`, type: 'warning' });
         } else if (ad === 'UST_YONETIME_SUN') {
-            await this.yaz(e, ad, { status: EKSIKLIK.UST_YONETIMDE }, `İç Kontrolün görüşü: ${metin}`);
-            await this.birime(e, { title: 'Eksiklik üst yönetime sunuldu', description: konu, type: 'info' });
+            const yanitsiz = e.status === EKSIKLIK.BIRIMDE ? 'Birim süresinde yanıt vermedi. ' : '';
+            await this.yaz(e, ad, { status: EKSIKLIK.UST_YONETIMDE, yanitDegerlendirmesi: metin }, `${yanitsiz}İç Kontrolün görüşü: ${metin}`);
+            await this.birime(e, { title: 'Eksiklik üst yönetime sunuldu', description: yanitsiz ? `${konu}. Yanıt süresi doldu.` : konu, type: 'info' });
         } else if (ad === 'PLANI_KABUL_ET') {
             await this.yaz(e, ad, { status: EKSIKLIK.AKSIYONDA, ...(e.unitResponse === GORUS.KISMEN && { yanitDegerlendirmesi: metin }) }, metin ? `Değerlendirme: ${metin}` : undefined);
             await this.birime(e, { title: 'Aksiyon planınız kabul edildi', description: metin ? `${konu}. ${metin}` : konu, type: 'success' });
@@ -185,7 +188,7 @@ export class EksiklikService implements OnModuleInit {
             await this.aksiyonlariKapat(id);
             await this.birime(e, { title: 'Eksiklik geri çekildi', description: `${konu}. Gerekçe: ${metin}`, type: 'info' });
         } else if (ad === 'DUZELTMEYE_AL') {
-            await this.yaz(e, ad, { status: EKSIKLIK.TASLAK, sentToUnitAt: null, replyDeadline: null }, `Gerekçe: ${metin}`);
+            await this.yaz(e, ad, { status: EKSIKLIK.TASLAK, sentToUnitAt: null, replyDeadline: null, yanitDegerlendirmesi: null }, `Gerekçe: ${metin}`);
             await this.birime(e, { title: 'Eksiklik düzeltilmek üzere geri alındı', description: `${konu}. Düzeltildikten sonra yeniden gönderilecek.`, type: 'info' });
         } else if (ad === 'YENIDEN_AC') {
             // Risk kabulüyle kapanan eksiklikte birim yeniden plan girer, ötekilerde aksiyonlar yeniden izlenir.

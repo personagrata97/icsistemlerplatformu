@@ -14,7 +14,7 @@ export class BekleyenKayitlar {
     ekle(data: KayitVerisi, genel: boolean, bagli: string[] = []): boolean {
         if (!this.acik) return false;
         const es = genel || data.kind === 'view' ? null : this.degisikligi(data);
-        if (es) Object.assign(es, { genel: false, data: { ...es.data, ...data, date: es.data.date, auditId: data.auditId ?? es.data.auditId, changeData: birlestir(es.data.changeData, data.changeData) } });
+        if (es) Object.assign(es, { genel: false, data: { ...es.data, ...data, date: es.data.date, auditId: data.auditId ?? es.data.auditId, moduller: data.moduller ?? es.data.moduller, changeData: birlestir(es.data.changeData, data.changeData) } });
         else this.liste.push({ data, bagli, genel });
         return true;
     }

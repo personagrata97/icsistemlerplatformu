@@ -234,7 +234,7 @@ export class EkipService {
         const u = await this.prisma.user.create({
             data: { ...this.alanlar(dto), username, department: (await modulBirimi(this.prisma, modul.toLowerCase() as ModulKodu)) ?? yonetici.department, isAdUser: true, ...gecici?.alanlar, roles: { create: { roleId: role.id } } }, select: { id: true },
         });
-        await this.kayitlar.createLog({ action: 'Personel eklendi', details: `${ad}: ${dto.displayName} (${username}), ${role.name} rolüyle eklendi.`, targetType: 'Staff', targetId: u.id });
+        await this.kayitlar.createLog({ action: 'Personel eklendi', details: `${ad}: ${dto.displayName} (${username}), ${role.name} rolüyle eklendi.`, targetType: 'Staff', targetId: u.id, moduller: modul.toLowerCase() });
         return { ...u, geciciSifre: gecici?.sifre ?? null };
     }
 
@@ -244,7 +244,7 @@ export class EkipService {
         // Rol verilemiyorsa bilgiler de yazılmaz.
         if (dto.rol) await this.rolDegistir(modul, u, dto.rol, yoneticiId);
         await this.prisma.user.update({ where: { id }, data: this.alanlar(dto), select: { id: true } });
-        await this.kayitlar.createLog({ action: 'Personel bilgisi değiştirildi', details: `${EKIPLER[modul].ad}: ${dto.displayName}.`, targetType: 'Staff', targetId: id });
+        await this.kayitlar.createLog({ action: 'Personel bilgisi değiştirildi', details: `${EKIPLER[modul].ad}: ${dto.displayName}.`, targetType: 'Staff', targetId: id, moduller: modul.toLowerCase() });
         return { id };
     }
 
@@ -259,7 +259,7 @@ export class EkipService {
             this.prisma.userRole.deleteMany({ where: { userId: u.id, role: { code: { in: EKIPLER[modul].roller } } } }),
             this.prisma.userRole.create({ data: { userId: u.id, roleId: rol.id } }),
         ]);
-        await this.kayitlar.createLog({ action: 'Personelin rolü değiştirildi', details: `${u.displayName}: ${mevcut.map(r => r.role.name).join(', ')} yerine ${rol.name}.`, targetType: 'Staff', targetId: u.id });
+        await this.kayitlar.createLog({ action: 'Personelin rolü değiştirildi', details: `${u.displayName}: ${mevcut.map(r => r.role.name).join(', ')} yerine ${rol.name}.`, targetType: 'Staff', targetId: u.id, moduller: modul.toLowerCase() });
     }
 
     async durumDegistir(modul: EkipModulu, id: string, { aktif, gerekce }: EkipDurumuDto, yoneticiId: string) {
@@ -269,7 +269,7 @@ export class EkipService {
         if (aktif && this.ldap.etkin && u.isAdUser) await this.ldap.hesapAcikOlmali(u.username);
         if (!aktif && !gerekce?.trim()) throw new BadRequestException('Pasife alma gerekçesini yazın.');
         await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : bugunYaz(), separationReason: aktif ? null : gerekce!.trim() }, select: { id: true } });
-        await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id });
+        await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id, moduller: modul.toLowerCase() });
         if (!aktif) {
             await this.hesaplar.oturumlariKapat(id);
             await devirBildir(this.bildirimler, { id, ad: u.displayName }, await acikIsler(this.prisma, id));

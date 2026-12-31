@@ -155,7 +155,7 @@ export class QualityController {
     }
 
     @Get('auto-metrics')
-    @RequirePermissions('AUDIT:QUALITY_MANAGE')
+    @RequirePermissions('AUDIT:QUALITY_MANAGE', 'AUDIT:FINDING_SUPERVISE')
     calculateAutoMetrics() {
         return this.qualityService.calculateAutoMetrics();
     }

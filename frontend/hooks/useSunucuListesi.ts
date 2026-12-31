@@ -19,6 +19,8 @@ interface Ayar<K extends Alan> {
     hata: string;
 }
 
+/** Sunucunun bir istekte verdiği en çok kayıt */
+const EN_COK = 1000;
 const ayni = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
 /** Aranması, süzülmesi, sıralanması ve sayfalanması sunucuda yapılan liste. */
@@ -81,7 +83,17 @@ export default function useSunucuListesi<T, K extends Alan>(oku: (istek: ListeIs
     return {
         cubuk, veri, yenile, arama, setArama, suzgec, suz, temizle, suzulu,
         /** Ekrandaki arama, süzgeç ve sıralamayla bütün kayıtlar; dışa aktarma bunu kullanır */
-        tumunuOku: () => oku({ page: 1, pageSize: 1000, ara: aranan, sortBy: sira.sutun, sortDir: sira.yon, suzgec, tarih: aralik }),
+        tumunuOku: async () => {
+            const sayfaOku = (page: number) => oku({ page, pageSize: EN_COK, ara: aranan, sortBy: sira.sutun, sortDir: sira.yon, suzgec, tarih: aralik });
+            const ilk = await sayfaOku(1), { items, total = 0 } = ilk as { items?: unknown[]; total?: number };
+            if (!items || total <= items.length) return ilk;
+            for (let p = 2; items.length < total; p++) {
+                const { items: yeni = [] } = await sayfaOku(p) as { items?: unknown[] };
+                if (!yeni.length) break;
+                items.push(...yeni);
+            }
+            return ilk;
+        },
         sorgu: { ara: aranan, sortBy: sira.sutun, sortDir: sira.yon, suzgec, tarih: aralik }, tarihSec,
         /** Üstteki sayı kartı: tıklanınca listeyi süzer, yeniden tıklanınca süzgeci kaldırır */
         kart: (alan: K, secim: string[]) => ({ active: ayni(suzgec[alan], secim), onClick: () => suz(alan, ayni(suzgec[alan], secim) ? [] : secim) }),

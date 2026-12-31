@@ -41,9 +41,11 @@ describe('AuditLogService', () => {
 
         it('risk kayıtları istendiğinde başka modülün kayıt türü sorgulanmaz', async () => {
             const { sorgu } = await kosul('risk');
-            const turler = sorgu.where.AND[0].targetType.in;
-            expect(turler).toContain('RiskLimit');
-            expect(turler).not.toContain('Finding');
+            const [kendi, ortak] = sorgu.where.AND[0].OR;
+            expect(kendi.targetType.in).toContain('RiskLimit');
+            expect([...kendi.targetType.in, ...ortak.targetType.in]).not.toContain('Finding');
+            expect(kendi.targetType.in).not.toContain('AiDocument');
+            expect(ortak).toMatchObject({ targetType: { in: expect.arrayContaining(['AiDocument', 'UserTraining', 'AuditTimesheet']) }, moduller: { contains: 'risk' } });
         });
 
         it('süzgeç modül koşulunu genişletmez, ona eklenir', async () => {

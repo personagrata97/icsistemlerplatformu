@@ -3,7 +3,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { AsyncLocalStorage } from 'async_hooks';
 import { istekBaglami } from './request-context';
 import { degisenAlanlar, degisiklikMetni, kayitAdi, kayitIcerigi, verilenDegisiklik } from './logs/change-diff';
-import { islemTuru, KAYDI_TUTULMAYANLAR, kayitTuruAdi } from './logs/log-catalog';
+import { kaydinModulleri } from './logs/kayit-modulleri';
+import { islemTuru, KAYDI_TUTULMAYANLAR, kayitTuruAdi, ortakTur } from './logs/log-catalog';
 import { kayitOzeti, ZINCIR_BASI } from './logs/log-chain';
 import type { KayitVerisi } from './logs/bekleyen-kayitlar';
 import { dosyayaYaz } from './logs/log-file';
@@ -71,6 +72,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
             const ham = params.args.data as KayitVerisi, data = this.kaydiHazirla(ham);
             const acik = this.acikIslem.getStore();
+            if (ortakTur(data.targetType)) data.moduller = ham.moduller ?? await kaydinModulleri(acik?.tx ?? this, data.targetType, data.targetId).catch(() => null);
             if (acik) {
                 acik.bekleyenler.push({ ...data, bagli: ham.bagli });
                 return data;
@@ -91,6 +93,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             try {
                 const kayit = this.degisiklikKaydi(params, once, sonuc);
                 if (kayit) kayit.auditId ??= await this.bulgununDenetimi(once?.findingId ?? sonuc?.findingId);
+                if (kayit?.targetId) kayit.moduller = await kaydinModulleri(this.acikIslem.getStore()?.tx ?? this, params.model, kayit.targetId, Array.isArray(once) ? once[0] : once ?? sonuc);
                 if (kayit) await this.auditLog.create({ data: kayit });
             } catch (e) {
                 this.logger.error('Değişiklik kaydı yazılamadı:', e);

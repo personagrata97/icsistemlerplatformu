@@ -76,7 +76,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
                 <StatCard title="Toplam Personel" value={ekip.length} icon={Users} {...liste.kart('durum', [])} />
                 <StatCard title="Aktif Personel" value={say(true)} icon={UserCheck} tone="success" {...liste.kart('durum', ['Aktif'])} />
                 <StatCard title="Pasif Personel" value={say(false)} icon={UserMinus} tone="neutral" {...liste.kart('durum', ['Pasif'])} />
-                <StatCard title="Sertifikalı Personel" value={liste.say('sertifika', sertifikalar)} icon={Award} infoTooltip="En az bir mesleki sertifikası olan personel" {...liste.kart('sertifika', sertifikalar)} />
+                <StatCard title="Sertifikalı Personel" value={liste.say('sertifika', sertifikalar)} icon={Award} infoTooltip="En az bir mesleki sertifikası olan personel" {...liste.kart('sertifika', sertifikalar.length ? sertifikalar : ['-'])} />
             </div>
 
             <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Yeni Personel" addYetki={yonetim} onAddClick={() => setDuzenlenen('yeni')} />

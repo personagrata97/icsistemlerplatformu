@@ -60,10 +60,16 @@ describe('Kontrol eksikliği', () => {
         expect(eksiklikAkisi.engel('BIRIME_GONDER', b({ acanId: 'yonetici', baskaYetkili: false }), yonetici, null)).toBeNull();
     });
     it('birim yanıtlamadan düzeltmeye alınır, yanıtladıktan sonra yanıt iade edilir', () => {
-        expect(sunulan({ durum: EKSIKLIK.BIRIMDE })).toEqual(['GERI_CEK', 'DUZELTMEYE_AL', 'SURE_DEGISTIR']);
-        expect(sunulan({ durum: EKSIKLIK.BIRIMDE, gorus: 'KATILIYOR' })).toEqual(['GERI_CEK', 'SURE_DEGISTIR']);
+        expect(sunulan({ durum: EKSIKLIK.BIRIMDE })).toEqual(['GERI_CEK', 'DUZELTMEYE_AL', 'SURE_DEGISTIR', 'UST_YONETIME_SUN']);
+        expect(sunulan({ durum: EKSIKLIK.BIRIMDE, gorus: 'KATILIYOR' })).toEqual(['GERI_CEK', 'SURE_DEGISTIR', 'UST_YONETIME_SUN']);
         expect(sunulan({ durum: EKSIKLIK.YANITLANDI, gorus: 'KATILMIYOR' })).toEqual(['GERI_CEK', 'YANITI_IADE_ET', 'UST_YONETIME_SUN']);
         expect(sunulan({ durum: EKSIKLIK.YANITLANDI, gorus: 'KATILIYOR', bitmemisAksiyon: 1 })).toEqual(['GERI_CEK', 'YANITI_IADE_ET', 'PLANI_KABUL_ET']);
+    });
+    it('birim yanıt vermezse eksiklik ancak süresi dolunca üst yönetime sunulur', () => {
+        const sun = (ek: Partial<EksiklikBaglami>) => eksiklikAkisi.denetle('UST_YONETIME_SUN', b({ durum: EKSIKLIK.BIRIMDE, ...ek }), yonetici, null, GEREKCE, 'Eksiklik');
+        expect(() => sun({ yanitBekleniyor: new Date('2027-01-06') })).toThrow('06.01.2027 tarihinde doluyor');
+        expect(sun({ yanitBekleniyor: null })).toBe(GEREKCE);
+        expect(() => sun({ bekleyenKabul: true })).toThrow();
     });
     it('aksiyonlar tamamlanmadan kapanmaz; kapanan eksiklik gerekçeyle yeniden açılır', () => {
         expect(() => eksiklikAkisi.denetle('KAPAT', b({ durum: EKSIKLIK.AKSIYONDA, bitmemisAksiyon: 2 }), yonetici, null, GEREKCE, 'Eksiklik')).toThrow('2 aksiyonun');

@@ -10,8 +10,10 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler, type Alan } from '@/lib/alanlar';
+import { formatDate } from '@/lib/format-utils';
 import { AKSIYON_DURUMU, type Aksiyon, type AksiyonListesi, type AksiyonSuzgeci } from '@/lib/aksiyon';
 
 const SUZGECLER = [
@@ -41,6 +43,10 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
     const ozet = veri?.ozet;
     const secili = veri?.items.find(a => a.id === seciliId);
 
+    const disaAktar = useDisaAktar('Aksiyonlar', liste.tumunuOku, a => ({
+        [kayit(a).tur]: kayit(a).ad, Birim: kayit(a).birim, Aksiyon: a.aksiyonTanimi, Sorumlu: a.sorumlu, Termin: formatDate(a.terminTarihi), Durum: AKSIYON_DURUMU[a.durum] ?? a.durum, 'Tamamlanma Tarihi': formatDate(a.tamamlanmaTarihi),
+    }));
+
     return (
         <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -50,7 +56,7 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
                 <StatCard title="Tamamlananlar" value={ozet?.tamamlanan ?? '-'} icon={CheckCircle2} tone="success" infoTooltip="Belgesi kabul edilmiş ya da yerinde doğrulanmış aksiyonlar" {...liste.kart('durum', ['TAMAMLANDI'])} />
             </div>
 
-            <PageToolbar cubuk={liste.cubuk} />
+            <PageToolbar cubuk={liste.cubuk} showExportButton onExportClick={disaAktar} />
 
             <DataTable<T>
                 data={veri?.items ?? []}

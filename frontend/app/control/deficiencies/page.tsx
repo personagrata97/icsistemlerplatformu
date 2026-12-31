@@ -12,6 +12,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { gunu, RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 import { AKSIYON_BITTI } from '@/lib/aksiyon';
@@ -67,6 +68,13 @@ function Eksiklikler() {
             setBekliyor(false);
         }
     };
+    const disaAktar = useDisaAktar('Kontrol Eksiklikleri', liste.tumunuOku, e => {
+        const s = siradakiTarih(e);
+        return {
+            'Eksiklik No': e.code, Eksiklik: e.title, Tespit: e.description, 'Kök Neden': e.rootCause, Öneri: e.recommendation, 'Kontrol Kodu': e.control.code, Kontrol: e.control.title, 'Risk Seviyesi': e.severity, Birim: e.responsibleUnit,
+            'Birime Gönderildi': formatDate(e.sentToUnitAt), 'Beklenen Tarih': s ? `${formatDate(s.tarih)} (${s.ad})` : '-', Durum: EKSIKLIK_ADI[e.status],
+        };
+    });
     const bugun = gunu(new Date());
 
     return (
@@ -79,7 +87,7 @@ function Eksiklikler() {
                 <StatCard title="Geciken" value={ozet?.geciken ?? '-'} icon={AlertTriangle} tone="danger" infoTooltip="Yanıt süresi ya da aksiyon termini geçen eksiklikler" {...liste.kart('gecikme', ['YANIT', 'AKSIYON'])} />
             </div>
 
-            <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Yeni Eksiklik" addYetki="CONTROL:CREATE" onAddClick={() => setYeni(true)} />
+            <PageToolbar cubuk={liste.cubuk} showExportButton onExportClick={disaAktar} showAddButton addButtonText="Yeni Eksiklik" addYetki="CONTROL:CREATE" onAddClick={() => setYeni(true)} />
 
             <DataTable<Eksiklik>
                 data={veri?.items ?? []} rowKey="id" onRowClick={ac}

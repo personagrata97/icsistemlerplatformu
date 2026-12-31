@@ -27,7 +27,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT veya SANCTION:CASE_WORK |  |
 | DELETE /leaves/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
-| DELETE /listeler/secenek/:id | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
+| DELETE /listeler/secenek/:id | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
 | DELETE /organization/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /ozluk/:kisi/:tur/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
@@ -129,7 +129,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/quality/annual-assurance | AUDIT:VIEW |  |
 | GET /audit/quality/assessments | AUDIT:VIEW |  |
 | GET /audit/quality/assessments/:id | AUDIT:VIEW |  |
-| GET /audit/quality/auto-metrics | AUDIT:QUALITY_MANAGE |  |
+| GET /audit/quality/auto-metrics | AUDIT:QUALITY_MANAGE veya AUDIT:FINDING_SUPERVISE |  |
 | GET /audit/quality/checklist-templates | AUDIT:VIEW |  |
 | GET /audit/quality/metrics | AUDIT:VIEW |  |
 | GET /audit/quality/metrics/:id | AUDIT:VIEW |  |
@@ -176,9 +176,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /ekip/:modul/takvim | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /ekip/:modul/yetkinlikler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /eposta/baglanti | ADMIN:PARAM_EDIT |  |
-| GET /eposta/giden | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
-| GET /eposta/metinler | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
-| GET /eposta/metinler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
+| GET /eposta/giden | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
+| GET /eposta/metinler | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
+| GET /eposta/metinler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
 | GET /governance/config | Oturum yeterli | Evet |
 | GET /governance/versions | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | GET /governance/versions/:id | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
@@ -196,14 +196,14 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /leaves/team | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /leaves/team/:id/impact | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | GET /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
-| GET /listeler | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
-| GET /listeler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
+| GET /listeler | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| GET /listeler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
 | GET /listeler/secenekler | Oturum yeterli |  |
 | GET /logs | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /notifications | Oturum yeterli | Evet |
 | GET /notifications/unread-count | Oturum yeterli | Evet |
-| GET /numaralar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
+| GET /numaralar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya SANCTION:PARAM_EDIT |  |
 | GET /organization/kisiler | ADMIN:ORG_MANAGE |  |
 | GET /organization/titles | Oturum yeterli |  |
 | GET /organization/titles/yonetim | ADMIN:ORG_MANAGE |  |
@@ -413,8 +413,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ekip/:modul/egitimler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /ekip/:modul/egitimler/cakismalar | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /eposta/dene | ADMIN:PARAM_EDIT |  |
-| POST /eposta/giden/:id/yeniden | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
-| POST /eposta/metinler/:kod/onizle | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
+| POST /eposta/giden/:id/yeniden | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
+| POST /eposta/metinler/:kod/onizle | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
 | POST /governance/config | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | POST /governance/config/onizle | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | POST /governance/gorsel/:tur | ADMIN:PARAM_EDIT |  |
@@ -433,10 +433,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /leaves | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
-| POST /listeler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
-| POST /listeler/bagla | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
-| POST /listeler/secenek/:id/durum | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
-| POST /listeler/secenek/:id/sira | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
+| POST /listeler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| POST /listeler/bagla | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| POST /listeler/secenek/:id/durum | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| POST /listeler/secenek/:id/sira | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
 | POST /logs/aktarim | Oturum yeterli | Evet |
 | POST /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | POST /organization | ADMIN:ORG_MANAGE |  |
@@ -554,11 +554,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /ekip/:modul/:id/yetkinlikler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/egitimler/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /ekip/:modul/egitimler/:id/katilim | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
-| PUT /eposta/metinler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
+| PUT /eposta/metinler/:kod | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya RISK:STAFF_MANAGE |  |
 | PUT /leaves/team/:id | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /leaves/team/:id/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
-| PUT /listeler/secenek/:id | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
-| PUT /numaralar/:anahtar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya SANCTION:PARAM_EDIT veya ETHICS:ASSIGN |  |
+| PUT /listeler/secenek/:id | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN |  |
+| PUT /numaralar/:anahtar | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya CONTROL:STAFF_MANAGE veya ETHICS:ASSIGN veya SANCTION:PARAM_EDIT |  |
 | PUT /organization/:id | ADMIN:ORG_MANAGE |  |
 | PUT /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | PUT /ozluk/:kisi/deneyimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |

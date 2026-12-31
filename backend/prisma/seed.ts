@@ -153,7 +153,7 @@ async function main() {
             isActive: true,
             isAdUser: false,
             roles: {
-                create: [await rolId(ROL.IC_KONTROL_YONETICISI), await rolId(ROL.UYUM_GOREVLISI)],
+                create: await rolId(ROL.IC_KONTROL_YONETICISI),
             },
         },
     });

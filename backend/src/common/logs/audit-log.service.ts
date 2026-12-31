@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { buildPaginatedResponse, PaginationParams, parsePaginationParams } from '../pagination.util';
 import { kayitAdi } from './change-diff';
-import { GizliTur, icerigiGizli, ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler } from './log-catalog';
+import { GizliTur, icerigiGizli, ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler, modulKayitlari } from './log-catalog';
 import { DegisiklikSatiri, degisiklikSatirlari, kimlikleriTopla } from './log-view';
 import { aramaKosulu } from '../arama';
 
@@ -31,6 +31,8 @@ export interface YeniKayit {
     targetId?: string | null;
     auditId?: string | null;
     changeData?: any;
+    /** Birden çok modülün kullandığı türlerde kaydın ait olduğu modül. Verilmezse kaydın kendisinden bulunur. */
+    moduller?: string;
 }
 
 /** Kurum saatine göre verilen günün başlangıcı. */
@@ -50,10 +52,7 @@ export class AuditLogService {
     async getLogs(modul: KayitModulu, sorgu: KayitSorgusu = {}, gizliler: GizliTur[] = [], haric: string[] = []) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(sorgu);
         const turler = moduldekiTurler(modul, gizliler);
-        // Sözlükte olmayan eski kayıtlar kaybolmasın diye Ayarlar kayıtlarında gösterilir.
-        const turKosulu: Prisma.AuditLogWhereInput = modul === 'settings'
-            ? { OR: [{ targetType: { in: turler } }, { targetType: { notIn: Object.keys(KAYIT_TURLERI) } }] }
-            : { targetType: { in: turler } };
+        const turKosulu = modulKayitlari(modul, gizliler);
         const goruntuleme = sorgu.grup === 'goruntuleme';
         const ekler: Prisma.AuditLogWhereInput[] = [];
         if (haric.length) ekler.push({ OR: [{ targetId: null }, { targetId: { notIn: haric } }] });
@@ -156,6 +155,7 @@ export class AuditLogService {
                     targetId: kayit.targetId,
                     auditId: kayit.auditId ?? await this.denetimiBul(kayit.targetType, kayit.targetId),
                     changeData: kayit.changeData,
+                    moduller: kayit.moduller,
                 },
             });
         } catch (error) {
@@ -181,7 +181,7 @@ export class AuditLogService {
         // Eski kayıtların bir bölümünde ad yerine kullanıcı kimliği yazılıdır.
         const adlar = await this.adlariBul([...kayitlar.filter(k => !k.userId).map(k => k.user), ...kimlikleriTopla(kayitlar)]);
         const kayitAdlari = await this.kayitAdlari(kayitlar);
-        return kayitlar.map(({ hash: _h, previousHash: _p, changeData, ...k }) => ({
+        return kayitlar.map(({ hash: _h, previousHash: _p, moduller: _m, changeData, ...k }) => ({
             ...k,
             details: adresiCoz(k.details),
             user: adlar.get(k.user) || k.user,

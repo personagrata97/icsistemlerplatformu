@@ -895,6 +895,7 @@ model AuditLog {
   ipAddress    String?
   requestId    String? // Aynı istekte yazılan kayıtları birbirine bağlar
   device       String? // Tarayıcı ve işletim sistemi
+  moduller     String? // Birden çok modülün kullandığı türlerde kaydın ait olduğu modüller, virgülle
   previousHash String?
   hash         String?
 

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { YetkiKodu } from '../../auth/permission-catalog';
 
 /**
@@ -20,8 +21,11 @@ export const MODUL_YETKISI: Record<KayitModulu, YetkiKodu> = {
 };
 
 const h = (ad: string, ...moduller: Sahip[]) => ({ ad, moduller });
+export const BIRIM_ORTAK_MODULLERI: KayitModulu[] = ['audit', 'control', 'risk', 'sanction'];
+/** Bütün modüllerin kullandığı tür: her kayıt yalnızca ait olduğu modülde görünür (kaydinModulleri). */
+const ortak = (ad: string) => ({ ad, moduller: BIRIM_ORTAK_MODULLERI as Sahip[], ortak: true });
 
-export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = {
+export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[]; ortak?: boolean }> = {
     // Teftiş
     Audit: h('Denetim', 'audit'),
     AuditPlan: h('Denetim planı', 'audit'),
@@ -58,22 +62,22 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     QualityAssessment: h('Kalite değerlendirmesi', 'audit'),
     QualityAction: h('Kalite aksiyonu', 'audit'),
     IndependenceDeclaration: h('Bağımsızlık beyanı', 'audit'),
-    AuditTimesheet: h('Efor kaydı', 'audit', 'control'),
+    AuditTimesheet: ortak('Efor kaydı'),
     Report: h('Rapor', 'audit'),
     GeneratedReport: h('Rapor', 'audit'),
-    Staff: h('Personel', 'audit'),
+    Staff: ortak('Personel'),
     CompanyDocument: h('Kurum içi mevzuat', 'audit'),
     DocumentReference: h('Bulgu dayanağı', 'audit'),
-    // Personel kayıtları teftiş ekibi ekranından ve kişisel profilden yönetilir
-    UserLeave: h('Personel izni', 'settings'),
-    UserTraining: h('Personel eğitimi', 'audit'),
-    TrainingBatch: h('Toplu eğitim kaydı', 'audit'),
-    UserPromotion: h('Personel terfisi', 'audit'),
-    UserExperience: h('Personel deneyimi', 'audit'),
-    UserEducation: h('Personel öğrenimi', 'audit'),
-    UserCertificate: h('Personel sertifikası', 'audit'),
-    // Bilgi bankası bütün modüllerde ortaktır
-    AiDocument: h('Bilgi bankası belgesi', 'audit', 'control', 'risk', 'sanction'),
+    // Personel kayıtları kişinin ekibinin modülünde görünür
+    UserLeave: ortak('Personel izni'),
+    UserTraining: ortak('Personel eğitimi'),
+    TrainingBatch: ortak('Toplu eğitim kaydı'),
+    UserPromotion: ortak('Personel terfisi'),
+    UserExperience: ortak('Personel deneyimi'),
+    UserEducation: ortak('Personel öğrenimi'),
+    UserCertificate: ortak('Personel sertifikası'),
+    // Belge, bilgi bankasındaki bölümünün modülünde görünür
+    AiDocument: ortak('Bilgi bankası belgesi'),
     // İç kontrol
     ControlItem: h('Kontrol', 'control'),
     ControlTest: h('Kontrol testi', 'control'),
@@ -94,7 +98,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     // Eski kayıtlar için; belgeler artık ortak kanıt tablosunda
     RiskActionEvidence: h('Risk aksiyonu kanıtı', 'risk'),
     LikiditePozisyonu: h('Likidite pozisyonu', 'risk'),
-    YetkinlikPuani: h('Yetkinlik puanı', 'audit', 'control'),
+    YetkinlikPuani: ortak('Yetkinlik puanı'),
     RiskBilanco: h('Bilanço', 'risk'),
     BalanceSheet: h('Bilanço', 'risk'), // eski kayıtlar için
     Senaryo: h('Risk senaryosu', 'risk'),
@@ -182,12 +186,25 @@ export const icerigiGizli = (model: string) => model.startsWith('Ethics') || mod
 
 export const kayitTuruAdi = (tur?: string | null) => KAYIT_TURLERI[tur || '']?.ad || 'Sistem';
 
+export const ortakTur = (tur?: string | null) => !!KAYIT_TURLERI[tur || '']?.ortak;
+
 /** Verilen modülün ekranında gösterilecek kayıt türleri. */
 export const moduldekiTurler = (modul: KayitModulu, gizliler: GizliTur[] = []) =>
     Object.keys(KAYIT_TURLERI).filter(t => {
         const sahipler = KAYIT_TURLERI[t].moduller;
         return sahipler.includes(modul) || gizliler.some(g => GIZLININ_MODULU[g] === modul && sahipler.includes(g));
     });
+
+/** Modülün işlem kayıtlarının koşulu. Hiçbir ekibe bağlanamayan ve sözlükte olmayan kayıtlar kaybolmasın diye Ayarlar'da görünür. */
+export const modulKayitlari = (modul: KayitModulu, gizliler: GizliTur[] = []): Prisma.AuditLogWhereInput => {
+    const turler = moduldekiTurler(modul, gizliler), ortaklar = Object.keys(KAYIT_TURLERI).filter(ortakTur);
+    return {
+        OR: [
+            { targetType: { in: turler.filter(t => !ortakTur(t)) } },
+            ...(modul === 'settings' ? [{ targetType: { in: ortaklar }, moduller: null }, { targetType: { notIn: Object.keys(KAYIT_TURLERI) } }] : [{ targetType: { in: ortaklar }, moduller: { contains: modul } }]),
+        ],
+    };
+};
 
 export const ISLEM_TURLERI = {
     create: 'Ekleme',

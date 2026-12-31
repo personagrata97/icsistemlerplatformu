@@ -23,6 +23,7 @@ export interface ZincirKaydi {
     ipAddress?: string | null;
     requestId?: string | null;
     device?: string | null;
+    moduller?: string | null;
 }
 
 export function kayitOzeti(oncekiOzet: string, k: ZincirKaydi): string {
@@ -31,6 +32,7 @@ export function kayitOzeti(oncekiOzet: string, k: ZincirKaydi): string {
         k.details ?? null, k.targetType ?? null, k.targetId ?? null, k.auditId ?? null, k.changeData ?? null, k.ipAddress ?? null,
         // Bu alanlar eklenmeden önce yazılan kayıtların özeti değişmesin diye yalnızca doluysa katılır.
         ...(k.requestId || k.device ? [k.requestId ?? null, k.device ?? null] : []),
+        ...(k.moduller ? [{ moduller: k.moduller }] : []),
     ]);
     return crypto.createHmac('sha256', gizliAnahtar('LOG_SIGNING_KEY')).update(icerik).digest('hex');
 }

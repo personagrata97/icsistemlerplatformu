@@ -10,6 +10,7 @@ import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import { useToast } from '@/components/Toast';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
@@ -45,17 +46,10 @@ export default function AuditsPage() {
             .catch(e => showToast(getUserErrorMessage(e, 'Personel listesi okunamadı.'), 'error'));
     }, [showToast]);
 
-    const disaAktar = async () => {
-        try {
-            const { items } = await liste.tumunuOku();
-            auditApi.exportToExcel(items.map((d: any) => ({
-                'Denetim No': getAuditCode(d), Başlık: d.title, Tür: d.type, Birim: d.department || '-', 'Planlanan Tarih': tarihAraligi(d),
-                'Gözetim Sorumlusu': d.supervisor || '-', 'Denetim Ekibi': d.team.map((u: any) => u.name).join(', ') || '-', İlerleme: `%${d.progress ?? 0}`, Durum: d.status,
-            })), 'Denetimler');
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Liste indirilemedi.'), 'error');
-        }
-    };
+    const disaAktar = useDisaAktar('Denetimler', liste.tumunuOku, (d: any) => ({
+        'Denetim No': getAuditCode(d), Başlık: d.title, Tür: d.type, Birim: d.department || '-', 'Planlanan Tarih': tarihAraligi(d),
+        'Gözetim Sorumlusu': d.supervisor || '-', 'Denetim Ekibi': d.team.map((u: any) => u.name).join(', ') || '-', İlerleme: `%${d.progress ?? 0}`, Durum: d.status,
+    }));
 
     const sayilar = liste.veri?.durumSayilari ?? {};
     const sayi = (...d: string[]) => d.reduce((t, x) => t + (sayilar[x] ?? 0), 0);

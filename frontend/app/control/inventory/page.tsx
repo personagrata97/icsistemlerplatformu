@@ -15,6 +15,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { gunu, secenekler } from '@/lib/alanlar';
 import { kontrolApi } from '@/lib/control-api';
@@ -61,6 +62,11 @@ function KontrolEnvanteri() {
             setBekliyor(false);
         }
     };
+    const disaAktar = useDisaAktar('Kontrol Envanteri', liste.tumunuOku, k => ({
+        'Kontrol Kodu': k.code, Kontrol: k.title, Açıklama: k.description, Süreç: k.processName, Risk: k.riskTitle, Dayanak: k.dayanak, Birim: k.department, 'Kontrol Sahibi': k.owner?.displayName, Tür: k.type, Yöntem: k.method, Sıklık: k.frequency,
+        Bileşen: k.component, 'Anahtar Kontrol': k.keyControl ? 'Evet' : 'Hayır', Olasılık: k.likelihood, Etki: k.impact, 'Son Test Sonucu': k.sonTestSonucu ? SONUC_ADI[k.sonTestSonucu] : 'Test edilmedi', 'Son Test Tarihi': formatDate(k.sonTestTarihi),
+        'Sonraki Test': k.status === 'Aktif' ? formatDate(k.sonrakiTest) : '-', Durum: KONTROL_DURUMU[k.status],
+    }));
     const bugun = gunu(new Date());
 
     return (
@@ -73,7 +79,7 @@ function KontrolEnvanteri() {
             </div>
 
             <PageToolbar
-                cubuk={liste.cubuk} showAddButton addButtonText="Yeni Kontrol" addYetki="CONTROL:CREATE" onAddClick={() => setPencere('yeni')}
+                cubuk={liste.cubuk} showExportButton onExportClick={disaAktar} showAddButton addButtonText="Yeni Kontrol" addYetki="CONTROL:CREATE" onAddClick={() => setPencere('yeni')}
                 rightActions={<Button yetki="CONTROL:CREATE" variant="secondary" leftIcon={<Library size={18} />} onClick={() => setPencere('kutuphane')}>Kütüphaneden Ekle</Button>}
             />
 

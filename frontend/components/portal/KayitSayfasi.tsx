@@ -35,6 +35,7 @@ function siradakiAdim(k: PortalDetayi): string {
     if (k.riskKabulu) return k.riskKabulu.durum === 'IADEDE' ? 'Risk kabulü talebiniz iade edildi. Düzeltip yeniden gönderin ya da geri çekip aksiyon alın.' : 'Risk kabulü talebinizin sonucu bekleniyor. Talep reddedilirse riski gidermek için aksiyon alırsınız.';
     if (k.kabulSonucu?.durum === 'KABUL') return 'Riskin kabulü onaylandı. Kabulün bitiş tarihinde kayıt yeniden açılır.';
     if (k.asama === 'YANIT_BEKLIYOR') return `Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.${k.islemler.sureUzat ? ' Termine yetişemeyecekseniz önce süre uzatma isteyin.' : ''}`;
+    if (k.asama === 'INCELEMEDE' && k.kaynak === 'KONTROL' && !k.yanit) return 'Süresi içinde yanıt vermediğiniz için kayıt üst yönetime sunuldu. Karar size bildirilecek.';
     if (k.asama === 'INCELEMEDE') return 'Gönderdikleriniz inceleniyor. Sonucu bildirim olarak alacaksınız.';
     if (k.asama === 'KAPANDI') return 'Bu kayıt kapatıldı. Yapmanız gereken bir işlem yok.';
     if (k.islemler.tamamla) return 'Her aksiyonu tamamladığınızda belgesini ekleyin. Belgeler tamamlanınca bulguyu doğrulamaya gönderin.';

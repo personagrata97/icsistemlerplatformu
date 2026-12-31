@@ -11,11 +11,11 @@ import PersonCell from '@/components/ui/PersonCell';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
 import { HESAP_DURUMU, kullaniciApi, type KullaniciSatiri } from '@/lib/erisim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { exportRecordsToExcel } from '@/lib/export-utils';
 import { formatDateTime } from '@/lib/format-utils';
 
 const durumu = (u: KullaniciSatiri) => (!u.isActive ? 'Pasif' : u.kilitli ? 'Kilitli' : 'Aktif');
@@ -43,17 +43,10 @@ export default function KullanicilarSayfasi() {
     );
     const ozet = liste.veri?.ozet;
     const ac = (u: KullaniciSatiri) => router.push(`/settings/users/${u.id}`);
-    const indir = async () => {
-        try {
-            const { items } = await liste.tumunuOku();
-            exportRecordsToExcel(items.map(u => ({
-                'Ad Soyad': u.displayName, 'Kullanıcı Adı': u.username, 'Sicil No': u.registerNumber ?? '-', Ünvan: u.title ?? '-', Birim: u.department ?? '-', Roller: rolleri(u) || '-', 'Hesap Türü': hesapTuru(u),
-                Durum: durumu(u), 'Son Giriş': u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '-', 'Hesabın Açılışı': formatDateTime(u.createdAt),
-            })), 'Kullanıcılar');
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Liste indirilemedi.'), 'error');
-        }
-    };
+    const indir = useDisaAktar('Kullanıcılar', liste.tumunuOku, u => ({
+        'Ad Soyad': u.displayName, 'Kullanıcı Adı': u.username, 'Sicil No': u.registerNumber ?? '-', Ünvan: u.title ?? '-', Birim: u.department ?? '-', Roller: rolleri(u) || '-', 'Hesap Türü': hesapTuru(u),
+        Durum: durumu(u), 'Son Giriş': u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '-', 'Hesabın Açılışı': formatDateTime(u.createdAt),
+    }));
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">

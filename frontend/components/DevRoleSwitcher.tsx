@@ -14,10 +14,15 @@ const DENEME_KULLANICILARI = [
     { username: 'mudur', ad: 'Teftiş Kurulu Müdürü', hedef: '/audit' },
     { username: 'gozetmen', ad: 'Gözetim Sorumlusu', hedef: '/audit' },
     { username: 'mufettis', ad: 'Müfettiş', hedef: '/audit' },
-    { username: 'risk_user', ad: 'Risk Yönetimi', hedef: '/risk' },
-    { username: 'compliance_user', ad: 'İç Kontrol ve Uyum', hedef: '/control' },
-    { username: 'uyum_uzmani', ad: 'MASAK Uyum Uzmanı', hedef: '/sanction/cases' },
-    { username: 'birim', ad: 'Bulgu Tebliğ Edilen Birim', hedef: '/portal' },
+    { username: 'etik_kurulu', ad: 'Etik Kurulu Üyesi', hedef: '/audit/ethics' },
+    { username: 'compliance_user', ad: 'İç Kontrol Yöneticisi', hedef: '/control' },
+    { username: 'ic_kontrol_uzmani', ad: 'İç Kontrol Uzmanı', hedef: '/control' },
+    { username: 'risk_user', ad: 'Risk Yönetimi Yöneticisi', hedef: '/risk' },
+    { username: 'risk_uzmani', ad: 'Risk Uzmanı', hedef: '/risk' },
+    { username: 'risk_izleyici', ad: 'Risk İzleyici', hedef: '/risk' },
+    { username: 'uyum_gorevlisi', ad: 'Uyum Görevlisi', hedef: '/sanction' },
+    { username: 'uyum_uzmani', ad: 'Uyum Uzmanı', hedef: '/sanction/cases' },
+    { username: 'birim', ad: 'Birim Kullanıcısı', hedef: '/portal' },
 ];
 
 /** Geliştirme ortamında deneme kullanıcıları arasında gerçek oturum açarak geçiş yapar. */
@@ -35,7 +40,7 @@ export default function DevRoleSwitcher() {
             const res = await istek(`${API_BASE_URL}/auth/login`, {
                 method: 'POST', body: JSON.stringify({ username, password: DENEME_SIFRESI }),
             });
-            if (res.status === 401) throw new Error(`"${username}" deneme kullanıcısı bulunamadı. Sunucu klasöründe "npm run demo:birim" komutunu çalıştırın.`);
+            if (res.status === 401) throw new Error(`"${username}" deneme kullanıcısı bulunamadı. Sunucu klasöründe "npm run ${username === 'birim' ? 'demo:birim' : 'demo:roller'}" komutunu çalıştırın.`);
             if (!res.ok) throw await parseApiError(res, 'Kullanıcı değiştirilemedi.');
             login(await res.json());
             window.location.assign(hedef);

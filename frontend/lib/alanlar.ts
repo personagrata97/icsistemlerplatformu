@@ -64,7 +64,7 @@ export const ALANLAR = {
     kontrolKodu: 'Kontrol Kodu',
     kontrolTuru: 'Kontrol Türü',
     limitDurumu: 'Limit Durumu',
-    kontrolor: 'Kontrolör',
+    kontrolor: 'Testi Yapan',
     kullanici: 'Kullanıcı',
     kullaniciAdi: 'Kullanıcı Adı',
     kural: 'Kural',

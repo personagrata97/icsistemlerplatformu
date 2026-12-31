@@ -54,8 +54,9 @@ export default function EksiklikDetaySayfasi() {
     if (yukleniyor) return <LoadingState message="Eksiklik yükleniyor..." />;
     if (!e) return <EmptyState icon={AlertOctagon} title="Eksiklik bulunamadı" description="Kayıt silinmiş olabilir." />;
 
-    // Üst yönetim kararı yalnızca uzlaşılamayan eksikliğin adımıdır.
-    const adimlar = ['TASLAK', 'BIRIMDE', ...(e.riskKabul ? [] : ['YANITLANDI', ...(e.status === 'UST_YONETIMDE' || e.kararTarihi ? ['UST_YONETIMDE'] : []), 'AKSIYONDA']), 'KAPANDI'];
+    // Üst yönetim kararı yalnızca uzlaşılamayan ya da yanıtlanmayan eksikliğin adımıdır.
+    const kararda = e.status === 'UST_YONETIMDE' || !!e.kararTarihi;
+    const adimlar = ['TASLAK', 'BIRIMDE', ...(e.riskKabul ? [] : [...(kararda && !e.unitResponse ? [] : ['YANITLANDI']), ...(kararda ? ['UST_YONETIMDE'] : []), 'AKSIYONDA']), 'KAPANDI'];
     const secili = e.aksiyonlar.find(a => a.id === aksiyonId);
     const planOnerisi = e.status === 'YANITLANDI' && e.aksiyonlar.length > 0;
 

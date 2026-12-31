@@ -50,7 +50,7 @@ export class EkipController {
 
     /** Seçilen kişilerin o günlerdeki izinleri ve işleri. Yalnızca okur, kişi listesi uzun olabildiği için gövdeyle gelir. */
     @Post('egitimler/cakismalar') @HttpCode(200) @RequirePermissions(...YONETICILER)
-    egitimCakismasi(@Param('modul') m: string, @Body() dto: EgitimCakismasiDto, EgitimIptaliDto, @Request() { user }: any) { return this.egitimler.cakismalar(ekipModulu(user, m, true), dto.katilimcilar, dto.startDate, dto.endDate, user, dto.haric); }
+    egitimCakismasi(@Param('modul') m: string, @Body() dto: EgitimCakismasiDto, @Request() { user }: any) { return this.egitimler.cakismalar(ekipModulu(user, m, true), dto.katilimcilar, dto.startDate, dto.endDate, user, dto.haric); }
 
     @Put('egitimler/:id/katilim') @RequirePermissions(...YONETICILER)
     egitimKatilimi(@Param('modul') m: string, @Param('id') id: string, @Body() dto: KatilanlarDto, @Request() { user }: any) { return this.egitimler.katilimYaz(ekipModulu(user, m, true), id, dto.katilanlar ?? [], dto.ucret, user); }

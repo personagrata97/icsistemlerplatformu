@@ -1,13 +1,13 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { OturumYeterli, RequirePermissions } from '../../auth/decorators/permissions.decorator';
-import { AYAR_SAHIPLERI } from '../ayar-sahibi';
+import { LISTE_SAHIPLERI } from '../ayar-sahibi';
 import { CurrentUser } from '../current-user.decorator';
 import { SecenekBaglaDto, SecenekDto, SecenekDurumDto, SecenekSiraDto } from './liste.dto';
 import { ListeService } from './liste.service';
 
 /** Hangi listeyi kimin düzenleyeceğini servis denetler. */
 @Controller('listeler')
-@RequirePermissions(...AYAR_SAHIPLERI)
+@RequirePermissions(...LISTE_SAHIPLERI)
 export class ListeController {
     constructor(private readonly servis: ListeService) { }
 

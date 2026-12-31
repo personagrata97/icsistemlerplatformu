@@ -17,12 +17,12 @@ import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import useUrlTab from '@/hooks/useUrlTab';
 import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { ELLE_KAYIT_KAYNAKLARI, ETIK_DURUMU, ETIK_SURESI, etikApi, type EtikListesi, type EtikSatiri } from '@/lib/etik-api';
-import { exportRecordsToExcel } from '@/lib/export-utils';
 import { formatDate } from '@/lib/format-utils';
 import { useSecenekler } from '@/lib/listeler-api';
 
@@ -70,17 +70,10 @@ function EtikBildirimler() {
     const { veri } = liste, ozet = veri?.ozet;
     const kart = (alan: 'durum' | 'incelemeSuresi', secim: string[]) => { const { active, onClick } = liste.kart(alan, secim); return { active, onClick: () => { onClick(); setSekme('list'); } }; };
     const ac = (b: EtikSatiri) => router.push(`/audit/ethics/${b.id}`);
-    const aktar = async () => {
-        try {
-            const { items } = await liste.tumunuOku();
-            exportRecordsToExcel(items.map(b => ({
-                'Kayıt No': b.recordNo, 'Konu': b.type, 'Geliş Yolu': b.source, 'Geliş Tarihi': formatDate(b.gelis), 'Öncelik': b.priority, 'Durum': b.status, 'İnceleyen': b.assignee?.displayName ?? '', 'İnceleme Son Günü': b.sure ? formatDate(b.sure.sonGun) : '',
-                'Kapanış Tarihi': b.closedAt ? formatDate(b.closedAt) : '', 'Sonuç': b.closedAt ? b.investigationOutcome ?? '' : '',
-            })), 'Etik Bildirimler');
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Liste indirilemedi.'), 'error');
-        }
-    };
+    const aktar = useDisaAktar('Etik Bildirimler', liste.tumunuOku, b => ({
+        'Kayıt No': b.recordNo, 'Konu': b.type, 'Geliş Yolu': b.source, 'Geliş Tarihi': formatDate(b.gelis), 'Öncelik': b.priority, 'Durum': b.status, 'İnceleyen': b.assignee?.displayName ?? '', 'İnceleme Son Günü': b.sure ? formatDate(b.sure.sonGun) : '',
+        'Kapanış Tarihi': b.closedAt ? formatDate(b.closedAt) : '', 'Sonuç': b.closedAt ? b.investigationOutcome ?? '' : '',
+    }));
 
     return (
         <div className="space-y-6">

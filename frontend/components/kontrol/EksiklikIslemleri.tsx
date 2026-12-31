@@ -24,7 +24,7 @@ const BASARILI: Record<EksiklikIslemi, string> = {
 const ACIKLAMA: Partial<Record<EksiklikIslemi, string>> = {
     DUZELTMEYE_AL: 'Eksiklik birimin ekranından kalkar ve taslağa döner. Düzelttikten sonra yeniden gönderirsiniz.',
     YANITI_IADE_ET: 'Eksiklik birime geri döner. Birim gerekçenizi görür ve yeniden yanıtlar.',
-    UST_YONETIME_SUN: 'Birimle uzlaşılamayan eksiklikte kararı üst yönetim verir. Kararı aldığınızda buraya girersiniz.',
+    UST_YONETIME_SUN: 'Kararı üst yönetim verir. Karar çıkınca bu kayda siz girersiniz.',
     GERI_CEK: 'Eksiklik silinmez, gerekçesiyle geri çekilmiş olarak saklanır. Süren aksiyonları kapatılır ve birime bildirilir.',
     YENIDEN_AC: 'Aksiyonlar yeniden izlenir. Eksiklik risk kabulüyle kapandıysa kabul sona erer ve birim aksiyon planı girer.',
 };

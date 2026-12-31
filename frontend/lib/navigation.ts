@@ -27,6 +27,8 @@ export interface MenuOgesi extends SayfaTanimi {
     href: string;
     /** Menüde bu öğeyi seçili gösteren diğer yollar */
     altYollar?: string[];
+    /** Bu yetkiyi taşıyan kişinin menüsünde yer almaz; aynı bilgiler başka sayfasındadır */
+    gizle?: YetkiKodu[];
 }
 export interface MenuGrubu { ad: string; ogeler: MenuOgesi[] }
 export interface ModulTanimi {
@@ -43,17 +45,17 @@ export interface ModulTanimi {
 
 const DENETIM_EKIBI: YetkiKodu[] = ['AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE'];
 /** Modülünün listelerini ve kayıt numaralarını düzenleyenler; backend/src/common/ayar-sahibi.ts ile aynı */
-const AYAR_SAHIPLERI: YetkiKodu[] = ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'SANCTION:PARAM_EDIT', 'ETHICS:ASSIGN'];
+const LISTE_SAHIPLERI: YetkiKodu[] = ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'ETHICS:ASSIGN'], NUMARA_SAHIPLERI: YetkiKodu[] = [...LISTE_SAHIPLERI, 'SANCTION:PARAM_EDIT'];
 /** E-posta ve yazı metinlerini düzenleyenler; backend/src/common/ayar-sahibi.ts ile aynı */
-const METIN_SAHIPLERI: YetkiKodu[] = [...AYAR_SAHIPLERI, 'RISK:STAFF_MANAGE'];
+const METIN_SAHIPLERI: YetkiKodu[] = [...LISTE_SAHIPLERI, 'RISK:STAFF_MANAGE'];
 const AKIS_YONETENLER: YetkiKodu[] = ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'RISK:STAFF_MANAGE', 'SANCTION:PARAM_EDIT'];
 const ETIK: YetkiKodu[] = ['ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED'];
 
-const ortak = (modul: ModulKodu, anaPanel: string, calismaAlanim: string, ek: MenuOgesi[] = [], profilYetkisi?: YetkiKodu[]): MenuGrubu => ({
+const ortak = (modul: ModulKodu, anaPanel: string, calismaAlanim: string, ek: MenuOgesi[] = []): MenuGrubu => ({
     ad: 'Genel',
     ogeler: [
         { href: `/${modul}`, ad: 'Ana Panel', simge: LayoutDashboard, aciklama: anaPanel },
-        { href: `/${modul}/profile`, ad: 'Çalışma Alanım', simge: UserCircle, aciklama: calismaAlanim, yetki: profilYetkisi },
+        { href: `/${modul}/profile`, ad: 'Çalışma Alanım', simge: UserCircle, aciklama: calismaAlanim },
         ...ek,
     ],
 });
@@ -77,6 +79,7 @@ const ekipSayfalari = (kok: string, { matris = true, sure, beyan }: { /** Yetkin
     [`${kok}/[id]`]: { ad: 'Personel Detayı', simge: UserCircle, aciklama: 'Kişinin bilgileri, izinleri ve özlük kayıtları' },
 });
 
+const BILGILERIM = 'İletişim bilgileriniz';
 const BIRIM_YETKISI: YetkiKodu[] = ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'];
 const BULGU_YANITLAR: YetkiKodu[] = ['AUDIT:UNIT_RESPOND'], DEGERLENDIRIR: YetkiKodu[] = ['CONTROL:UNIT_RESPOND'];
 /** Birime iletilen kayıtların sayfaları. Birim çalışanı /portal altında, iç sistemler çalışanı kendi modülünün "Birimimiz" bölümünde açar. */
@@ -130,7 +133,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             ortak('audit', 'Denetimler, bulgular ve bekleyen işler', 'Görevleriniz, bulgularınız, izinleriniz ve özgeçmişiniz', [
                 { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Kararınızı bekleyen işler ve ekibin iş yükü', yetki: ['AUDIT:EXECUTIVE_VIEW'] },
                 { href: '/audit/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI, yetki: DENETIM_EKIBI },
-            ], ['AUDIT:VIEW', ...ETIK]),
+            ]),
             {
                 ad: 'Planlama',
                 ogeler: [
@@ -158,6 +161,8 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Etik',
                 ogeler: [
                     { href: '/audit/ethics', ad: 'Etik Bildirimler', simge: Inbox, aciklama: 'Gelen bildirimler ve inceleme durumları', yetki: ETIK },
+                    // Teftiş Kurulu dışındaki Etik Kurulu üyesinin izin, efor ve görev kaydı yoktur; bilgileri yeter.
+                    { href: '/audit/my-info', ad: 'Bilgilerim', simge: UserCircle, aciklama: BILGILERIM, yetki: ETIK, gizle: ['AUDIT:VIEW'] },
                 ],
             },
             birimimiz('audit'),
@@ -293,7 +298,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW'),
             '/settings/users/[id]': { ad: 'Kullanıcı', simge: UserCog, aciklama: 'Hesap bilgileri, rolleri ve yetkileri', yetki: ['ADMIN:USER_MANAGE'] },
             '/settings/roles/[id]': { ad: 'Rol', simge: Shield, aciklama: 'Rolün yetkileri ve kişileri', yetki: ['ADMIN:ROLE_MANAGE'] },
-            '/settings/lists/[kod]': { ad: 'Liste', simge: List, aciklama: 'Listenin seçenekleri ve sırası', yetki: AYAR_SAHIPLERI },
+            '/settings/lists/[kod]': { ad: 'Liste', simge: List, aciklama: 'Listenin seçenekleri ve sırası', yetki: LISTE_SAHIPLERI },
             '/settings/emails/[kod]': { ad: 'Metin', simge: Mail, aciklama: 'E-posta ya da yazının metni ve görünüşü', yetki: METIN_SAHIPLERI },
             '/settings/workflows/[kod]': { ad: 'İş Akışı', simge: Workflow, aciklama: 'Aşamalar, onaylar, notlar ve hatırlatmalar', yetki: AKIS_YONETENLER },
             '/settings/access-requests/[id]': { ad: 'Yetki Talebi', simge: ShieldQuestion, aciklama: 'İstenen değişiklik ve onayları', yetki: YETKI_ONAYI },
@@ -314,9 +319,9 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/settings/workflows', ad: 'İş Akışları', simge: Workflow, aciklama: 'Kayıtların aşamaları, ek onayları ve hatırlatmaları', yetki: AKIS_YONETENLER },
                     { href: '/settings/governance', ad: 'Denetim Kuralları', simge: ClipboardCheck, aciklama: 'Bağımsızlık, onaylar, bulgu süreleri ve denetim sıklığı', yetki: ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
                     { href: '/settings/compliance', ad: 'Uyum Kuralları', simge: ScanLine, aciklama: 'Tarama eşikleri, senaryolar, risk puanı ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
-                    { href: '/settings/lists', ad: 'Listeler', simge: List, aciklama: 'Formlardaki seçim listeleri ve seçenekleri', yetki: AYAR_SAHIPLERI },
+                    { href: '/settings/lists', ad: 'Listeler', simge: List, aciklama: 'Formlardaki seçim listeleri ve seçenekleri', yetki: LISTE_SAHIPLERI },
                     { href: '/settings/emails', ad: 'E-postalar', simge: Mail, aciklama: 'E-posta ve yazı metinleri, gönderilen e-postalar', yetki: METIN_SAHIPLERI },
-                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: AYAR_SAHIPLERI },
+                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: NUMARA_SAHIPLERI },
                 ],
             },
             {
@@ -336,7 +341,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         simge: Building2,
         yetki: BIRIM_YETKISI,
         digerSayfalar: birimSayfalari('/portal', false),
-        menu: [{ ad: 'Birimimiz', ogeler: [...birimOgeleri('/portal'), { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: 'İletişim bilgileriniz' }] }],
+        menu: [{ ad: 'Birimimiz', ogeler: [...birimOgeleri('/portal'), { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: BILGILERIM }] }],
     },
 };
 
@@ -391,7 +396,7 @@ export function gorunenMenu(modul: ModulKodu, yetkili: YetkiKontrolu): MenuGrubu
     if (modul === 'portal' && birim !== 'portal') return [];
     return menu
         .filter(g => modul === 'portal' || g.ad !== BIRIMIMIZ || birim === modul)
-        .map(g => ({ ...g, ogeler: g.ogeler.filter(o => yetkili(...(o.yetki ?? yetki))) }))
+        .map(g => ({ ...g, ogeler: g.ogeler.filter(o => yetkili(...(o.yetki ?? yetki)) && !(o.gizle && yetkili(...o.gizle))) }))
         .filter(g => g.ogeler.length > 0);
 }
 

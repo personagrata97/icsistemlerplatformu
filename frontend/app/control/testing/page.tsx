@@ -13,8 +13,10 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useDisaAktar from '@/hooks/useDisaAktar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
+import { donemYaz, formatDate } from '@/lib/format-utils';
 import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { SONUC_ADI, TEST_ADI, type KontrolTesti, type TestBilgisi } from '@/lib/kontrol';
@@ -60,6 +62,10 @@ function KontrolTestleri() {
             setBekliyor(false);
         }
     };
+    const disaAktar = useDisaAktar('Kontrol Testleri', liste.tumunuOku, t => ({
+        'Kontrol Kodu': t.control.code, Kontrol: t.control.title, Birim: t.control.department, 'İncelenen Dönem': donemYaz(t.donemBas, t.donemSon), 'Test Tarihi': formatDate(t.testDate), Tür: t.testType, Yöntem: t.testMethod,
+        'Evren Büyüklüğü': t.populationSize, 'Örneklem Büyüklüğü': t.sampleSize, 'Sapma Sayısı': t.deviationCount, 'Testi Yapan': t.tester.displayName, Sonuç: t.result ? SONUC_ADI[t.result] : '-', Durum: TEST_ADI[t.status],
+    }));
 
     return (
         <div className="space-y-6">
@@ -70,7 +76,7 @@ function KontrolTestleri() {
                 <StatCard title="Etkin Bulunmayan" value={ozet?.etkinDegil ?? '-'} icon={AlertOctagon} tone="danger" infoTooltip="Etkin Değil ve Kısmen Etkin sonuçlu, onaylanmış testler" {...liste.kart('testSonucu', ['KISMEN_ETKIN', 'ETKIN_DEGIL'])} />
             </div>
 
-            <PageToolbar cubuk={liste.cubuk} showAddButton addButtonText="Yeni Test" addYetki="CONTROL:TEST_EXECUTE" onAddClick={() => setYeni(true)} />
+            <PageToolbar cubuk={liste.cubuk} showExportButton onExportClick={disaAktar} showAddButton addButtonText="Yeni Test" addYetki="CONTROL:TEST_EXECUTE" onAddClick={() => setYeni(true)} />
 
             <DataTable<KontrolTesti>
                 data={veri?.items ?? []} rowKey="id" onRowClick={t => ac(t.id)}

@@ -50,10 +50,10 @@ export default function ControlDashboard() {
                 <ActionCards kartlar={[
                     { ad: 'Testi Geciken Kontroller', aciklama: 'Test tarihi geçmiş, yürürlükteki kontroller', sayi: a.testiGeciken, yol: '/control/inventory?test=GECIKEN', anlam: 'danger', Ikon: ClipboardCheck },
                     { ad: 'Onay Bekleyen Testler', aciklama: 'Testi yapanın onaya gönderdiği testler', sayi: a.onaydakiTest, yol: '/control/testing?durum=ONAYDA', anlam: 'warning', Ikon: Clock },
-                    { ad: 'Yanıtlanan Eksiklikler', aciklama: 'Birimin yanıtladığı, karar bekleyen eksiklikler', sayi: a.yanitlanan, yol: eksiklikler({ durum: 'YANITLANDI' }), anlam: 'warning', Ikon: MessageSquare },
+                    { ad: 'Karar Bekleyen Eksiklikler', aciklama: 'Birimin yanıtladığı ya da üst yönetime sunulan', sayi: a.yanitlanan, yol: eksiklikler({ durum: 'YANITLANDI,UST_YONETIMDE' }), anlam: 'warning', Ikon: MessageSquare },
                     { ad: 'Onay Bekleyen Öz Değerlendirmeler', aciklama: 'Birimlerin doldurup gönderdiği değerlendirmeler', sayi: a.ozDegerlendirme, yol: '/control/rcsa?durum=YANITLANDI', anlam: 'warning', Ikon: FileCheck },
                     {
-                        ad: 'Aksiyon Takibi', sayi: a.geciken + a.yaklasan, yol: '/control/actions?status=GECIKMIS,YAKLASAN', anlam: 'warning', Ikon: AlertTriangle, vurgu: a.geciken ? `${a.geciken} Geciken` : undefined,
+                        ad: 'Aksiyon Takibi', sayi: a.geciken + a.yaklasan, yol: '/control/actions?status=GECIKMIS,YAKLASAN', anlam: 'warning', Ikon: AlertTriangle, vurgu: a.geciken ? `${a.geciken} aksiyon gecikti` : undefined,
                         aciklama: a.yaklasan ? `${a.yaklasan} aksiyonun termini 15 gün içinde` : a.geciken ? '' : 'Geciken ya da termini yaklaşan aksiyon yok',
                     },
                     { ad: 'Doğrulama Bekleyen Belgeler', aciklama: 'Birimin aksiyonlar için eklediği belgeler', sayi: a.kanit, yol: '/control/actions?status=KANIT_BEKLENIYOR', anlam: 'warning', Ikon: CheckCircle },
@@ -75,14 +75,14 @@ export default function ControlDashboard() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <RiskDagilimi baslik="Açık Eksikliklerin Risk Dağılımı" sayilar={g.risk} toplamAdi="Açık eksiklik" yol={r => eksiklikler({ risk: r })} />
                 <PanelListesi
-                    tur="audits" baslik="Son Kontrol Testleri" yol="/control/testing" kayitlar={panel.sonTestler} bos="Kontrol testi yok"
-                    satir={t => ({ id: t.id, href: `/control/testing?id=${t.id}`, code: t.kod, title: t.baslik, subtitle: formatDate(t.testDate), status: t.result ? SONUC_ADI[t.result] : undefined })}
-                />
-                <PanelListesi
-                    tur="findings" baslik="Açık Eksiklikler" yol="/control/deficiencies" kayitlar={panel.sonEksiklikler} bos="Açık eksiklik yok"
+                    tur="findings" baslik="Açık Eksiklikler" yol="/control/deficiencies" className="lg:col-span-2" kayitlar={panel.sonEksiklikler} bos="Açık eksiklik yok"
                     satir={e => ({ id: e.id, href: `/control/deficiencies/${e.id}`, code: e.code, title: e.title, subtitle: `${e.birim} · ${e.severity}`, status: EKSIKLIK_ADI[e.status] })}
                 />
             </div>
+            <PanelListesi
+                tur="audits" baslik="Son Kontrol Testleri" yol="/control/testing" kayitlar={panel.sonTestler} bos="Kontrol testi yok"
+                satir={t => ({ id: t.id, href: `/control/testing?id=${t.id}`, code: t.kod, title: t.baslik, subtitle: formatDate(t.testDate), status: t.result ? SONUC_ADI[t.result] : undefined })}
+            />
         </div>
     );
 }

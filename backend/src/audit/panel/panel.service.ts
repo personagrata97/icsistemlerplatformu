@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { yetkiliMi } from '../../auth/permission.util';
 import { gecikmis, yaklasan } from '../../common/aksiyon';
 import { gunAnahtari, isGunuSayisi } from '../../common/is-gunu';
-import { islemAdi, moduldekiTurler } from '../../common/logs/log-catalog';
+import { islemAdi, modulKayitlari } from '../../common/logs/log-catalog';
 import { PrismaService } from '../../common/prisma.service';
 import { IMZA, ImzaService } from '../../imza/imza.service';
 import { EkipService } from '../../ekip/ekip.service';
@@ -54,7 +54,7 @@ export class PanelService {
             this.isler(user, bulgu, denetim),
             this.prisma.finding.findMany({ where: bulgu, take: 5, orderBy: { created_at: 'desc' }, select: { id: true, code: true, title: true, department: true, status: true, dueDate: true } }),
             yetkiliMi(user, 'AUDIT:LOG_VIEW') ? this.prisma.auditLog.findMany({
-                where: { targetType: { in: moduldekiTurler('audit') }, kind: { not: 'view' } }, take: 5, orderBy: { sequence: 'desc' }, select: { id: true, action: true, user: true, date: true, details: true },
+                where: { AND: [modulKayitlari('audit'), { kind: { not: 'view' } }] }, take: 5, orderBy: { sequence: 'desc' }, select: { id: true, action: true, user: true, date: true, details: true },
             }) : null,
         ]);
         const say = (...d: string[]) => durumlar.filter(x => d.includes(x.status)).reduce((t, x) => t + x._count, 0);
