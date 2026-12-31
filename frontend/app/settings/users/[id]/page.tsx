@@ -20,7 +20,7 @@ import { useYetki } from '@/context/AuthContext';
 import useUrlTab from '@/hooks/useUrlTab';
 import { kullaniciApi, type KullaniciDetayi } from '@/lib/erisim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate, formatDateTime, formatPhone, getPhotoUrl } from '@/lib/format-utils';
+import { formatDate, formatDateTime, formatPhone } from '@/lib/format-utils';
 
 export default function KullaniciSayfasi() {
     return <Suspense fallback={<LoadingState message="Kullanıcı yükleniyor..." />}><Kullanici /></Suspense>;
@@ -53,7 +53,7 @@ function Kullanici() {
         <div className="kayit-karti space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-3">
-                    <Avatar ad={u.displayName} foto={getPhotoUrl(u.photoUrl ?? undefined)} />
+                    <Avatar ad={u.displayName} foto={u.photoUrl} />
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2"><p className="text-xl font-bold text-slate-900">{u.displayName}</p><StatusBadge value={u.isActive ? 'Aktif' : 'Pasif'} />{u.kilitli && <StatusBadge value="Kilitli" />}</div>
                         <p className="mt-0.5 text-sm text-slate-500">{[u.title, u.department].filter(Boolean).join(' · ') || u.username}</p>

@@ -66,7 +66,7 @@ export default function IzinSekmesi({ izin, kisi, modul, yenile }: { izin: Calis
                 <DataTable
                     title="Vekâletlerim" icon={UserCheck} data={izin.vekaletler} rowKey="id"
                     columns={[
-                        { key: 'user', header: 'Vekâlet Edilen', align: 'left', render: v => <PersonCell name={v.user.displayName} title={v.user.title ?? undefined} size="sm" /> },
+                        { key: 'user', header: 'Vekâlet Edilen', align: 'left', render: v => <PersonCell name={v.user.displayName} title={v.user.title ?? undefined} foto={v.user.photoUrl} size="sm" /> },
                         { key: 'startDate', header: 'Tarih', sortable: true, render: v => <DateDisplay value={v.startDate} endDate={v.endDate} /> },
                         { key: 'workdays', header: 'İş Günü', sortable: true, render: v => v.workdays },
                     ]}

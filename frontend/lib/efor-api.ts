@@ -14,11 +14,11 @@ export const CALISMA_LISTESI = { audit: 'CALISMA_TURU_AUDIT', control: 'CALISMA_
 export interface EforDenetimi { id: string; auditCode: string | null; title: string }
 export interface Efor {
     id: string; userId: string; date: string; hours: number; activityType: string; description: string | null; status: string; managerNote: string | null; audit: EforDenetimi | null;
-    user?: { displayName: string; title: string | null };
+    user?: { displayName: string; title: string | null; photoUrl: string | null };
 }
 export interface EforGirisi { date: string; endDate?: string; hours: number; activityType: string; auditId?: string; description?: string }
 export interface Eforum { kayitlar: Efor[]; denetimler: EforDenetimi[]; ozet: { yil: number; ay: number; onayda: number; gonderilecek: number } }
-export interface EforlaPersonel { id: string; displayName: string; title: string | null; kendisi: boolean; toplam: number; gorev: number; gorevDisi: number; bekleyen: number; kayitlar: Efor[] }
+export interface EforlaPersonel { id: string; displayName: string; title: string | null; photoUrl: string | null; kendisi: boolean; toplam: number; gorev: number; gorevDisi: number; bekleyen: number; kayitlar: Efor[] }
 
 export const saatYaz = (saat: number) => `${saat.toLocaleString('tr-TR')} saat`;
 

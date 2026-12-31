@@ -1,5 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { yetkiKapsami, yetkiliMi } from '../auth/permission.util';
+import { gunAnahtari } from '../common/is-gunu';
+import { bugunYaz } from '../common/tarih';
 import { ozellikliler } from '../common/listeler/listeler';
 import { KAPATAN_BEYAN } from './beyan';
 import { EKIP_ROLU } from './denetim-ekibi';
@@ -104,5 +106,25 @@ export const doneminDenetimi = (bas: Date, son: Date) => ({
         { actualStartDate: { lte: son }, OR: [{ actualEndDate: null }, { actualEndDate: { gte: bas } }] },
         { actualStartDate: null, plannedStartDate: { lte: son }, plannedEndDate: { gte: bas } },
         { actualStartDate: null, plannedStartDate: null, created_at: { gte: bas, lte: son } },
+    ],
+});
+
+interface DenetimTarihleri { plannedStartDate: Date | null; plannedEndDate: Date | null; actualStartDate: Date | null; actualEndDate: Date | null }
+/**
+ * Ekibin denetimde çalıştığı günler. Başlayan denetimde gerçek başlangıç, bitende gerçek bitiş esas alınır.
+ * Süren denetim planlanan bitişine kadar, o gün geçtiyse bugüne kadar sürer.
+ */
+export function gorevTarihleri(d: DenetimTarihleri, bugun = bugunYaz()): { ilk: string; son: string } {
+    const ilk = gunAnahtari((d.actualStartDate ?? d.plannedStartDate)!);
+    const planlanan = d.plannedEndDate ? gunAnahtari(d.plannedEndDate) : ilk;
+    const son = d.actualEndDate ? gunAnahtari(d.actualEndDate) : d.actualStartDate && planlanan < bugun ? bugun : planlanan;
+    return { ilk, son: son < ilk ? ilk : son };
+}
+/** Ekibi verilen günlerde meşgul eden denetimler; `gorevTarihleri` ile aynı kural */
+export const gorevDonemi = (bas: Date, son: Date, bugun = bugunYaz()) => ({
+    OR: [
+        { actualStartDate: { lte: new Date(son.getTime() + 86_400_000 - 1) }, actualEndDate: { gte: bas } },
+        { actualStartDate: { lte: new Date(son.getTime() + 86_400_000 - 1) }, actualEndDate: null, ...(gunAnahtari(bas) > bugun && { plannedEndDate: { gte: bas } }) },
+        { actualStartDate: null, plannedStartDate: { lte: son }, plannedEndDate: { gte: bas } },
     ],
 });

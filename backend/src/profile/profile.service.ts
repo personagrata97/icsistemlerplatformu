@@ -54,7 +54,7 @@ export class ProfileService {
     }
 
     private async izinlerim(id: string, modul: IsModulu) {
-        const kisi = { select: { id: true, displayName: true, title: true } };
+        const kisi = { select: { id: true, displayName: true, title: true, photoUrl: true } };
         const [kayitlar, vekaletler, onaylayanlar] = await Promise.all([
             this.prisma.userLeave.findMany({
                 where: { userId: id, isDeleted: false }, orderBy: { startDate: 'desc' },

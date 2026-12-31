@@ -19,7 +19,7 @@ import useListe from '@/hooks/useListe';
 import { devirApi } from '@/lib/devir-api';
 import { EKIP_YONETICISI, ekipApi, type EkipModulu, type EkipUyesi } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatPhone, getPhotoUrl } from '@/lib/format-utils';
+import { formatPhone } from '@/lib/format-utils';
 
 const durumu = (u: EkipUyesi) => (u.isActive ? 'Aktif' : 'Pasif');
 
@@ -83,7 +83,7 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
 
             <DataTable<EkipUyesi> data={liste.satirlar} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi" onRowClick={ac}
                 columns={[
-                    { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} sicilNo={u.registerNumber ?? undefined} avatarUrl={getPhotoUrl(u.photoUrl ?? undefined)} /> },
+                    { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} sicilNo={u.registerNumber ?? undefined} foto={u.photoUrl} /> },
                     { key: 'email', header: 'İletişim', width: '240px', align: 'left', render: u => <div className="text-sm text-slate-700">{u.email || '-'}{u.phoneNumber && <div className="text-xs text-slate-500">{formatPhone(u.phoneNumber)}</div>}</div> },
                     { key: 'roller', header: 'Rol', width: '120px', align: 'left', render: u => <span className="block min-w-[110px] text-sm text-slate-700">{u.roller.join(', ')}</span> },
                     { key: 'sertifikalar', header: 'Sertifikalar', width: '160px', align: 'left', render: u => (u.sertifikalar.length ? <div className="flex max-w-[150px] flex-wrap gap-1">{u.sertifikalar.map(s => <Badge key={s} size="sm" variant="info">{s}</Badge>)}</div> : <span className="text-slate-400">-</span>) },

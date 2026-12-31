@@ -20,7 +20,7 @@ export interface DenetimPaneli {
 }
 export interface GorevKaydi { auditId: string; title: string; role: string; gozetim: boolean; startDate: string | null; endDate: string | null }
 export interface BekleyenBeyan { id: string; status: string; year: number; hasConflict: boolean; createdAt: string; audit: { id: string; auditCode: string | null; title: string } | null }
-export interface EkipKisisi { id: string; displayName: string; title: string | null; izinli: boolean; gorevler: GorevKaydi[]; declarations: BekleyenBeyan[] }
+export interface EkipKisisi { id: string; displayName: string; title: string | null; photoUrl: string | null; izinli: boolean; gorevler: GorevKaydi[]; declarations: BekleyenBeyan[] }
 export interface YoneticiPaneli extends DenetimPaneli {
     surenDenetimler: { id: string; auditCode: string | null; title: string; type: string | null; status: string; birim: string | null }[];
     silmeTalepleri: { id: string; code: string; title: string; deletionReason: string; deletionComment?: string; type: 'Audit' | 'Finding' }[];
@@ -43,7 +43,7 @@ export interface KontrolYoneticiPaneli {
     ekip: (PanelKisisi & { test: number })[];
 }
 
-export interface PanelKisisi { id: string; displayName: string; title: string | null; egitimSaati: number }
+export interface PanelKisisi { id: string; displayName: string; title: string | null; photoUrl: string | null; egitimSaati: number }
 export interface RiskYoneticiPaneli {
     yil: number;
     /** Birime atanmamış uyarı sayısı */

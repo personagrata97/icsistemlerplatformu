@@ -1,3 +1,5 @@
+import { gorevDonemi, gorevTarihleri } from '../audit/audit-access.util';
+import { geciciVeritabani } from '../../test/gecici-veritabani';
 import { HAZIR_ROLLER, ROL } from '../auth/permission-catalog';
 import { EkipService } from './ekip.service';
 
@@ -103,7 +105,7 @@ describe('Yetkinlik değerlendirmesi', () => {
 
 describe('Ekip takvimi', () => {
     const gun = (g: string) => new Date(`${g}T00:00:00Z`);
-    const denetim = (id: string, ilk: string, son: string) => ({ userId: 'u1', audit: { id, auditCode: id.toUpperCase(), title: 'Şube', plannedStartDate: gun(ilk), plannedEndDate: gun(son) } });
+    const denetim = (id: string, ilk: string, son: string) => ({ userId: 'u1', audit: { id, auditCode: id.toUpperCase(), title: 'Şube', plannedStartDate: gun(ilk), plannedEndDate: gun(son), actualStartDate: null, actualEndDate: null } });
     const prisma: any = {
         user: { findMany: jest.fn(async () => [{ id: 'u1', displayName: 'Ali Can', username: 'ali', title: null }]) },
         userLeave: { findMany: jest.fn(async () => [{ userId: 'u1', startDate: gun('2026-06-08'), endDate: gun('2026-06-10') }]) },
@@ -125,5 +127,31 @@ describe('Ekip takvimi', () => {
         const { ekip: [k] } = await servis.takvim('AUDIT', { yil: 2026, ay: 6 }, { id: 'm1' });
         expect(k.olaylar.filter(o => o.tur === 'GOREV').map(o => [o.ad, o.kayitId])).toEqual([['D1 · Şube', 'd1'], ['Denetim görevi', null]]);
         expect(k.olaylar.find(o => o.tur === 'IZIN')!.ad).toBe('İzinli');
+    });
+});
+
+describe('Denetimde geçen günler', () => {
+    const gun = (g: string | null) => (g ? new Date(`${g}T09:00:00Z`) : null), BUGUN = '2026-06-15';
+    // planlanan başlangıç, planlanan bitiş, gerçek başlangıç, gerçek bitiş, çalışılan günler
+    const ornekler: [string, string | null, string | null, string | null, string | null, [string, string]][] = [
+        ['başlamadı', '2026-07-01', '2026-07-10', null, null, ['2026-07-01', '2026-07-10']],
+        ['erken başladı, sürüyor', '2026-07-01', '2026-07-10', '2026-06-01', null, ['2026-06-01', '2026-07-10']],
+        ['süresi geçti, sürüyor', '2026-05-01', '2026-05-20', '2026-05-04', null, ['2026-05-04', BUGUN]],
+        ['erken bitti', '2026-07-01', '2026-07-31', '2026-06-01', '2026-06-08', ['2026-06-01', '2026-06-08']],
+    ];
+
+    it.each(ornekler)('%s', (_ad, pb, ps, gb, gs, [ilk, son]) => {
+        expect(gorevTarihleri({ plannedStartDate: gun(pb), plannedEndDate: gun(ps), actualStartDate: gun(gb), actualEndDate: gun(gs) }, BUGUN)).toEqual({ ilk, son });
+    });
+
+    it('veritabanı koşulu aynı kuralı uygular', async () => {
+        const { db, kapat } = await geciciVeritabani('gorev-donemi');
+        try {
+            await db.audit.createMany({ data: ornekler.map(([title, pb, ps, gb, gs]) => ({ title, type: 'Süreç Denetimi', status: 'Devam Ediyor', startDate: '', plannedStartDate: gun(pb), plannedEndDate: gun(ps), actualStartDate: gun(gb), actualEndDate: gun(gs) })) });
+            for (const [bas, son] of [['2026-05-01', '2026-05-31'], ['2026-06-09', '2026-06-12'], ['2026-06-16', '2026-06-30'], ['2026-07-05', '2026-07-06'], ['2026-08-01', '2026-08-31']]) {
+                const bulunan = (await db.audit.findMany({ where: gorevDonemi(new Date(bas), new Date(son), BUGUN), select: { title: true } })).map(a => a.title).sort();
+                expect(bulunan).toEqual(ornekler.filter(o => o[5][0] <= son && o[5][1] >= bas).map(o => o[0]).sort());
+            }
+        } finally { await kapat(); }
     });
 });

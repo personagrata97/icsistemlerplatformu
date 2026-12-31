@@ -1,10 +1,11 @@
 import React from 'react';
+import { getPhotoUrl } from '@/lib/format-utils';
 import OverflowTooltip from './OverflowTooltip';
 
 export interface PersonCellProps {
     name?: string;
     title?: string;
-    avatarUrl?: string;
+    foto?: string | null;
     sicilNo?: string;
     size?: 'sm' | 'md';
     /** Tablo dışında, ad ve ünvan bulunduğu yer kadar uzar */
@@ -13,11 +14,11 @@ export interface PersonCellProps {
 }
 
 /** Fotoğraf, yoksa adın baş harfleri */
-export function Avatar({ ad, foto, size = 'md' }: { ad: string; foto?: string; size?: 'sm' | 'md' }) {
+export function Avatar({ ad, foto, size = 'md' }: { ad: string; foto?: string | null; size?: 'sm' | 'md' }) {
     const harfler = ad.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toLocaleUpperCase('tr-TR');
     return (
         <div className={`${size === 'sm' ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm'} rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 font-bold tracking-tight shadow-xs overflow-hidden shrink-0`}>
-            {foto ? <img src={foto} alt={ad} className="w-full h-full object-cover" /> : harfler}
+            {foto ? <img src={getPhotoUrl(foto)} alt={ad} className="w-full h-full object-cover" /> : harfler}
         </div>
     );
 }
@@ -25,7 +26,7 @@ export function Avatar({ ad, foto, size = 'md' }: { ad: string; foto?: string; s
 export const PersonCell: React.FC<PersonCellProps> = ({
     name,
     title,
-    avatarUrl,
+    foto,
     sicilNo,
     size = 'md',
     genis = false,
@@ -42,7 +43,7 @@ export const PersonCell: React.FC<PersonCellProps> = ({
 
     return (
         <div className={`flex items-center gap-2.5 py-0.5 ${className}`}>
-            <Avatar ad={name} foto={avatarUrl} size={size} />
+            <Avatar ad={name} foto={foto} size={size} />
             <div className="flex flex-col items-start min-w-0">
                 <OverflowTooltip content={name} className={`font-semibold text-slate-900 truncate ${enFazla}`}>
                     {name}

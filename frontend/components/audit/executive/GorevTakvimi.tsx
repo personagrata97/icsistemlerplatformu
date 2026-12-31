@@ -20,7 +20,10 @@ import type { EkipKisisi, GorevKaydi } from '@/lib/panel';
 import { eksikler, yazin } from '@/lib/kapali';
 
 /** Tarihleri başka bir göreviyle kesişen görevler */
-export const cakisanlar = (gorevler: GorevKaydi[]) => gorevler.filter(a => gorevler.some(b => a !== b && a.startDate && a.endDate && b.startDate && b.endDate && a.startDate <= b.endDate && a.endDate >= b.startDate));
+export const cakisanlar = (hepsi: GorevKaydi[]) => {
+    const gorevler = hepsi.filter(g => !g.gozetim);
+    return gorevler.filter(a => gorevler.some(b => a !== b && a.startDate && a.endDate && b.startDate && b.endDate && a.startDate <= b.endDate && a.endDate >= b.startDate));
+};
 
 /** Kişinin süren denetimleri; görev buradan devredilir ya da kişi ekipten çıkarılır. */
 export default function GorevTakvimi({ kisi, ekip, onKapat, onDegisti }: { kisi: EkipKisisi; ekip: EkipKisisi[]; onKapat: () => void; onDegisti: () => void }) {

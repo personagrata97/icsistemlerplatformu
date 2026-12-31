@@ -40,7 +40,7 @@ export default function KontrolYoneticiPaneli() {
                     <DataTable
                         title="Ekibin İş Yükü" icon={Users} data={panel.ekip} rowKey="id" paginated itemsPerPage={10} emptyTitle="Ekipte kimse yok" emptyDescription=""
                         columns={[
-                            { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} size="sm" /> },
+                            { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} size="sm" /> },
                             { key: 'test', header: `${panel.yil} Yılında Yaptığı Test`, sortable: true, render: k => k.test },
                             { key: 'egitimSaati', header: 'Eğitim Saati', sortable: true, infoTooltip: `${panel.yil} yılında tamamladığı eğitimler`, render: k => k.egitimSaati },
                         ]}

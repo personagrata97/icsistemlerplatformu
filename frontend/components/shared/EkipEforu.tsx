@@ -75,7 +75,7 @@ export default function EkipEforu({ modul, sekmeler }: { modul: EforModulu; sekm
                     </>
                 }
                 columns={[
-                    { key: 'displayName', header: 'Personel', align: 'left', sortValue: k => k.displayName, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} size="sm" /> },
+                    { key: 'displayName', header: 'Personel', align: 'left', sortValue: k => k.displayName, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} size="sm" /> },
                     { key: 'gorev', header: modul === 'audit' ? 'Denetim' : 'Kontrol', render: k => saatYaz(k.gorev) },
                     { key: 'gorevDisi', header: 'Eğitim ve İdari İş', render: k => saatYaz(k.gorevDisi) },
                     { key: 'toplam', header: 'Toplam', render: k => <span className="font-semibold text-slate-900">{saatYaz(k.toplam)}</span> },

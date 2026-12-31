@@ -20,7 +20,7 @@ import {
 } from './program-akisi';
 import { bildir, NotificationPayload } from '../../common/notification/bildir';
 
-const KISI = { select: { id: true, displayName: true, title: true } } as const;
+const KISI = { select: { id: true, displayName: true, title: true, photoUrl: true } } as const;
 const DENETIM = {
     id: true, auditCode: true, title: true, status: true, creatorId: true, supervisorId: true, auditableUnitId: true, department: true,
     teamMembers: { where: { aktif: true }, select: { userId: true, rol: true } },

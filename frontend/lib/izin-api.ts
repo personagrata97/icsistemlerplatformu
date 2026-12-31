@@ -18,7 +18,7 @@ export type IzinModulu = CalismaModulu;
 export { EKIP_YONETICISI as IZIN_YONETICISI } from './ekip-api';
 
 export interface IzinGirisi { type: string; startDate: string; endDate: string; proxyUserId?: string; description?: string }
-interface Kisi { id: string; displayName: string; title: string | null }
+interface Kisi { id: string; displayName: string; title: string | null; photoUrl: string | null }
 export interface Izin {
     id: string; type: string; startDate: string; endDate: string; status: string; description: string | null; managerNote: string | null; workdays?: number;
     proxyUser?: Kisi | null; created_at: string; kararVeren: string | null; kararTarihi: string | null;

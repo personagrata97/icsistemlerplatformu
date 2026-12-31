@@ -28,7 +28,7 @@ export interface EgitimCakismasi extends IzindekiIs { kisi: string }
 export type YetkinlikModulu = 'audit' | 'control';
 export interface YetkinlikAlani { alan: string; ad: string; aciklama: string }
 export interface PersonelYetkinligi {
-    id: string; displayName: string; title: string | null; registerNumber: string | null; sertifikalar: string[]; egitimler: { name: string; hours: number | null; endDate: string }[];
+    id: string; displayName: string; title: string | null; photoUrl: string | null; registerNumber: string | null; sertifikalar: string[]; egitimler: { name: string; hours: number | null; endDate: string }[];
     puanlar: Record<string, number>; sonDegerlendirme: string | null;
 }
 export interface YetkinlikKaydi { id: string; alan: string; puan: number; onceki: number | null; gerekce: string; tarih: string; degerlendiren: string | null }

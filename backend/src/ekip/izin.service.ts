@@ -10,7 +10,7 @@ import { EkipService } from './ekip.service';
 import { BEKLEYEN_IZIN, GECERLI_IZIN, IZIN, IZIN_MODULLERI, IZIN_YONETICISI, IzinDto, IzinKarariDto, IzinModulu, IzinOnizlemeDto, IzinTalebiDto } from './izin.dto';
 import { donemYaz } from '../common/tarih';
 
-const KISI = { select: { id: true, displayName: true, title: true } } as const;
+const KISI = { select: { id: true, displayName: true, title: true, photoUrl: true } } as const;
 const IZIN_ALANLARI = {
     id: true, type: true, startDate: true, endDate: true, status: true, description: true, managerNote: true, modul: true, kararVeren: true, kararTarihi: true, created_at: true, user: KISI, proxyUser: KISI,
 } satisfies Prisma.UserLeaveSelect;

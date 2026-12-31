@@ -68,7 +68,7 @@ export default function DenetimYoneticiPaneli() {
                     <DataTable
                         title="Ekibin İş Yükü" icon={Users} data={panel.personel} rowKey="id" paginated itemsPerPage={10} onRowClick={setKisi} emptyTitle="Ekipte kimse yok" emptyDescription=""
                         columns={[
-                            { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} size="sm" /> },
+                            { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} size="sm" /> },
                             { key: 'gorevler', header: 'Süren Görev', render: k => <span className="tabular-nums">{k.gorevler.length}</span> },
                             { key: 'bitis', header: 'Son Görevin Bitişi', render: k => <DateDisplay value={k.gorevler.map(g => g.endDate).filter(Boolean).sort().at(-1)} /> },
                             {

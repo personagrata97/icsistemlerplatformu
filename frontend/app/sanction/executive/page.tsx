@@ -40,7 +40,7 @@ export default function UyumYoneticiPaneliSayfasi() {
                 <DataTable<Kisi>
                     title="Ekibin İş Yükü" icon={Users} data={panel.ekip} rowKey="id" paginated itemsPerPage={10} emptyTitle="Ekipte kimse yok" emptyDescription=""
                     columns={[
-                        { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} size="sm" /> },
+                        { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} size="sm" /> },
                         ...(panel.vakalar ? [
                             { key: 'vaka', header: 'Süren Vaka', sortable: true, render: k => k.vaka },
                             { key: 'geciken', header: 'Bildirim Süresi Geçen', sortable: true, render: k => k.geciken },

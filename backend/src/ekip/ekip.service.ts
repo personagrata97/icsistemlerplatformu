@@ -5,7 +5,7 @@ import { HesapService } from '../auth/hesap.service';
 import { LdapService } from '../auth/ldap.service';
 import { HAZIR_ROLLER, ROL } from '../auth/permission-catalog';
 import { EGITIM, gunSonu, KATILIM_BEKLIYOR, KARAR_BEKLEYEN_EGITIM, TAKVIMDEKI_EGITIM, ucretYaz } from './egitim';
-import { gorulebilirDenetim } from '../audit/audit-access.util';
+import { gorevDonemi, gorevTarihleri, gorulebilirDenetim } from '../audit/audit-access.util';
 import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
@@ -86,7 +86,7 @@ export class EkipService {
 
     /** Yönetici panellerindeki ekip: çalışan üyeler ve yıl içinde tamamladıkları eğitim saati */
     async yilOzeti(modul: EkipModulu, yil: number) {
-        const uyeler = await this.prisma.user.findMany({ where: { AND: [this.uyelik(modul), { isActive: true }] }, orderBy: { displayName: 'asc' }, select: { id: true, displayName: true, title: true } });
+        const uyeler = await this.prisma.user.findMany({ where: { AND: [this.uyelik(modul), { isActive: true }] }, orderBy: { displayName: 'asc' }, select: { id: true, displayName: true, title: true, photoUrl: true } });
         const saatler = await this.prisma.userTraining.groupBy({ by: ['userId'], where: { isDeleted: false, status: EGITIM.TAMAM, endDate: yilAraligi(yil), userId: { in: uyeler.map(u => u.id) } }, _sum: { hours: true } });
         return uyeler.map(u => ({ ...u, egitimSaati: saatler.find(s => s.userId === u.id)?._sum.hours ?? 0 }));
     }
@@ -177,18 +177,18 @@ export class EkipService {
 
     /** Görmeye yetkili olunmayan denetimin adı yazılmaz, günü dolu görünür. */
     private async denetimGorevleri(kimlikler: string[], ilk: Date, son: Date, user: any): Promise<TakvimOlayi[]> {
-        const nerede: Prisma.AuditWhereInput = { isDeleted: false, status: { in: TAKVIM_DENETIMLERI }, plannedStartDate: { lte: son }, plannedEndDate: { gte: ilk } };
+        const nerede: Prisma.AuditWhereInput = { isDeleted: false, status: { in: TAKVIM_DENETIMLERI }, ...gorevDonemi(ilk, son) };
         const [gorevler, gorulen] = await Promise.all([
             this.prisma.auditTeamMember.findMany({
                 where: { userId: { in: kimlikler }, aktif: true, rol: { not: 'GOZETIM' }, audit: nerede },
-                select: { userId: true, audit: { select: { id: true, auditCode: true, title: true, plannedStartDate: true, plannedEndDate: true } } },
+                select: { userId: true, audit: { select: { id: true, auditCode: true, title: true, plannedStartDate: true, plannedEndDate: true, actualStartDate: true, actualEndDate: true } } },
             }),
             this.prisma.audit.findMany({ where: { AND: [nerede, gorulebilirDenetim(user)] }, select: { id: true } }),
         ]);
         const acik = new Set(gorulen.map(a => a.id));
         return gorevler.map(({ userId, audit: a }) => ({
             kisiId: userId, tur: 'GOREV', ad: acik.has(a.id) ? [a.auditCode, a.title].filter(Boolean).join(' · ') : 'Denetim görevi',
-            ilk: gunAnahtari(a.plannedStartDate!), son: gunAnahtari(a.plannedEndDate!), kayitId: acik.has(a.id) ? a.id : null,
+            ...gorevTarihleri(a), kayitId: acik.has(a.id) ? a.id : null,
         }));
     }
 
@@ -284,7 +284,7 @@ export class EkipService {
             this.prisma.user.findMany({
                 where: { ...this.uyelik(modul), isActive: true, ...(!yonetici && { id: user.id }) }, orderBy: { displayName: 'asc' },
                 select: {
-                    id: true, displayName: true, title: true, registerNumber: true, certificates: SERTIFIKALAR,
+                    id: true, displayName: true, title: true, photoUrl: true, registerNumber: true, certificates: SERTIFIKALAR,
                     trainings: { where: { isDeleted: false, status: 'Tamamlandı', endDate: { gte: new Date(buYil() - 1, 0, 1) } }, orderBy: { endDate: 'desc' }, select: { name: true, hours: true, endDate: true } },
                 },
             }),

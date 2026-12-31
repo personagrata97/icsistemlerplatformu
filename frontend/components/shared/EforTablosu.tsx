@@ -54,7 +54,7 @@ export default function EforTablosu({ modul, kayitlar, denetimler, denetim, kull
     const degisir = (e: Efor) => eforAcik(e.status) && (!kullaniciId || e.userId === kullaniciId);
 
     const sutunlar: Column<Efor>[] = [
-        ...(kisili ? [{ key: 'user', header: 'Personel', align: 'left' as const, sortValue: (e: Efor) => e.user?.displayName, render: (e: Efor) => <PersonCell name={e.user?.displayName} title={e.user?.title ?? undefined} size="sm" /> }] : []),
+        ...(kisili ? [{ key: 'user', header: 'Personel', align: 'left' as const, sortValue: (e: Efor) => e.user?.displayName, render: (e: Efor) => <PersonCell name={e.user?.displayName} title={e.user?.title ?? undefined} foto={e.user?.photoUrl} size="sm" /> }] : []),
         { key: 'date', header: 'Tarih', render: e => <DateDisplay value={e.date} /> },
         { key: 'activityType', header: 'Çalışma Türü' },
         ...(modul === 'audit' && !denetim ? [{ key: 'audit', header: 'Denetim', align: 'left' as const, sortValue: (e: Efor) => e.audit?.title, render: (e: Efor) => (e.audit ? <div className="min-w-[290px]"><KayitBaglantisi href={`/audit/audits/${e.audit.id}`} kod={e.audit.auditCode} ad={e.audit.title} /></div> : '-') }] : []),

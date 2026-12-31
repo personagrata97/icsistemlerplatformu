@@ -522,7 +522,7 @@ export default function DataTable<T>({
                                     <th
                                         key={col.key}
                                         style={col.grow ? { minWidth: 200 } : { width: growVar ? col.width ?? '1px' : col.width }}
-                                        className={`tbl-header ${col.key === ISLEM_SUTUNU ? 'tbl-islem' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'} ${col.wrapHeader ? 'whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
+                                        className={`tbl-header ${col.key === ISLEM_SUTUNU ? 'tbl-islem' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'} ${col.wrapHeader ? '!whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
                                         onClick={() => canSort && handleSort(col.key)}
                                     >
                                         <div className={`flex items-center gap-1 ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>

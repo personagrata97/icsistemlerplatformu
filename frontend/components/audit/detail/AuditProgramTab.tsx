@@ -131,7 +131,7 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                 </div>
             ),
         },
-        { key: 'assignee', header: 'Sorumlu', sortValue: a => a.assignee?.displayName, render: a => <PersonCell size="sm" name={a.assignee?.displayName ?? undefined} /> },
+        { key: 'assignee', header: 'Sorumlu', sortValue: a => a.assignee?.displayName, render: a => <PersonCell size="sm" name={a.assignee?.displayName ?? undefined} foto={a.assignee?.photoUrl} /> },
         { key: 'kanitSayisi', header: 'Kanıt', align: 'center', type: 'number' },
         { key: 'findings', header: 'Bulgu', align: 'center', sortValue: a => a.findings.length, render: a => (a.findings.length ? a.findings.map(b => <CodeBadge key={b.id} code={b.code || 'Taslak'} size="sm" />) : '-') },
         { key: 'testResult', header: 'Sonuç', render: a => (a.testResult ? <StatusBadge value={a.testResult} size="sm" /> : '-') },

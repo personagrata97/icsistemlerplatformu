@@ -46,7 +46,7 @@ export default function RiskYoneticiPaneli() {
                     <DataTable
                         title="Ekibin İş Yükü" icon={Users} data={panel.ekip} rowKey="id" paginated itemsPerPage={10} emptyTitle="Ekipte kimse yok" emptyDescription=""
                         columns={[
-                            { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} size="sm" /> },
+                            { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} size="sm" /> },
                             { key: 'aksiyon', header: 'İzlediği Aksiyon', sortable: true, render: k => k.aksiyon },
                             { key: 'kapatilan', header: `${panel.yil} Yılında Kapattığı Uyarı`, sortable: true, render: k => k.kapatilan },
                             { key: 'gorus', header: 'Risk Kabulü Görüşü', sortable: true, infoTooltip: `${panel.yil} yılında verdiği görüşler`, render: k => k.gorus },

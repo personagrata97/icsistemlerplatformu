@@ -117,7 +117,7 @@ export class PanelService {
         return this.prisma.user.findMany({
             where: { id: { in: ekip } }, orderBy: { displayName: 'asc' },
             select: {
-                id: true, displayName: true, title: true,
+                id: true, displayName: true, title: true, photoUrl: true,
                 leaves: { where: { isDeleted: false, status: IZIN.ONAYLI, startDate: { lte: bugun }, endDate: { gte: bugun } }, select: { id: true } },
                 declarations: {
                     where: { status: { in: BEKLEYEN_BEYAN } }, orderBy: { created_at: 'desc' },

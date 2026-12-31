@@ -11,7 +11,7 @@ export const EKIBIYLE = {
     teamMembers: {
         where: { aktif: true },
         orderBy: { atanmaTarihi: 'asc' as const },
-        select: { id: true, userId: true, rol: true, user: { select: { id: true, displayName: true, title: true, email: true } } },
+        select: { id: true, userId: true, rol: true, user: { select: { id: true, displayName: true, title: true, email: true, photoUrl: true } } },
     },
     supervisorUser: { select: { id: true, displayName: true, title: true, email: true } },
 } satisfies Prisma.AuditInclude;

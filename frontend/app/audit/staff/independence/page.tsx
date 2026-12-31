@@ -19,7 +19,6 @@ import useListe from '@/hooks/useListe';
 import { gunu } from '@/lib/alanlar';
 import { BEKLEYEN_BEYAN, BEYAN, beyanApi, type EkipBeyani } from '@/lib/beyan-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { getPhotoUrl } from '@/lib/format-utils';
 
 const BU_YIL = Number(gunu(new Date()).slice(0, 4));
 const YILLAR = Array.from({ length: 5 }, (_, i) => String(BU_YIL - i));
@@ -60,7 +59,7 @@ export default function BagimsizlikBeyanlari() {
             <DataTable
                 data={liste.satirlar} loading={!veri} rowKey="id" paginated itemsPerPage={20} itemUnit="beyan" emptyIcon={Scale} emptyTitle="Beyan yok" {...liste.tablo} onRowClick={s => s.beyan && setSecili(s.beyan)}
                 columns={[
-                    { key: 'kisi', header: 'Personel', align: 'left', render: s => <PersonCell name={s.kisi.displayName} title={s.kisi.title ?? undefined} avatarUrl={getPhotoUrl(s.kisi.photoUrl ?? undefined)} size="sm" /> },
+                    { key: 'kisi', header: 'Personel', align: 'left', render: s => <PersonCell name={s.kisi.displayName} title={s.kisi.title ?? undefined} foto={s.kisi.photoUrl} size="sm" /> },
                     { key: 'kapsam', header: 'Kapsam', align: 'left', grow: true, render: s => (s.beyan?.audit ? <KayitBaglantisi href={`/audit/audits/${s.beyan.audit.id}`} kod={s.beyan.audit.auditCode ?? undefined} ad={s.beyan.audit.title} /> : `${yil} yılı, bütün denetimler`) },
                     { key: 'catisma', header: 'Çıkar Çatışması', render: s => (s.beyan ? (s.beyan.hasConflict ? s.beyan.birimler.join(', ') || 'Var' : 'Yok') : '-') },
                     { key: 'tarih', header: 'Beyan Tarihi', render: s => <DateDisplay value={s.beyan?.createdAt} format="datetime" /> },

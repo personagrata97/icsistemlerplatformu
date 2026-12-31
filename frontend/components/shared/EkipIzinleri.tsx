@@ -37,7 +37,7 @@ export default function EkipIzinleri({ modul }: { modul: IzinModulu }) {
                 title="Ekibin İzinleri" icon={CalendarDays} loading={!izinler} data={izinler ?? []} rowKey="id" paginated itemsPerPage={10} onRowClick={setSecili}
                 emptyTitle="Bekleyen talep ya da yaklaşan izin yok" emptyDescription=""
                 columns={[
-                    { key: 'user', header: 'Personel', align: 'left', render: i => <PersonCell name={i.user.displayName} title={i.user.title ?? undefined} size="sm" /> },
+                    { key: 'user', header: 'Personel', align: 'left', render: i => <PersonCell name={i.user.displayName} title={i.user.title ?? undefined} foto={i.user.photoUrl} size="sm" /> },
                     { key: 'type', header: 'İzin Türü', render: i => i.type },
                     { key: 'startDate', header: 'Tarih', render: i => <DateDisplay value={i.startDate} endDate={i.endDate} /> },
                     { key: 'workdays', header: 'İş Günü', render: i => i.workdays },

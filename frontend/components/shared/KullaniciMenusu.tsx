@@ -7,7 +7,6 @@ import { Avatar } from '@/components/ui/PersonCell';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
-import { getPhotoUrl } from '@/lib/format-utils';
 import { modulBul, MODULLER, sayfaBul, sayfaYetkisi } from '@/lib/navigation';
 
 const SATIR = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-primary/5 hover:text-primary';
@@ -42,7 +41,7 @@ export default function KullaniciMenusu() {
                 type="button" aria-haspopup="menu" aria-expanded={acik} aria-label="Kullanıcı menüsü" onClick={() => setAcik(!acik)}
                 className={`flex items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-slate-50 ${acik ? 'bg-slate-50' : ''}`}
             >
-                <Avatar ad={ad} foto={getPhotoUrl(user.photoUrl ?? undefined) || undefined} />
+                <Avatar ad={ad} foto={user.photoUrl} />
                 <span className="hidden text-left md:block">
                     <span className="block text-sm font-semibold leading-tight text-slate-800">{ad}</span>
                     <span className="block max-w-[200px] truncate text-xs text-slate-500">{roller}</span>

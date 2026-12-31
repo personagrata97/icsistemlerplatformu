@@ -30,7 +30,7 @@ export interface EkipUyesi {
     /** Bağımsızlık nedeniyle bu denetimde görev alamıyorsa nedeni; yalnızca ekibi değiştirebilene gelir */
     engel: string | null;
     atanmaTarihi: string;
-    user: { displayName: string | null; title: string | null };
+    user: { displayName: string | null; title: string | null; photoUrl: string | null };
 }
 
 interface AuditTeamTabProps {
@@ -94,7 +94,7 @@ export default function AuditTeamTab({ auditId, denetim, uyeler, onDegisti, duze
         })), 'Ekip üyesi eklendi.'));
 
     const sutunlar: Column<EkipUyesi>[] = [
-        { key: 'user', header: 'Ad Soyad', align: 'left', render: u => <PersonCell name={u.user.displayName || 'Kullanıcı'} title={u.user.title || undefined} className="!w-auto" /> },
+        { key: 'user', header: 'Ad Soyad', align: 'left', render: u => <PersonCell name={u.user.displayName || 'Kullanıcı'} title={u.user.title || undefined} foto={u.user.photoUrl} className="!w-auto" /> },
         { key: 'rol', header: 'Ekip Rolü', sortable: true, render: u => <Badge variant={rolu(u.rol).renk} size="sm">{rolu(u.rol).label}</Badge> },
         { key: 'planlananGun', header: 'Planlanan Gün', type: 'number', align: 'center', sortable: true },
         { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', infoTooltip: 'Onaylanan efordan hesaplanır. 8 saat bir gün sayılır.', sortable: true, render: u => u.gerceklesenGun.toLocaleString('tr-TR') },

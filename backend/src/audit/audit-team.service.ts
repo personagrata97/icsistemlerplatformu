@@ -7,7 +7,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { EFOR, GUNLUK_SAAT } from '../ekip/efor.dto';
 import { etkinYetkili } from '../auth/permission.util';
-import { gorulebilirDenetim } from './audit-access.util';
+import { gorevDonemi, gorulebilirDenetim } from './audit-access.util';
 import { BagimsizlikService, type BagimsizlikHedefi } from './bagimsizlik.service';
 import { icerikDegisebilir, planlayabilir } from './denetim-akisi';
 import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
@@ -187,7 +187,7 @@ export class AuditTeamService {
                 where: {
                     userId: { in: kimlikler }, aktif: true, rol: { not: EKIP_ROLU.GOZETIM },
                     audit: {
-                        isDeleted: false, status: { in: DENETIM_ETKIN }, plannedStartDate: { lte: h.bitis }, plannedEndDate: { gte: h.baslangic },
+                        isDeleted: false, status: { in: DENETIM_ETKIN }, ...gorevDonemi(h.baslangic, h.bitis),
                         ...(h.auditId ? { id: { not: h.auditId } } : {}),
                     },
                 },

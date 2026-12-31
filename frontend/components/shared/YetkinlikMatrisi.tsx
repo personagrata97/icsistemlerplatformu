@@ -83,21 +83,17 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
 
             <PageToolbar
                 cubuk={liste.cubuk}
-                rightActions={
-                    <>
-                        {yonetici && <Button variant="secondary" leftIcon={<Download size={16} />} disabled={!gorunen.length && 'Listede kayıt yok.'} onClick={disaAktar}>Excel İndir</Button>}
-                    </>
-                }
+                showExportButton={yonetici} onExportClick={disaAktar}
             />
 
             <DataTable<PersonelYetkinligi> data={liste.satirlar} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi"
                 columns={[
-                    { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: p => <PersonCell name={p.displayName} title={p.title ?? undefined} /> },
+                    { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: p => <PersonCell name={p.displayName} title={p.title ?? undefined} foto={p.photoUrl} size="sm" /> },
                     ...alanlar.map((y): Column<PersonelYetkinligi> => ({
-                        key: y.alan, header: y.ad, width: '120px', align: 'center', sortable: true, sortValue: p => p.puanlar[y.alan] ?? -1,
-                        render: p => (p.puanlar[y.alan] === undefined ? <span className="text-slate-400">-</span> : <RatingStars level={p.puanlar[y.alan]} maxLevel={4} size={14} />),
+                        key: y.alan, header: y.ad, width: '112px', wrapHeader: true, align: 'center', sortable: true, sortValue: p => p.puanlar[y.alan] ?? -1,
+                        render: p => (p.puanlar[y.alan] === undefined ? <span className="text-slate-400">-</span> : <RatingStars level={p.puanlar[y.alan]} maxLevel={4} size={13} />),
                     })),
-                    { key: 'ortalama', header: 'Ortalama', width: '100px', align: 'right', sortable: true, sortValue: p => kisiOrtalamasi(p) ?? -1, render: p => <span className="text-sm font-semibold tabular-nums text-slate-900">{yaz(kisiOrtalamasi(p))}</span> },
+                    { key: 'ortalama', header: 'Ortalama', width: '90px', align: 'right', sortable: true, sortValue: p => kisiOrtalamasi(p) ?? -1, render: p => <span className="text-sm font-semibold tabular-nums text-slate-900">{yaz(kisiOrtalamasi(p))}</span> },
                     {
                         key: 'actions', render: p => (
                             <TableActions items={[

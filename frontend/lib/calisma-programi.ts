@@ -25,7 +25,7 @@ export const ETKINLIK = { ETKIN: 'Etkin', DEGIL: 'Etkin Değil', UYGULANAMAZ: 'U
 export type ProgramIslemi = 'SIL' | 'GOZETIME_GONDER' | 'MUDURE_GONDER' | 'GERI_CEK' | 'REVIZYON_ISTE' | 'GOZETIM_ONAY' | 'MUDUR_ONAY' | 'REVIZYONA_AL';
 export type AdimIslemi = 'GERI_CEK' | 'ONAYA_GONDER' | 'REVIZYON_ISTE' | 'ONAYLA' | 'YENIDEN_AC';
 
-interface Kisi { id: string; displayName: string | null; title: string | null }
+interface Kisi { id: string; displayName: string | null; title: string | null; photoUrl?: string | null }
 export interface ProgramKontrolu {
     id: string;
     code: string | null;

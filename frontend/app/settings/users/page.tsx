@@ -16,7 +16,7 @@ import { secenekler } from '@/lib/alanlar';
 import { HESAP_DURUMU, kullaniciApi, type KullaniciSatiri } from '@/lib/erisim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
-import { formatDateTime, getPhotoUrl } from '@/lib/format-utils';
+import { formatDateTime } from '@/lib/format-utils';
 
 const durumu = (u: KullaniciSatiri) => (!u.isActive ? 'Pasif' : u.kilitli ? 'Kilitli' : 'Aktif');
 const rolleri = (u: KullaniciSatiri) => u.roller.map(r => r.name).join(', ');
@@ -67,7 +67,7 @@ export default function KullanicilarSayfasi() {
             <DataTable<KullaniciSatiri>
                 data={liste.veri?.items ?? []} rowKey="id" onRowClick={ac}
                 columns={[
-                    { key: 'displayName', header: 'Kullanıcı', grow: true, align: 'left', sortable: true, baslik: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} avatarUrl={getPhotoUrl(u.photoUrl ?? undefined)} /> },
+                    { key: 'displayName', header: 'Kullanıcı', grow: true, align: 'left', sortable: true, baslik: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} foto={u.photoUrl} /> },
                     { key: 'username', header: 'Kullanıcı Adı', width: '170px', align: 'left', sortable: true, render: u => <div className="text-sm text-slate-700">{u.username}<div className="text-xs text-slate-500">{hesapTuru(u)}</div></div> },
                     { key: 'department', header: 'Birim', width: '200px', align: 'left', sortable: true, render: u => <span className="text-sm text-slate-700">{u.department || '-'}</span> },
                     { key: 'roller', header: 'Roller', width: '220px', align: 'left', sortable: false, render: u => <span className="text-sm text-slate-700">{rolleri(u) || <span className="text-slate-400">Rol verilmemiş</span>}</span> },

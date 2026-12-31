@@ -9,7 +9,6 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { Avatar } from '@/components/ui/PersonCell';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { getPhotoUrl } from '@/lib/format-utils';
 import { kutlamaApi, type EkipKutlamasi, type KutlamaTuru } from '@/lib/kutlama-api';
 import { yazin } from '@/lib/kapali';
 
@@ -51,7 +50,7 @@ export default function KutlamaSeridi({ modul }: { modul: string }) {
             <ul className="min-w-0 flex-1 space-y-3">
                 {liste.map(k => (
                     <li key={k.anahtar} className="flex flex-wrap items-center gap-3">
-                        <Avatar ad={k.kisi.displayName} foto={getPhotoUrl(k.kisi.photoUrl ?? undefined) || undefined} />
+                        <Avatar ad={k.kisi.displayName} foto={k.kisi.photoUrl} />
                         <p className="min-w-0 flex-1 text-sm font-medium text-slate-800">{k.cumle}</p>
                         <Button size="sm" variant="secondary" disabled={k.tebrikEdildi && 'Mesajınızı gönderdiniz.'} onClick={() => { setMesaj(''); setSecilen(k); }}>{k.tebrikEdildi ? 'Kutladınız' : 'Kutla'}</Button>
                     </li>

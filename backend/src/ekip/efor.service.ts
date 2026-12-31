@@ -100,7 +100,7 @@ export class EforService {
         if (!denetim) throw new NotFoundException('Denetim bulunamadı.');
         const herkes = denetim.supervisorId === user.id || yetkiliMi(user, 'AUDIT:STAFF_MANAGE');
         const [liste, gorevli] = await Promise.all([
-            this.prisma.auditTimesheet.findMany({ where: { auditId, ...(!herkes && { userId: user.id }) }, orderBy: SIRA, select: { ...EFOR_ALANLARI, user: { select: { displayName: true, title: true } } } }),
+            this.prisma.auditTimesheet.findMany({ where: { auditId, ...(!herkes && { userId: user.id }) }, orderBy: SIRA, select: { ...EFOR_ALANLARI, user: { select: { displayName: true, title: true, photoUrl: true } } } }),
             this.prisma.audit.count({ where: { AND: [{ id: auditId }, this.gorevi(user)] } }),
         ]);
         return { kayitlar: liste.map(saatli), herkes, yazabilir: gorevli > 0 };
@@ -124,7 +124,7 @@ export class EforService {
                 const kayitlar = liste.filter(e => e.userId === k.id).map(e => saatli(denetimi(e)));
                 const gorevDisi = topla(kayitlar.filter(e => ozelligi(CALISMA_LISTESI[modul], e.activityType) === 'GOREV_DISI'));
                 const toplam = topla(kayitlar);
-                return { id: k.id, displayName: k.displayName, title: k.title, kendisi: k.id === user.id, toplam, gorevDisi, gorev: Math.round((toplam - gorevDisi) * 100) / 100, bekleyen: kayitlar.filter(e => e.status === EFOR.ONAYDA).length, kayitlar };
+                return { id: k.id, displayName: k.displayName, title: k.title, photoUrl: k.photoUrl, kendisi: k.id === user.id, toplam, gorevDisi, gorev: Math.round((toplam - gorevDisi) * 100) / 100, bekleyen: kayitlar.filter(e => e.status === EFOR.ONAYDA).length, kayitlar };
             }),
         };
     }

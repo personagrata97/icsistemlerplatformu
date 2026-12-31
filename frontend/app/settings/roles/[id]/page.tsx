@@ -27,7 +27,6 @@ import useAyrilmaUyarisi from '@/hooks/useAyrilmaUyarisi';
 import useUrlTab from '@/hooks/useUrlTab';
 import { rolApi, type RolDetayi, type RolYetkisi } from '@/lib/erisim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { getPhotoUrl } from '@/lib/format-utils';
 import { ISLEMLER } from '@/lib/islemler';
 
 const imza = (l: RolYetkisi[]) => l.map(y => `${y.permissionId}${y.scope}`).sort().join();
@@ -130,7 +129,7 @@ function Rol() {
                     data={r.kisiler} rowKey="id" itemUnit="kişi" paginated itemsPerPage={20} emptyIcon={Users} emptyTitle="Bu rol kimseye verilmemiş"
                     onRowClick={yetkili('ADMIN:USER_MANAGE') ? k => router.push(`/settings/users/${k.id}`) : undefined}
                     columns={[
-                        { key: 'displayName', header: 'Kullanıcı', grow: true, align: 'left', baslik: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} avatarUrl={getPhotoUrl(k.photoUrl ?? undefined)} /> },
+                        { key: 'displayName', header: 'Kullanıcı', grow: true, align: 'left', baslik: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} /> },
                         { key: 'department', header: 'Birim', width: '260px', align: 'left' }, { key: 'isActive', header: 'Durum', width: '120px', render: k => <StatusBadge value={k.isActive ? 'Aktif' : 'Pasif'} /> },
                     ]}
                 />

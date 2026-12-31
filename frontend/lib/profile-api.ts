@@ -22,7 +22,7 @@ export const terminDurumu = ({ bitti, termin }: Kaydim): TerminDurumu | null => 
     const gun = gunu(termin);
     return gun < gunu(new Date()) ? 'Termini Geçen' : gun <= gunu(Date.now() + 30 * 864e5) ? '30 Gün İçinde Dolacak' : null;
 };
-type Kisi = { id: string; displayName: string; title: string | null };
+type Kisi = { id: string; displayName: string; title: string | null; photoUrl: string | null };
 export interface CalismaAlani {
     profil: Bilgilerim;
     isler: Record<IsSekmesi, { toplam: number; kayitlar: PanelIsi[] }>;

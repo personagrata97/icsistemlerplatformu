@@ -28,7 +28,7 @@ import { YONETICIYI_BEKLEYEN } from '@/lib/egitim-api';
 import { EKIP_YONETICISI, ekipApi, type EkipEgitimi, type EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
-import { formatDate, formatMoney, getPhotoUrl } from '@/lib/format-utils';
+import { formatDate, formatMoney } from '@/lib/format-utils';
 import type { SAYFA_SEKMELERI } from '@/lib/navigation';
 
 const BU_YIL = Number(gunu(new Date()).slice(0, 4));
@@ -107,7 +107,7 @@ export default function EkipEgitimleri({ modul, sekmeler }: { modul: EkipModulu;
                 title="Kişilerin Eğitim Saatleri" icon={Users} data={kisiler} loading={!veri} rowKey="id" paginated itemsPerPage={10} itemUnit="kişi" emptyTitle="Ekipte kimse yok"
                 rightElement={<div className="w-28"><CustomSelect value={yil} onChange={y => setYil(String(y))} options={YILLAR.map(y => ({ value: y, label: y }))} /></div>}
                 columns={[
-                    { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} avatarUrl={getPhotoUrl(k.photoUrl ?? undefined)} size="sm" /> },
+                    { key: 'displayName', header: 'Personel', align: 'left', sortable: true, render: k => <PersonCell name={k.displayName} title={k.title ?? undefined} foto={k.photoUrl} size="sm" /> },
                     {
                         key: 'tamamlanan', header: 'Tamamlanan Saat', sortable: true, render: k => (hedef
                             ? <div className="mx-auto w-36"><div className="mb-1 whitespace-nowrap text-xs font-semibold tabular-nums text-slate-700">{saat(k.tamamlanan)} / {hedef}</div><ProgressBar value={(k.tamamlanan / hedef) * 100} anlam={k.tamamlanan >= hedef ? 'success' : 'info'} showLabel={false} /></div>
