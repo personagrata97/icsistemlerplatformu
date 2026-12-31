@@ -33,12 +33,13 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
      - **Risk Yönetimi**
        - Yönetim → Risk Paneli `/risk` [RISK:VIEW] · Çalışma Alanım `/risk/profile` · Risk Yönetimi Kadrosu `/risk/staff` [RISK:LIMIT_APPROVE]
        - Risk Çerçevesi → Risk Göstergeleri ve Limitler `/risk/inventory` · Sözleşme ve Portföy Analizi `/risk/contracts` · Likidite Yeterlilik Oranı `/risk/liquidity` · Senaryo ve Stres Testi `/risk/scenarios` · Resmi Raporlar `/risk/reports` [RISK:EXPORT] (R-08 ile eklenir)
-       - Uyarı ve Aksiyonlar → Limit Aşımları ve Uyarılar `/risk/alerts` · Aksiyon Takibi `/risk/actions`
+       - Uyarı ve Aksiyonlar → Risk Uyarıları `/risk/alerts` · Aksiyon Takibi `/risk/actions`
      - **MASAK Uyum**
        - Yönetim → MASAK Uyum Paneli `/sanction` [SANCTION:VIEW] · Çalışma Alanım `/sanction/profile`
        - Tarama → Müşteri Tarama `/sanction/scan` [SANCTION:SCREEN] · Eşleşmeler `/sanction/results` · Sıkılaştırılmış Tedbirler `/sanction/edd` (ad MS-12 cevabına göre)
        - Listeler → MASAK Dondurma Listeleri `/sanction/lists/masak` · OFAC Listesi `/sanction/lists/ofac` · BM Güvenlik Konseyi Listesi `/sanction/lists/un` · AB Konsolide Listesi `/sanction/lists/eu` · Kurum İçi Liste `/sanction/lists/custom`
        - Raporlama ve Ayarlar → Raporlar `/sanction/reports` · Tarama Geçmişi `/sanction/history` · Tarama Ayarları `/sanction/settings` [SANCTION:PARAM_EDIT]
+       - **Uygulandı (31.12.2026):** MASAK Uyum menüsü Tarama ve İncelemeler olarak ayrıldı. Tarama ayarları Ayarlar modülünde "Uyum Kuralları" (`/settings/compliance`) oldu. Risk Yönetimi ve MASAK Uyum'a Yönetici Paneli, MASAK Uyum'a Bilgi Bankası eklendi. Dört modülün Yönetici Paneli `components/panel/YoneticiPaneli.tsx` ile aynı sırada açılır: ilgilenilecek işler, ekibin izinleri, birimler, ekibin iş yükü.
      - **Etik Hat** (E-05 ile yeni modül; yollar `/etik/...`)
        - Bildirimler → Gelen Bildirimler `/etik` [ETHICS:VIEW_ASSIGNED] · Raporlar `/etik/raporlar` [ETHICS:VIEW_ALL] · Etik Hat Ayarları `/etik/ayarlar` [ETHICS:PARAM_EDIT]
      - **Birim Portalı** (D-06)

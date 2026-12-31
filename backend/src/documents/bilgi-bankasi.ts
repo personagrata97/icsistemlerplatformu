@@ -14,6 +14,8 @@ const BOLUMLER = {
     IC_KONTROL_SABLON: { gorur: ['CONTROL:VIEW'], yonetir: 'CONTROL:VIEW' },
     RISK_YONETIMI: { gorur: ['RISK:VIEW', 'AUDIT:VIEW'], yonetir: 'RISK:VIEW' },
     RISK_SABLON: { gorur: ['RISK:VIEW'], yonetir: 'RISK:VIEW' },
+    MASAK_UYUM: { gorur: ['SANCTION:VIEW', 'AUDIT:VIEW'], yonetir: 'SANCTION:VIEW' },
+    MASAK_SABLON: { gorur: ['SANCTION:VIEW'], yonetir: 'SANCTION:VIEW' },
 } satisfies Record<string, { gorur: YetkiKodu[] | null; yonetir: YetkiKodu | null }>;
 
 export type Bolum = keyof typeof BOLUMLER;
@@ -24,7 +26,7 @@ export const bolumuGorur = (kod: string, user: any) => { const b = bolum(kod); r
 export const bolumuYonetir = (kod: string, user: any) => { const b = bolum(kod); return !!b && (!b.yonetir || yetkiliMi(user, b.yonetir)); };
 
 /** Bulguya dayanak olabilecek belgeler. Rapor, şablon ve Teftiş Kurulu'nun kendi belgeleri aranmaz. */
-export const DAYANAK_BOLUMLERI: Bolum[] = ['MEVZUAT', 'DIGER_BIRIMLER', 'IC_KONTROL', 'RISK_YONETIMI'];
+export const DAYANAK_BOLUMLERI: Bolum[] = ['MEVZUAT', 'DIGER_BIRIMLER', 'IC_KONTROL', 'RISK_YONETIMI', 'MASAK_UYUM'];
 
 export const BELGE_UZANTILARI = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.png', '.jpg', '.jpeg', '.zip'];
 /** Tür, yükleyenin tarayıcısından değil dosyanın denetlenmiş uzantısından yazılır. */

@@ -180,7 +180,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [
-                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Ekibin izinleri ve birimlerin kontrol sonuçları', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
+                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Geciken işler, birimlerin durumu ve ekibin iş yükü', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
                 { href: '/control/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
@@ -218,6 +218,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('risk', 'Risk göstergeleri, limitler ve açık uyarılar', 'Uyarılarınız, aksiyonlarınız, izinleriniz ve özgeçmişiniz', [
+                { href: '/risk/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Geciken aksiyonlar, birimlerin durumu ve ekibin işleri', yetki: ['RISK:STAFF_MANAGE'] },
                 { href: '/risk/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
@@ -231,7 +232,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Uyarı ve Aksiyonlar',
                 ogeler: [
-                    { href: '/risk/alerts', ad: 'Limit Aşımları ve Uyarılar', simge: AlertTriangle, aciklama: 'Limit aşımları ve birimlerin yanıtları' },
+                    { href: '/risk/alerts', ad: 'Risk Uyarıları', simge: AlertTriangle, aciklama: 'Limit aşımları ve birimlerin yanıtları' },
                     { href: '/risk/acceptances', ad: 'Risk Kabulleri', simge: ShieldCheck, aciklama: 'Birimlerin kabul edilmesini istediği riskler' },
                     { href: '/risk/actions', ad: 'Aksiyon Takibi', simge: CheckSquare, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
                 ],
@@ -245,6 +246,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         simge: ScanLine,
         yetki: ['SANCTION:VIEW'],
         digerSayfalar: {
+            '/sanction/knowledge-base': bilgiBankasi('Mevzuat, MASAK rehberleri, politikalar ve şablonlar'),
             '/sanction/logs': islemKayitlari('SANCTION:LOG_VIEW'),
             ...birimSayfalari('/sanction/birimimiz', false),
             '/sanction/notifications': bildirimler(),
@@ -259,23 +261,23 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('sanction', 'Eşleşmeler, bekleyen kayıtlar ve listelerin durumu', 'Görevleriniz, izinleriniz, eğitimleriniz ve özgeçmişiniz', [
+                { href: '/sanction/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Bildirim süreleri, bekleyen incelemeler ve ekibin iş yükü', yetki: ['SANCTION:MATCH_APPROVE'] },
                 { href: '/sanction/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
-                ad: 'Tarama İşlemleri',
+                ad: 'Tarama',
                 ogeler: [
                     { href: '/sanction/scan', ad: 'Müşteri Tarama', simge: Search, aciklama: 'Kişi ve kuruluşların listelerde sorgulanması' },
                     { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Müşterilerin yaptırım listeleriyle eşleşmeleri' },
-                    { href: '/sanction/cases', ad: 'Şüpheli İşlemler', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
-                    { href: '/sanction/reviews', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Müşterilerin risk puanı ve yüksek risklilerin incelenmesi' },
-                    { href: '/sanction/lists', ad: 'Yaptırım Listeleri', simge: ListChecks, aciklama: 'Taramada kullanılan listeler ve kayıt sayıları' },
                     { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock, aciklama: 'Yapılan taramalar ve sorgular' },
+                    { href: '/sanction/lists', ad: 'Yaptırım Listeleri', simge: ListChecks, aciklama: 'Taramada kullanılan listeler ve kayıt sayıları' },
                 ],
             },
             {
-                ad: 'Ayarlar',
+                ad: 'İncelemeler',
                 ogeler: [
-                    { href: '/sanction/settings', ad: 'Uyum Kuralları', simge: SlidersHorizontal, aciklama: 'Tarama eşikleri, senaryolar, risk puanı ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
+                    { href: '/sanction/cases', ad: 'Şüpheli İşlemler', simge: Siren, aciklama: 'İnceleme, karar ve MASAK bildirimi', yetki: ['SANCTION:CASE_WORK', 'SANCTION:CASE_DECIDE'] },
+                    { href: '/sanction/reviews', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Müşterilerin risk puanı ve yüksek risklilerin incelenmesi' },
                 ],
             },
             birimimiz('sanction'),
@@ -311,6 +313,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ogeler: [
                     { href: '/settings/workflows', ad: 'İş Akışları', simge: Workflow, aciklama: 'Kayıtların aşamaları, ek onayları ve hatırlatmaları', yetki: AKIS_YONETENLER },
                     { href: '/settings/governance', ad: 'Denetim Kuralları', simge: ClipboardCheck, aciklama: 'Bağımsızlık, onaylar, bulgu süreleri ve denetim sıklığı', yetki: ['AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
+                    { href: '/settings/compliance', ad: 'Uyum Kuralları', simge: ScanLine, aciklama: 'Tarama eşikleri, senaryolar, risk puanı ve bildirim süresi', yetki: ['SANCTION:PARAM_EDIT'] },
                     { href: '/settings/lists', ad: 'Listeler', simge: List, aciklama: 'Formlardaki seçim listeleri ve seçenekleri', yetki: AYAR_SAHIPLERI },
                     { href: '/settings/emails', ad: 'E-postalar', simge: Mail, aciklama: 'E-posta ve yazı metinleri, gönderilen e-postalar', yetki: METIN_SAHIPLERI },
                     { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Kayıtlara verilen numaraların kısaltması ve biçimi', yetki: AYAR_SAHIPLERI },

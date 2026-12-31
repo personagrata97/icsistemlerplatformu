@@ -491,7 +491,7 @@ export default function DataTable<T>({
         return (
             <div className={`card !p-0 overflow-hidden ${className}`}>
                 {renderTableHeader()}
-                <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} action={emptyAction} />
+                <EmptyState variant={emptyDescription === '' ? 'minimal' : 'default'} icon={emptyIcon} title={emptyTitle} description={emptyDescription} action={emptyAction} />
             </div>
         );
     }

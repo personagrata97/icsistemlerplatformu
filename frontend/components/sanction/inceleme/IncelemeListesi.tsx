@@ -16,13 +16,21 @@ import YeniIncelemePenceresi from './YeniIncelemePenceresi';
 
 export default function IncelemeListesi() {
     const router = useRouter();
-    const durum = useSearchParams().get('durum')?.split(',');
+    const adres = useSearchParams();
+    const [sorumlular, setSorumlular] = useState<{ id: string; displayName: string }[]>([]);
     const [yeni, setYeni] = useState(false);
     const liste = useSunucuListesi(
-        ({ suzgec, tarih: _, ...i }) => incelemeApi.liste({ ...i, durum: suzgec.durum.join(','), neden: suzgec.neden.join(','), sonuc: suzgec.sonuc.join(',') }),
+        async ({ suzgec, tarih: _, ...i }) => {
+            const veri = await incelemeApi.liste({ ...i, durum: suzgec.durum.join(','), neden: suzgec.neden.join(','), sonuc: suzgec.sonuc.join(','), sorumlu: suzgec.sorumlu.join(',') });
+            setSorumlular(veri.sorumlular);
+            return veri;
+        },
         {
             ara: ['incelemeNo', 'musteri'], sira: { sutun: 'created_at', yon: 'desc' }, hata: 'Müşteri incelemeleri okunamadı.',
-            suzgec: { durum: { secenekler: secenekler(INCELEME_ADI), acilis: durum }, neden: { secenekler: secenekler(NEDEN) }, sonuc: { secenekler: secenekler(SONUC) } },
+            suzgec: {
+                durum: { secenekler: secenekler(INCELEME_ADI), acilis: adres.get('durum')?.split(',') }, neden: { secenekler: secenekler(NEDEN) }, sonuc: { secenekler: secenekler(SONUC) },
+                sorumlu: { secenekler: [{ value: 'YOK', label: 'Atanmadı' }, ...sorumlular.map(k => ({ value: k.id, label: k.displayName }))], acilis: adres.get('sorumlu')?.split(',') },
+            },
         },
     );
     const ozet = liste.veri?.ozet;

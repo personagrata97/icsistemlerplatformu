@@ -24,7 +24,7 @@ export interface RiskNedeni { ad: string; puan: number | null }
 export interface IncelemeSatiri {
     id: string; no: string; neden: IncelemeNedeni; durum: IncelemeDurumu; sonuc: IncelemeSonucu | null; sonrakiTarih: string | null; created_at: string; musteri: string; sorumlu: Kisi | null; risk: { puan: number; seviye: RiskSeviyesi } | null;
 }
-export interface IncelemeListesi { items: IncelemeSatiri[]; total: number; ozet: { incelemede: number; onayda: number; sonuclanan: number; tedbirli: number } }
+export interface IncelemeListesi { items: IncelemeSatiri[]; total: number; sorumlular: { id: string; displayName: string }[]; ozet: { incelemede: number; onayda: number; sonuclanan: number; tedbirli: number } }
 export interface RiskSatiri {
     musteriId: string; ad: string; tur: string; uyruk: string | null; sube: string | null; puan: number; seviye: RiskSeviyesi; nedenler: RiskNedeni[]; inceleme: { id: string; no: string; durum: IncelemeDurumu } | null;
 }

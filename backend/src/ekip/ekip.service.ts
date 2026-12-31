@@ -10,7 +10,7 @@ import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { donemYaz } from '../common/tarih';
+import { donemYaz, yilAraligi } from '../common/tarih';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { modulBirimi, ModulKodu } from '../common/modul-birimi';
@@ -82,6 +82,13 @@ export class EkipService {
                 ...u, ...(ayrintili && { kidem: kidem({ ...u, deneyimler: experiences }) }), sertifikalar: certificates.map(s => s.name), roller: etkin.map(r => r.name), rol: etkin.find(r => EKIPLER[modul].roller.includes(r.code))?.code ?? null, duzenlenebilir: !this.baskaGorevi(modul, { roles }),
             };
         });
+    }
+
+    /** Yönetici panellerindeki ekip: çalışan üyeler ve yıl içinde tamamladıkları eğitim saati */
+    async yilOzeti(modul: EkipModulu, yil: number) {
+        const uyeler = await this.prisma.user.findMany({ where: { AND: [this.uyelik(modul), { isActive: true }] }, orderBy: { displayName: 'asc' }, select: { id: true, displayName: true, title: true } });
+        const saatler = await this.prisma.userTraining.groupBy({ by: ['userId'], where: { isDeleted: false, status: EGITIM.TAMAM, endDate: yilAraligi(yil), userId: { in: uyeler.map(u => u.id) } }, _sum: { hours: true } });
+        return uyeler.map(u => ({ ...u, egitimSaati: saatler.find(s => s.userId === u.id)?._sum.hours ?? 0 }));
     }
 
     /** Yöneticinin karar vereceği izin talepleri ve onaylayacağı eforlar. Kendi talepleri listeye girmez, efor kişi başına tek satırdır. */

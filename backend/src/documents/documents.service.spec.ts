@@ -35,8 +35,10 @@ describe('Bilgi bankası', () => {
 
     it('her modül yalnız kendi bölümünü ve ortak bölümleri görür, başkasının belgesini yönetemez', () => {
         const gorulen = (rol: string) => BOLUM_KODLARI.filter(b => bolumuGorur(b, kisi(rol)));
-        expect(gorulen(ROL.MUFETTIS)).toEqual(['MEVZUAT', 'DIGER_BIRIMLER', 'TEFTIS_KURULU', 'TEMPLATES', 'IC_KONTROL', 'RISK_YONETIMI']);
+        expect(gorulen(ROL.MUFETTIS)).toEqual(['MEVZUAT', 'DIGER_BIRIMLER', 'TEFTIS_KURULU', 'TEMPLATES', 'IC_KONTROL', 'RISK_YONETIMI', 'MASAK_UYUM']);
         expect(gorulen(ROL.RISK_UZMANI)).toEqual(['MEVZUAT', 'DIGER_BIRIMLER', 'RISK_YONETIMI', 'RISK_SABLON']);
+        expect(gorulen(ROL.UYUM_UZMANI)).toEqual(['MEVZUAT', 'DIGER_BIRIMLER', 'MASAK_UYUM', 'MASAK_SABLON']);
+        expect(bolumuYonetir('MASAK_UYUM', kisi(ROL.MUFETTIS))).toBe(false);
         expect(bolumuYonetir('RISK_YONETIMI', kisi(ROL.MUFETTIS))).toBe(false);
         // İç Kontrol raporu bilgi bankasının bölümü değildir.
         expect(bolumuGorur('IC_KONTROL_RAPOR', kisi(ROL.MUFETTIS))).toBe(false);

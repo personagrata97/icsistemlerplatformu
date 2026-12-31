@@ -24,7 +24,7 @@ export default function ModuleSidebar({ modul, menu }: { modul: ModulKodu; menu:
                 <ul className="nav-links space-y-2 px-2 py-2">
                     {menu.map((grup, i) => (
                         <li key={grup.ad} className={i > 0 ? 'pt-1.5 border-t border-slate-100' : undefined}>
-                            <div className="text-2xs font-bold text-slate-400 mb-1.5 px-2">{grup.ad}</div>
+                            <div className="text-2xs font-bold text-slate-500 mb-1.5 px-2">{grup.ad}</div>
                             <ul className="space-y-1">
                                 {grup.ogeler.map(({ href, ad, simge: Simge }) => (
                                     <li key={href} className="nav-item">

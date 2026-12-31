@@ -124,7 +124,9 @@ export class IncelemeService implements OnModuleInit {
     async listele(f: IncelemeListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams(f);
         const secim = (alan: 'durum' | 'neden' | 'sonuc') => (f[alan] ? { [alan]: { in: f[alan]!.split(',') } } : {});
-        const where: Prisma.MusteriIncelemesiWhereInput = { ...secim('durum'), ...secim('neden'), ...secim('sonuc'), ...aramaKosulu(f.ara, ['no', 'musteri.ad_soyad']) };
+        const where: Prisma.MusteriIncelemesiWhereInput = { ...secim('durum'), ...secim('neden'), ...secim('sonuc'), AND: [
+            f.sorumlu ? { OR: [{ sorumluId: { in: f.sorumlu.split(',') } }, ...(f.sorumlu.split(',').includes('YOK') ? [{ sorumluId: null }] : [])] } : {}, aramaKosulu(f.ara, ['no', 'musteri.ad_soyad']),
+        ] };
         const [toplam, satirlar, gruplar, tedbirli] = await Promise.all([
             this.prisma.musteriIncelemesi.count({ where }),
             this.prisma.musteriIncelemesi.findMany({ where, orderBy: [{ [f.sortBy ?? 'created_at']: f.sortDir ?? 'desc' }, { id: 'asc' }], skip, take, include: { musteri: { select: { ad_soyad: true, risk: { select: { puan: true, seviye: true } } } } } }),
@@ -135,6 +137,7 @@ export class IncelemeService implements OnModuleInit {
         return {
             ...buildPaginatedResponse(satirlar.map(({ musteri, bilgiler: _b, kaynaklar: _k, ...i }) => ({ ...i, musteri: musteri.ad_soyad, risk: musteri.risk, sorumlu: kisiler.get(i.sorumluId ?? '') ?? null })), toplam, page, pageSize),
             ozet: { incelemede: sayi(INCELEME.INCELEMEDE), onayda: sayi(INCELEME.ONAYDA), sonuclanan: sayi(INCELEME.SONUCLANDI), tedbirli },
+            sorumlular: await this.calisanlar(),
         };
     }
 

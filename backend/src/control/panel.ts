@@ -5,14 +5,14 @@ import { Sayi } from '../common/alanlar';
 import { PrismaService } from '../common/prisma.service';
 import { EkipService } from '../ekip/ekip.service';
 import { AKSIYON, gecikmis, yaklasan } from '../common/aksiyon';
+import { yilAraligi, yili } from '../common/tarih';
 import { DEGERLENDIRME } from './degerlendirme-akisi';
 import { EKSIKLIK, EKSIKLIK_ACIK } from './eksiklik-akisi';
 import { RISKLER, SONUC } from './kontrol';
 import { TEST_DURUMU } from './kontrol.service';
 import { TEST } from './test-akisi';
 
-const yilAraligi = (yil: number) => ({ gte: new Date(`${yil}-01-01T00:00:00+03:00`), lt: new Date(`${yil + 1}-01-01T00:00:00+03:00`) });
-const yili = (t: Date) => new Date(t.getTime() + 3 * 3600_000).getUTCFullYear();
+const LISTEDE = 5;
 
 /** Sayılar yalnızca onaylanmış testlerden ve değerlendirmelerden hesaplanır. */
 @Injectable()
@@ -52,21 +52,28 @@ export class KontrolPaneliService {
         };
     }
 
-    /** Birimlerin kontrol sonuçları ile ekibin yıl içindeki testleri */
+    /** Geciken aksiyon ve testler, birimlerin kontrol sonuçları ve ekibin yıl içindeki testleri */
     async yonetici(yil: number) {
-        const [testler, eksiklikler, uyeler] = await Promise.all([
+        const [geciken, testiGeciken, testler, eksiklikler, uyeler] = await Promise.all([
+            this.prisma.controlAction.findMany({
+                where: { ...gecikmis(), eksiklik: { status: EKSIKLIK.AKSIYONDA } }, orderBy: { terminTarihi: 'asc' }, take: LISTEDE,
+                select: { id: true, aksiyonTanimi: true, terminTarihi: true, eksiklik: { select: { id: true, code: true, responsibleUnit: true } } },
+            }),
+            this.prisma.controlItem.findMany({ where: TEST_DURUMU.GECIKEN(), orderBy: { sonrakiTest: 'asc' }, take: LISTEDE, select: { id: true, code: true, title: true, department: true, sonrakiTest: true } }),
             this.prisma.controlTest.findMany({ where: { status: TEST.ONAYLANDI, testDate: yilAraligi(yil) }, select: { result: true, testerId: true, control: { select: { department: true } } } }),
             this.prisma.controlDeficiency.findMany({ where: { status: { in: EKSIKLIK_ACIK } }, select: { responsibleUnit: true } }),
-            this.ekip.liste('CONTROL'),
+            this.ekip.yilOzeti('CONTROL', yil),
         ]);
-        const egitimler = await this.prisma.userTraining.groupBy({ by: ['userId'], where: { isDeleted: false, status: 'Tamamlandı', endDate: yilAraligi(yil), userId: { in: uyeler.map(u => u.id) } }, _sum: { hours: true } });
         const birimler = new Map<string, { test: number; etkin: number; acikEksiklik: number }>();
         const birim = (ad: string) => birimler.get(ad) ?? birimler.set(ad, { test: 0, etkin: 0, acikEksiklik: 0 }).get(ad)!;
         for (const t of testler) { const b = birim(t.control.department); b.test++; if (t.result === SONUC.ETKIN) b.etkin++; }
         for (const e of eksiklikler) birim(e.responsibleUnit).acikEksiklik++;
         return {
-            yil, birimler: [...birimler].map(([ad, b]) => ({ ad, ...b })).sort((a, b) => b.acikEksiklik - a.acikEksiklik || a.ad.localeCompare(b.ad, 'tr')),
-            ekip: uyeler.filter(u => u.isActive).map(u => ({ id: u.id, displayName: u.displayName, title: u.title, test: testler.filter(t => t.testerId === u.id).length, egitimSaati: egitimler.find(e => e.userId === u.id)?._sum.hours ?? 0 })),
+            yil,
+            geciken: geciken.map(({ eksiklik, ...a }) => ({ ...a, eksiklikId: eksiklik.id, kod: eksiklik.code, birim: eksiklik.responsibleUnit })),
+            testiGeciken: testiGeciken.map(({ sonrakiTest, department, ...k }) => ({ ...k, birim: department, testTarihi: sonrakiTest! })),
+            birimler: [...birimler].map(([ad, b]) => ({ ad, ...b })).sort((a, b) => b.acikEksiklik - a.acikEksiklik || a.ad.localeCompare(b.ad, 'tr')),
+            ekip: uyeler.map(u => ({ ...u, test: testler.filter(t => t.testerId === u.id).length })),
         };
     }
 }

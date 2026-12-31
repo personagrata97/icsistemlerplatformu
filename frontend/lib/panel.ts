@@ -2,6 +2,7 @@ import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
 import { istek } from './http';
 import type { RiskLevel } from './risk-colors';
+import type { VakaSuresi } from './vaka-api';
 
 export type RiskSayilari = Record<RiskLevel, number>;
 export interface PanelIsi { id: string; tur: string; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
@@ -36,8 +37,29 @@ export interface KontrolPaneli {
 
 export interface KontrolYoneticiPaneli {
     yil: number;
+    geciken: { id: string; aksiyonTanimi: string; terminTarihi: string; eksiklikId: string; kod: string; birim: string }[];
+    testiGeciken: { id: string; code: string; title: string; birim: string; testTarihi: string }[];
     birimler: { ad: string; test: number; etkin: number; acikEksiklik: number }[];
-    ekip: { id: string; displayName: string; title: string | null; test: number; egitimSaati: number }[];
+    ekip: (PanelKisisi & { test: number })[];
+}
+
+export interface PanelKisisi { id: string; displayName: string; title: string | null; egitimSaati: number }
+export interface RiskYoneticiPaneli {
+    yil: number;
+    /** Birime atanmamış uyarı sayısı */
+    atanmamis: number;
+    geciken: { id: string; aksiyonTanimi: string; terminTarihi: string; uyariId: string; birim: string | null; gosterge: string }[];
+    dolacakKabuller: { id: string; konu: string; kayitNo: string | null; birim: string; bitisTarihi: string }[];
+    birimler: { ad: string; uyari: number; limitAsimi: number; geciken: number; kabul: number }[];
+    ekip: (PanelKisisi & { aksiyon: number; kapatilan: number; gorus: number })[];
+}
+export interface UyumYoneticiPaneli {
+    yil: number;
+    /** Şüpheli işlemleri görme yetkisi yoksa null */
+    vakalar: { id: string; no: string; konu: string; durum: string; sorumlu: string | null; sure: VakaSuresi }[] | null;
+    sahipsiz: { vaka: number; inceleme: number };
+    incelemeler: { id: string; no: string; neden: string; durum: string; musteri: string; sorumlu: string | null; created_at: string }[];
+    ekip: (PanelKisisi & { vaka: number | null; geciken: number | null; inceleme: number; eslesme: number })[];
 }
 
 async function oku<T>(yol: string, yil?: number): Promise<T> {
@@ -49,6 +71,8 @@ export const panelApi = {
     denetim: (yil?: number) => oku<DenetimPaneli>('audit/panel', yil),
     kontrol: (yil?: number) => oku<KontrolPaneli>('control/panel', yil),
     kontrolYonetici: () => oku<KontrolYoneticiPaneli>('control/panel/yonetici'),
+    riskYonetici: () => oku<RiskYoneticiPaneli>('risk/panel/yonetici'),
+    uyumYonetici: () => oku<UyumYoneticiPaneli>('sanction/panel/yonetici'),
     yonetici: () => oku<YoneticiPaneli>('audit/panel/yonetici'),
 };
 

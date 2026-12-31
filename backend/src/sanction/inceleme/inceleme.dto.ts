@@ -51,6 +51,7 @@ export class IncelemeListesiDto extends ListeSorgusu {
     @Metin('Durum', { enFazla: 200 }) durum?: string;
     @Metin('Neden', { enFazla: 200 }) neden?: string;
     @Metin('Sonuç', { enFazla: 200 }) sonuc?: string;
+    @Metin('Sorumlu', { enFazla: 2000 }) sorumlu?: string;
 }
 export class MusteriRiskiListesiDto extends ListeSorgusu {
     @Secenek('Sıralama', ['puan', 'hesapTarihi']) sortBy?: string;

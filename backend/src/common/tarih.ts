@@ -17,4 +17,10 @@ export function tarihSaatYaz(d: Date): string;
 export function tarihSaatYaz(d: Girdi): string | null;
 export function tarihSaatYaz(d: Girdi) { return yaz(d, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
 
+/** Türkiye saatine göre yıl, ay (0-11) ve yılın veritabanı aralığı */
+const yerel = (t: Date) => new Date(t.getTime() + 3 * 3600_000);
+export const yili = (t: Date) => yerel(t).getUTCFullYear();
+export const ayi = (t: Date) => yerel(t).getUTCMonth();
+export const yilAraligi = (yil: number) => ({ gte: new Date(`${yil}-01-01T00:00:00+03:00`), lt: new Date(`${yil + 1}-01-01T00:00:00+03:00`) });
+
 export const donemYaz = (bas: Girdi, son: Girdi): string | null => [tarihYaz(bas), tarihYaz(son)].filter(Boolean).join(' - ') || null;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, type LucideIcon } from 'lucide-react';
+import { Building2, ClipboardList, FileText, Scale, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import BelgeGoruntule from '@/components/shared/BelgeGoruntule';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -18,12 +18,12 @@ import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
 import useUrlTab from '@/hooks/useUrlTab';
 import { gunu } from '@/lib/alanlar';
-import { bilgiBankasi, DOKUMAN_DOSYALARI, type BilgiBankasiBolumu, type Dokuman, type DokumanSurumu } from '@/lib/bilgi-bankasi';
+import { bilgiBankasi, DOKUMAN_DOSYALARI, MODUL_BOLUMLERI, type BilgiBankasiBolumu, type Dokuman, type DokumanSurumu } from '@/lib/bilgi-bankasi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu, formatDateTime, kimNeZaman } from '@/lib/format-utils';
 import { eksikler, yazin } from '@/lib/kapali';
+import { MODULLER } from '@/lib/navigation';
 
-export interface KnowledgeBaseTab { id: BilgiBankasiBolumu; label: string; icon: LucideIcon }
 type Pencere = { tur: 'yeni' } | { tur: 'ad' | 'surum' | 'gecmis' | 'sil'; belge: Dokuman };
 interface Acik { belge: Dokuman; surum: Pick<DokumanSurumu, 'surum' | 'dosyaAdi' | 'yukleyen' | 'yuklenme' | 'boyut'> }
 
@@ -86,9 +86,14 @@ function GecmisPenceresi({ belge, onKapat, onAc, onIndir }: { belge: Dokuman; on
 }
 
 /** Birimin prosedürleri, mevzuat ve şablonlar; bütün modüllerde aynı sayfa. */
-export default function ModuleKnowledgeBase({ tabs }: { tabs: KnowledgeBaseTab[] }) {
+export default function ModuleKnowledgeBase({ modul }: { modul: keyof typeof MODUL_BOLUMLERI }) {
+    const [birimin, sablonlar] = MODUL_BOLUMLERI[modul];
+    const tabs = [
+        { id: birimin, label: MODULLER[modul].ad, icon: ShieldCheck }, { id: 'DIGER_BIRIMLER', label: 'Diğer Birimler', icon: Building2 },
+        { id: 'MEVZUAT', label: 'Mevzuat', icon: Scale }, { id: sablonlar, label: 'Şablonlar', icon: ClipboardList },
+    ] satisfies { id: BilgiBankasiBolumu; label: string; icon: unknown }[];
     const { showToast } = useToast();
-    const [bolum, setBolum] = useUrlTab(tabs.map(t => t.id), tabs[0].id);
+    const [bolum, setBolum] = useUrlTab<BilgiBankasiBolumu>(tabs.map(t => t.id), birimin);
     const [veri, setVeri] = useState<{ bolum: BilgiBankasiBolumu; yonetir: boolean; belgeler: Dokuman[] } | null>(null);
     const [pencere, setPencere] = useState<Pencere | null>(null);
     const [acik, setAcik] = useState<Acik | null>(null);

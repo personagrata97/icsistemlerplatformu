@@ -91,7 +91,7 @@ export class AyarService {
         const { grup: _g, ...ilk } = a;
         await this.prisma.sanctionParameter.upsert({ where: { kod }, create: { ...ilk, deger: a.varsayilan, guncelleyen: '', ...oneri }, update: oneri });
         await this.gunluk('Ayar değişikliği onaya gönderildi', kod, `${this.fark(a, ayar.metin(kod), deger)} Gerekçe: ${dto.gerekce}`);
-        await this.bildirimler.notifyByPermission('SANCTION:PARAM_EDIT', { title: 'Onay bekleyen ayar değişikliği', description: `${a.ad} için önerilen değişiklik onayınızı bekliyor.`, type: 'warning', module: 'sanction', link: '/sanction/settings' });
+        await this.bildirimler.notifyByPermission('SANCTION:PARAM_EDIT', { title: 'Onay bekleyen ayar değişikliği', description: `${a.ad} için önerilen değişiklik onayınızı bekliyor.`, type: 'warning', module: 'sanction', link: '/settings/compliance' });
         return { onayda: true };
     }
 
@@ -107,14 +107,14 @@ export class AyarService {
         }
         await this.prisma.sanctionParameter.update({ where: { kod }, data: { oneri: null, oneriGerekce: null, onerenId: null, oneriTarihi: null } });
         await this.gunluk(islem === 'GERI_CEK' ? 'Ayar değişikliği geri çekildi' : 'Ayar değişikliği geri çevrildi', kod, `${fark}${gerekce ? ` Gerekçe: ${gerekce}` : ''}`);
-        if (islem === 'GERI_CEVIR') await this.bildirimler.create({ userId: p.onerenId, title: 'Ayar değişikliği geri çevrildi', description: `${a.ad}. Gerekçe: ${gerekce}`, type: 'warning', module: 'sanction', link: '/sanction/settings' });
+        if (islem === 'GERI_CEVIR') await this.bildirimler.create({ userId: p.onerenId, title: 'Ayar değişikliği geri çevrildi', description: `${a.ad}. Gerekçe: ${gerekce}`, type: 'warning', module: 'sanction', link: '/settings/compliance' });
     }
 
     private async uygula(a: TaramaAyari, deger: string, guncelleyen: string, ayrinti: string, onerenId?: string) {
         const { grup: _g, ...ilk } = a, data = { deger, guncelleyen, oneri: null, oneriGerekce: null, onerenId: null, oneriTarihi: null };
         await this.prisma.sanctionParameter.upsert({ where: { kod: a.kod }, create: { ...ilk, ...data }, update: data });
         await this.gunluk('Ayar değiştirildi', a.kod, ayrinti);
-        if (onerenId) await this.bildirimler.create({ userId: onerenId, title: 'Ayar değişikliği onaylandı', description: `${a.ad} artık önerdiğiniz değerle uygulanıyor.`, type: 'success', module: 'sanction', link: '/sanction/settings' });
+        if (onerenId) await this.bildirimler.create({ userId: onerenId, title: 'Ayar değişikliği onaylandı', description: `${a.ad} artık önerdiğiniz değerle uygulanıyor.`, type: 'success', module: 'sanction', link: '/settings/compliance' });
         if (RISKI_ETKILEYEN(a)) await this.incelemeler.puanlariYenile();
     }
 

@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Clock, ListChecks, MessageSquare } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import DataTable from '@/components/ui/DataTable';
+import LoadingState from '@/components/ui/LoadingState';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -15,10 +16,15 @@ import { riskApi } from '@/lib/risk-api';
 import { UYARI_DURUMU, UYARI_SEVIYESI, type RiskUyarisi } from '@/lib/risk-uyari';
 
 export default function RiskAlertsPage() {
+    return <Suspense fallback={<LoadingState message="Risk uyarıları yükleniyor..." />}><Uyarilar /></Suspense>;
+}
+
+function Uyarilar() {
+    const acilis = useSearchParams().get('durum')?.split(',');
     const router = useRouter();
     const liste = useSunucuListesi(
         ({ suzgec, ...i }) => riskApi.getAlerts({ ...i, durum: suzgec.durum.join(','), seviye: suzgec.limitDurumu.join(',') }),
-        { ara: ['gosterge', 'birim', 'sorumlu'], sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(UYARI_DURUMU) }, limitDurumu: { secenekler: secenekler(UYARI_SEVIYESI) } }, hata: 'Risk uyarıları okunamadı.' },
+        { ara: ['gosterge', 'birim', 'sorumlu'], sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(UYARI_DURUMU), acilis }, limitDurumu: { secenekler: secenekler(UYARI_SEVIYESI) } }, hata: 'Risk uyarıları okunamadı.' },
     );
     const { veri } = liste;
     const ozet = veri?.ozet;
@@ -33,9 +39,7 @@ export default function RiskAlertsPage() {
                 <StatCard title="Aksiyonu Sürenler" value={ozet?.aksiyonda ?? '-'} icon={ListChecks} infoTooltip="Aksiyonları takip edilen uyarılar" {...liste.kart('durum', ['IN_ACTION'])} />
             </div>
 
-            <PageToolbar
-            cubuk={liste.cubuk}
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             <DataTable<RiskUyarisi>
                 data={veri?.items ?? []}

@@ -153,7 +153,7 @@ export class VakaService implements OnModuleInit {
         const [ayar, acikVakalar] = await Promise.all([ayarlariOku(this.prisma), this.suresiIsleyenler()]);
         const where: Prisma.MasakVakaWhereInput = {
             AND: [
-                durumlar.length ? { durum: { in: durumlar } } : {}, kaynaklar.length ? { uyarilar: { some: { kaynak: { in: kaynaklar } } } } : {}, sorumlular.length ? { sorumluId: { in: sorumlular } } : {},
+                durumlar.length ? { durum: { in: durumlar } } : {}, kaynaklar.length ? { uyarilar: { some: { kaynak: { in: kaynaklar } } } } : {}, sorumlular.length ? { OR: [{ sorumluId: { in: sorumlular } }, ...(sorumlular.includes('YOK') ? [{ sorumluId: null }] : [])] } : {},
                 sureler.length ? { id: { in: acikVakalar.filter(v => sureler.includes(v.sure.durum)).map(v => v.id) } } : {}, aramaKosulu(f.ara, ['no', 'konu', 'bildirimNo']),
             ],
         };

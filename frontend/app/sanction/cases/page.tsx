@@ -42,7 +42,7 @@ function SupheliIslemler() {
             ara: ['vakaNo', 'ad', 'masakKayitNo'], sira: { sutun: 'created_at', yon: 'desc' }, hata: 'Şüpheli işlemler okunamadı.',
             suzgec: {
                 durum: { secenekler: secenekler(VAKA_ADI), acilis: acilis('durum') }, bildirimSuresi: { secenekler: secenekler(VAKA_SURESI), acilis: acilis('sure') },
-                kaynak: { secenekler: secenekler(VAKA_KAYNAGI) }, sorumlu: { secenekler: sorumlular.map(k => ({ value: k.id, label: k.displayName })) },
+                kaynak: { secenekler: secenekler(VAKA_KAYNAGI) }, sorumlu: { secenekler: [{ value: 'YOK', label: 'Atanmadı' }, ...sorumlular.map(k => ({ value: k.id, label: k.displayName }))], acilis: acilis('sorumlu') },
             },
         },
     );

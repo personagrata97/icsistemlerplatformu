@@ -17,6 +17,7 @@ import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
 import { BELGE_TALEBI, talepYolu } from '../yazisma/belge-talebi';
 import { PLAN } from '../plan/plan-akisi';
 import { PROGRAM } from '../program/program-akisi';
+import { ayi, yilAraligi, yili } from '../../common/tarih';
 
 /** Kullanıcının üzerindeki iş: neyi, hangi durumda, nerede */
 export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza' | 'İzin Talebi' | 'Efor' | 'Eğitim' | 'Belge Talebi'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
@@ -24,9 +25,6 @@ export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma P
 /** Bir sekmede gösterilen iş sayısı; toplamı ayrıca verilir. */
 const EN_COK = 8;
 const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'] as const;
-const yilAraligi = (yil: number) => ({ gte: new Date(`${yil}-01-01T00:00:00+03:00`), lt: new Date(`${yil + 1}-01-01T00:00:00+03:00`) });
-const yili = (t: Date) => new Date(t.getTime() + 3 * 3600_000).getUTCFullYear();
-const ayi = (t: Date) => new Date(t.getTime() + 3 * 3600_000).getUTCMonth();
 
 @Injectable()
 export class PanelService {
@@ -156,12 +154,12 @@ export class PanelService {
         return Array.from({ length: bugun - ilk + 1 }, (_, i) => bugun - i);
     }
 
-    /** Kullanıcının kararını, düzeltmesini ya da çalışmasını bekleyen kayıtlar. Kendi hazırladığı kayıt onayına düşmez. */
     /** Çalışma Alanım ekranı aynı iş listesini gösterir. */
     islerim(user: any) {
         return this.isler(user, { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }, { AND: [{ isDeleted: false }, gorulebilirDenetim(user)] });
     }
 
+    /** Kullanıcının kararını, düzeltmesini ya da çalışmasını bekleyen kayıtlar. Kendi hazırladığı kayıt onayına düşmez. */
     private async isler(user: any, bulgu: Prisma.FindingWhereInput, denetim: Prisma.AuditWhereInput) {
         const id = String(user?.id ?? '');
         const [gozetim, bulguOnay, programKontrol, programOnay, denetimOnay, planOnay] = [

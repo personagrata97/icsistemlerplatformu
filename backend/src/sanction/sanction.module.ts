@@ -14,14 +14,16 @@ import { EslesmeService } from './eslesme/eslesme.service';
 import { MasakService } from './masak.service';
 import { YaptirimListesiService } from './yaptirim-listesi.service';
 import { YaptirimTaramaService } from './yaptirim-tarama.service';
+import { UyumPaneliController, UyumPaneliService } from './uyum-paneli';
+import { EkipModule } from '../ekip/ekip.module';
 import { SanctionCronService } from './sanction-cron.service';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationModule } from '../common/notification/notification.module';
 
 @Module({
-    imports: [NotificationModule],
-    controllers: [VakaController, EslesmeController, IncelemeController, AyarController, SanctionController, YaptirimBelgeleriController],
-    providers: [SanctionService, YaptirimBelgeleriService, VakaService, EslesmeService, MusteriRiskiService, IncelemeService, AyarService, MasakService, YaptirimListesiService, YaptirimTaramaService, SanctionCronService],
+    imports: [NotificationModule, EkipModule],
+    controllers: [VakaController, EslesmeController, IncelemeController, AyarController, SanctionController, UyumPaneliController, YaptirimBelgeleriController],
+    providers: [SanctionService, UyumPaneliService, YaptirimBelgeleriService, VakaService, EslesmeService, MusteriRiskiService, IncelemeService, AyarService, MasakService, YaptirimListesiService, YaptirimTaramaService, SanctionCronService],
     exports: [VakaService, IncelemeService, MasakService, YaptirimTaramaService]
 })
 export class SanctionModule { }
