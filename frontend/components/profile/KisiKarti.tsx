@@ -29,7 +29,7 @@ export default function KisiKarti({ kisi, fotografSahibi, onFotograf, islemler }
                     </div>
                 </div>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">{islemler ?? kisi.roller.map(r => <Badge key={r} variant="gray" size="sm">{r}</Badge>)}</div>
+            <div className="flex shrink-0 flex-wrap gap-2">{islemler ?? kisi.roller.filter(r => r !== kisi.title).map(r => <Badge key={r} variant="gray" size="sm">{r}</Badge>)}</div>
         </div>
     );
 }

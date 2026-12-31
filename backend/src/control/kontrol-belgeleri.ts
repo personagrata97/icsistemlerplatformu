@@ -143,7 +143,7 @@ export class KontrolBelgeleriService implements OnApplicationBootstrap {
         };
         const yaz = async (b: BelgeYazici) => {
             if (ozet) { b.baslik('Yönetici Özeti'); b.paragraf(ozet); }
-            if (bas && son) await this.donemBolumleri(b, new Date(bas), new Date(new Date(son).setHours(23, 59, 59, 999)));
+            if (bas && son) await this.donemBolumleri(b, new Date(bas), new Date(new Date(son).getTime() + 21 * 3600_000 - 1));
         };
         return { baslik, ayar, yaz, ad: [no, baslik].filter(Boolean).join(' - ') };
     }

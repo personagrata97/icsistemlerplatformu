@@ -1,4 +1,5 @@
 import React from 'react';
+import { paraBirimiAdi } from '@/lib/format-utils';
 
 export interface MoneyTextProps {
     value?: number | string | null;
@@ -28,24 +29,6 @@ export const MoneyText: React.FC<MoneyTextProps> = ({
     const isNegative = numValue < 0;
     const absValue = Math.abs(numValue);
 
-    const getSymbol = (curr: string) => {
-        switch (curr.toUpperCase()) {
-            case 'TRY':
-            case 'TL':
-                return '₺';
-            case 'USD':
-                return '$';
-            case 'EUR':
-                return '€';
-            case 'GBP':
-                return '£';
-            default:
-                return curr;
-        }
-    };
-
-    const currencySymbol = getSymbol(currency);
-
     let formattedValue = '';
     if (compact) {
         if (absValue >= 1_000_000_000) {
@@ -69,7 +52,7 @@ export const MoneyText: React.FC<MoneyTextProps> = ({
                 isNegative ? 'text-red-600 font-semibold' : 'text-slate-900'
             } ${className}`}
         >
-            {sign}{formattedValue} {currencySymbol}
+            {sign}{formattedValue} {paraBirimiAdi(currency)}
         </span>
     );
 };

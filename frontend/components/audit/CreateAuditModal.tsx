@@ -17,7 +17,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import KisiSecimi from '@/components/shared/KisiSecimi';
 import useEkipEngelleri from '@/hooks/useEkipEngelleri';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
-import { formatDate } from '@/lib/format-utils';
+import { donemYaz } from '@/lib/format-utils';
 import { ozelligi, secimler, useSecenekler } from '@/lib/listeler-api';
 import type { PlanSatiri } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -132,7 +132,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
         const icerik = { objective: form.objective, scope: form.scope, methodology: form.methodology, criteria: form.criteria };
         const planlama = {
             title: form.title, riskLevel: form.riskLevel, supervisorId: form.supervisorId || null, auditors: form.auditors,
-            period: form.donemIlk && form.donemSon ? `${formatDate(form.donemIlk)} - ${formatDate(form.donemSon)}` : '',
+            period: form.donemIlk && form.donemSon ? donemYaz(form.donemIlk, form.donemSon) : '',
         };
         const sabit = {
             auditCode: form.auditCode, type: form.type, processId: surecDenetimi ? form.processId || null : null,

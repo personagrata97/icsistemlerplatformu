@@ -83,11 +83,10 @@ export default function EkipListesi({ modul }: { modul: EkipModulu }) {
 
             <DataTable<EkipUyesi> data={liste.satirlar} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi" onRowClick={ac}
                 columns={[
-                    { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} avatarUrl={getPhotoUrl(u.photoUrl ?? undefined)} /> },
-                    { key: 'registerNumber', header: 'Sicil No', width: '120px', align: 'left', sortable: true, render: u => <span className="text-sm tabular-nums text-slate-700">{u.registerNumber || '-'}</span> },
-                    { key: 'email', header: 'İletişim', width: '260px', align: 'left', render: u => <div className="text-sm text-slate-700">{u.email || '-'}{u.phoneNumber && <div className="text-xs text-slate-500">{formatPhone(u.phoneNumber)}</div>}</div> },
-                    { key: 'roller', header: 'Rol', width: '180px', align: 'left', render: u => <span className="text-sm text-slate-700">{u.roller.join(', ')}</span> },
-                    { key: 'sertifikalar', header: 'Sertifikalar', width: '200px', align: 'left', render: u => (u.sertifikalar.length ? <div className="flex flex-wrap gap-1">{u.sertifikalar.map(s => <Badge key={s} size="sm" variant="info">{s}</Badge>)}</div> : <span className="text-slate-400">-</span>) },
+                    { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} sicilNo={u.registerNumber ?? undefined} avatarUrl={getPhotoUrl(u.photoUrl ?? undefined)} /> },
+                    { key: 'email', header: 'İletişim', width: '240px', align: 'left', render: u => <div className="text-sm text-slate-700">{u.email || '-'}{u.phoneNumber && <div className="text-xs text-slate-500">{formatPhone(u.phoneNumber)}</div>}</div> },
+                    { key: 'roller', header: 'Rol', width: '120px', align: 'left', render: u => <span className="block min-w-[110px] text-sm text-slate-700">{u.roller.join(', ')}</span> },
+                    { key: 'sertifikalar', header: 'Sertifikalar', width: '160px', align: 'left', render: u => (u.sertifikalar.length ? <div className="flex max-w-[150px] flex-wrap gap-1">{u.sertifikalar.map(s => <Badge key={s} size="sm" variant="info">{s}</Badge>)}</div> : <span className="text-slate-400">-</span>) },
                     { key: 'isActive', header: 'Durum', width: '110px', align: 'center', render: u => <StatusBadge value={durumu(u)} /> },
                     {
                         key: 'actions', render: u => (

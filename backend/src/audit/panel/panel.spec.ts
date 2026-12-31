@@ -1,3 +1,4 @@
+import { yili } from '../../common/tarih';
 import { rolKullanicisi } from '../../../test/rol-kullanicisi';
 import { ROL } from '../../auth/permission-catalog';
 import { KontrolPaneliService } from '../../control/panel';
@@ -54,7 +55,7 @@ describe('Denetim ana paneli', () => {
         const p = await new PanelService(bosVeri().prisma, ekip, imza).panel(muf);
         expect(p.gostergeler).toMatchObject({ denetim: 0, bulgu: 0, ortalamaSure: null, risk: { Kritik: 0, Yüksek: 0, Orta: 0, Düşük: 0 } });
         expect(p.aylik).toHaveLength(12);
-        expect(p.yillar).toEqual([new Date().getFullYear()]);
+        expect(p.yillar).toEqual([yili(new Date())]);
     });
 
     it('silme talepleri yalnızca silme onayı yetkisi olana, ekip yalnızca aktif üyelerle gelir', async () => {

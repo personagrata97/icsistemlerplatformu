@@ -1,3 +1,4 @@
+import { bugunYaz, gunBaslangici } from '../common/tarih';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
 import { gecikmis, yaklasan } from '../common/aksiyon';
@@ -82,7 +83,7 @@ describe('bulgu aksiyonlarının takibi', () => {
     });
 
     it('termin günü dolmadan gecikme sayılmaz; geciken ile yaklaşan çakışmaz', () => {
-        const bugun = new Date(); bugun.setHours(0, 0, 0, 0);
+        const bugun = gunBaslangici(bugunYaz());
         expect((gecikmis().terminTarihi as any).lt).toEqual(bugun);
         expect((yaklasan().terminTarihi as any).gte).toEqual(bugun);
     });

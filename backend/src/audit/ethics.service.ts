@@ -1,3 +1,4 @@
+import { yili } from '../common/tarih';
 import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { CronExpression } from '@nestjs/schedule';
@@ -63,7 +64,7 @@ export class EthicsService implements OnModuleInit {
             await this.prisma.ethicsReport.update({
                 where: { id: r.id },
                 data: {
-                    recordNo: await this.numaralar.sonraki('ETIK_BILDIRIM', { yil: r.created_at.getFullYear() }),
+                    recordNo: await this.numaralar.sonraki('ETIK_BILDIRIM', { yil: yili(r.created_at) }),
                     trackingCode: TAKIP_KODU_BICIMI.test(r.trackingCode) ? takipKoduOzeti(r.trackingCode) : r.trackingCode,
                     ...Object.fromEntries(SIFRELI_ALANLAR.map(alan => [alan, sifrele(sifreCoz(r[alan]))])),
                 },

@@ -18,6 +18,10 @@ export const formatDate = (tarih?: string | number | Date | null): string => {
     return p ? `${p.day}.${p.month}.${p.year}` : '-';
 };
 
+/** İki tarih arası: "01.03.2027 - 19.03.2027". Aynı günse tek tarih yazılır. */
+export const donemYaz = (bas?: string | number | Date | null, son?: string | number | Date | null): string =>
+    [...new Set([formatDate(bas), formatDate(son)].filter(t => t !== '-'))].join(' - ') || '-';
+
 /** Tarih ve saat: gg.aa.yyyy ss:dd */
 export const formatDateTime = (tarih?: string | number | Date | null): string => {
     const p = parcalar(tarih);
@@ -60,5 +64,8 @@ export function dosyaBoyutu(bayt?: number | string | null): string {
     return `${(b / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
 }
 
-/** Tutar, para biriminin simgesiyle: ₺1.234,56 */
-export const formatMoney = (tutar: number, paraBirimi = 'TRY') => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: paraBirimi }).format(tutar);
+export const paraBirimiAdi = (kod: string) => (kod === 'TRY' ? 'TL' : kod);
+
+/** Kartta ve cümlede geçen tutar: "24.000 TL", kuruş varsa "18.500,50 TL". Tablo ve ayrıntıda kuruşu her zaman yazan MoneyText kullanılır. */
+export const formatMoney = (tutar: number, paraBirimi = 'TRY') =>
+    `${tutar.toLocaleString('tr-TR', { minimumFractionDigits: Number.isInteger(tutar) ? 0 : 2, maximumFractionDigits: 2 })} ${paraBirimiAdi(paraBirimi)}`;

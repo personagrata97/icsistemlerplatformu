@@ -1,3 +1,4 @@
+import { bugunYaz } from '../common/tarih';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { HesapService } from '../auth/hesap.service';
@@ -210,7 +211,7 @@ export class KullaniciService {
         if (u.isActive === aktif) return { id };
         if (aktif && u.isAdUser) await this.ldap.hesapAcikOlmali(u.username);
         if (!aktif && !(await this.talepler.rolYoneticisiKalir({ kullaniciId: id }))) throw new BadRequestException('Bu kişi pasife alınırsa rolleri yönetebilecek kimse kalmıyor. Bu yetkiyi önce başka birine verin.');
-        await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10), separationReason: aktif ? null : gerekce } });
+        await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : bugunYaz(), separationReason: aktif ? null : gerekce } });
         await this.gunluk(aktif ? 'Kullanıcı etkinleştirildi' : 'Kullanıcı pasife alındı', `${u.displayName} (${u.username}). Gerekçe: ${gerekce}`, id);
         if (!aktif) {
             await this.hesaplar.oturumlariKapat(id);

@@ -1,3 +1,4 @@
+import { buYil } from '../common/tarih';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
@@ -142,7 +143,7 @@ export class KvkkService {
     }
 
     async createDataSubjectRequest(data: any, user: any) {
-        const requestCode = `KVKK-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+        const requestCode = `KVKK-${buYil()}-${String(Date.now()).slice(-6)}`;
 
         // Yasal süre: 30 gün
         const dueDate = new Date();

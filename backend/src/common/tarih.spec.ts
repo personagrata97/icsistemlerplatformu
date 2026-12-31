@@ -1,3 +1,4 @@
+import { bugunYaz, buYil, donemYaz as aralikYaz } from './tarih';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { buildContentDisposition } from './file-disposition.util';
@@ -30,4 +31,19 @@ it('sunucuda tarih yalnızca bu dosyadan yazılır', () => {
         .filter(y => y.endsWith('.ts') && !y.endsWith('.spec.ts') && y !== join('common', 'tarih.ts'))
         .filter(y => /toLocaleDateString\('tr|dateStyle|timeStyle/.test(readFileSync(join(kok, y), 'utf8')));
     expect(elle).toEqual([]);
+});
+
+describe('Türkiye saatine göre gün ve yıl', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('yılbaşı gecesi sunucu başka saat dilimindeyken de yeni yıla geçer', () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-12-31T21:30:00Z'));
+        expect([buYil(), bugunYaz()]).toEqual([2027, '2027-01-01']);
+        jest.setSystemTime(new Date('2026-12-31T20:59:00Z'));
+        expect([buYil(), bugunYaz()]).toEqual([2026, '2026-12-31']);
+    });
+
+    it('aynı gün başlayıp biten dönem tek tarihle yazılır', () => {
+        expect([aralikYaz('2027-01-18', '2027-01-18'), aralikYaz('2027-01-18', '2027-01-20')]).toEqual(['18.01.2027', '18.01.2027 - 20.01.2027']);
+    });
 });

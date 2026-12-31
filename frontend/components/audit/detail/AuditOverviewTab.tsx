@@ -15,7 +15,7 @@ const GRUP_RENGI = {
 } as const;
 
 const Sayi = ({ ad, sayi, renk, yazi }: { ad: string; sayi: number; renk: string; yazi: string }) => (
-    <div className={`rounded-lg border p-3 text-center ${renk} ${yazi}`}>
+    <div className={`rounded-lg border px-1 py-3 text-center ${renk} ${yazi}`}>
         <p className="text-xl font-bold tabular-nums">{sayi}</p>
         <p className="mt-0.5 text-xs font-medium">{ad}</p>
     </div>

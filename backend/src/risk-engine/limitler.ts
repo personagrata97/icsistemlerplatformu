@@ -23,10 +23,10 @@ export function dahaAgir(yeni: LimitSatiri, onceki: { seviye: string; esik_deger
     return fark !== 0 ? fark > 0 : ilerilik(yeni) > ilerilik({ ...onceki, karsilastirma: yeni.karsilastirma });
 }
 
-/** Göstergenin değeri, birimiyle: %5,2 · 7.500.000 ₺ · 3 adet */
+/** Göstergenin değeri, birimiyle: %5,2 · 7.500.000 TL · 3 adet */
 export function gostergeDegeri(deger: number, birim: string): string {
     const sayi = deger.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `${sayi} ₺` : birim === 'ADET' ? `${sayi} adet` : sayi;
+    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `${sayi} TL` : birim === 'ADET' ? `${sayi} adet` : sayi;
 }
 
 /**

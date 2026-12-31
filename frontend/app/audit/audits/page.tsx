@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FileText, Calendar, CheckCircle, Activity } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import DataTable from '@/components/ui/DataTable';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
@@ -16,13 +15,13 @@ import { secenekler } from '@/lib/alanlar';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
 import { auditApi } from '@/lib/audit-api';
 import { getAuditCode } from '@/lib/audit-utils';
-import { formatDate } from '@/lib/format-utils';
+import { donemYaz } from '@/lib/format-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
 import { useSecenekler } from '@/lib/listeler-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 const SUZULEN_DURUMLAR = [DENETIM.TASLAK, ...DENETIM_ETKIN, DENETIM.TAMAMLANDI, DENETIM.IPTAL, DENETIM.SILME_ONAYINDA];
-const tarihAraligi = (d: any) => [d.plannedStartDate, d.plannedEndDate].filter(Boolean).map(t => formatDate(t)).join(' - ') || '-';
+const tarihAraligi = (d: any) => donemYaz(d.plannedStartDate, d.plannedEndDate);
 
 export default function AuditsPage() {
     const router = useRouter();
@@ -61,16 +60,19 @@ export default function AuditsPage() {
     const sayilar = liste.veri?.durumSayilari ?? {};
     const sayi = (...d: string[]) => d.reduce((t, x) => t + (sayilar[x] ?? 0), 0);
     const kartlar = [
-        { ad: 'Toplam Denetim', deger: sayi(...Object.keys(sayilar)), simge: <FileText size={20} />, ton: 'info', durum: null },
-        { ad: 'Planlandı', deger: sayi(DENETIM.PLANLANDI), simge: <Calendar size={20} />, ton: 'neutral', durum: DENETIM.PLANLANDI },
-        { ad: 'Devam Ediyor', deger: sayi(DENETIM.SAHADA), simge: <Activity size={20} />, ton: 'info', durum: DENETIM.SAHADA },
-        { ad: 'Tamamlandı', deger: sayi(DENETIM.TAMAMLANDI), simge: <CheckCircle size={20} />, ton: 'success', durum: DENETIM.TAMAMLANDI },
+        // Her denetim tek kartta sayılır, kartların toplamı listedeki denetim sayısıdır.
+        { ad: 'Toplam', ton: 'info', durum: [] },
+        { ad: 'Planlanan', ton: 'neutral', durum: [DENETIM.TASLAK, DENETIM.PLANLANDI] },
+        { ad: 'Devam Eden', ton: 'info', durum: [DENETIM.SAHADA] },
+        { ad: 'Onay Bekleyen', ton: 'warning', durum: [DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.SILME_ONAYINDA] },
+        { ad: 'Tamamlanan', ton: 'success', durum: [DENETIM.TAMAMLANDI] },
+        { ad: 'İptal Edilen', ton: 'neutral', durum: [DENETIM.IPTAL] },
     ] as const;
 
     return (
         <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {kartlar.map(k => <StatCard key={k.ad} title={k.ad} value={k.deger} icon={k.simge} tone={k.ton} {...liste.kart('durum', k.durum ? [k.durum] : [])} />)}
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
+                {kartlar.map(k => <StatCard key={k.ad} title={k.ad} value={sayi(...(k.durum.length ? k.durum : Object.keys(sayilar)))} tone={k.ton} {...liste.kart('durum', [...k.durum])} />)}
             </div>
 
             <PageToolbar
@@ -90,7 +92,7 @@ export default function AuditsPage() {
                         key: 'title', header: 'Denetim', sortable: true, grow: true, align: 'left',
                         render: (d: any) => (
                             <div className="flex flex-col items-start text-left w-full min-w-0">
-                                <OverflowTooltip content={d.title} className="cell-title max-w-full min-w-0">{d.title}</OverflowTooltip>
+                                <OverflowTooltip content={d.title} className="cell-title line-clamp-2 max-w-full min-w-0">{d.title}</OverflowTooltip>
                                 <div className="cell-subtitle flex items-center gap-2 mt-1">
                                     <span>{[d.type, d.department].filter(Boolean).join(' · ')}</span>
                                 </div>

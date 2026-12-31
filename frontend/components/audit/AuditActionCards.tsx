@@ -14,7 +14,7 @@ export default function AuditActionCards({ sayilar }: { sayilar: DenetimPaneli['
             { ad: 'Yanıt Aşamasındakiler', aciklama: 'Birimin yanıtlayacağı ve yanıtı değerlendirilecek bulgular', sayi: sayilar.yanitta, yol: bulguListesi(BULGU_GRUBU.yanitta), anlam: 'warning', Ikon: FileText },
             {
                 ad: 'Aksiyon Takibi', sayi: geciken + yaklasan, yol: '/audit/follow-up?status=GECIKMIS,YAKLASAN', anlam: 'warning', Ikon: AlertTriangle,
-                vurgu: geciken ? `${geciken} Geciken` : undefined, aciklama: yaklasan ? `${yaklasan} aksiyonun termini 15 gün içinde` : geciken ? '' : 'Geciken ya da termini yaklaşan aksiyon yok',
+                vurgu: geciken ? `${geciken} aksiyon gecikti` : undefined, aciklama: yaklasan ? `${yaklasan} aksiyonun termini 15 gün içinde` : geciken ? '' : 'Geciken ya da termini yaklaşan aksiyon yok',
             },
             { ad: 'Doğrulama Bekleyenler', aciklama: 'Birimin tamamladığını bildirdiği, doğrulanacak bulgular', sayi: sayilar.dogrulama, yol: bulguListesi([BULGU.DOGRULAMADA]), anlam: 'warning', Ikon: CheckCircle },
         ]} />

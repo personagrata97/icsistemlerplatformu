@@ -59,9 +59,9 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
     return (
         <div className={`relative z-20 flex items-center justify-between ${sade ? `mb-4 gap-3 ${leftActions && (rightActions || showAddButton) ? 'max-sm:flex-col max-sm:items-stretch' : ''}` : 'mb-6 flex-col gap-4 rounded-xl border border-slate-100 bg-white/60 p-4 shadow-sm backdrop-blur-sm md:flex-row'}`}>
             {/* Left Side: Search & Primary Filters */}
-            <div className={`flex flex-1 items-center gap-3 ${sade ? "" : "w-full md:w-auto"}`}>
+            <div className={`flex min-w-0 flex-1 items-center gap-3 ${sade ? "" : "w-full md:w-auto"}`}>
                 {!noSearch && (
-                    <div className="w-full md:w-[340px] lg:w-[380px]">
+                    <div className="w-full min-w-[180px] md:max-w-[380px]">
                         <SearchInput
                             placeholder={searchPlaceholder}
                             value={searchValue || ''}
@@ -75,7 +75,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
             </div>
 
             {/* Right Side: Actions & Global Tools */}
-            <div className={`flex flex-wrap items-center justify-end gap-2 ${sade ? "" : "w-full max-sm:[&>*]:grow max-sm:[&>*>button]:w-full md:w-auto"}`}>
+            <div className={`flex flex-wrap items-center justify-end gap-2 ${sade ? "" : "w-full max-sm:[&>*]:grow max-sm:[&>*>button]:w-full md:w-auto xl:shrink-0 xl:flex-nowrap"}`}>
                 {!!(cubuk?.suzgecler.length || cubuk?.tarih) && (
                     <DataFilterPanel
                         data={[]} onClear={cubuk.temizle}

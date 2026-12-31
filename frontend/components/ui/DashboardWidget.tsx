@@ -44,7 +44,7 @@ const widgetTypeTitles: Record<WidgetType, string> = {
     findings: 'Son Bulgular',
     status: 'Denetim Durumu',
     risk: 'Bulgu Risk Dağılımı',
-    actions: 'Bekleyen Aksiyonlar',
+    actions: 'Bekleyen İşler',
     activities: 'Son İşlemler',
     metrics: 'Göstergeler',
     heatmap: 'Risk Isı Haritası',

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { autoSizeWorksheetColumns, kitabiIndir, sanitizeExcelSheetName } from './export-utils';
-import { formatDate } from './format-utils';
+import { donemYaz, formatDate } from './format-utils';
 import type { Dagilim, GostergeDetayi, HaftalikLyo, LikiditeVerisi, Pozisyon } from './risk-gosterge';
 
 type LyoGunu = Omit<Pozisyon, 'id'> & { durumAdi: string | null };
@@ -27,7 +27,7 @@ const bilgi = (satirlar: [string, unknown][]) => satirlar.map(([Bilgi, Değer]) 
 export function lyoRaporuIndir(r: LyoRaporu) {
     yaz(`Haftalık Likidite Yeterlilik Oranı ${r.bitis}`, [
         ['Özet', bilgi([
-            ['Kurum kodu', r.kurumKodu], ['Rapor kodu', r.raporKodu], ['Dönem', `${formatDate(r.baslangic)} - ${formatDate(r.bitis)}`], ['Pozisyon girilen gün', r.gunSayisi],
+            ['Kurum kodu', r.kurumKodu], ['Rapor kodu', r.raporKodu], ['Dönem', donemYaz(r.baslangic, r.bitis)], ['Pozisyon girilen gün', r.gunSayisi],
             ['Haftalık ortalama oran (%)', iki(r.ortalama)], ['Asgari oran (%)', r.asgari], ['Durum', r.durumAdi],
             ['Üst üste %200 altında kalan hafta', r.izleme.ardisikErkenUyari], ['Yıl içinde %100 altında kalan hafta', r.izleme.yillikIhlal],
         ])],

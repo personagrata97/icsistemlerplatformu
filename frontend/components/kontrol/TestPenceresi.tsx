@@ -19,7 +19,7 @@ import Modal from '@/components/ui/Modal';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate, kimNeZaman } from '@/lib/format-utils';
+import { donemYaz, formatDate, kimNeZaman } from '@/lib/format-utils';
 import { EKSIKLIK_ADI, SONUC_ADI, TEST_ADI, TEST_TURU_ADI, type TestDetayi, type TestIslemi } from '@/lib/kontrol';
 
 const BASARILI: Record<TestIslemi, string> = {
@@ -80,7 +80,7 @@ export default function TestPenceresi({ id, onClose, onDegisti }: { id: string; 
                             { label: 'Test Türü', value: TEST_TURU_ADI[t.testType] },
                             { label: 'Yöntem', value: t.testMethod },
                             { label: 'Test Tarihi', value: formatDate(t.testDate) },
-                            { label: 'Test Edilen Dönem', value: `${formatDate(t.donemBas)} - ${formatDate(t.donemSon)}` },
+                            { label: 'Test Edilen Dönem', value: donemYaz(t.donemBas, t.donemSon) },
                             ...(t.testType === 'ISLEYIS' ? [
                                 { label: 'İncelenen Örnek', value: t.sampleSize === null ? '-' : t.populationSize ? `${t.sampleSize.toLocaleString('tr-TR')} (dönemde ${t.populationSize.toLocaleString('tr-TR')} işlem)` : t.sampleSize.toLocaleString('tr-TR') },
                                 { label: 'Sapma', value: t.sampleSize === null ? '-' : t.deviationCount.toLocaleString('tr-TR') },

@@ -14,7 +14,7 @@ import { saklananDosya } from '../../common/yuklenen-dosya';
 import { donemRaporu } from './donem-raporu';
 import type { BilgiNotuDto, DonemRaporuDto } from './rapor.dto';
 import { DONEM_RAPORLARI, donemAdi, donemAraligi, RAPOR_KODLARI, raporAdi } from './rapor-turleri';
-import { tarihYaz } from '../../common/tarih';
+import { tarihYaz, yili } from '../../common/tarih';
 
 const KLASOR = 'reports';
 const bugun = () => tarihYaz(new Date());
@@ -40,7 +40,7 @@ export class RaporlarService {
     /** Yeni rapor penceresinin seçenekleri; yıllar ilk denetimin yılından bugüne kadardır. */
     async secenekler() {
         const { _min } = await this.prisma.audit.aggregate({ _min: { created_at: true, plannedStartDate: true, actualStartDate: true }, where: { isDeleted: false } });
-        const buYil = new Date().getFullYear(), ilk = Math.min(buYil, ...[_min.created_at, _min.plannedStartDate, _min.actualStartDate].filter(Boolean).map(d => d!.getFullYear()));
+        const buYil = yili(new Date()), ilk = Math.min(buYil, ...[_min.created_at, _min.plannedStartDate, _min.actualStartDate].filter(Boolean).map(d => d!.getFullYear()));
         return {
             turler: RAPOR_KODLARI.map(kod => ({ kod, ad: raporAdi(kod), donem: DONEM_RAPORLARI[kod].donem, aciklama: DONEM_RAPORLARI[kod].aciklama })),
             yillar: Array.from({ length: buYil - ilk + 1 }, (_, i) => buYil - i),
@@ -52,7 +52,7 @@ export class RaporlarService {
         if (t.donem !== 'GUN' && !donem) throw new BadRequestException('Dönem seçin.');
         if (t.donem === 'YIL' && donem!.includes('-')) throw new BadRequestException('Bu rapor yıllık hazırlanır. Bir yıl seçin.');
         const secilen = t.donem === 'GUN' ? null : donem!;
-        const { bas, son } = donemAraligi(secilen ?? String(new Date().getFullYear()));
+        const { bas, son } = donemAraligi(secilen ?? String(yili(new Date())));
         if (secilen && bas > new Date()) throw new BadRequestException('Henüz başlamamış dönem için rapor hazırlanamaz.');
         const hazirlayan = user.displayName || user.username, konu = secilen ? donemAdi(secilen) : null;
         const ayar: BelgeAyari = {
@@ -70,7 +70,7 @@ export class RaporlarService {
     }
 
     async bilgiNotu({ konu, ilgi, aciklama, sonuc }: BilgiNotuDto, user: any) {
-        const yil = new Date().getFullYear(), hazirlayan = user.displayName || user.username;
+        const yil = yili(new Date()), hazirlayan = user.displayName || user.username;
         const no = await this.numaralar.sonraki('BILGI_NOTU', { yil });
         return this.kaydet({ ad: 'Bilgi Notu', kayit: no, hazirlayan }, async b => {
             b.belgeBasligi(konu, 'Bilgi Notu');

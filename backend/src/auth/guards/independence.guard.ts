@@ -1,3 +1,4 @@
+import { buYil } from '../../common/tarih';
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../common/prisma.service';
@@ -40,7 +41,7 @@ export class IndependenceGuard implements CanActivate {
 
         if (this.reflector.getAllAndOverride<boolean>(BEYAN_ARANMAZ_KEY, hedefler) || !yillikBeyanGerekliMi(user)) return true;
 
-        const yil = new Date().getFullYear();
+        const yil = buYil();
         const beyan = await this.prisma.independenceDeclaration.findFirst({
             where: { userId, year: yil, auditId: null, status: { not: BEYAN.YENILENDI } }, orderBy: { created_at: 'desc' },
             select: { status: true, birimler: true },

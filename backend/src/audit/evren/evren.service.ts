@@ -1,3 +1,4 @@
+import { buYil } from '../../common/tarih';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ekDurumu } from '../../common/akis-ayari/ek-durum';
@@ -89,7 +90,7 @@ export class EvrenService implements OnModuleInit {
                 select: { id: true, code: true, title: true, risk: true, status: true, dueDate: true, audit: { select: { auditCode: true } } }, orderBy: { created_at: 'desc' },
             }),
             this.prisma.auditPlanItem.findMany({
-                where: { auditableUnitId: id, auditId: null, year: { gte: new Date().getFullYear() } }, select: { id: true, title: true, year: true, startDate: true, endDate: true, plan: { select: { id: true, title: true, status: true } } }, orderBy: { year: 'asc' },
+                where: { auditableUnitId: id, auditId: null, year: { gte: buYil() } }, select: { id: true, title: true, year: true, startDate: true, endDate: true, plan: { select: { id: true, title: true, status: true } } }, orderBy: { year: 'asc' },
             }),
             this.baglam(b),
         ]);

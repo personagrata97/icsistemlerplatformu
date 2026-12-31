@@ -2,11 +2,10 @@ import type { ReactNode } from 'react';
 import DateDisplay from '@/components/ui/DateDisplay';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import WorkflowStepper from '@/components/ui/WorkflowStepper';
-import { formatDate, formatDateTime } from '@/lib/format-utils';
+import { donemYaz, formatDateTime } from '@/lib/format-utils';
 import { IZIN, izinBekliyor, type Izin, type IzindekiIs } from '@/lib/izin-api';
 
 const kimNeZaman = (ad: string | null | undefined, tarih: string | null | undefined) => [ad, tarih && formatDateTime(tarih)].filter(Boolean).join(', ') || null;
-const donem = (ilk: string, son: string) => (ilk === son ? formatDate(ilk) : `${formatDate(ilk)} - ${formatDate(son)}`);
 
 /** Talebin geldiği aşama. Yöneticinin doğrudan girdiği izin, kaydedildiği anda onaylıdır. */
 function asamalar(izin: Izin, sahibi: string, onaylayanlar: string[]) {
@@ -49,7 +48,7 @@ export function IzinListesi({ baslik, bos, children }: { baslik: string; bos: st
 export const IzinSatiri = ({ ad, ilk, son, ek }: { ad: string; ilk: string; son: string; ek?: string }) => (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-xs">
         <span className="min-w-0 font-medium text-slate-800 [overflow-wrap:anywhere]">{ad}{ek && <span className="font-normal text-slate-500"> ({ek})</span>}</span>
-        <span className="shrink-0 tabular-nums text-slate-500">{donem(ilk, son)}</span>
+        <span className="shrink-0 tabular-nums text-slate-500">{donemYaz(ilk, son)}</span>
     </li>
 );
 export const isSatirlari = (isler: IzindekiIs[]) => isler.map((i, n) => <IzinSatiri key={n} ad={i.ad} ilk={i.ilk} son={i.son} ek={i.tur === 'EGITIM' ? 'eğitim' : undefined} />);

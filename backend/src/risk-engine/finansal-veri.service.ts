@@ -1,3 +1,4 @@
+import { buYil } from '../common/tarih';
 import { tl } from '../common/tutar';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -49,7 +50,7 @@ export class FinansalVeriService {
         return {
             pozisyonlar: satirlar.map((s, i) => ({ id: s.id, ...gunlukLyo(pozisyonlar[i]) })),
             sonHafta: sonHaftaOrtalamasi(pozisyonlar),
-            izleme: lyoIzleme(pozisyonlar, new Date().getFullYear()),
+            izleme: lyoIzleme(pozisyonlar, buYil()),
             esikler: LYO, durumlar: LYO_DURUMU,
         };
     }

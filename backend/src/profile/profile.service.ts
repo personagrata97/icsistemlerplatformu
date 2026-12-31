@@ -1,3 +1,4 @@
+import { buYil } from '../common/tarih';
 import { kidem } from '../ekip/kidem';
 import { metinListesi } from '../ekip/ozgecmis.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -64,7 +65,7 @@ export class ProfileService {
             this.prisma.user.findMany({ where: { AND: [etkinYetkili(IZIN_YONETICISI[modul.toUpperCase() as IzinModulu]), { id: { not: id } }] }, orderBy: { displayName: 'asc' }, select: { displayName: true } }),
         ]);
         // Yıllık iznin bu yıla düşen iş günleri. Kalan hak insan kaynaklarında tutulur, burada hesaplanmaz.
-        const yil = new Date().getFullYear(), bas = new Date(Date.UTC(yil, 0, 1)), son = new Date(Date.UTC(yil, 11, 31));
+        const yil = buYil(), bas = new Date(Date.UTC(yil, 0, 1)), son = new Date(Date.UTC(yil, 11, 31));
         const yillik = ozellikliler('IZIN_TURU', 'YILLIK');
         const gun = (durumlar: string[]) => kayitlar.filter(i => yillik.includes(i.type) && durumlar.includes(i.status) && i.startDate <= son && i.endDate >= bas)
             .reduce((t, i) => t + isGunuSayisi(i.startDate < bas ? bas : i.startDate, i.endDate > son ? son : i.endDate), 0);

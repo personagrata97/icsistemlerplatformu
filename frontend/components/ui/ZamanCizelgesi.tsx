@@ -2,7 +2,7 @@ import React from 'react';
 import { clsx } from 'clsx';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import Tooltip from '@/components/ui/Tooltip';
-import { formatDate } from '@/lib/format-utils';
+import { donemYaz } from '@/lib/format-utils';
 
 export type CizelgeTonu = 'plan' | 'suruyor' | 'tamam' | 'gecikme' | 'pasif' | 'gorev' | 'izin' | 'egitim';
 export interface CizelgeParcasi { ad: string; ilk: string | Date; son: string | Date; ton: CizelgeTonu }
@@ -95,7 +95,7 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
                                             <div key={i} className="relative h-4">
                                                 {sira.map(p => (
                                                     <div key={`${p.ad}${p.ilk}`} className="absolute inset-y-0" style={aralik(p.ilk, p.son)}>
-                                                        <Tooltip content={[p.ad, `${formatDate(p.ilk)} - ${formatDate(p.son)}`].filter(Boolean).join(', ')}>
+                                                        <Tooltip content={[p.ad, donemYaz(p.ilk, p.son)].filter(Boolean).join(', ')}>
                                                             <span className={clsx('block h-4 w-full rounded', TON[p.ton][0])} />
                                                         </Tooltip>
                                                     </div>

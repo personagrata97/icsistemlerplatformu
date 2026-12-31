@@ -113,7 +113,7 @@ function EtikBildirimler() {
                                     </div>
                                 ),
                             },
-                            { key: 'created_at', header: 'Geliş Tarihi', width: '130px', sortable: true, render: b => <span className="cell-date">{formatDate(b.gelis)}</span> },
+                            { key: 'created_at', header: 'Geliş', width: '130px', sortable: true, render: b => <span className="cell-date">{formatDate(b.gelis)}</span> },
                             { key: 'slaDeadline', header: 'İnceleme Süresi', width: '150px', sortable: true, render: b => <KalanSure sure={b.sure} birim="gün" bitis={b.closedAt} bitisAdi="Kapatıldı" /> },
                             { key: 'assignee', header: 'İnceleyen', width: '170px', align: 'left', render: b => <span className="whitespace-nowrap text-sm text-slate-700">{b.assignee?.displayName ?? 'Seçilmedi'}</span> },
                             { key: 'priority', header: 'Öncelik', width: '110px', sortable: true, render: b => <StatusBadge type="risk" value={b.priority} /> },

@@ -40,7 +40,7 @@ describe('Limitler', () => {
     });
 
     it('değer kendi birimiyle yazılır', () => {
-        expect([gostergeDegeri(5.236, 'YUZDE'), gostergeDegeri(7500000, 'TUTAR'), gostergeDegeri(3, 'ADET')]).toEqual(['%5,24', '7.500.000 ₺', '3 adet']);
+        expect([gostergeDegeri(5.236, 'YUZDE'), gostergeDegeri(7500000, 'TUTAR'), gostergeDegeri(3, 'ADET')]).toEqual(['%5,24', '7.500.000 TL', '3 adet']);
     });
 });
 

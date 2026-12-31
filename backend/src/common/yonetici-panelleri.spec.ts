@@ -1,3 +1,4 @@
+import { buYil } from './tarih';
 import { geciciVeritabani } from '../../test/gecici-veritabani';
 import { RiskPaneliService } from '../alert-system/risk-paneli';
 import { yetkileriEsitle } from '../auth/permission-sync';
@@ -88,7 +89,7 @@ describe('İç Kontrol yönetici paneli', () => {
         });
         await eksiklik('EKS-1', 'AKSIYONDA');
         await eksiklik('EKS-2', 'KAPATILDI');
-        const p = await new KontrolPaneliService(db, ekip).yonetici(new Date().getFullYear());
+        const p = await new KontrolPaneliService(db, ekip).yonetici(buYil());
         expect(p.geciken.map(a => a.kod)).toEqual(['EKS-1']);
         expect(p.testiGeciken.map(x => x.code)).toEqual(['KNT-1']);
     });

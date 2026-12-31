@@ -1,7 +1,7 @@
 import { API_BASE_URL } from './config';
 import { istek, type IstekAyari } from './http';
 import { parseApiError } from './error-utils';
-import { formatDate } from './format-utils';
+import { donemYaz, formatDate } from './format-utils';
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 
 /** backend/src/audit/plan/plan-akisi.ts ile aynı tutulur. */
@@ -134,4 +134,4 @@ export const planApi = {
 
 /** Satırın dönemi: yıllık planda tarih aralığı, çok yıllık planda yıl */
 export const satirDonemi = (kind: string, s: Pick<PlanSatiri, 'year' | 'startDate' | 'endDate'>) =>
-    kind === PLAN_TURU.COK_YILLIK ? String(s.year) : s.startDate && s.endDate ? `${formatDate(s.startDate)} - ${formatDate(s.endDate)}` : '-';
+    kind === PLAN_TURU.COK_YILLIK ? String(s.year) : donemYaz(s.startDate, s.endDate);

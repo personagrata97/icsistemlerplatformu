@@ -1,5 +1,6 @@
 'use client';
 
+import { paraBirimiAdi } from '@/lib/format-utils';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Download, FileText, Plus, Save, ShieldAlert, Users } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -89,7 +90,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <CustomSelect label="Olay Türü" value={form.fraudType} onChange={v => yaz({ fraudType: v as string })} options={secimler(olayTurleri, form.fraudType)} disabled={kilitli} />
-                    <MoneyInput label="Zarar Tutarı" currency={form.currency === 'TRY' ? '₺' : ''} value={form.financialImpact} onChange={e => yaz({ financialImpact: e.target.value })} disabled={kilitli} />
+                    <MoneyInput label="Zarar Tutarı" currency={paraBirimiAdi(form.currency)} value={form.financialImpact} onChange={e => yaz({ financialImpact: e.target.value })} disabled={kilitli} />
                     <CustomSelect label="Para Birimi" value={form.currency} onChange={v => yaz({ currency: v as string })} options={secenek(['TRY', 'USD', 'EUR'])} disabled={kilitli} />
                     <CustomSelect label="Disiplin Önerisi" value={form.disciplinaryAction} onChange={v => yaz({ disciplinaryAction: v as string })} options={[...secenek(KARAR_YOK), ...secimler(oneriler, KARAR_YOK.includes(form.disciplinaryAction) ? null : form.disciplinaryAction)]} disabled={kilitli} />
                 </div>

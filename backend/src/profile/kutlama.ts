@@ -17,14 +17,15 @@ function sonGelis(ayGun: string, bugun: number): number {
     const gelis = (y: number) => { const [ay, gun] = (ayGun === '02-29' && !artikYil(y) ? '02-28' : ayGun).split('-').map(Number); return Date.UTC(y, ay - 1, gun); };
     return gelis(yil) <= bugun ? gelis(yil) : gelis(yil - 1);
 }
+const gunBasi = (t: Date) => Date.parse(new Date(t.getTime() + 3 * 3600_000).toISOString().slice(0, 10));
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /** Doğum gününde yıl tutulmaz, yaş hesaplanmaz. */
 export function kutlamalari(kisi: Kutlanan, simdi = new Date()): Kutlama[] {
-    const bugun = Date.UTC(simdi.getFullYear(), simdi.getMonth(), simdi.getDate());
+    const bugun = gunBasi(simdi);
     const liste: Kutlama[] = [];
     for (const t of kisi.promotions) {
-        const gun = Date.UTC(t.promotionDate.getFullYear(), t.promotionDate.getMonth(), t.promotionDate.getDate());
+        const gun = gunBasi(t.promotionDate);
         if (gun <= bugun && bugun - gun <= TERFI_PENCERESI * GUN) liste.push({ anahtar: `TERFI-${t.id}`, tur: 'TERFI', gun: iso(gun), unvan: t.title });
     }
     if (kisi.birthDay) {
@@ -54,7 +55,7 @@ const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'
 /** Ekip arkadaşlarının gördüğü cümle */
 export function ekipCumlesi(k: Kutlama, ad: string, simdi = new Date()): string {
     if (k.tur === 'TERFI') return `${ad} terfi etti, yeni ünvanı ${k.unvan}`;
-    const gecen = Math.round((Date.UTC(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()) - Date.parse(k.gun)) / GUN);
+    const gecen = Math.round((gunBasi(simdi) - Date.parse(k.gun)) / GUN);
     const zaman = gecen === 0 ? 'Bugün' : gecen === 1 ? 'Dün' : `${GUNLER[new Date(k.gun).getUTCDay()]} günü`;
     if (k.tur === 'DOGUM_GUNU') return `${zaman} ${iyelik(ad)} doğum günü${gecen ? 'ydü' : ''}`;
     return `${ad} ${zaman.toLocaleLowerCase('tr-TR')} kurumda ${k.yil}. yılını doldurdu`;

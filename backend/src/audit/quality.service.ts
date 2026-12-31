@@ -1,3 +1,4 @@
+import { buYil } from '../common/tarih';
 import { ACIK_SAYILMAYAN, SONUCLANMIS } from './finding-workflow';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PlanService } from './plan/plan.service';
@@ -392,7 +393,7 @@ export class QualityService {
         const [audits, findings, planGerceklesmesi] = await Promise.all([
             this.prisma.audit.findMany({ where: { isDeleted: false } }),
             this.prisma.finding.findMany({ where: { isDeleted: false } }),
-            this.planServisi.yilGerceklesmesi(new Date().getFullYear()),
+            this.planServisi.yilGerceklesmesi(buYil()),
         ]);
 
         const totalAudits = audits.length;
@@ -775,7 +776,7 @@ export class QualityService {
     }
 
     async getAnnualAssuranceSummary(yearInput?: number) {
-        const year = Number.isFinite(yearInput) && yearInput! > 2000 ? Number(yearInput) : new Date().getFullYear();
+        const year = Number.isFinite(yearInput) && yearInput! > 2000 ? Number(yearInput) : buYil();
         const yearStart = new Date(Date.UTC(year, 0, 1));
         const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
 

@@ -1,3 +1,4 @@
+import { buYil } from '../tarih';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { ayariDuzenler } from '../ayar-sahibi';
@@ -21,7 +22,7 @@ export class NumaraService {
     }
 
     /** Sıradaki numara. Verilen numara, kaydı silinse de yeniden verilmez. */
-    async sonraki(anahtar: string, { onek, yil = new Date().getFullYear() }: { onek?: string; yil?: number } = {}): Promise<string> {
+    async sonraki(anahtar: string, { onek, yil = buYil() }: { onek?: string; yil?: number } = {}): Promise<string> {
         const t = this.tur(anahtar), ayar = this.duzeni(t, await this.prisma.numaraDuzeni.findUnique({ where: { anahtar } }));
         const duzen = { ...ayar, onek: onek || ayar.onek };
         const mevcut = await t.mevcut(this.prisma, duzen.onek), kullanilan = new Set(mevcut);
@@ -44,7 +45,7 @@ export class NumaraService {
     }
 
     private async hepsi() {
-        const ayarlar = new Map((await this.prisma.numaraDuzeni.findMany()).map(a => [a.anahtar, a])), yil = new Date().getFullYear();
+        const ayarlar = new Map((await this.prisma.numaraDuzeni.findMany()).map(a => [a.anahtar, a])), yil = buYil();
         return numaraTurleri().map(t => {
             const duzen = this.duzeni(t, ayarlar.get(t.anahtar));
             return { anahtar: t.anahtar, ad: t.ad, modul: t.modul, onekKaynagi: t.onekKaynagi ?? null, ...duzen, ornek: numaraYaz(duzen, yil, 1) };
@@ -80,7 +81,7 @@ export class NumaraService {
         const onek = t.onekKaynagi ? t.onek : await this.kisaltmaDenetle(dto.onek, anahtar);
         const veri = { onek, bicim: dto.bicim, hane: dto.hane };
         await this.prisma.numaraDuzeni.upsert({ where: { anahtar }, create: { anahtar, ...veri }, update: veri });
-        const yeni = numaraYaz(veri, new Date().getFullYear(), 1);
+        const yeni = numaraYaz(veri, buYil(), 1);
         await this.kayit.createLog({ action: 'Numara düzeni değiştirildi', details: `${t.ad}: ${onceki.ornek} yerine ${yeni}.`, targetType: 'NumaraDuzeni', targetId: anahtar });
         return { success: true };
     }

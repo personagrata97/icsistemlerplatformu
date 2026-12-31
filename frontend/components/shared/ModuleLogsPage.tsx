@@ -3,12 +3,13 @@
 import { MODULLER, type ModulKodu } from '@/lib/navigation';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle, Clock, Database, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Activity, AlertCircle, CheckCircle, Clock, Database, Eye, ShieldAlert, ShieldCheck } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatCard from '@/components/ui/StatCard';
 import Badge, { BadgeVariant } from '@/components/ui/Badge';
 import TableActions from '@/components/ui/TableActions';
@@ -52,6 +53,8 @@ function AyniIslem({ modul, kayit, onSec }: { modul: KayitModulu; kayit: IslemKa
 
 export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
     const { showToast } = useToast();
+    const [grup, setGrup] = useState<'islem' | 'goruntuleme'>('islem');
+    const goruntuleme = grup === 'goruntuleme';
     const [secilen, setSecilen] = useState<IslemKaydi | null>(null);
     const [butunluk, setButunluk] = useState<ButunlukSonucu | null>(null);
     const [dogrulaniyor, setDogrulaniyor] = useState(false);
@@ -59,7 +62,7 @@ export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
 
     const [secenek, setSecenek] = useState<Pick<KayitSayfasi, 'kinds' | 'targetTypes'>>(BOS);
     const sorgula = ({ ara, suzgec, tarih, sortBy, sortDir }: Omit<ListeIstegi, 'page' | 'pageSize'>): KayitSorgusu => ({
-        search: ara, kind: suzgec.islemTuru.join(','), targetType: suzgec.kayitTuru.join(','), critical: suzgec.islemGrubu.length > 0, from: tarih.bas, to: tarih.son, sortBy, sortDir,
+        search: ara, kind: suzgec.islemTuru.join(','), targetType: suzgec.kayitTuru.join(','), critical: suzgec.islemGrubu.length > 0, grup, from: tarih.bas, to: tarih.son, sortBy, sortDir,
     });
     const liste = useSunucuListesi(
         async ({ page, pageSize, ...istek }) => {
@@ -128,10 +131,11 @@ export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
     const ozet = veri.summary;
     return (
         <div className="space-y-6">
+            <SegmentedTabs activeTab={grup} onChange={g => { setGrup(g as typeof grup); liste.temizle(); }} tabs={[{ id: 'islem', label: 'İşlemler', icon: Activity }, { id: 'goruntuleme', label: 'Görüntülemeler', icon: Eye }]} />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <StatCard title="Toplam Kayıt" value={ozet.total.toLocaleString('tr-TR')} icon={Database} active={!liste.suzulu} onClick={liste.temizle} />
-                <StatCard title="Bugünkü İşlem" value={ozet.today.toLocaleString('tr-TR')} icon={Clock} active={bugunSecili} onClick={() => liste.tarihSec(bugunSecili ? TARIHSIZ : { bas: bugun, son: bugun })} />
-                <StatCard title="Silme ve Yetki İşlemleri" value={ozet.critical.toLocaleString('tr-TR')} icon={AlertCircle} tone="warning" {...liste.kart('islemGrubu', ['Silme ve Yetki'])} />
+                <StatCard title={goruntuleme ? 'Bugünkü Görüntüleme' : 'Bugünkü İşlem'} value={ozet.today.toLocaleString('tr-TR')} icon={Clock} active={bugunSecili} onClick={() => liste.tarihSec(bugunSecili ? TARIHSIZ : { bas: bugun, son: bugun })} />
+                {!goruntuleme && <StatCard title="Silme ve Yetki İşlemleri" value={ozet.critical.toLocaleString('tr-TR')} icon={AlertCircle} tone="warning" {...liste.kart('islemGrubu', ['Silme ve Yetki'])} />}
                 <StatCard
                     title="Kayıt Bütünlüğü"
                     value={dogrulaniyor ? 'Kontrol ediliyor…' : !butunluk ? 'Kontrol et' : butunluk.valid ? 'Sağlam' : butunluk.brokenAt ? `${butunluk.brokenAt.sequence}. kayıt tutarsız` : 'Eksik kayıt var'}
@@ -143,7 +147,7 @@ export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
             </div>
 
             <PageToolbar
-                cubuk={liste.cubuk}
+                cubuk={goruntuleme ? { ...liste.cubuk, suzgecler: liste.cubuk.suzgecler.filter(s => s.alan === 'kayitTuru') } : liste.cubuk}
                 showExportButton
                 onExportClick={aktar}
             />
@@ -155,19 +159,19 @@ export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
                 totalItems={veri.total}
                 emptyTitle="Kayıt yok"
                 columns={[
-                    { key: 'date', header: 'Tarih', type: 'datetime', width: '160px', align: 'center', sortable: true },
-                    { key: 'user', header: 'Kullanıcı', type: 'user', width: '190px', align: 'left', sortable: true },
-                    { key: 'action', header: 'İşlem', width: '230px', align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
+                    { key: 'date', header: 'Tarih', type: 'datetime', width: '150px', align: 'center', sortable: true },
+                    { key: 'user', header: 'Kullanıcı', type: 'user', width: '150px', align: 'left', sortable: true },
+                    { key: 'action', header: 'İşlem', width: '200px', baslik: true, align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
                     {
-                        key: 'targetType', header: 'Kayıt', width: '240px', align: 'left', sortable: true,
+                        key: 'targetType', header: 'Kayıt', width: '210px', align: 'left', sortable: true,
                         render: (k) => (
                             <div className="text-left">
-                                {k.targetName && <OverflowTooltip content={k.targetName} className="line-clamp-1 text-sm font-medium text-slate-900">{k.targetName}</OverflowTooltip>}
+                                {k.targetName && <OverflowTooltip content={k.targetName} className="line-clamp-2 min-w-[170px] text-sm font-medium text-slate-900">{k.targetName}</OverflowTooltip>}
                                 <span className={k.targetName ? 'text-xs text-slate-500' : 'text-sm text-slate-700'}>{k.targetLabel}</span>
                             </div>
                         ),
                     },
-                    { key: 'details', header: 'Açıklama', width: '28%', align: 'left', render: (k) => <div className="min-w-[220px]"><OverflowTooltip content={k.details} className="line-clamp-2 text-left text-sm text-slate-600">{k.details || '-'}</OverflowTooltip></div> },
+                    { key: 'details', header: 'Açıklama', grow: true, align: 'left', render: (k) => <div><OverflowTooltip content={k.details} className="line-clamp-2 text-left text-sm text-slate-600">{k.details || '-'}</OverflowTooltip></div> },
                     { key: 'actions', render: (k) => <TableActions items={[{ islem: 'incele', onClick: () => setSecilen(k) }]} /> },
                 ]}
                 {...liste.tablo}

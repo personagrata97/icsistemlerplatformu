@@ -50,8 +50,8 @@ export type RiskAksiyonListesi = AksiyonListesi<RiskAksiyonu & { uyari: Pick<Ris
 /** Uyarı ya da eksiklik iletilebilecek birim ve yanıt verebilecek kişileri */
 export interface YanitBirimi { birim: string; kisiler: { id: string; ad: string; unvan: string | null }[] }
 
-/** Göstergenin değeri, birimiyle: %5,2 · 7.500.000 ₺ · 3 adet */
+/** Göstergenin değeri, birimiyle: %5,2 · 7.500.000 TL · 3 adet */
 export function gostergeDegeri(deger: string | number, birim: string): string {
     const sayi = Number(deger).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `${sayi} ₺` : birim === 'ADET' ? `${sayi} adet` : sayi;
+    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `${sayi} TL` : birim === 'ADET' ? `${sayi} adet` : sayi;
 }

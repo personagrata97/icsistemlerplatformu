@@ -20,6 +20,7 @@ import { ORNEKLEM, orneklemAkisi, OrneklemBaglami } from './sampling/orneklem-ak
 import { INCELEME_SONUCU, IncelemeSonucu, KANAAT_ADI, orneklemSonucu, parametreleriOku, SecimParametreleri } from './sampling/orneklem-sonucu';
 import { BuyuklukDto, EvrenDto, IncelemeDto, OrneklemDto, OrneklemIslemDto, OrneklemListesiDto, OrneklemSonucuDto } from './sampling/orneklem.dto';
 import { ornekleDenetlenebilir } from './sampling/rules/kural-motoru';
+import { tl } from '../common/tutar';
 import { nitelikOrneklemBuyuklugu, parasalBirimOrneklemBuyuklugu, rngOlustur } from './sampling/sampling-math';
 import { kurallariUygula, ornekleSec } from './sampling/sampling-selection';
 import { YONTEMLER } from './sampling/yontemler';
@@ -217,7 +218,7 @@ export class SamplingService implements OnModuleInit {
             if ((k.aciklama?.length ?? 0) < 5) throw new BadRequestException(k.sonuc === 'AYKIRI' ? 'Kaydın neden aykırı olduğunu yazın.' : 'Kaydın neden incelenemediğini yazın.');
             if (parasal && k.sonuc === 'AYKIRI') {
                 const tutar = sayiCoz(veri[p.tutarKolonu as string]) ?? 0;
-                if (!k.hataliTutar || k.hataliTutar > tutar) throw new BadRequestException(`Hatalı tutar sıfırdan büyük, ${tutar.toLocaleString('tr-TR')} TL'den küçük ya da ona eşit olabilir.`);
+                if (!k.hataliTutar || k.hataliTutar > tutar) throw new BadRequestException(`Hatalı tutar sıfırdan büyük, ${tl(tutar)}'den küçük ya da ona eşit olabilir.`);
             }
         }
         const an = new Date();
@@ -295,7 +296,7 @@ export class SamplingService implements OnModuleInit {
             const kural = DENETIM_KURALLARI.find(k => k.id === o.ruleId);
             const { cumle } = orneklemSonucu(o, p, this.incelenenler(o, p));
             const aykirilar = o.incelemeler.filter(i => i.sonuc !== 'UYGUN')
-                .map((i, n) => `${n + 1}. ${kayitAdi(secilen[i.sira - 1])}: ${i.aciklama ?? '-'}${i.hataliTutar ? ` (hatalı tutar ${Number(i.hataliTutar).toLocaleString('tr-TR')} TL)` : ''}`);
+                .map((i, n) => `${n + 1}. ${kayitAdi(secilen[i.sira - 1])}: ${i.aciklama ?? '-'}${i.hataliTutar ? ` (hatalı tutar ${tl(Number(i.hataliTutar))})` : ''}`);
             const liste = aykirilar.length > 50 ? [...aykirilar.slice(0, 50), `Kalan ${aykirilar.length - 50} kayıt örneklem raporundadır.`] : aykirilar;
             const bulgu = await this.bulgular.createFinding({
                 auditId: o.auditId, title: kural?.bulgu.baslik ?? o.title, risk: kural?.riskLevel ?? 'Orta', category: kural && !kural.tur && varsayilani('BULGU_KATEGORISI', 'MEVZUAT'),

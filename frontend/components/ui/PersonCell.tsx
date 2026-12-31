@@ -38,7 +38,7 @@ export const PersonCell: React.FC<PersonCellProps> = ({
     const enFazla = genis ? 'max-w-full' : 'max-w-[220px]';
     const titleTextSizeClass = size === 'sm' ? 'text-2xs' : 'text-xs';
 
-    const subtitleText = [title, sicilNo ? `Sicil: ${sicilNo}` : null].filter(Boolean).join(' • ');
+    const subtitleText = [title, sicilNo ? `Sicil ${sicilNo}` : null].filter(Boolean).join(' · ');
 
     return (
         <div className={`flex items-center gap-2.5 py-0.5 ${className}`}>

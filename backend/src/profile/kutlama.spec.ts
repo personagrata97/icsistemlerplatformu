@@ -1,3 +1,4 @@
+import { bugunYaz } from '../common/tarih';
 import { ayGunGecerli, ekipCumlesi, iyelik, kutlamalari } from './kutlama';
 import { KutlamaService } from './kutlama.service';
 
@@ -44,7 +45,7 @@ describe('Kutlamalar', () => {
     });
 
     describe('servis', () => {
-        const bugun = new Date(), ayGun = `${String(bugun.getMonth() + 1).padStart(2, '0')}-${String(bugun.getDate()).padStart(2, '0')}`;
+        const gun = bugunYaz(), ayGun = gun.slice(5);
         const kur = (kayitli: string[] = []) => {
             const prisma: any = {
                 user: { findUnique: jest.fn().mockResolvedValue({ ...kisi({ id: 'ben', birthDay: ayGun }), department: 'Teftiş' }), findMany: jest.fn().mockResolvedValue([{ ...kisi({ id: 'o', birthDay: ayGun }), displayName: 'Ayşe', photoUrl: null }]) },
@@ -53,7 +54,7 @@ describe('Kutlamalar', () => {
             const bildirim = { create: jest.fn() };
             return { prisma, bildirim, servis: new KutlamaService(prisma, bildirim as any) };
         };
-        const anahtar = (id: string) => `DOGUM-${id}-${bugun.getFullYear()}`;
+        const anahtar = (id: string) => `DOGUM-${id}-${gun.slice(0, 4)}`;
 
         it('görülen kutlama yeniden açılmaz, ekipten gizleyenler ve ayrılanlar okunmaz, doğum günü dışarı verilmez', async () => {
             const { servis, prisma } = kur([anahtar('ben')]);

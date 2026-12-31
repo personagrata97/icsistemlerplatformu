@@ -28,7 +28,7 @@ import { useKayitBasligi } from '@/context/PageTitleContext';
 import useUrlTab from '@/hooks/useUrlTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { evrenApi, type EvrenDetayi, type EvrenIslemi } from '@/lib/evren';
-import { formatDate, kimNeZaman } from '@/lib/format-utils';
+import { donemYaz, formatDate, kimNeZaman } from '@/lib/format-utils';
 
 const BASARILI: Record<EvrenIslemi, string> = { DEGERLENDIR: 'Risk değerlendirmesi kaydedildi.', DUZENLE: 'Birim güncellendi.', PASIFE_AL: 'Birim pasife alındı.', ETKINLESTIR: 'Birim etkinleştirildi.', SIL: 'Birim denetim evreninden silindi.' };
 const ACIKLAMA: Partial<Record<EvrenIslemi, string>> = {
@@ -149,7 +149,7 @@ function Genel({ b }: { b: EvrenDetayi }) {
                             {b.planlar.map(p => (
                                 <li key={p.id} className="space-y-1.5 py-3 text-sm first:pt-0 last:pb-0">
                                     <KayitBaglantisi href={`/audit/plan/${p.plan.id}`} ad={p.title} />
-                                    <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">{[p.plan.title, p.startDate && p.endDate ? `${formatDate(p.startDate)} - ${formatDate(p.endDate)}` : p.year].join(' · ')}<StatusBadge size="sm" value={p.plan.status} /></p>
+                                    <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">{[p.plan.title, p.startDate && p.endDate ? donemYaz(p.startDate, p.endDate) : p.year].join(' · ')}<StatusBadge size="sm" value={p.plan.status} /></p>
                                 </li>
                             ))}
                         </ul>

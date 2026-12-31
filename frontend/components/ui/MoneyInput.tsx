@@ -1,7 +1,7 @@
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import FormInput, { FormInputProps } from './FormInput';
 
-export interface MoneyInputProps extends Omit<FormInputProps, 'leftIcon' | 'type' | 'value' | 'defaultValue' | 'step' | 'min' | 'max'> {
+export interface MoneyInputProps extends Omit<FormInputProps, 'rightIcon' | 'type' | 'value' | 'defaultValue' | 'step' | 'min' | 'max'> {
     currency?: string;
     /** Sayı ya da noktalı ondalık metin ("45300.5"); onChange de değeri bu biçimde verir. */
     value?: string | number | null;
@@ -24,7 +24,7 @@ const oku = (metin: string, yapistirma: boolean, eksiOlabilir: boolean): string 
 };
 
 /** Tutar alanı: yazarken binlik ayraç konur, kuruş virgülle yazılır. */
-export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(({ currency = '₺', value, onChange, eksiOlabilir = false, ...props }, ref) => {
+export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(({ currency = 'TL', value, onChange, eksiOlabilir = false, ...props }, ref) => {
     const alan = useRef<HTMLInputElement>(null);
     useImperativeHandle(ref, () => alan.current as HTMLInputElement);
     const [taslak, setTaslak] = useState<string | null>(null);
@@ -49,7 +49,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(({ curre
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            leftIcon={<span className="font-bold text-slate-400">{currency}</span>}
+            rightIcon={<span className="text-xs font-semibold text-slate-400">{currency}</span>}
             inputClassName="tabular-nums"
             value={metin}
             onBlur={e => {

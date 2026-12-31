@@ -1,3 +1,4 @@
+import { buYil } from '../common/tarih';
 import * as fs from 'fs';
 import * as path from 'path';
 import { geciciVeritabani } from '../../test/gecici-veritabani';
@@ -14,7 +15,7 @@ import { BEYAN, kapaliBirimler } from './beyan';
 import { CATISMA_NEDENLERI } from './beyan-formu';
 import { IndependenceService } from './independence.service';
 
-const YIL = new Date().getFullYear(), sifre = 'dogru', ACIKLAMA = 'Kardeşim Kadıköy Şubesinde gişede çalışıyor.', GEREKCE = 'Yakını şubede çalıştığı için görev alamaz.';
+const YIL = buYil(), sifre = 'dogru', ACIKLAMA = 'Kardeşim Kadıköy Şubesinde gişede çalışıyor.', GEREKCE = 'Yakını şubede çalıştığı için görev alamaz.';
 
 describe('Bağımsızlık beyanı', () => {
     let db: PrismaService, kapat: () => Promise<void>, servis: IndependenceService, imzalar: ImzaService;

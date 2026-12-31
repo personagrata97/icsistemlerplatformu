@@ -2,7 +2,7 @@ import { AkisIslemi, akisKur } from '../../common/akis';
 import type { EkDurum } from '../../common/akis-ayari/tanim';
 import { calisabilir } from '../program/program-akisi';
 
-export const ORNEKLEM = { INCELENIYOR: 'İnceleniyor', TAMAMLANDI: 'Tamamlandı', BULGUDA: 'Bulguya Dönüştürüldü' } as const;
+export const ORNEKLEM = { INCELENIYOR: 'İnceleniyor', TAMAMLANDI: 'Tamamlandı', BULGUDA: 'Bulgu Açıldı' } as const;
 
 export type OrneklemIslemi = 'SONUCU_KAYDET' | 'BULGU_OLUSTUR' | 'YENIDEN_AC' | 'SIL';
 export interface OrneklemBaglami {

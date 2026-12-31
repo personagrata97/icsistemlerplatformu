@@ -19,7 +19,7 @@ import WorkflowStepper, { type WorkflowStepItem } from '@/components/ui/Workflow
 import { belgeIndir } from '@/lib/belgeler';
 import { BELGE_TURLERI, EGITIM, egitimApi, egitimBitti, KATILIM_BEKLIYOR, type EgitimAyrintisi as Ayrinti } from '@/lib/egitim-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate, formatMoney, kimNeZaman } from '@/lib/format-utils';
+import { donemYaz, formatMoney, kimNeZaman } from '@/lib/format-utils';
 import { eksikler, yazin } from '@/lib/kapali';
 
 const ya = (adlar: string[]) => adlar.join(' ya da ') || null;
@@ -28,7 +28,7 @@ const aninda = (kayit: string, olay: string | null) => !!olay && Date.parse(olay
 
 /** Eğitimin geldiği aşama. Gitmeden talep edilen, bittikten sonra bildirilen ve yöneticinin kaydettiği eğitimin yolu farklıdır. */
 function asamalar(e: Ayrinti): { adimlar: WorkflowStepItem[]; sira: number } {
-    const karar = e.kararVeren ? kimNeZaman(e.kararVeren, e.kararTarihi) : null, donem = e.startDate.slice(0, 10) === e.endDate.slice(0, 10) ? formatDate(e.startDate) : `${formatDate(e.startDate)} - ${formatDate(e.endDate)}`;
+    const karar = e.kararVeren ? kimNeZaman(e.kararVeren, e.kararTarihi) : null, donem = donemYaz(e.startDate, e.endDate);
     const talep = { label: 'Talep Edildi', alt: kimNeZaman(e.sahibi, e.created_at) }, egitim = { label: 'Eğitim', alt: donem }, tamam = { label: 'Tamamlandı', alt: karar };
     const olumsuz = { [EGITIM.RET]: 'Reddedildi', [EGITIM.IPTAL]: 'İptal Edildi', [EGITIM.KATILMADI]: 'Katılmadı' }[e.status];
     const dogrudan = aninda(e.created_at, e.onayTarihi);

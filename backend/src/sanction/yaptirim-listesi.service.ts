@@ -1,3 +1,4 @@
+import { bugunYaz } from '../common/tarih';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, SanctionList } from '@prisma/client';
 import { createHash, randomUUID } from 'crypto';
@@ -250,7 +251,7 @@ export class YaptirimListesiService {
             if (icerik.length > LISTE_BOYUTU) throw new Error(`${kaynak.kod}: dosya çok büyük`);
             return icerik;
         };
-        const gun = new Date().toISOString().slice(0, 10);
+        const gun = bugunYaz();
         if (kaynak.kod !== 'MASAK_6415_7262') return { kaynak, icerik: await al(), dosyaAdi: `${kaynak.kod} ${gun}.xml` };
         const cevaplar = [];
         for (const yaptirim of MASAK_YAPTIRIMLARI) {

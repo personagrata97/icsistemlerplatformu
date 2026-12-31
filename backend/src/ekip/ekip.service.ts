@@ -10,7 +10,7 @@ import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { donemYaz, yilAraligi } from '../common/tarih';
+import { buYil, bugunYaz, donemYaz, yilAraligi } from '../common/tarih';
 import { NotificationService } from '../common/notification/notification.service';
 import { PrismaService } from '../common/prisma.service';
 import { modulBirimi, ModulKodu } from '../common/modul-birimi';
@@ -268,7 +268,7 @@ export class EkipService {
         if (u.isActive === aktif) return { id };
         if (aktif && this.ldap.etkin && u.isAdUser) await this.ldap.hesapAcikOlmali(u.username);
         if (!aktif && !gerekce?.trim()) throw new BadRequestException('Pasife alma gerekçesini yazın.');
-        await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10), separationReason: aktif ? null : gerekce!.trim() }, select: { id: true } });
+        await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : bugunYaz(), separationReason: aktif ? null : gerekce!.trim() }, select: { id: true } });
         await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id });
         if (!aktif) {
             await this.hesaplar.oturumlariKapat(id);
@@ -285,7 +285,7 @@ export class EkipService {
                 where: { ...this.uyelik(modul), isActive: true, ...(!yonetici && { id: user.id }) }, orderBy: { displayName: 'asc' },
                 select: {
                     id: true, displayName: true, title: true, registerNumber: true, certificates: SERTIFIKALAR,
-                    trainings: { where: { isDeleted: false, status: 'Tamamlandı', endDate: { gte: new Date(new Date().getFullYear() - 1, 0, 1) } }, orderBy: { endDate: 'desc' }, select: { name: true, hours: true, endDate: true } },
+                    trainings: { where: { isDeleted: false, status: 'Tamamlandı', endDate: { gte: new Date(buYil() - 1, 0, 1) } }, orderBy: { endDate: 'desc' }, select: { name: true, hours: true, endDate: true } },
                 },
             }),
             this.prisma.yetkinlikPuani.findMany({ where: { modul, ...(!yonetici && { userId: user.id }) }, orderBy: { tarih: 'asc' }, select: { userId: true, alan: true, puan: true, tarih: true } }),

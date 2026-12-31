@@ -6,7 +6,7 @@ const RENK: Record<Sure['durum'], string> = { GECIKTI: 'font-semibold text-red-7
 
 /** İşin son günü ve kalan süresi. İş bittiyse bittiği tarih. */
 export default function KalanSure({ sure, bitis, bitisAdi, birim = 'iş günü' }: { sure: Sure | null; bitis?: string | null; bitisAdi?: string; birim?: 'iş günü' | 'gün' }) {
-    if (!sure) return bitis ? <span className="text-sm text-slate-600">{formatDate(bitis)}<span className="block text-xs">{bitisAdi}</span></span> : <span className="text-sm text-slate-400">-</span>;
+    if (!sure) return bitis ? <span className="cell-date">{formatDate(bitis)}<span className="block text-xs">{bitisAdi}</span></span> : <span className="text-sm text-slate-400">-</span>;
     const { kalan } = sure;
-    return <span className={`whitespace-nowrap text-sm ${RENK[sure.durum]}`}>{formatDate(sure.sonGun)}<span className="block text-xs">{kalan < 0 ? `${-kalan} ${birim} gecikti` : kalan === 0 ? 'Son gün' : `${kalan} ${birim} kaldı`}</span></span>;
+    return <span className={`whitespace-nowrap ${RENK[sure.durum]}`}>{formatDate(sure.sonGun)}<span className="block text-xs">{kalan < 0 ? `${-kalan} ${birim} gecikti` : kalan === 0 ? 'Son gün' : `${kalan} ${birim} kaldı`}</span></span>;
 }

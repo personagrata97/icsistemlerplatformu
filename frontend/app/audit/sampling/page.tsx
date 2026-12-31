@@ -18,7 +18,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { orneklemApi, type Orneklem } from '@/lib/orneklem-api';
 import { adet, kanaatAdi, KANAATLER, YONTEM_SECENEKLERI, yontemAdi } from '@/lib/sampling';
 
-const INCELENIYOR = 'İnceleniyor', SONUCLANAN = ['Tamamlandı', 'Bulguya Dönüştürüldü'];
+const INCELENIYOR = 'İnceleniyor', SONUCLANAN = ['Tamamlandı', 'Bulgu Açıldı'];
 const DURUMLAR = [INCELENIYOR, ...SONUCLANAN].map(d => ({ value: d, label: d }));
 
 export default function OrneklemePage() {
@@ -53,7 +53,7 @@ export default function OrneklemePage() {
         { key: 'incelenen', header: 'İncelenen', render: o => <span className="tabular-nums">{adet(o.incelenen)}</span> },
         { key: 'deviationsFound', header: 'Aykırı', sortable: true, render: o => <span className={`tabular-nums ${o.deviationsFound ? 'font-semibold text-red-600' : ''}`}>{adet(o.deviationsFound)}</span> },
         { key: 'status', header: 'Durum', sortable: true, type: 'status' },
-        { key: 'conclusions', header: 'Kanaat', render: o => (o.conclusions ? <StatusBadge value={kanaatAdi(o.conclusions)} size="sm" /> : '-') },
+        { key: 'conclusions', header: 'Kanaat', render: o => (o.conclusions ? <StatusBadge value={kanaatAdi(o.conclusions)} /> : '-') },
         { key: 'actions', render: o => <TableActions items={[{ islem: 'incele', onClick: () => ac(o) }]} /> },
     ];
 

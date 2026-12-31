@@ -1,3 +1,4 @@
+import { bugunYaz, gunBaslangici } from './tarih';
 import { BadRequestException } from '@nestjs/common';
 
 /** Aksiyon durumları. Birim bildirir, belgesini ekler; kaydı izleyen birim belgeyi kabul edince tamamlanır. Bulgu ve risk uyarısı aksiyonlarında ortaktır. */
@@ -19,10 +20,7 @@ export const bitmemis = () => ({ durum: { notIn: AKSIYON_BITTI } });
 
 /** Termin günü dolmadan gecikme sayılmaz. */
 export function terminSiniri(ekGun = 0): Date {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + ekGun);
-    return d;
+    return new Date(gunBaslangici(bugunYaz()).getTime() + ekGun * 86_400_000);
 }
 
 export const gecikmis = () => ({ ...bitmemis(), terminTarihi: { lt: terminSiniri() } });
@@ -35,7 +33,7 @@ export const durumKosullari = (durum?: string) =>
 /** Bugünden önce olmayan termin tarihi (Türkiye saatine göre). */
 export function gelecekTermin(deger: string): Date {
     const d = new Date(deger);
-    if (d < new Date(new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10))) throw new BadRequestException('Geçmiş bir tarih seçilemez.');
+    if (d < new Date(bugunYaz())) throw new BadRequestException('Geçmiş bir tarih seçilemez.');
     return d;
 }
 

@@ -24,13 +24,12 @@ import useListe from '@/hooks/useListe';
 import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { cagir } from '@/lib/cagir';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
+import { donemYaz } from '@/lib/format-utils';
 import { IMZA, imzaApi, type BelgeImzasi } from '@/lib/imza-api';
 import { eksikler, yazin } from '@/lib/kapali';
 
 interface Rapor { id: string; no?: string; ad: string; bas?: string; son?: string; tarih: string; sunuldu: boolean; durum: string; imza?: BelgeImzasi; hazirlayan: string; ozet?: string }
 
-const donemYaz = (r: Rapor) => (r.bas && r.son ? `${formatDate(r.bas)} - ${formatDate(r.son)}` : '-');
 const gun = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Yeni rapor son tamamlanan üç aylık dönemle açılır. */
 const bosForm = () => {
@@ -94,7 +93,7 @@ export default function KontrolRaporlari() {
                 columns={[
                     { key: 'no', header: 'Rapor No', sortable: true, render: r => <CodeBadge code={r.no ?? '-'} /> },
                     { key: 'ad', header: 'Rapor', sortable: true, align: 'left', render: r => <span className="cell-title">{r.ad}</span> },
-                    { key: 'bas', header: 'Dönem', sortable: true, render: r => <span className="whitespace-nowrap text-sm tabular-nums text-slate-600">{donemYaz(r)}</span> },
+                    { key: 'bas', header: 'Dönem', sortable: true, render: r => <span className="whitespace-nowrap text-sm tabular-nums text-slate-600">{donemYaz(r.bas, r.son)}</span> },
                     { key: 'tarih', header: 'Oluşturulma', sortable: true, render: r => <DateDisplay value={r.tarih} format="datetime" /> },
                     { key: 'durum', header: 'Durum', sortable: true, render: r => <StatusBadge value={r.durum} /> },
                     {
@@ -124,7 +123,7 @@ export default function KontrolRaporlari() {
                 >
                     <div className="space-y-5">
                         <DetailMetaGrid columns={2} items={[
-                            { label: 'Dönem', value: donemYaz(acik) }, { label: 'Durum', value: <StatusBadge value={acik.durum} /> },
+                            { label: 'Dönem', value: donemYaz(acik.bas, acik.son) }, { label: 'Durum', value: <StatusBadge value={acik.durum} /> },
                             { label: 'Hazırlayan', value: acik.hazirlayan }, { label: 'Oluşturulma', value: <DateDisplay value={acik.tarih} format="datetime" /> },
                         ]} />
                         {acik.imza?.yontem === 'SISTEM' && (

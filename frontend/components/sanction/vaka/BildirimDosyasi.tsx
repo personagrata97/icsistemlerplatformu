@@ -13,7 +13,7 @@ import { MoneyInput } from '@/components/ui/MoneyInput';
 import SectionCard from '@/components/ui/SectionCard';
 import Switch from '@/components/ui/Switch';
 import Tooltip from '@/components/ui/Tooltip';
-import { formatDate, formatMoney } from '@/lib/format-utils';
+import { formatDate, formatMoney, paraBirimiAdi } from '@/lib/format-utils';
 import type { BildirimDosyasi as Dosya, FormAlani, FormBolumu, FormSorunu, FormTanimi, Satir, SatirliBolum } from '@/lib/vaka-api';
 
 const gorunen = (a: FormAlani, s: Satir) => !a.kosul || a.kosul.degerler.includes(String(s[a.kosul.alan] ?? ''));
@@ -115,7 +115,7 @@ function Girdi({ alan: a, satir, yaz }: { alan: FormAlani; satir: Satir; yaz: (v
         case 'tarih': return <><DatePicker label={a.ad} required={a.zorunlu} value={metin} onChange={x => yaz(x || null)} />{ipucu}</>;
         case 'evetHayir': return <div className="sm:pt-7"><Switch label={a.ad} checked={deger === true} onChange={yaz} /></div>;
         case 'uzun': return <FormTextarea label={a.ad} required={a.zorunlu} rows={2} maxLength={a.enFazla} helperText={a.ipucu} value={metin} onChange={e => yaz(e.target.value)} />;
-        case 'para': return <MoneyInput label={a.ad} required={a.zorunlu} currency={a.kod === 'tutarTl' || satir.paraBirimi === 'TRY' ? '₺' : ''} helperText={a.ipucu} value={typeof deger === 'number' ? deger : ''} onChange={e => yaz(e.target.value === '' ? null : Number(e.target.value))} />;
+        case 'para': return <MoneyInput label={a.ad} required={a.zorunlu} currency={a.kod === 'tutarTl' ? 'TL' : paraBirimiAdi(String(satir.paraBirimi ?? ''))} helperText={a.ipucu} value={typeof deger === 'number' ? deger : ''} onChange={e => yaz(e.target.value === '' ? null : Number(e.target.value))} />;
         default: return <FormInput label={a.ad} required={a.zorunlu} maxLength={a.enFazla} inputMode={a.tur === 'tckn' || a.tur === 'vkn' ? 'numeric' : undefined} helperText={a.ipucu} value={metin} onChange={e => yaz(e.target.value)} />;
     }
 }

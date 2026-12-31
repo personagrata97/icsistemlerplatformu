@@ -1,3 +1,4 @@
+import { yili } from '../common/tarih';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { yillikBeyanGerekliMi } from '../auth/guards/independence.guard';
@@ -42,7 +43,7 @@ export class IndependenceService {
         const [beyanlar, yukumluler] = await Promise.all([
             this.prisma.independenceDeclaration.findMany({ where: { year: yil }, orderBy: { created_at: 'desc' }, select: { ...BEYAN_ALANLARI, user: KISI } }),
             // Geçmiş yılın eksikleri bugünkü ekibe bakılarak söylenemez.
-            getActiveGovernanceConfig().workflow.requireIndependenceDeclaration && yil === new Date().getFullYear()
+            getActiveGovernanceConfig().workflow.requireIndependenceDeclaration && yil === yili(new Date())
                 ? this.prisma.user.findMany({ where: etkinYetkili('AUDIT:EDIT'), orderBy: { displayName: 'asc' }, ...KISI }) : [],
         ]);
         const verenler = new Set(beyanlar.filter(b => !b.audit).map(b => b.userId));
@@ -53,7 +54,7 @@ export class IndependenceService {
     async benim(user: any) {
         const wf = getActiveGovernanceConfig().workflow;
         const beyanlar = await this.prisma.independenceDeclaration.findMany({ where: { userId: user.id }, orderBy: { created_at: 'desc' }, select: { ...BEYAN_ALANLARI, audit: { select: { id: true, auditCode: true, title: true, status: true } } } });
-        const buYil = new Date().getFullYear();
+        const buYil = yili(new Date());
         return {
             ...(await this.yillikDurum(user)), verebilir: yetkiliMi(user, 'AUDIT:EDIT'), metinler: { yillik: wf.yillikBeyanMetni, denetim: wf.denetimBeyanMetni },
             beyanlar: beyanlar.map(b => ({
@@ -65,7 +66,7 @@ export class IndependenceService {
 
     /** Oturum sahibinin yıllık beyan durumu, ekranlar uyarıyı buna göre gösterir. */
     async yillikDurum(user: any) {
-        const yil = new Date().getFullYear(), beyan = await this.prisma.independenceDeclaration.findFirst({
+        const yil = yili(new Date()), beyan = await this.prisma.independenceDeclaration.findFirst({
             where: { userId: user.id, year: yil, auditId: null, status: { not: BEYAN.YENILENDI } }, orderBy: { created_at: 'desc' }, select: { status: true, birimler: true, reviewNotes: true },
         });
         // Birimi yazılı çatışma yalnızca o birimin kayıtlarını kapatır.
@@ -113,7 +114,7 @@ export class IndependenceService {
     private baskaInceleyen = async (kisiId: string) => !!(await this.prisma.user.findFirst({ where: { AND: [etkinYetkili('AUDIT:INDEPENDENCE_REVIEW'), { id: { not: kisiId } }] }, select: { id: true } }));
 
     async ver(user: any, dto: BeyanVerDto) {
-        const yil = new Date().getFullYear(), auditId = dto.auditId || null, wf = getActiveGovernanceConfig().workflow;
+        const yil = yili(new Date()), auditId = dto.auditId || null, wf = getActiveGovernanceConfig().workflow;
         const denetim = auditId ? await this.prisma.audit.findFirst({
             where: { id: auditId, isDeleted: false, teamMembers: { some: { userId: user.id, aktif: true } } }, select: { id: true, auditCode: true, title: true, status: true, department: true, supervisorId: true },
         }) : null;

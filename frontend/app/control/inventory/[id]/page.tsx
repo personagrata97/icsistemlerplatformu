@@ -25,7 +25,7 @@ import { useKayitBasligi } from '@/context/PageTitleContext';
 import useUrlTab from '@/hooks/useUrlTab';
 import { kontrolApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate, kimNeZaman } from '@/lib/format-utils';
+import { donemYaz, formatDate, kimNeZaman } from '@/lib/format-utils';
 import { aralikAdi, EKSIKLIK_ADI, KONTROL_DURUMU, PUAN_ADI, riskSeviyesi, SONUC_ADI, TEST_ADI, TEST_TURU_ADI, type KontrolDetayi, type KontrolIslemi, type TestBilgisi } from '@/lib/kontrol';
 
 const BASARILI: Record<KontrolIslemi, string> = { DUZENLE: 'Kontrol güncellendi.', YURURLUKTEN_KALDIR: 'Kontrol yürürlükten kaldırıldı.', YURURLUGE_AL: 'Kontrol yürürlüğe alındı.', SIL: 'Kontrol silindi.' };
@@ -142,7 +142,7 @@ export default function KontrolDetaySayfasi() {
                         data={k.testler} rowKey="id" onRowClick={t => setTestId(t.id)}
                         columns={[
                             { key: 'testDate', header: 'Test Tarihi', type: 'date', width: '130px' },
-                            { key: 'donemBas', header: 'Test Edilen Dönem', grow: true, align: 'left', render: t => `${formatDate(t.donemBas)} - ${formatDate(t.donemSon)}` },
+                            { key: 'donemBas', header: 'Test Edilen Dönem', grow: true, align: 'left', render: t => donemYaz(t.donemBas, t.donemSon) },
                             { key: 'testType', header: 'Tür', width: '110px', render: t => TEST_TURU_ADI[t.testType] },
                             { key: 'tester.displayName', header: 'Testi Yapan', width: '170px', render: t => <span className="whitespace-nowrap">{t.tester.displayName}</span> },
                             { key: 'result', header: 'Sonuç', width: '130px', render: t => <StatusBadge value={t.result && SONUC_ADI[t.result]} /> },

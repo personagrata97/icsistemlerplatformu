@@ -1,3 +1,4 @@
+import { bugunYaz, gunBaslangici } from '../common/tarih';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AlertService } from '../alert-system/alert.service';
@@ -61,8 +62,7 @@ export class GostergeService implements OnModuleInit {
         const [veri, senaryolar, limitSatirlari] = await Promise.all([riskVerisiOku(this.prisma), this.prisma.senaryo.findMany(), this.prisma.riskLimit.findMany()]);
         const limitler = new Map<string, LimitSatiri[]>();
         for (const l of limitSatirlari) limitler.set(l.kpi_kodu, [...(limitler.get(l.kpi_kodu) ?? []), l]);
-        const tarih = new Date(veri.bugun);
-        tarih.setHours(0, 0, 0, 0);
+        const tarih = gunBaslangici(bugunYaz());
 
         const sonuclar = new Map(senaryolar.map(s => [s.senaryo_kodu, this.sonuclar(veri, s.senaryo_kodu === GERCEKLESEN ? VARSAYIMSIZ : s, limitler)]));
         await this.prisma.$transaction([

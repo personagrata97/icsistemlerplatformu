@@ -34,6 +34,8 @@ export interface KayitSorgusu {
     from?: string;
     to?: string;
     critical?: boolean;
+    /** Görüntülemeler çok yer tuttuğu için öteki işlemlerden ayrı listelenir */
+    grup?: 'islem' | 'goruntuleme';
     requestId?: string;
 }
 

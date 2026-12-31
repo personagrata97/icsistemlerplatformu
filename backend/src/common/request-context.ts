@@ -36,6 +36,7 @@ export function ZamanlanmisGorev(zaman: string, ad: string): MethodDecorator {
             if (depo.getStore()?.userId) return asil.apply(this, girdiler);
             return depo.run({ userName: `Zamanlanmış görev: ${ad}` }, async () => await asil.apply(this, girdiler));
         };
-        Cron(zaman)(hedef, anahtar, tanim);
+        // Sunucunun saat dilimi ne olursa olsun görevler Türkiye saatiyle çalışır.
+        Cron(zaman, { timeZone: 'Europe/Istanbul' })(hedef, anahtar, tanim);
     };
 }

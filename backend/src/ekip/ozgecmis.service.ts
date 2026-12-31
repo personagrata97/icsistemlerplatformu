@@ -7,7 +7,7 @@ import { PrismaService } from '../common/prisma.service';
 import { dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../common/yuklenen-dosya';
 import { kidem } from './kidem';
 import { OzlukService } from './ozluk.service';
-import { tarihYaz } from '../common/tarih';
+import { donemYaz, tarihYaz } from '../common/tarih';
 
 const KLASOR = 'photos', ADRES = '/api/v1/secure-files/photos/';
 const ENBUYUK_FOTOGRAF = 5 * 1024 * 1024;
@@ -20,7 +20,6 @@ export const metinListesi = (ham: string | null): string[] => {
     } catch { /* düz metin */ }
     return (ham ?? '').split(',').map(s => s.trim()).filter(Boolean);
 };
-const aralik = (ilk: Date, son: Date | null) => (son && +son !== +ilk ? `${tarihYaz(ilk)} - ${tarihYaz(son)}` : tarihYaz(ilk));
 
 /** 05321234567 → 0532 123 45 67 */
 const telefon = (no: string) => no.replace(/\D/g, '').replace(/^0?(\d{3})(\d{3})(\d{2})(\d{2})$/, '0$1 $2 $3 $4');
@@ -48,11 +47,11 @@ export class OzgecmisService {
         if (u.summary) { b.baslik('Mesleki Özet', { numara: false }); b.paragraf(u.summary); }
         const bolum = (ad: string, kolonlar: Parameters<BelgeYazici['tablo']>[0]['kolonlar'], satirlar: Parameters<BelgeYazici['tablo']>[0]['satirlar']) => { if (satirlar.length) { b.baslik(ad, { numara: false }); b.tablo({ kolonlar, satirlar }); } };
         const sol = (ad: string) => ({ ad, hiza: 'left' as const });
-        bolum('Görev Değişiklikleri', ['Tarih', 'Tür', sol('Ünvan'), sol('Birim')], o.gorevler.map(g => [aralik(g.promotionDate, g.endDate), g.type, g.title, g.department]));
-        bolum('İş Deneyimi', ['Tarih', sol('Kurum'), sol('Görev')], o.deneyimler.map(d => [d.isCurrent ? `${tarihYaz(d.startDate)} - sürüyor` : aralik(d.startDate, d.endDate), [d.companyName, d.department], [d.position, d.description]]));
+        bolum('Görev Değişiklikleri', ['Tarih', 'Tür', sol('Ünvan'), sol('Birim')], o.gorevler.map(g => [donemYaz(g.promotionDate, g.endDate), g.type, g.title, g.department]));
+        bolum('İş Deneyimi', ['Tarih', sol('Kurum'), sol('Görev')], o.deneyimler.map(d => [d.isCurrent ? `${tarihYaz(d.startDate)} - sürüyor` : donemYaz(d.startDate, d.endDate), [d.companyName, d.department], [d.position, d.description]]));
         bolum('Öğrenim', ['Mezuniyet Yılı', sol('Okul'), sol('Bölüm'), 'Derece'], o.ogrenimler.map(e => [e.graduationYear, e.schoolName, [e.department, e.faculty], e.degree]));
         bolum('Sertifikalar', [sol('Sertifika'), sol('Veren Kurum'), 'Alındığı Tarih'], o.sertifikalar.map(s => [s.name, s.provider, s.date && /^\d{4}-\d{2}-\d{2}/.test(s.date) ? tarihYaz(new Date(s.date)) : s.date]));
-        bolum('Mesleki Eğitimler', ['Tarih', sol('Eğitim'), 'Süre (Saat)'], o.egitimler.filter(e => e.status === 'Tamamlandı').map(e => [aralik(e.startDate, e.endDate), [e.name, e.provider], e.hours]));
+        bolum('Mesleki Eğitimler', ['Tarih', sol('Eğitim'), 'Süre (Saat)'], o.egitimler.filter(e => e.status === 'Tamamlandı').map(e => [donemYaz(e.startDate, e.endDate), [e.name, e.provider], e.hours]));
         await this.kayitlar.createLog({ action: 'Özgeçmiş alındı', details: `${u.displayName} (${bicim === 'docx' ? 'Word' : 'PDF'}). Amaç: ${amac}`, targetType: 'Staff', targetId: id });
         return { icerik: await b.bitir(), ad: `${u.displayName} Özgeçmiş`, bicim };
     }

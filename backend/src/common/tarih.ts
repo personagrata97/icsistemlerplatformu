@@ -21,6 +21,12 @@ export function tarihSaatYaz(d: Girdi) { return yaz(d, { day: '2-digit', month: 
 const yerel = (t: Date) => new Date(t.getTime() + 3 * 3600_000);
 export const yili = (t: Date) => yerel(t).getUTCFullYear();
 export const ayi = (t: Date) => yerel(t).getUTCMonth();
+export const buYil = () => yili(new Date());
+/** Bugün, Türkiye saatine göre: 2027-01-01 */
+export const bugunYaz = () => yerel(new Date()).toISOString().slice(0, 10);
+/** Günün başlangıcı, Türkiye saatine göre */
+export const gunBaslangici = (gun: string) => new Date(`${gun}T00:00:00+03:00`);
 export const yilAraligi = (yil: number) => ({ gte: new Date(`${yil}-01-01T00:00:00+03:00`), lt: new Date(`${yil + 1}-01-01T00:00:00+03:00`) });
 
-export const donemYaz = (bas: Girdi, son: Girdi): string | null => [tarihYaz(bas), tarihYaz(son)].filter(Boolean).join(' - ') || null;
+/** İki tarih arası; aynı günse tek tarih */
+export const donemYaz = (bas: Girdi, son: Girdi): string | null => [...new Set([tarihYaz(bas), tarihYaz(son)].filter(Boolean))].join(' - ') || null;

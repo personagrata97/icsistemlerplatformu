@@ -17,6 +17,8 @@ export interface KayitSorgusu extends PaginationParams {
     from?: string;
     to?: string;
     critical?: string;
+    /** 'islem' görüntülemeleri dışarıda bırakır, 'goruntuleme' yalnız onları getirir */
+    grup?: string;
     /** Aynı istekte yazılan kayıtlar */
     requestId?: string;
 }
@@ -52,7 +54,11 @@ export class AuditLogService {
         const turKosulu: Prisma.AuditLogWhereInput = modul === 'settings'
             ? { OR: [{ targetType: { in: turler } }, { targetType: { notIn: Object.keys(KAYIT_TURLERI) } }] }
             : { targetType: { in: turler } };
-        const modulKosulu: Prisma.AuditLogWhereInput = haric.length ? { AND: [turKosulu, { OR: [{ targetId: null }, { targetId: { notIn: haric } }] }] } : turKosulu;
+        const goruntuleme = sorgu.grup === 'goruntuleme';
+        const ekler: Prisma.AuditLogWhereInput[] = [];
+        if (haric.length) ekler.push({ OR: [{ targetId: null }, { targetId: { notIn: haric } }] });
+        if (sorgu.grup) ekler.push({ kind: goruntuleme ? 'view' : { not: 'view' } });
+        const modulKosulu: Prisma.AuditLogWhereInput = ekler.length ? { AND: [turKosulu, ...ekler] } : turKosulu;
         const kritik: Prisma.AuditLogWhereInput = { OR: [{ kind: 'delete' }, { targetType: { in: YETKI_KAYITLARI }, kind: { not: 'view' } }] };
 
         const kosullar: Prisma.AuditLogWhereInput[] = [modulKosulu];
@@ -95,7 +101,7 @@ export class AuditLogService {
         return {
             ...buildPaginatedResponse(await this.sun(kayitlar), total, page, pageSize),
             summary: { total: toplam, today: bugunku, critical: kritikSayisi },
-            kinds: Object.entries(ISLEM_TURLERI).map(([value, label]) => ({ value, label })),
+            kinds: Object.entries(ISLEM_TURLERI).filter(([k]) => !sorgu.grup || (k === 'view') === goruntuleme).map(([value, label]) => ({ value, label })),
             targetTypes: turler
                 .map(value => ({ value, label: KAYIT_TURLERI[value].ad }))
                 .sort((a, b) => a.label.localeCompare(b.label, 'tr')),

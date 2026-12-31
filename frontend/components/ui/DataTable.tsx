@@ -7,11 +7,10 @@ import LoadingState from './LoadingState';
 import EmptyState, { NoResultsState } from './EmptyState';
 import Pagination, { usePagination } from './Pagination';
 import { LucideIcon, Mail, Phone, Info, LayoutList } from 'lucide-react';
-import { getPhotoUrl, formatMoney, dosyaBoyutu } from '@/lib/format-utils';
+import { formatMoney, dosyaBoyutu } from '@/lib/format-utils';
 import DateDisplay from './DateDisplay';
 import CodeBadge from './CodeBadge';
 import StatusBadge from './StatusBadge';
-import PersonCell from './PersonCell';
 import OverflowTooltip from './OverflowTooltip';
 import Tooltip from './Tooltip';
 import SectionHeader from './SectionHeader';
@@ -407,17 +406,10 @@ export default function DataTable<T>({
                 );
             case 'filesize':
                 return <span className="whitespace-nowrap tabular-nums">{dosyaBoyutu(val)}</span>;
-            case 'user':
-                const userObj = val && typeof val === 'object' ? val : item as any;
-                const nameStr = typeof val === 'object' ? (val.displayName || val.name || `${val.firstName || ''} ${val.lastName || ''}`.trim() || 'İsimsiz') : String(val);
-                const titleStr = typeof val === 'object' ? val.title : (val ? undefined : (item as any).userTitle);
-                const photoUrlStr = typeof val === 'object' ? val.photoUrl : (item as any).photoUrl;
-                const userAlignClass = col.align === 'left' ? 'justify-start' : col.align === 'right' ? 'justify-end' : 'justify-center';
-                return (
-                    <div className="w-full">
-                        <PersonCell name={nameStr} title={titleStr} avatarUrl={photoUrlStr ? getPhotoUrl(photoUrlStr) || undefined : undefined} className={userAlignClass} />
-                    </div>
-                );
+            case 'user': {
+                const ad = typeof val === 'object' ? val.displayName ?? val.name : String(val);
+                return ad ? <span className={`text-sm text-slate-700 ${ad.length > 30 ? 'block min-w-[140px]' : 'whitespace-nowrap'}`}>{highlightText(ad)}</span> : BOS_HUCRE;
+            }
             default:
                 const textVal = String(val);
                 return (
@@ -529,7 +521,7 @@ export default function DataTable<T>({
                                 return (
                                     <th
                                         key={col.key}
-                                        style={col.grow ? { minWidth: 260 } : { width: growVar ? col.width ?? '1px' : col.width }}
+                                        style={col.grow ? { minWidth: 200 } : { width: growVar ? col.width ?? '1px' : col.width }}
                                         className={`tbl-header ${col.key === ISLEM_SUTUNU ? 'tbl-islem' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'} ${col.wrapHeader ? 'whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
                                         onClick={() => canSort && handleSort(col.key)}
                                     >

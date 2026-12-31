@@ -21,6 +21,16 @@ describe('AuditLogService', () => {
             return { sonuc, sorgu: prisma.auditLog.findMany.mock.calls[0][0] };
         };
 
+        it('görüntülemeler öteki işlemlerden ayrı listelenir', async () => {
+            const islem = await kosul('audit', { grup: 'islem' });
+            prisma.auditLog.findMany.mockClear();
+            const goruntuleme = await kosul('audit', { grup: 'goruntuleme' });
+            expect(islem.sorgu.where.AND[0].AND[1]).toEqual({ kind: { not: 'view' } });
+            expect(goruntuleme.sorgu.where.AND[0].AND[1]).toEqual({ kind: 'view' });
+            expect(islem.sonuc.kinds.map((k: any) => k.value)).not.toContain('view');
+            expect(goruntuleme.sonuc.kinds.map((k: any) => k.value)).toEqual(['view']);
+        });
+
         it('sayfalama veritabanında yapılır, özet değerler dışarı verilmez, adlar Türkçedir', async () => {
             const { sonuc, sorgu } = await kosul('audit', { page: 3, pageSize: 10 });
             expect(sorgu).toMatchObject({ skip: 20, take: 10, orderBy: { sequence: 'desc' } });

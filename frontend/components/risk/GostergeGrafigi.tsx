@@ -10,7 +10,7 @@ import { gostergeDegeri } from '@/lib/risk-uyari';
 
 const kisa = (n: number, birim: string) => {
     const metin = n.toLocaleString('tr-TR', { notation: Math.abs(n) >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 });
-    return birim === 'YUZDE' ? `%${metin}` : birim === 'TUTAR' ? `₺${metin}` : metin;
+    return birim === 'YUZDE' ? `%${metin}` : birim === 'TUTAR' ? `${metin} TL` : metin;
 };
 
 /** Göstergenin son bir yıldaki seyri ve limitleri */
