@@ -25,11 +25,7 @@ type Satir = { id: string; date: string | null; ad: string; alt: string; tur: st
 type Pencere = { ne: 'yazi'; yazi?: DenetimYazisi; tur: string } | { ne: 'toplanti'; toplanti?: DenetimToplantisi } | { ne: 'epostaEkle' } | { ne: 'eposta'; eposta: DenetimEpostasi };
 
 /** Denetimin yazıları, toplantıları, Outlook'tan eklenen e-postaları ve birimden istenen belgeler */
-export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegisti }: {
-    audit: any;
-    /** Başka sekmeden istenen yazı türü; sekme açılınca penceresi gelir */
-    acilacakYazi: string | null; onAcildi: () => void; onDegisti: () => void;
-}) {
+export default function AuditIletisimTab({ audit, onDegisti }: { audit: any; onDegisti: () => void }) {
     const { showToast } = useToast();
     const [veri, setVeri] = useState<{ satirlar: Satir[]; yaziEklenir: boolean; toplantiEklenir: boolean; onerilen: string[]; eksik: string | null } | null>(null);
     const [hata, setHata] = useState('');
@@ -54,11 +50,6 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
         }
     }, [audit.id]);
     useEffect(() => { yukle(); }, [yukle]);
-    useEffect(() => {
-        if (!acilacakYazi) return;
-        setPencere({ ne: 'yazi', tur: acilacakYazi });
-        onAcildi();
-    }, [acilacakYazi, onAcildi]);
 
     const degisti = () => { yukle(); onDegisti(); };
     const sil = async () => {
@@ -99,7 +90,7 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
     const duzenle = (s: Satir) => setPencere(s.eposta ? { ne: 'eposta', eposta: s.eposta } : s.yazi ? { ne: 'yazi', yazi: s.yazi, tur: s.yazi.type } : { ne: 'toplanti', toplanti: s.toplanti });
     const sutunlar: Column<Satir>[] = [
         { key: 'ad', header: 'Konu', grow: true, align: 'left', sortable: true, render: s => <div className="min-w-0"><p className="font-semibold text-slate-900 truncate">{s.ad}</p>{s.alt && <p className="text-xs text-slate-500 truncate">{s.alt}</p>}</div> },
-        { key: 'tur', header: 'Tür', sortable: true, render: s => <Badge variant={s.yazi ? 'info' : 'gray'} size="sm">{s.tur}</Badge> },
+        { key: 'tur', header: 'Tür', sortable: true, render: s => <Badge variant="gray" size="sm">{s.tur}</Badge> },
         { key: 'date', header: 'Tarih', sortable: true, type: 'datetime' },
         { key: 'status', header: 'Durum', sortable: true, render: s => (s.status ? <StatusBadge value={s.status} size="sm" /> : null) },
         {
@@ -123,7 +114,7 @@ export default function AuditIletisimTab({ audit, acilacakYazi, onAcildi, onDegi
                     <div className="flex flex-wrap gap-2">
                         {veri?.toplantiEklenir && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<CalendarPlus size={14} />} onClick={() => setPencere({ ne: 'toplanti' })}>Yeni Toplantı</Button>}
                         {veri?.yaziEklenir && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<MailPlus size={14} />} onClick={() => setPencere({ ne: 'epostaEkle' })}>E-posta Ekle</Button>}
-                        {veri?.yaziEklenir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ ne: 'yazi', tur: 'ASSIGNMENT_LETTER' })}>Yeni Yazı</Button>}
+                        {veri?.yaziEklenir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ ne: 'yazi', tur: veri?.satirlar.some(s => s.yazi?.type === 'ASSIGNMENT_LETTER') ? 'OPENING_SCOPE_LETTER' : 'ASSIGNMENT_LETTER' })}>Yeni Yazı</Button>}
                     </div>
                 }
                 data={veri?.satirlar ?? []} loading={!veri} columns={sutunlar} rowKey="id" onRowClick={s => { if (s.eposta || duzenlenir(s)) duzenle(s); }} paginated itemsPerPage={10}

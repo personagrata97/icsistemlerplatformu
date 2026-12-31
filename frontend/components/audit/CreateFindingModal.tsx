@@ -62,7 +62,7 @@ function Isaret({ ad, aciklama, secili, onDegis }: { ad: string; aciklama: strin
 
 const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose, onSuccess, preSelectedAuditId, editFindingId, initialFinding }) => {
     const { showToast } = useToast();
-    const { yetkili } = useAuth();
+    const { user, yetkili } = useAuth();
     const [dayanakAcik, setDayanakAcik] = useState(false);
     const [loading, setLoading] = useState(false);
     const [audits, setAudits] = useState<Audit[]>([]);
@@ -185,8 +185,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 controlId: '',
                 financialImpact: '',
                 regulatoryRisk: false,
-                // Sorumlu Müfettiş
-                assignedUserId: '',
+                assignedUserId: user?.id ?? '',
                 // Peer Review
                 reviewerId: '',
                 auditTestId: ''
@@ -194,7 +193,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             setInspectorFiles([]);
             setSelectedRuleId('');
         }
-    }, [isOpen, preSelectedAuditId, editFindingId, initialFinding]);
+    }, [isOpen, preSelectedAuditId, editFindingId, initialFinding, user?.id]);
 
     const extractArray = <T,>(data: any): T[] => {
         if (Array.isArray(data)) return data;
@@ -490,7 +489,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         <CustomSelect
                             label="Sorumlu Müfettiş" showSearch value={form.assignedUserId}
                             onChange={val => setForm(prev => ({ ...prev, assignedUserId: val as string, reviewerId: prev.reviewerId === val ? '' : prev.reviewerId }))}
-                            options={[{ value: '', label: 'Atanmadı' }, ...mufettisler]}
+                            options={mufettisler} placeholder="Müfettiş seçin"
                         />
                         <CustomSelect
                             label="İnceleyen Müfettiş" showSearch value={form.reviewerId} onChange={val => setForm({ ...form, reviewerId: val as string })}

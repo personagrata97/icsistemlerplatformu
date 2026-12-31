@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getAuditCode } from '@/lib/audit-utils';
@@ -35,7 +35,6 @@ import type { IslemKaydi } from '@/lib/logs-api';
 import AuditHistoryTab from '@/components/audit/detail/AuditHistoryTab';
 import DenetimEforu from '@/components/audit/detail/DenetimEforu';
 import AuditIletisimTab from '@/components/audit/detail/AuditIletisimTab';
-import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { surecRiski } from '@/lib/evren';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -57,17 +56,15 @@ const opinionOptions = [
 const RAPOR_ASAMALARI: string[] = [DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
 
 const SEKMELER = [
-    'overview', 'planning', 'team', 'audit_program', 'attachments', 'findings', 'communications', 'report', 'history',
+    'overview', 'team', 'audit_program', 'attachments', 'findings', 'communications', 'report', 'history',
 ] as const;
 
 function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const router = useRouter();
     const { showToast } = useToast();
-    const { user, yetkili } = useAuth();
+    const { user } = useAuth();
     const turler = useSecenekler('DENETIM_TURU');
     const id = params.id as string;
-
-    const gozetimYetkisi = yetkili('AUDIT:FINDING_SUPERVISE');
 
     const [duration, setDuration] = useState(0);
     const [actualDuration, setActualDuration] = useState(0);
@@ -88,10 +85,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     /** Test adımından bulgu yazılınca program yeniden okunur */
     const [programSurumu, setProgramSurumu] = useState(0);
     const [auditLogs, setAuditLogs] = useState<IslemKaydi[]>([]);
-
-    /** Planlama sekmesinden istenen yazı türü */
-    const [acilacakYazi, setAcilacakYazi] = useState<string | null>(null);
-    const yaziAcildi = useCallback(() => setAcilacakYazi(null), []);
 
     const [allStaff, setAllStaff] = useState<EkipKisisi[]>([]);
 
@@ -189,27 +182,16 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         </div>
     );
 
-    // Gizlilik: ekipte olmayan denetimin ayrıntısını, beyan vermemiş ekip üyesi çalışma sekmelerini göremez.
-    const isTeamMember = gozetimYetkisi || auditData.creatorId === user?.id || ekip.some(u => u.userId === user?.id);
-    const restrictConfidentiality = !isTeamMember;
-    const restrictIndependence = !!akis?.beyan && akis.beyan.durum !== BEYAN.GECERLI && !gozetimYetkisi;
-
-    const isSensitiveTabBlocked = restrictConfidentiality || restrictIndependence;
-    const blockedReason = restrictConfidentiality 
-        ? 'Bu denetimin ekibinde değilsiniz'
-        : akis?.beyan?.durum ? 'Bağımsızlık beyanınız inceleniyor' : 'Önce bağımsızlık beyanınızı verin';
+    // Denetimi kimin göreceğine sunucu karar verir. Beyanını vermemiş ekip üyesine çalışma sekmeleri açılmaz.
+    const beyanEngeli = !!akis?.beyan && !denetimKapali(auditData.status) && akis.beyan.durum !== BEYAN.GECERLI && (akis.beyan.durum ? 'Bağımsızlık beyanınız inceleniyor' : 'Önce bağımsızlık beyanınızı verin');
 
     const gorevliler = ekip.map(u => ({ value: u.userId, label: u.user.displayName || 'Kullanıcı', subtitle: u.user.title ?? undefined }));
 
-    const SENSITIVE_TABS = new Set(['planning', 'audit_program', 'attachments', 'findings']);
-    const CONFIDENTIAL_TABS = new Set(['report', 'history']);
-    const isActiveTabForbidden =
-        (isSensitiveTabBlocked && SENSITIVE_TABS.has(activeTab)) ||
-        (restrictConfidentiality && CONFIDENTIAL_TABS.has(activeTab));
-    const effectiveTab = isActiveTabForbidden ? 'overview' : activeTab;
+    const kapali = (sekme: string) => ['audit_program', 'attachments', 'findings'].includes(sekme) && beyanEngeli;
+    const effectiveTab = kapali(activeTab) ? 'overview' : activeTab;
 
     return (
-        <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex flex-col gap-6">
             <AuditDetailHeader denetim={auditData} onExport={belgeyiIndir} />
 
             <AuditWorkflowStepper denetim={auditData} sureTalebi={akis?.sureTalebi}>
@@ -229,37 +211,30 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 <SegmentedTabs
                     tabs={[
                         { id: 'overview', label: 'Genel Bakış', icon: Activity },
-                        { id: 'planning', label: 'Planlama', icon: ClipboardCheck, disabled: isSensitiveTabBlocked && blockedReason },
                         { id: 'team', label: 'Ekip', icon: Users },
-                        { id: 'audit_program', label: 'Çalışma Programı', icon: ClipboardCheck, disabled: isSensitiveTabBlocked && blockedReason },
-                        { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked && blockedReason },
-                        { id: 'findings', label: 'Bulgular', icon: AlertCircle, disabled: isSensitiveTabBlocked && blockedReason },
+                        { id: 'audit_program', label: 'Çalışma Programı', icon: ClipboardCheck },
+                        { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip },
+                        { id: 'findings', label: 'Bulgular', icon: AlertCircle },
                         { id: 'communications', label: 'İletişim', icon: MessageSquare },
-                        { id: 'report', label: 'Sonuç ve Rapor', icon: FileText, disabled: restrictConfidentiality && blockedReason },
-                        { id: 'history', label: 'Süreç Geçmişi', icon: HistoryIcon, disabled: restrictConfidentiality && blockedReason },
-                    ]}
+                        { id: 'report', label: 'Sonuç ve Rapor', icon: FileText },
+                        { id: 'history', label: 'Geçmiş', icon: HistoryIcon },
+                    ].map(s => ({ ...s, disabled: kapali(s.id) }))}
                     activeTab={effectiveTab}
-                    onChange={(tab) => {
-                        if ((isSensitiveTabBlocked && SENSITIVE_TABS.has(tab)) || (restrictConfidentiality && CONFIDENTIAL_TABS.has(tab))) {
-                            showToast(blockedReason, 'warning');
-                            return;
-                        }
-                        setActiveTab(tab as typeof SEKMELER[number]);
-                    }}
+                    onChange={tab => setActiveTab(tab as typeof SEKMELER[number])}
                 />
 
                 <div>
-                    {effectiveTab === 'overview' && <AuditOverviewTab auditData={auditData} findings={findings} />}
+                    {effectiveTab === 'overview' && <AuditOverviewTab denetim={auditData} bulgular={findings} kapali={!!beyanEngeli} />}
 
                     {effectiveTab === 'team' && (
-                        <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <div className="flex flex-col gap-6">
                             <AuditTeamTab auditId={id} denetim={auditData} uyeler={ekip} duzenlenebilir={!!akis?.ekipDuzenlenebilir} onDegisti={() => loadData(false)} />
                             <DenetimEforu denetim={{ id: auditData.id, auditCode: auditData.auditCode, title: auditData.title }} />
                         </div>
                     )}
 
                     {effectiveTab === 'audit_program' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <div>
                             <AuditProgramTab
                                 auditId={id} unitId={auditData.auditableUnitId || null} gorevliler={gorevliler} surum={programSurumu}
                                 onDegisti={() => loadData(false)}
@@ -272,7 +247,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     )}
 
                     {effectiveTab === 'findings' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <div>
                             <AuditFindingsTab
                             findings={findings}
                             loading={loading}
@@ -285,14 +260,14 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     )}
 
                     {effectiveTab === 'attachments' && (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <div className="space-y-6">
                             <KagitListesi denetimId={id} onDegisti={gecmisiYenile} />
                             <KlasorBaglantilari denetimId={id} onDegisti={gecmisiYenile} />
                         </div>
                     )}
 
                     {effectiveTab === 'report' && (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <div className="space-y-6">
                              {ozelligi(turler, auditData.type) === 'SORUSTURMA' ? (
                                  <InvestigationReportSection
                                      duzenlenebilir={!!akis?.icerikDuzenlenebilir}
@@ -309,26 +284,17 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                         />
                                     </div>
                                 ) : (
-                                    <EmptyState icon={FileText} title="Sonuç ve Rapor" description="Denetim görüşü ve rapor, denetim gözden geçirmeye gönderilince burada açılır." />
+                                    <EmptyState icon={FileText} title="Rapor aşamasına gelinmedi" description="Denetim görüşü ve rapor, denetim gözden geçirmeye gönderilince burada açılır." />
                                 )}
-                            {!isSensitiveTabBlocked && (
+                            {!beyanEngeli && (
                                 <KagitListesi ek denetimId={id} surum={ekSurumu} onDegisti={() => { setEkSurumu(s => s + 1); gecmisiYenile(); }} />
                             )}
                         </div>
                     )}
 
-                    {effectiveTab === 'planning' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditPlanningTab
-                                auditData={auditData}
-                                onYaziHazirla={auditData.status === 'İptal' ? undefined : tur => { setAcilacakYazi(tur); setActiveTab('communications'); }}
-                            />
-                        </div>
-                    )}
-
                     {effectiveTab === 'communications' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditIletisimTab audit={auditData} acilacakYazi={acilacakYazi} onAcildi={yaziAcildi} onDegisti={gecmisiYenile} />
+                        <div>
+                            <AuditIletisimTab audit={auditData} onDegisti={gecmisiYenile} />
                         </div>
                     )}
 

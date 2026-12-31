@@ -9,8 +9,8 @@ export default function AuditHistoryTab({ auditLogs }: { auditLogs: IslemKaydi[]
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <SectionHeader
-                title="Süreç Geçmişi"
-                subtitle="Denetim, bulgu ve onay aşamalarına ait işlem kayıtları"
+                title="Geçmiş"
+                subtitle="Denetimde ve bulgularında yapılan işlemler"
                 icon={Clock}
             />
             <div className="p-6 max-h-[80vh] overflow-y-auto">

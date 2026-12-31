@@ -58,6 +58,8 @@ interface AkisIslemleriProps<I extends string, A extends { islemler: AkisIslemi<
     /** Silme talebi dışında özel penceresi olan işlemler */
     pencere?: (p: AkisPenceresi<I, A>) => React.ReactNode;
     silmeAciklamasi: string;
+    /** Kart başlığında `sm` */
+    boyut?: 'sm' | 'md';
 }
 
 const GORUNUM = { birincil: 'primary', ikincil: 'secondary', tehlike: 'danger-outline', kaldirma: 'danger-outline' } as const;
@@ -70,7 +72,7 @@ const simgesi = (islem: string) => (islem.startsWith('SIL') ? Trash2 : /IPTAL|KA
  * akışı olan her ekran bu bileşeni kullanır.
  */
 export default function AkisIslemleri<I extends string, A extends { islemler: AkisIslemi<I>[] }>({
-    kayit, oku, uygula, surum, basarili, onDegisti, onOkundu, onceki, menuye = [], aciklama, pencere, silmeAciklamasi, belge,
+    kayit, oku, uygula, surum, basarili, onDegisti, onOkundu, onceki, menuye = [], aciklama, pencere, silmeAciklamasi, belge, boyut = 'md',
 }: AkisIslemleriProps<I, A>) {
     const { showToast } = useToast();
     const [akis, setAkis] = useState<A | null>(null);
@@ -142,7 +144,7 @@ export default function AkisIslemleri<I extends string, A extends { islemler: Ak
                     )}
                     {oncekiler}
                     {islemler.map(i => (
-                        <Button key={i.islem} variant={GORUNUM[i.gorunum]} leftIcon={i.islem === 'DUZENLE' ? <Edit2 size={16} /> : undefined} disabled={i.engel} bekle={bekliyor} onClick={() => sec(i)}>{i.ad}</Button>
+                        <Button key={i.islem} variant={GORUNUM[i.gorunum]} leftIcon={i.islem === 'DUZENLE' ? <Edit2 size={boyut === 'sm' ? 14 : 16} /> : undefined} disabled={i.engel} bekle={bekliyor} size={boyut} onClick={() => sec(i)}>{i.ad}</Button>
                     ))}
                 </div>
                 {engeller.map(e => <p key={e} className="text-xs text-amber-700 text-right">{e}</p>)}

@@ -68,8 +68,8 @@ describe('Plan hesapları', () => {
 
     it('gerçekleşme: iptal edilen sayılmaz; hesaplanacak denetim yoksa oran boştur', () => {
         const d = (status: string | null) => ({ audit: status ? { status } : null });
-        expect(planGerceklesmesi([d('Tamamlandı'), d('Devam Ediyor'), d(null), d('İptal')])).toEqual({ planlanan: 3, tamamlanan: 1, acilan: 2, oran: 33 });
-        expect(planGerceklesmesi([d('İptal')]).oran).toBeNull();
+        expect(planGerceklesmesi([d('Tamamlandı'), d('Devam Ediyor'), d(null), d('İptal Edildi')])).toEqual({ planlanan: 3, tamamlanan: 1, acilan: 2, oran: 33 });
+        expect(planGerceklesmesi([d('İptal Edildi')]).oran).toBeNull();
         expect(planGerceklesmesi([]).oran).toBeNull();
     });
 

@@ -38,7 +38,7 @@ export default function ToplantiModal({ audit, toplanti, onerilen, eksik, onClos
     });
     const [bekliyor, setBekliyor] = useState(false);
     const gerceklesti = form.status === 'Gerçekleşti', planli = form.status === 'Planlandı', gecersizAdres = form.davetliler.find(a => !/^\S+@\S+\.\S+$/.test(a));
-    const davet = planli && form.davetliler.length > 0, iptalGider = form.status === 'İptal' && toplanti?.status === 'Planlandı' && toplanti.davetliler.length > 0;
+    const davet = planli && form.davetliler.length > 0, iptalGider = form.status === 'İptal Edildi' && toplanti?.status === 'Planlandı' && toplanti.davetliler.length > 0;
     /** Daveti ilgilendirmeyen değişiklikte katılımcılara yeniden e-posta gitmez. */
     const davetDegisti = !toplanti || toplanti.status !== 'Planlandı' || form.gun !== zaman.slice(0, 10) || form.saat !== zaman.slice(11) || form.dakika !== toplanti.dakika || form.title !== (toplanti.title ?? '') || form.location !== (toplanti.location ?? '') || form.agenda !== (toplanti.agenda ?? '') || form.davetliler.join() !== toplanti.davetliler.join();
     const yaz = (alan: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [alan]: e.target.value });
@@ -71,7 +71,7 @@ export default function ToplantiModal({ audit, toplanti, onerilen, eksik, onClos
                         label="Tür" required value={form.type} options={Object.entries(TOPLANTI_TURLERI).map(([value, label]) => ({ value, label }))}
                         onChange={v => setForm({ ...form, type: v as string, title: form.title === TOPLANTI_TURLERI[form.type] ? TOPLANTI_TURLERI[v as string] : form.title })}
                     />
-                    <CustomSelect label="Durum" required value={form.status} options={['Planlandı', 'Gerçekleşti', 'İptal'].map(v => ({ value: v, label: v }))} onChange={v => setForm({ ...form, status: v as string })} />
+                    <CustomSelect label="Durum" required value={form.status} options={['Planlandı', 'Gerçekleşti', 'İptal Edildi'].map(v => ({ value: v, label: v }))} onChange={v => setForm({ ...form, status: v as string })} />
                     <DatePicker label="Tarih" required value={form.gun} onChange={v => setForm({ ...form, gun: v })} />
                     <FormInput label="Saat" required inputMode="numeric" maxLength={5} placeholder="14:30" value={form.saat} onChange={yaz('saat')} />
                     <CustomSelect label="Süre" required value={String(form.dakika)} options={[...new Set([...SURELER, form.dakika])].sort((a, b) => a - b).map(d => ({ value: String(d), label: sureAdi(d) }))} onChange={v => setForm({ ...form, dakika: Number(v) })} />

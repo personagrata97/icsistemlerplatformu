@@ -1,3 +1,4 @@
+import { ALAN_DEGERLERI } from './log-degerler';
 import { ALAN_ADLARI, DEGER_ADLARI, ESKI_ALAN_ADLARI, TEKNIK_KAYIT_ALANLARI } from './log-fields';
 
 /** Ekranda gösterilecek tek değişiklik satırı. Eklenen ve silinen kayıtlarda `once` bulunmaz. */
@@ -22,7 +23,7 @@ function ogeAdi(o: any, adlar: Map<string, string>): string {
         .map(([k, v]) => `${ALAN_ADLARI[k]}: ${v}`).join(', ') || 'Ayrıntı';
 }
 
-function yaz(ham: any, adlar: Map<string, string>): string {
+function yaz(ham: any, adlar: Map<string, string>, degerler: Record<string, string> = {}): string {
     const v = coz(ham);
     if (v === null || v === undefined || v === '') return '-';
     if (v === '***') return 'Gizli';
@@ -42,7 +43,7 @@ function yaz(ham: any, adlar: Map<string, string>): string {
         const desen = metin.startsWith('["') ? /"([^"]+)"/g : /"(?:name|displayName|title)":"([^"]+)"/g;
         return `${[...metin.matchAll(desen)].map(m => m[1]).join(', ') || 'Uzun liste'}…`;
     }
-    return adlar.get(metin) || DEGER_ADLARI[metin] || metin;
+    return degerler[metin] || adlar.get(metin) || DEGER_ADLARI[metin] || metin;
 }
 
 /** Kayıtlardaki kişi, birim ve rol kimlikleri; ekranda adlarıyla gösterilmeleri için toplanır. */
@@ -71,7 +72,7 @@ export function degisiklikSatirlari(changeData: any, adlar: Map<string, string> 
     for (const [ad, v] of Object.entries<any>(veri)) {
         if (ad === 'id' || TEKNIK_KAYIT_ALANLARI.has(ad)) continue;
         const alan = ALAN_ADLARI[ad] || ESKI_ALAN_ADLARI[ad] || ad;
-        const satir = cift(v) ? { alan, once: yaz(v.old, adlar), sonra: yaz(v.new, adlar) } : { alan, sonra: yaz(v, adlar) };
+        const satir = cift(v) ? { alan, once: yaz(v.old, adlar, ALAN_DEGERLERI[ad]), sonra: yaz(v.new, adlar, ALAN_DEGERLERI[ad]) } : { alan, sonra: yaz(v, adlar, ALAN_DEGERLERI[ad]) };
         // Adı bulunamayan kimlikler okuyana bir şey söylemez.
         if ([satir.once, satir.sonra].every(s => !s || s === '-' || KIMLIK.test(s))) continue;
         if (satir.once && KIMLIK.test(satir.once)) satir.once = 'Silinmiş kayıt';

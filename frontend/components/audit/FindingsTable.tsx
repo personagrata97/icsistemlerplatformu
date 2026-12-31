@@ -11,15 +11,18 @@ interface FindingsTableProps extends Tablo {
     findings: Finding[];
     onView: (finding: Finding) => void;
     onEdit?: (finding: Finding) => void;
+    /** Denetimin kendi sayfasında denetim adı yinelenmez */
+    denetimAdi?: boolean;
 }
 
 const FindingsTable: React.FC<FindingsTableProps> = ({
     findings,
     onView,
     onEdit,
+    denetimAdi = true,
     ...tablo
 }) => {
-    // Column definitions for DataTable
+    const altBilgi = (b: Finding) => [denetimAdi && b.audit?.title, b.category].filter(Boolean).join(' · ');
     const columns: Column<Finding>[] = [
         {
             key: 'code',
@@ -40,17 +43,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
                     <div className="cell-title w-full min-w-0">
                         <OverflowTooltip content={finding.title} className="line-clamp-2">{finding.title}</OverflowTooltip>
                     </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-2 mt-1 justify-start w-full min-w-0">
-                        <OverflowTooltip content={finding.audit?.title || ''} className="min-w-0">
-                            {finding.audit?.title || (finding.auditId ? `Denetim #${finding.auditId}` : '')}
-                        </OverflowTooltip>
-                        {finding.category && (
-                            <>
-                                <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></span>
-                                <span className="truncate max-w-[150px] text-slate-500 shrink-0">{finding.category}</span>
-                            </>
-                        )}
-                    </div>
+                    <OverflowTooltip content={altBilgi(finding)} className="mt-1 w-full min-w-0 text-xs text-slate-500">{altBilgi(finding)}</OverflowTooltip>
                 </div>
             )
         },
@@ -80,10 +73,10 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         },
         {
             key: 'assignedUser',
-            header: 'Müfettiş',
+            header: 'Sorumlu Müfettiş',
             sortable: false,
-            width: '130px',
-            align: 'center',
+            width: '170px',
+            align: 'left',
             type: 'user'
         },
         {

@@ -1,6 +1,15 @@
 import { Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
+import { VERILMEME_NEDENI } from '../../audit/yazisma/belge-talebi';
+import { DONEM_RAPORLARI } from '../../audit/rapor/rapor-turleri';
+import { BOLUM_KODLARI } from '../../documents/bilgi-bankasi';
+import { GOSTERGELER } from '../../risk-engine/gostergeler';
+import { NEDEN } from '../../sanction/inceleme/inceleme-akisi';
+import { TARAMA_AYARLARI } from '../../sanction/tarama-ayarlari';
+import { KAYNAK_ADI } from '../../sanction/vaka/vaka.service';
+import { ALAN_DEGERLERI } from './log-degerler';
+import { degisiklikSatirlari } from './log-view';
 import { ALAN_ADLARI, TEKNIK_KAYIT_ALANLARI } from './log-fields';
 import { ISLEM_ADLARI, islemTuru, KAYDI_TUTULMAYANLAR, KAYIT_TURLERI, moduldekiTurler } from './log-catalog';
 
@@ -82,5 +91,27 @@ describe('İşlem kaydı sözlüğü', () => {
         ['Tarama parametresi güncellendi', 'SanctionParameter', 'update'],
     ])('%s işleminin türü bulunur', (islem, tur, beklenen) => {
         expect(islemTuru(islem, tur)).toBe(beklenen);
+    });
+
+    it('alana özgü kodların adı kaynağındaki adla aynıdır', () => {
+        const ad = (liste: Record<string, { ad: string }>) => Object.fromEntries(Object.entries(liste).map(([k, v]) => [k, v.ad]));
+        expect(ALAN_DEGERLERI.verilmemeNedeni).toEqual(VERILMEME_NEDENI);
+        expect(ALAN_DEGERLERI.neden).toEqual(NEDEN);
+        expect(ALAN_DEGERLERI.kaynak).toMatchObject(KAYNAK_ADI);
+        expect(ALAN_DEGERLERI.type).toMatchObject(ad(DONEM_RAPORLARI));
+        expect(ALAN_DEGERLERI.kpi_kodu).toMatchObject(Object.fromEntries(GOSTERGELER.map(g => [g.kod, g.ad])));
+        for (const b of BOLUM_KODLARI) expect(ALAN_DEGERLERI.category).toHaveProperty(b);
+        for (const a of TARAMA_AYARLARI) expect(ALAN_DEGERLERI.birim).toHaveProperty(a.birim);
+        for (const [dosya, sabit] of [['lib/yazi-turleri.ts', 'YAZI_TURLERI'], ['components/audit/communication/ToplantiModal.tsx', 'TOPLANTI_TURLERI']]) {
+            const metin = fs.readFileSync(path.join(kok, '..', '..', 'frontend', dosya), 'utf8').split(`export const ${sabit}`)[1].split('};')[0];
+            const secenekler = [...metin.matchAll(/([A-Z_]+): '([^']+)'/g)];
+            expect(secenekler.length).toBeGreaterThan(2);
+            for (const [, kod, adi] of secenekler) expect(ALAN_DEGERLERI.type[kod]).toBe(adi);
+        }
+    });
+
+    it('aynı kod, bulunduğu alana göre okunur', () => {
+        expect(degisiklikSatirlari({ verilmemeNedeni: { old: null, new: 'BASKA_BIRIM' } })[0].sonra).toBe('Belge başka bir birimde');
+        expect(degisiklikSatirlari({ neden: 'DONEMLIK' })[0].sonra).toBe('Dönemlik inceleme');
     });
 });

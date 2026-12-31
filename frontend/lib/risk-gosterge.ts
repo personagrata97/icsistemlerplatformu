@@ -60,7 +60,7 @@ export interface SozlesmeDetayi {
     hareketler: { id: string; tarih: string; tutar: number; tip: string }[];
 }
 
-export const SOZLESME_DURUMU: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE: 'Takipte', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal' };
+export const SOZLESME_DURUMU: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE: 'Takipte', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal Edildi' };
 export const ODEME_KANALI: Record<string, string> = { NAKIT: 'Nakit', HAVALE_EFT: 'Havale / EFT', KART: 'Kart', DIGER: 'Diğer' };
 export const HAREKET_TURU: Record<string, string> = {
     TAKSIT_ODEMESI: 'Taksit Ödemesi', TAKSIT: 'Taksit Ödemesi', ODEME: 'Ödeme', PESINAT: 'Peşinat', ORGANIZASYON_UCRETI: 'Organizasyon Ücreti',

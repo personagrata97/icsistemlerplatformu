@@ -20,7 +20,7 @@ export const TUTAR_KOLONU: Record<VeriKaynagi, string> = {
 const PARCA = 500;
 const AZAMI_KAYIT = 500000;
 
-const DURUM_ETIKETLERI: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE: 'Takipte', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal' };
+const DURUM_ETIKETLERI: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE: 'Takipte', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal Edildi' };
 const ODEME_ETIKETLERI: Record<string, string> = {
     TAKSIT_ODEMESI: 'Taksit Ödemesi', TAKSIT: 'Taksit Ödemesi', ODEME: 'Ödeme', PESINAT: 'Peşinat',
     ORGANIZASYON_UCRETI: 'Organizasyon Ücreti', CAYMA_IADESI: 'Cayma İadesi', FESIH_IADESI: 'Fesih İadesi',

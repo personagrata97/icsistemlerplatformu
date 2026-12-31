@@ -19,7 +19,7 @@ import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
 import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { SureUzatmaTalebiDto } from './dto/finding.dto';
-import { denetimKapali } from './denetim-durumu';
+import { DENETIM, denetimKapali } from './denetim-durumu';
 import { aramaKosulu } from '../common/arama';
 import { tarihSaatYaz, tarihYaz } from '../common/tarih';
 import { bildir } from '../common/notification/bildir';
@@ -236,7 +236,7 @@ export class FindingService {
                 resolvedDuringAudit: Boolean(data.resolvedDuringAudit),
                 dueDate: data.dueDate ? new Date(data.dueDate) : null,
                 description: data.description || null,
-                assignedUserId: data.assignedUserId || null,
+                assignedUserId: data.assignedUserId || user.id,
                 department: effectiveDepartment,
                 criteria: data.criteria || null,
                 rootCause: data.rootCause || null,
@@ -369,7 +369,7 @@ export class FindingService {
             OR: conditions,
             created_at: { gte: threeYearsAgo },
             isDeleted: false,
-            status: { notIn: ['İptal', 'Taslak', 'Silindi'] }
+            status: { notIn: [DENETIM.IPTAL, DENETIM.TASLAK, DENETIM.SILINDI] }
         };
 
         const potentialFindings = await this.prisma.finding.findMany({
@@ -410,7 +410,7 @@ export class FindingService {
         const whereClause: any = {
             created_at: { gte: threeYearsAgo },
             isDeleted: false,
-            status: { notIn: ['İptal', 'Taslak', 'Silindi'] },
+            status: { notIn: [DENETIM.IPTAL, DENETIM.TASLAK, DENETIM.SILINDI] },
         };
         if (params.department) {
             whereClause.department = params.department;

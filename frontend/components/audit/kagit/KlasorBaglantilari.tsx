@@ -11,6 +11,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import KopyalaDugmesi from '@/components/ui/KopyalaDugmesi';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { kimNeZaman } from '@/lib/format-utils';
@@ -54,7 +55,7 @@ export default function KlasorBaglantilari({ denetimId, onDegisti }: { denetimId
             key: 'adres', header: 'Adres', align: 'left', grow: true, render: k => (
                 <div className="flex min-w-0 items-center gap-1">
                     {webAdresi(k.adres)
-                        ? <a href={k.adres} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1.5 text-primary hover:underline"><span className="[overflow-wrap:anywhere]">{k.adres}</span><ExternalLink size={14} className="shrink-0" /></a>
+                        ? <a href={k.adres} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1.5 text-primary hover:underline"><OverflowTooltip content={k.adres} className="min-w-0">{k.adres}</OverflowTooltip><ExternalLink size={14} className="shrink-0" /></a>
                         : <span className="[overflow-wrap:anywhere]">{k.adres}</span>}
                     <KopyalaDugmesi deger={k.adres} ad="Klasör adresi" />
                 </div>

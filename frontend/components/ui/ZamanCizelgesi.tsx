@@ -27,7 +27,7 @@ interface ZamanCizelgesiProps {
 }
 
 const TON: Record<CizelgeTonu, [renk: string, ad: string]> = {
-    plan: ['bg-blue-300', 'Planlanan'], suruyor: ['bg-blue-600', 'Sürüyor'], tamam: ['bg-emerald-500', 'Tamamlandı'], gecikme: ['bg-red-500', 'Gecikti'], pasif: ['bg-slate-300', 'İptal'],
+    plan: ['bg-blue-300', 'Planlanan'], suruyor: ['bg-blue-600', 'Sürüyor'], tamam: ['bg-emerald-500', 'Tamamlandı'], gecikme: ['bg-red-500', 'Gecikti'], pasif: ['bg-slate-300', 'İptal Edildi'],
     gorev: ['bg-blue-500', 'Görev'], izin: ['bg-amber-400', 'İzin'], egitim: ['bg-emerald-500', 'Eğitim'],
 };
 const GUN = 86400000;

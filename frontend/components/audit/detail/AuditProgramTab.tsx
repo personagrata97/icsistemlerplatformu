@@ -153,11 +153,11 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
         <div className="space-y-5">
             <SectionCard
                 title="Çalışma Programı"
-                subtitle="Test adımları burada planlanır, sahada sonucu ve kanıtı girilir, gözetim onayıyla tamamlanır."
+                subtitle="Test adımları burada planlanır, sonucu ve kanıtı girilir, gözetim sorumlusu onaylar."
                 icon={<ClipboardCheck />}
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        {adimlar.some(a => a.status !== ADIM.PLANLANDI) && <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} onClick={() => indir(() => belgeIndir.calismaKagitlari(auditId, 'pdf'))}>Çalışma Kâğıtları</Button>}
+                        {adimlar.some(a => a.status !== ADIM.PLANLANDI) && <Button size="sm" variant="secondary" yetki="AUDIT:EXPORT" leftIcon={<Download size={14} />} onClick={() => indir(() => belgeIndir.calismaKagitlari(auditId, 'pdf'))}>Çalışma Kâğıtları (PDF)</Button>}
                         {liste.eklenebilir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ tur: 'program', program: null })}>Yeni Program</Button>}
                     </div>
                 }
@@ -180,7 +180,7 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                     key={p.id} noPadding title={`${p.sira}. ${p.baslik}`} subtitle={p.aciklama ?? undefined}
                     actions={
                         <AkisIslemleri<ProgramIslemi, { islemler: CalismaProgrami['islemler'] }>
-                            kayit={p.baslik}
+                            kayit={p.baslik} boyut="sm"
                             surum={`${p.id}|${p.updatedAt}|${p.duzenlenebilir}|${p.islemler.map(i => `${i.islem}${i.engel ?? ''}`).join()}`}
                             oku={async () => ({ islemler: p.islemler })}
                             uygula={(islem, not) => programApi.islem(p.id, islem, not)}
@@ -189,7 +189,7 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                             silmeAciklamasi=""
                             aciklama={islem => ACIKLAMA[islem]}
                             onceki={() => p.duzenlenebilir && (
-                                <Button variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Edit2 size={16} />} onClick={() => setPencere({ tur: 'program', program: p })}>Düzenle</Button>
+                                <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Edit2 size={14} />} onClick={() => setPencere({ tur: 'program', program: p })}>Düzenle</Button>
                             )}
                         />
                     }

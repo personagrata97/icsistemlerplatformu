@@ -2,7 +2,7 @@ import { EvetHayir, Kismi, Metin, Metinler, Sayi, Secenek, Tarih } from '../../c
 
 export const YAZI_TURU = ['ASSIGNMENT_LETTER', 'OPENING_SCOPE_LETTER', 'NOTIFICATION', 'DRAFT_REPORT', 'FINAL_REPORT', 'OTHER'];
 export const YAZI_DURUMU = { TASLAK: 'Taslak', GONDERILDI: 'Gönderildi' } as const;
-export const TOPLANTI_DURUMU = { PLANLANDI: 'Planlandı', GERCEKLESTI: 'Gerçekleşti', IPTAL: 'İptal' } as const;
+export const TOPLANTI_DURUMU = { PLANLANDI: 'Planlandı', GERCEKLESTI: 'Gerçekleşti', IPTAL: 'İptal Edildi' } as const;
 
 export class YaziDto {
     @Secenek('Yazı türü', YAZI_TURU, { zorunlu: true })

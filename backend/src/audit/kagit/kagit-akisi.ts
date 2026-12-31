@@ -4,7 +4,7 @@ import { AkisIslemi, akisKur } from '../../common/akis';
 import type { EkDurum } from '../../common/akis-ayari/tanim';
 import { calisabilir } from '../program/program-akisi';
 
-export const KAGIT = { TASLAK: 'Taslak', INCELENDI: 'Gözden Geçirildi', ONAYLANDI: 'Onaylandı', REVIZYON: 'Revizyon Bekliyor' } as const;
+export const KAGIT = { TASLAK: 'Taslak', INCELENDI: 'Gözden Geçirildi', ONAYLANDI: 'Onaylandı', REVIZYON: 'Revizyon Gerekli' } as const;
 
 /** Rapora eklenen belgeler. Çalışma kâğıdı sayılmaz, gözden geçirme akışına girmez. */
 export const RAPOR_EKI_TURLERI = ['Açılış Tutanağı', 'Kapanış Tutanağı', 'Nihai Rapor', 'Bulgu Kanıtı', 'Rapor Eki'];

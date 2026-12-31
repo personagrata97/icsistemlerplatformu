@@ -77,7 +77,6 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
 
     return (
         <div className="space-y-6">
-            <RaporImzalari denetim={auditData} onIndir={() => belgeIndir.sorusturma(auditId, 'pdf')} />
             <SectionCard
                 title="Olay Bilgileri" icon={<ShieldAlert size={16} />}
                 actions={<>
@@ -108,7 +107,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
                 <DataTable
                     data={form.kisiler.map((k, sira) => ({ ...k, sira }))} rowKey="sira" itemUnit="kişi" emptyTitle="Dosyaya kişi eklenmedi"
                     columns={[
-                        { key: 'name', header: 'Ad Soyad' },
+                        { key: 'name', header: 'Ad Soyad', align: 'left' },
                         { key: 'title', header: 'Ünvan', render: (k: any) => k.title || '-' },
                         { key: 'role', header: 'Rol' },
                         ...(kilitli ? [] : [{ key: 'actions', render: (k: any) => <TableActions items={[{ islem: 'cikar' as const, onClick: () => yaz({ kisiler: form.kisiler.filter((_, i) => i !== k.sira) }) }]} /> }]),
@@ -123,6 +122,8 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
                     <FormTextarea label="Sonuç ve Kanaat" rows={6} maxLength={100000} value={form.investigationOpinion} onChange={e => yaz({ investigationOpinion: e.target.value })} disabled={kilitli} />
                 </div>
             </SectionCard>
+
+            <RaporImzalari denetim={auditData} onIndir={() => belgeIndir.sorusturma(auditId, 'pdf')} />
         </div>
     );
 }

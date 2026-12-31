@@ -1,54 +1,22 @@
-'use client';
-
-import React from 'react';
 import { AlertCircle, Plus } from 'lucide-react';
-import Button from '@/components/ui/Button';
 import FindingsTable from '@/components/audit/FindingsTable';
-import SectionHeader from '@/components/ui/SectionHeader';
-import { useAuth } from '@/context/AuthContext';
+import Button from '@/components/ui/Button';
+import type { Finding } from '@/lib/audit-api';
 
 interface AuditFindingsTabProps {
-    findings: any[];
+    findings: Finding[];
     loading: boolean;
     isLocked?: boolean;
     onAddFinding: () => void;
-    onViewFinding: (finding: any) => void;
-    onEditFinding: (finding: any) => void;
+    onViewFinding: (finding: Finding) => void;
+    onEditFinding: (finding: Finding) => void;
 }
 
-const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
-    findings,
-    loading,
-    isLocked = false,
-    onAddFinding,
-    onViewFinding,
-    onEditFinding
-}) => {
-    const { yetkili } = useAuth();
-    const canAddFinding = yetkili('AUDIT:CREATE') && !isLocked;
-
+export default function AuditFindingsTab({ findings, loading, isLocked = false, onAddFinding, onViewFinding, onEditFinding }: AuditFindingsTabProps) {
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <SectionHeader 
-                title="Bulgular" 
-                icon={AlertCircle} 
-                rightContent={
-                    canAddFinding ? (
-                        <Button size="sm" onClick={onAddFinding} className="gap-2">
-                            <Plus size={16} /> Yeni Bulgu
-                        </Button>
-                    ) : null
-                }
-            />
-            <FindingsTable
-                findings={findings}
-                loading={loading}
-                onView={onViewFinding}
-                onEdit={isLocked ? undefined : onEditFinding}
-            />
-        </div>
+        <FindingsTable
+            title="Bulgular" icon={AlertCircle} findings={findings} loading={loading} denetimAdi={false} onView={onViewFinding} onEdit={isLocked ? undefined : onEditFinding}
+            rightElement={!isLocked && <Button size="sm" yetki="AUDIT:CREATE" leftIcon={<Plus size={14} />} onClick={onAddFinding}>Yeni Bulgu</Button>}
+        />
     );
-};
-
-export default AuditFindingsTab;
-
+}

@@ -35,8 +35,7 @@ export default function HistoryTimeline({ logs, emptyMessage, kayitTuruGoster = 
                                     {degisen.slice(0, GOSTERILEN_DEGISIKLIK).map((d) => (
                                         <li key={d.alan} className="text-xs">
                                             <span className="font-semibold text-slate-600">{d.alan}: </span>
-                                            <span className="text-slate-500">{kisalt(d.once || '-')}</span>
-                                            <span className="text-slate-400"> → </span>
+                                            {d.once && d.once !== '-' && <><span className="text-slate-500">{kisalt(d.once)}</span><span className="text-slate-400"> → </span></>}
                                             <span className="font-semibold text-slate-800">{kisalt(d.sonra)}</span>
                                         </li>
                                     ))}

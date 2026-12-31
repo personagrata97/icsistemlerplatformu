@@ -228,7 +228,7 @@ describe('Gönderim', () => {
         expect(await giden()).toHaveLength(1);
         await iletisim.toplantiGuncelle('d', t.id, { ...dto, davetliler: [a('sorumlu')] }, mufettis);
         expect((await giden()).slice(1).map(e => [e.metin, JSON.parse(e.kime)])).toEqual([['TOPLANTI_IPTALI', [a('vekil')]]]);
-        await iletisim.toplantiGuncelle('d', t.id, { ...dto, status: 'İptal' }, mufettis);
+        await iletisim.toplantiGuncelle('d', t.id, { ...dto, status: 'İptal Edildi' }, mufettis);
         const son = (await giden()).slice(2);
         expect(son.map(e => [e.metin, JSON.parse(e.kime), JSON.parse(e.takvim!).uid])).toEqual([['TOPLANTI_IPTALI', [a('sorumlu')], `${t.id}@pharos`]]);
         await iletisim.toplantiSil('d', t.id, mufettis);

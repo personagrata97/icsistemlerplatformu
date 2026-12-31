@@ -17,7 +17,7 @@ import BuyuklukAlanlari, { ILK_BUYUKLUK } from './BuyuklukAlanlari';
 import FiltreAlanlari, { eksikFiltre, type FormKurali } from './FiltreAlanlari';
 
 const TURLER: Record<VeriKaynagi, { ad: string; tutar: string; daraltma?: { ad: string; secenekler: { value: string; label: string }[] } }> = {
-    SOZLESME: { ad: 'Sözleşmeler', tutar: 'Sözleşme Tutarı (TL)', daraltma: { ad: 'Sözleşme Durumu', secenekler: [['AKTIF', 'Aktif'], ['TAKIPTE', 'Takipte'], ['TAMAMLANDI', 'Tamamlandı'], ['IPTAL', 'İptal']].map(([value, label]) => ({ value, label })) } },
+    SOZLESME: { ad: 'Sözleşmeler', tutar: 'Sözleşme Tutarı (TL)', daraltma: { ad: 'Sözleşme Durumu', secenekler: [['AKTIF', 'Aktif'], ['TAKIPTE', 'Takipte'], ['TAMAMLANDI', 'Tamamlandı'], ['IPTAL', 'İptal Edildi']].map(([value, label]) => ({ value, label })) } },
     TESLIMAT: { ad: 'Teslimatlar', tutar: 'Teslim Tutarı (TL)' },
     ODEME: { ad: 'Ödeme Hareketleri', tutar: 'Ödeme Tutarı (TL)', daraltma: { ad: 'Ödeme Türü', secenekler: ['TAKSIT_ODEMESI', 'PESINAT', 'ORGANIZASYON_UCRETI', 'TAHSISAT_ODEMESI', 'CAYMA_IADESI', 'FESIH_IADESI'].map(value => ({ value, label: HAREKET_TURU[value] })) } },
 };

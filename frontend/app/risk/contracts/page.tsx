@@ -60,7 +60,7 @@ export default function SozlesmePortfoyu() {
                 <StatCard title="Aktif" value={say('AKTIF')} icon={FileText} {...liste.kart('durum', ['AKTIF'])} />
                 <StatCard title="Takipte" value={say('TAKIPTE')} icon={AlertTriangle} tone="danger" {...liste.kart('durum', ['TAKIPTE'])} />
                 <StatCard title="Tamamlandı" value={say('TAMAMLANDI')} icon={CheckCircle2} tone="success" {...liste.kart('durum', ['TAMAMLANDI'])} />
-                <StatCard title="İptal" value={say('IPTAL')} icon={Ban} tone="neutral" {...liste.kart('durum', ['IPTAL'])} />
+                <StatCard title="İptal Edildi" value={say('IPTAL')} icon={Ban} tone="neutral" {...liste.kart('durum', ['IPTAL'])} />
             </div>
 
             <PageToolbar

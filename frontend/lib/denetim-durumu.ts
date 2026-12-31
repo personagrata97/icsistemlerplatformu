@@ -6,7 +6,7 @@ export const DENETIM = {
     INCELEMEDE: 'Gözden Geçirme',
     MUDURDE: 'Müdür Onayında',
     TAMAMLANDI: 'Tamamlandı',
-    IPTAL: 'İptal',
+    IPTAL: 'İptal Edildi',
     SILME_ONAYINDA: 'Silinme Onayı Bekliyor',
     SILINDI: 'Silindi',
 } as const;
